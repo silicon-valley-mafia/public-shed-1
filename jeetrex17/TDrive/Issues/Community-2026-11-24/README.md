@@ -1,77 +1,89 @@
-# Community discussion backlog — November 24, 2026
+# TDrive community issue backlog — November 24, 2026
 
-This folder contains issue drafts extracted from the November 24, 2026 TDrive community discussion and the linked review of PR #203. These are **drafts for tracking and review**, not upstream TDrive issues. Each document includes the problem, scope, and acceptance criteria.
+This folder contains issue drafts derived from the complete community discussion supplied for November 24, 2026, plus the user's review of localization PR #203. These are **planning drafts**, not upstream GitHub issues. Each issue file contains its own scope, acceptance criteria and references.
 
-## Drafts
+## Issue drafts
 
-1. [01 — Direct URL import](01-url-import.md)
-2. [02 — Android in-app updater](02-android-updater.md)
-3. [03 — Portable desktop mode](03-portable-mode.md)
-4. [04 — Advanced Settings](04-advanced-settings.md)
-5. [05 — Transfer data budgets](05-transfer-budgets.md)
-6. [06 — Configurable upload concurrency](06-upload-concurrency.md)
-7. [07 — Telegram rate-limit handling](07-rate-limits.md)
-8. [08 — Windows multi-instance isolation](08-multiple-instances.md)
-9. [09 — Windows shared-drive streaming QA](09-windows-streaming-qa.md)
-10. [10 — WinUI 3 evaluation](10-winui3-evaluation.md)
-11. [11 — Experimental UI iconography](11-iconography.md)
-12. [12 — Contextual translation correctness](12-i18n-contextual-translations.md)
-13. [13 — Persian and Urdu catalog alignment](13-i18n-shifted-fa-ur.md)
-14. [14 — Translation placeholders and plurals](14-i18n-placeholders-plurals.md)
-15. [15 — Brand-name preservation](15-i18n-brand-names.md)
-16. [16 — Localization coverage and RTL](16-i18n-coverage-rtl.md)
-17. [17 — Consistent English byte formatting](17-english-byte-formatting.md)
+1. [Direct URL/file/video import](01-url-import.md)
+2. [Android in-app updater](02-android-updater.md)
+3. [Genuinely portable desktop mode](03-portable-mode.md)
+4. [Optional Advanced Settings preferences](04-advanced-settings.md)
+5. [Daily/monthly transfer budgets and queue pausing](05-transfer-budgets.md)
+6. [Configurable maximum parallel-upload count](06-upload-concurrency.md)
+7. [Telegram account-wide rate-limit handling](07-rate-limits.md)
+8. [Windows multi-instance isolation investigation](08-multiple-instances.md)
+9. [Windows shared-drive streaming QA matrix](09-windows-streaming-qa.md)
+10. [WinUI 3 contribution evaluation](10-winui3-evaluation.md)
+11. [Experimental UI iconography review](11-iconography.md)
+12. [Contextually incorrect translations](12-i18n-contextual-translations.md)
+13. [Shifted Persian/Urdu catalog entries](13-i18n-shifted-fa-ur.md)
+14. [Translation placeholders, pagination and plurals](14-i18n-placeholders-plurals.md)
+15. [TDrive/Telegram brand-name preservation](15-i18n-brand-names.md)
+16. [Localization coverage and RTL layout](16-i18n-coverage-rtl.md)
+17. [English byte-formatting consistency](17-english-byte-formatting.md)
+18. [Bounded-memory encryption and fewer SSD writes](18-bounded-memory-encryption.md)
 
-## Existing tracking — do not duplicate
+## Existing upstream tracking — do not duplicate
 
-| Topic | Existing reference | Treatment |
+| Subject | Existing reference | Disposition |
 |---|---|---|
-| Encryption password recovery | [jeetrex17/TDrive#140](https://github.com/jeetrex17/TDrive/issues/140) | Already open; password recovery discussion belongs there. |
-| Automatic retry setting | [jeetrex17/TDrive#155](https://github.com/jeetrex17/TDrive/issues/155) | Closed as completed; new Advanced Settings draft is broader. |
-| Duplicate handling | [jeetrex17/TDrive#191](https://github.com/jeetrex17/TDrive/issues/191) | Already open; do not duplicate. |
-| Configurable cache/temp paths and RAM-backed storage | [jeetrex17/TDrive#206](https://github.com/jeetrex17/TDrive/issues/206) | Already open; do not duplicate. |
-| Cache location implementation | [silicon-valley-mafia/TDrive#2](https://github.com/silicon-valley-mafia/TDrive/pull/2) | Open PR in the TDrive fork; cache setting overlap excluded. |
-| Localization implementation | [jeetrex17/TDrive#203](https://github.com/jeetrex17/TDrive/pull/203) | Merged Nov 29, 2026; specific review defects split into drafts 12–17. |
-| Usage analytics | [jeetrex17/TDrive#209](https://github.com/jeetrex17/TDrive/pull/209) | Merged Dec 5, 2026; no duplicate issue raised. |
-| Virtual drive and streaming | [jeetrex17/TDrive#193](https://github.com/jeetrex17/TDrive/issues/193) | Existing broader proposal; draft 09 is limited to Windows codec/format verification. |
+| Encryption password recovery | [#140](https://github.com/jeetrex17/TDrive/issues/140) | Already open. Keep all forgotten-password and recovery-method discussion there. |
+| Automatic retry setting | [#155](https://github.com/jeetrex17/TDrive/issues/155) | Closed as completed. The Advanced Settings draft is broader; do not recreate the retry feature. |
+| Duplicate-file handling | [#191](https://github.com/jeetrex17/TDrive/issues/191) | Already open. The user explicitly asked to fix this ASAP; preserve that priority when triaging #191, not as a new duplicate ticket. |
+| Cache/temp path and RAM-backed storage | [#206](https://github.com/jeetrex17/TDrive/issues/206) | Already open. Keep cache-location configuration and RAM-backed storage there. |
+| Cache-location implementation | [Fork PR #2](https://github.com/silicon-valley-mafia/TDrive/pull/2) | Open in the user's TDrive fork at the time checked. It covers desktop cache location; it is not a full portable mode or in-process RAM-only cache. |
+| Desktop localization | [PR #203](https://github.com/jeetrex17/TDrive/pull/203) | Merged November 29, 2026. The user's review comment documents post-merge defects split across drafts 12–17. |
+| Privacy-focused usage analytics | [PR #209](https://github.com/jeetrex17/TDrive/pull/209) | Merged December 5, 2026. No duplicate analytics ticket is proposed. |
+| Google Drive-style virtual drive | [#193](https://github.com/jeetrex17/TDrive/issues/193) | Existing broader virtual-drive/streaming proposal. Draft 09 is only Windows compatibility verification, not a replacement. |
+| File/folder path-entry shortcut | [PR #201](https://github.com/jeetrex17/TDrive/pull/201) | Later merged November 27, 2026. Do not turn the unclear “small shortcut” praise into another issue without confirming it referred to this exact feature. |
 
-## Decisions and scope notes
+## Decisions and special instructions
 
-- Multi-account parallel uploads were explicitly declined by the maintainer. Draft 08 investigates safe process/cache/session isolation only; it does not propose account rotation or rate-limit evasion.
-- Parallel uploads already exist. Draft 06 requests a configurable concurrency cap, not parallel upload implementation.
-- Cache location and RAM-backed storage are already represented by #206 and PR #2. No duplicate cache issue is created here.
-- The user asked about encrypting very large files in RAM to reduce SSD writes. This is not treated as a request to buffer an entire 100 GB file in memory. Any implementation must use bounded memory and streaming.
-- Telegram Premium's effect on rate limits was asked but not answered. Draft 07 requires verification and makes no unsupported claims about Premium or safe file-count thresholds.
-- The URL import roadmap was described as rough and needing a full revision. Draft 01 separates ordinary direct-file URL import from a later extractor-backed YouTube phase.
-- The desktop updater architecture already documents a desktop update flow. Draft 02 is specifically about the Android in-app updater request.
-- The channel-copy feature was reported implemented; it forwards content into the user's TDrive channel without a visible forwarded-from stamp. No new ticket was warranted.
-- A shortcut was praised, but the transcript does not identify its exact action or target. It is recorded in the review notes rather than turned into an ambiguous ticket.
-- The shared-drive Windows streaming fix was not fully tested across media formats/codecs. Draft 09 is a QA matrix, not a claim that a particular codec is broken.
-- The WinUI 3 contributor did not provide a source URL in the discussion. Draft 10 is an evaluation task and does not assume the implementation is ready to merge.
-- The icon feedback refers to an experimental UI; the GPUI version was explicitly untested. Draft 11 does not conflate GPUI and WinUI 3.
-- PR #203 review defects include contextual mistranslations, shifted Persian/Urdu entries, missing placeholder words, incorrect plural forms, brand-name corruption, untranslated surfaces/RTL issues, and inconsistent English byte formatting.
-- Non-product chat about operating systems, AI model preferences, Devin ambassador status, age/DM discussions, and the unknown Android version did not contain actionable TDrive defects.
+### Product scope and maintainer decisions
 
-**Source:** user-provided community transcript beginning November 24, 2026; [PR #203 review comment](https://github.com/jeetrex17/TDrive/pull/203#issuecomment-7251657724).
+- **Multi-account uploads were declined.** The maintainer did not want to overuse Telegram or make promises that could risk important user files. Draft 08 investigates process isolation only; it must not implement account rotation or a rate-limit workaround.
+- **Parallel uploads already exist.** Draft 06 asks for a user-configurable concurrency cap, not implementation of parallel uploading.
+- **Settings:** the user requested an optional Advanced area because not everyone has unlimited data and technical controls need not burden ordinary users. The current source now contains a Settings window and account-menu entry, so draft 04 is about preferences such as autostart, not building a duplicate Settings shell.
+- **Data budgets:** the explicit use case is a large photo-backup queue pausing when a daily limit is reached and resuming the next day. The setting should not be dismissed on the assumption that Telegram storage is unlimited.
+- **Portable mode:** means all TDrive-owned local state should travel with the executable folder, not just the cache. TeraBox integration was asked about but never confirmed as part of the request.
+- **URL import:** the initial roadmap was explicitly rough and needed a full revision. Draft 01 separates direct file/media downloads from the later YouTube/extractor phase. The exact input surface (“paste/post a link”) is still a design question.
+- **Android updating:** current Android documentation describes manually downloading a newer APK from GitHub and installing it over the existing app with the official signing identity. The user's request is for a first-class in-app updater; the desktop updater does not satisfy it. F-Droid was raised as an additional option but is not a prerequisite.
+- **100 GB encryption concern:** use bounded streaming or bounded staging; never load an entire 100 GB file into RAM. Measure application-managed disk writes; OS paging means absolute zero SSD writes cannot be guaranteed.
+- **Telegram limits:** the maintainer said limits are account-wide. The 10,000-item selection warning is not proof of a Telegram-safe threshold; the transcript's approximately 1.8 GB / 10,000-small-file batch is a separate workload example. Telegram Premium's rate-limit behaviour was asked about but not answered. Do not invent a “9,999 is safe” rule.
+- **Windows instances:** three instances with three distinct accounts were asked about, but not confirmed as supported. The repository's architecture guide describes the GUI and CLI daemon as alternative engine owners guarded by a process lock; inspect actual lock/path scoping before claiming concurrent GUI instances work.
+- **WinUI 3 and GPUI are separate until proven otherwise.** A community member offered a native WinUI 3 version; no source URL was supplied. The maintainer said they would review it. The GPUI version was explicitly untested and should not be treated as production-ready.
+- **Generated PR warning:** the user cautioned that one experimental PR had been produced by repeatedly telling an agent to build, verify and fix. Automated build loops do not replace code review, threat review, UX review or Windows testing.
+- **Encryption recovery:** the user had forgotten their password and suggested sending the current password to Saved Messages. That is not an approved design. Never automatically send plaintext passwords to Telegram Saved Messages; keep recovery design under #140 and require clear consent and a secure recovery model.
+- **Channel copy:** the maintainer announced copying content from any channel to the main drive. The maintainer said it forwards content into the user's TDrive channel and no “forwarded from” stamp is shown. The transcript does not establish album grouping, caption preservation, metadata or every supported message type. No duplicate feature ticket is proposed.
+- **Windows shared-drive streaming:** the maintainer said a fix was attempted but not fully tested across formats/codecs and asked for testers. Draft 09 is a QA matrix, not a claim of a confirmed codec bug.
+- **Cloudflare analytics:** PR #209 was already merged. Its description says configured desktop, CLI and Android builds send daily usage reports after a first-run disclosure to a private dashboard. Preserve the disclosure and verify actual fields before calling the analytics “fully anonymous”; no duplicate issue is proposed.
+- **Workflow approvals:** the user asked whether PR workflows require approval; the answer was yes. The user then requested a workflow run for PR #201 and the maintainer said OK. The transcript does not prove that run completed successfully. This is an operational follow-up, not a product ticket.
+- **Contributor offer:** the user offered codebase help and mentioned unusually high coding-agent capacity for the following two days. The maintainer encouraged participation, but no specific assignment was agreed.
+- **Unresolved Android version:** the exchange “17?” was an unconfirmed guess about a pictured device/build, not a verified Android compatibility requirement.
+- **Unidentified shortcut:** the user's praise of a “small shortcut” lacks enough context in the text transcript to identify the action. Do not create a speculative issue.
 
- 
-## Second-pass review (December 8, 2026)
+### Implementation-wide safety and quality requirements
 
-A second line-by-line review of the original chat added one new issue draft and more precise requirements to the existing drafts. See [SECOND-PASS-AUDIT.md](SECOND-PASS-AUDIT.md) for the full coverage ledger and decision record.
+- Do not promise unsupported functionality or risk users' important files.
+- Preserve Telegram account/channel scoping across asynchronous operations, caches and persistence.
+- For transfer changes, preserve manifest commit semantics, stable send identifiers, retry/resume, cancellation and uncertain Telegram outcomes.
+- Keep concurrency, rate-limit backoff and transfer budgets coordinated; rate-limit backoff may lower effective concurrency without overwriting the user's chosen cap.
+- Distinguish disposable cache from journals, staged sources, encryption keys, Telegram sessions and recovery-critical state.
+- For memory-focused encryption, preserve the current authenticated TDE1 format and use bounded buffers; memory zeroing is best-effort and the OS may page.
+- Do not move credentials or recovery secrets into plaintext chat messages, logs or Saved Messages.
+- For localization, preserve contextual meaning, placeholders, locale-aware plural rules, brand names and RTL usability. Human review or explicit beta labelling is required for unreviewed locales.
+- Require explicit approval for gated GitHub workflows, then verify the actual run result.
+- Treat every draft as a proposal until reviewed against current upstream code and existing issues.
 
-18. [Bounded-memory encryption and reduced SSD staging writes](18-bounded-memory-encryption.md)
+## Source references
 
-### Additional clarifications captured in the second pass
+- [Original URL-import proposal](https://github.com/silicon-valley-mafia/public-shed/tree/main/jeetrex17/TDrive/Issues/Proposals/URL-Import)
+- [Upstream PR #203 localization review comment](https://github.com/jeetrex17/TDrive/pull/203#issuecomment-7251657724)
+- [Issue #140 recovery research in this repository](../140/exploration.md)
+- [TDrive architecture guide](https://github.com/jeetrex17/TDrive/blob/master/AGENTS.md)
+- [TDrive encryption architecture](https://github.com/jeetrex17/TDrive/blob/master/docs/architecture/encryption.md)
+- [TDrive transfer architecture](https://github.com/jeetrex17/TDrive/blob/master/docs/architecture/transfers-and-mounts.md)
+- [TDrive media streaming architecture](https://github.com/jeetrex17/TDrive/blob/master/docs/architecture/media-streaming.md)
+- [TDrive desktop updater architecture](https://github.com/jeetrex17/TDrive/blob/master/docs/architecture/desktop-updates.md)
 
-- The direct URL-import request began with the exact `video.twimg.com` MP4 example, covered ordinary files as well as media, and reserved full YouTube-video URLs for a later revision. The intended place to paste/post URLs remains an open UX question.
-- “Portable” meant all TDrive-owned local files beside the executable and a folder that can be moved to another directory or PC—not merely moving the disposable cache. TeraBox integration was raised as a question but never confirmed.
-- The Settings request was for an optional Advanced area. The user named autostart, daily/monthly data budgets, cache location and upload concurrency; the maintainer's simplicity concern must be retained. Current repository source now contains a Settings window, so do not duplicate that shell.
-- The 10,000-item selection warning, the approximately 1.8 GB / 10,000-small-file example, account-wide Telegram rate limits and unanswered Telegram Premium question are separate facts. No fixed count is guaranteed safe.
-- Memory-friendly encryption is now a separate draft because the user specifically raised the SSD-write cost of encrypting and uploading a 100 GB file. The draft requires a bounded streaming design, not loading the whole file into RAM.
-- The user proposed sending the current/old encryption password to Telegram Saved Messages. That is recorded in the audit as a proposal that needs security review, not as an approved implementation requirement; never send plaintext passwords to Saved Messages automatically.
-- The copy-from-any-channel feature was announced as implemented. The maintainer said content is forwarded to the TDrive channel and that no “forwarded from” stamp is shown. The transcript does not fully specify album/caption/metadata behaviour or whether every content type is supported.
-- Windows shared-drive streaming needed volunteer testing across media formats/codecs; it was not confirmed as fully working.
-- The Cloudflare integration was already present as privacy-focused usage analytics in PR #209. The PR description says reports are sent after a first-run disclosure and cover configured desktop, CLI and Android builds; no duplicate issue is needed.
-- The desktop update question was raised because the user could not find an update-check option. Current source now has a **Check for updates** account-menu entry and scheduled silent checks. Auto-download and installation/restart are distinct; restart remains a user action. Android updates are still documented as manual APK downloads, which is why the Android updater draft remains separate.
-- The user asked for the workflow for PR #201 to be run and the maintainer replied “Ok”. The conversation also established that workflow approval was required. The chat itself does not prove that run completed; this is an operational follow-up, not a TDrive product issue.
-- The user offered to help with codebase work and said they had unusually high coding-agent capacity for the following two days. The maintainer encouraged them to contribute, but no specific task was assigned in this transcript.
+**Status:** this folder is a traceability/planning collection in `silicon-valley-mafia/public-shed-1`. None of these drafts is represented as an issue already filed in upstream `jeetrex17/TDrive`. Check upstream again before filing to avoid duplicates.

@@ -20,3 +20,13 @@ The exact screenshot/branch referred to by that feedback should be attached duri
 
 ## Context
 Icon-quality feedback was given during the November 24, 2026 discussion.
+
+ 
+## Feedback provenance and scope control
+
+The icon complaint was made while discussing an experimental desktop UI. The transcript does not include enough of the screenshot or source branch to identify every icon being criticized.
+
+- Request the exact screenshot/build/branch before changing icons.
+- Do not infer that the complaint referred to WinUI 3, GPUI, or the cache-location PR unless the contributor confirms it.
+- The GPUI version was explicitly described as untested; do not adopt it as a production UI reference.
+- The warning about AI-generated “build, verify, fix, repeat” changes is a review-quality warning, not a specific icon bug. Keep implementation review and icon design review as separate checks.

@@ -24,3 +24,14 @@ These are catalog-integrity defects, not merely awkward wording.
 
 ## Source
 https://github.com/jeetrex17/TDrive/pull/203#issuecomment-7251657724
+
+ 
+## Additional catalog-integrity detail
+
+This issue concerns key/value alignment, not merely awkward phrasing:
+- Persian “No joined sources yet...” was rendered as content about the trash.
+- Urdu “No joined sources yet...” was rendered as content about the drive/video.
+- “No groups yet.” and “No folders here. Save here, or make a new one.” appeared to carry adjacent entries in the catalogs.
+- Urdu “Resume” and “Retry now” were associated with unrelated sentence-length content.
+
+Audit the full Persian and Urdu catalog against the canonical English keys, not only these examples. Add a structural test that catches missing/duplicate keys, placeholder mismatch and accidental positional shifts.

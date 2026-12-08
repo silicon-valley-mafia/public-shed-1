@@ -40,3 +40,14 @@ Treat the reported 100 GB of writes as the user's observed concern, not as a mea
 ## Context
 
 The maintainer answered that in-memory encryption was possible. This draft turns that response into a bounded, measurable engineering requirement without assuming that buffering a complete 100 GB file in RAM is a viable implementation.
+
+ 
+## Additional measurement and format constraints
+
+The user described the workload as encrypting a roughly **100 GB** file and then uploading it, with a concern that this resulted in about **100 GB of SSD writes**. The transcript does not include a measured trace, so the first task is to instrument the pipeline and validate whether that exact write volume is attributable to TDrive.
+
+The current encryption architecture uses TDE1 chunked authenticated encryption and a random-access reader. A replacement upload path must not weaken chunk authentication, final-chunk verification, exact stored-size validation or format compatibility. Preserve the established encryption format unless a separate migration is designed and approved.
+
+The current agent guide also treats local journals, staged sources and recovery state as potentially durable user data. Do not put those into volatile RAM or delete them as “cache”. A source-file snapshot, manifest or resume token may be needed to preserve consistency when the source changes during upload.
+
+Test under constrained-memory conditions and on Windows, since that was the user's concrete SSD-write concern. Report peak resident memory and per-path disk writes. OS paging can still write memory pages to disk; the requirement is to avoid unnecessary application-managed full-file staging, not to claim absolute zero SSD writes.

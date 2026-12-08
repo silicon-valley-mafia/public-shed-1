@@ -23,3 +23,18 @@ A user queues a large photo backup but has a daily data allowance. Instead of ma
 
 ## Context
 Requested in the November 24, 2026 community discussion. The concrete use case was a large photo backup that should pause when the user's daily data limit is reached and continue the next day.
+
+ 
+## Additional accounting and queue semantics
+
+The motivating requirement is a queue-level network budget, not simply a warning or a per-file upload-size limit. The explicit scenario was a large batch of photos: once the daily allowance is reached, the queue pauses and continues the next day.
+
+Before implementation, specify these behaviours rather than silently choosing them:
+- Whether the budget counts uploads only, downloads only, or both; show separate counters if they can be configured independently.
+- Whether retries and failed/partial transfers count the bytes actually transmitted.
+- Which local timezone defines daily/monthly reset boundaries, and how a timezone change or daylight-saving transition is handled.
+- Whether the user can temporarily override a paused queue, and how that override is made visible.
+- Whether already-running transfers are allowed to finish or must be interrupted at the limit. Avoid corrupting partially uploaded files.
+- Whether the limit is a strict cap or a pause-on-next-safe-boundary budget; state any unavoidable in-flight overrun.
+
+A budget must remain active across application restarts and must not be reset by editing the system clock or simply changing the active drive. The UI should distinguish TDrive's measured traffic from carrier/OS metering, which may include protocol overhead and unrelated apps.

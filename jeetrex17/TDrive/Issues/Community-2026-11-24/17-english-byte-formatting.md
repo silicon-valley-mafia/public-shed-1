@@ -18,3 +18,13 @@ The review reported that `formatBytes(x, 'en')` started grouping digits in some 
 
 ## Source
 https://github.com/jeetrex17/TDrive/pull/203#issuecomment-7251657724
+
+ 
+## Regression reproduction and surface list
+
+The review identified a formatting mismatch after PR #203:
+- Storage summary and Trash/Activity displayed values such as `1,010 MB`.
+- The file list displayed the same byte count as `1010 MB`.
+- The suspected path was `formatBytes(x, 'en')` applying digit grouping inconsistently.
+
+Use the exact same numeric input in every surface to reproduce. Verify Storage summary, file list, Trash, Activity, transfer queue/progress and any other size labels. Decide whether English grouping is intended; either choice is acceptable only if it is consistent. Do not change unit selection or precision unintentionally.

@@ -19,3 +19,14 @@ Parallel uploads already exist, but users should be able to choose a maximum con
 
 ## Context
 Requested in the November 24, 2026 community discussion as part of optional advanced configurations. The maintainer confirmed that parallel uploads already existed; the request here is for a user-configurable cap.
+
+ 
+## Additional constraints
+
+This is a setting for the existing parallel-upload implementation, not a request to add parallel transfer capability.
+
+- The configured cap must apply to the shared upload scheduler, not just one UI component. Check desktop and CLI/daemon callers that share the engine.
+- Define whether a changed limit applies immediately to new work while existing in-flight transfers finish, or whether the scheduler drains/rebalances first. Do not cancel an in-flight Telegram send merely to meet a newly lowered cap.
+- Keep the cap bounded and use a safe default. A very high user-entered value must not create unbounded goroutines, file handles, buffers or Telegram request pressure.
+- Coordinate the cap with FloodWait/rate-limit backoff and daily/monthly data budgets. These mechanisms may lower effective concurrency or pause the queue, but must not overwrite the user's configured preference.
+- Do not present this as a solution to account-wide Telegram limits or as a justification for multi-account parallel upload.
