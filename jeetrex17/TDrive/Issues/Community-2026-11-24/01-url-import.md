@@ -36,3 +36,18 @@ Community discussion: November 24, 2026.
 Rough proposal: https://github.com/silicon-valley-mafia/public-shed/tree/main/jeetrex17/TDrive/Issues/Proposals/URL-Import
 
 The proposal should be reviewed and revised before implementation; this issue does not assume that every source type belongs in the first release.
+
+ 
+## Second-pass details and open design decisions
+
+The original request was broader than video-only importing: it asked to add **files** to the drive by posting links. The first concrete sample was this direct MP4 URL:
+
+`https://video.twimg.com/amplify_video/2124577617148030976/vid/avc1/720x898/TAYkfCibgRm7FmDJ.mp4`
+
+The requested progression was:
+1. Start with ordinary direct media/file links such as the MP4 above.
+2. In later revisions, support downloading complete YouTube videos from their URLs.
+
+The phrase “by just posting links” does not identify the exact entry point. Before implementation, decide whether the user pastes a URL into an import dialog/queue, drops it into the file workspace, or posts it to a Telegram channel monitored by TDrive. Do not assume channel-message parsing is requested without confirming the interaction model.
+
+The proposal at the linked URL was explicitly described as a rough implementation/roadmap understanding and “needs a full revision” before implementation. The design review should therefore re-evaluate architecture, security, supported URL classes, UX and platform scope rather than treating the old roadmap as an approved specification.

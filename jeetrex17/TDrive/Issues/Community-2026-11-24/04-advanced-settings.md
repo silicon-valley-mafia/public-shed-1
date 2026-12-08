@@ -22,3 +22,20 @@ The community discussion identified that configuration is currently spread acros
 ## Upstream context
 - https://github.com/jeetrex17/TDrive/issues/155 covered an automatic-retry preference and is closed; this issue is about a broader, optional settings surface.
 - https://github.com/jeetrex17/TDrive/issues/206 tracks configurable cache and temporary storage.
+
+ 
+## Second-pass clarification: distinguish the Settings page from advanced preferences
+
+At the time of the conversation, the user said there was no conventional Settings page and asked for one. The user then clarified that the existing profile-avatar dropdown only exposed selected controls such as encryption password/change-password and themes, and that a discoverable Settings page was still wanted.
+
+The maintainer objected that technical controls could make the product complicated for ordinary users and said there were no plans to add them. The user's compromise was an **optional Advanced configuration area**, not forcing technical controls into the default experience.
+
+The specific requests were:
+- Start TDrive automatically with the operating system (autostart).
+- Configure daily and monthly data-usage limits.
+- Configure cache storage locations (already covered by #206 and PR #2; do not duplicate).
+- Configure the maximum number of parallel uploads (parallel uploads already exist; #06 is only about setting their cap).
+
+Current-source recheck shows a Settings window and a Settings entry in the account menu now exist in the repository (for example, `frontend/src/ui/settings/SettingsWindow.svelte` and the settings end-to-end test). Therefore, do **not** file a second issue to create another Settings shell. The remaining scope is the requested optional preferences and an appropriate information architecture.
+
+Keep the maintainer's simplicity concern as a design constraint: sensible defaults, no compulsory configuration, short explanations, and advanced controls separated from normal file operations. The user explicitly explained why data limits matter: a large photo backup should pause at the configured daily allowance and resume on the next day.

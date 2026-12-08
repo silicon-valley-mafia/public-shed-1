@@ -18,3 +18,10 @@ During the November 24, 2026 discussion, the maintainer said a fix had been atte
 - Record the tested Windows versions, player path, containers/codecs, and outcomes.
 - Convert each reproducible failure into a focused regression test or linked bug.
 - Do not mark Windows shared-drive streaming as fully verified based only on one sample video.
+
+ 
+## Second-pass details
+
+This was a direct request for Windows shared-drive streaming feedback: the maintainer said a fix had been attempted but had **not** been fully tested across video formats/codecs, and explicitly asked whether Windows users could test it. The user's question was whether anyone could confirm shared-drive streaming worked on Windows.
+
+The issue should therefore track both the compatibility matrix and the missing real-world confirmation. Include Windows testers and record the player/backend path used, not just the codec name. A result for one format must not be generalized to every format. No specific broken codec or confirmed reproduction was supplied in the transcript.
