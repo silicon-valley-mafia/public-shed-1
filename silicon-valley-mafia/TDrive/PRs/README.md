@@ -16,12 +16,12 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 
 | PR | Folder | Commit inventory | Diff audit | Documentation |
 |---:|---|---|---|---|
-| #1 | [PR-01/](PR-01/) | Pending | Pending | Pending |
+| #1 | [PR-01/](PR-01/) | 35 | 35 | Complete |
 | #2 | [PR-02/](PR-02/) | Pending | Pending | Pending |
 | #3 | [PR-03/](PR-03/) | Pending | Pending | Pending |
 | #4 | [PR-04/](PR-04/) | Pending | Pending | Pending |
 | #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
-| #6 | [PR-06/](PR-06/) | Pending | Pending | Pending |
+| #6 | [PR-06/](PR-06/) | 7 | 7 | Complete |
 | #7 | [PR-07/](PR-07/) | Pending | Pending | Pending |
 | #8 | [PR-08/](PR-08/) | Pending | Pending | Pending |
 | #9 | [PR-09/](PR-09/) | Pending | Pending | Pending |
