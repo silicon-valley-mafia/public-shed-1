@@ -2,61 +2,63 @@
 
 ## Objective
 
-Document every commit in fork PRs #1–#18, with deep analysis per PR and detailed commit records.
+Document every commit in fork PRs #1–#18 with a deep analysis per PR and detailed commit-by-commit records.
 
-## Current checkpoint (2026-12-20)
+## Current checkpoint — 2026-12-20
 
-- Status: **PR #1 fully documented and committed; PRs #2–#18 not yet audited.**
-- Source: `silicon-valley-mafia/TDrive`, default branch `master`.
-- Destination: `silicon-valley-mafia/public-shed-1`, default branch `main`.
-- Destination root: `silicon-valley-mafia/TDrive/PRs/`.
-- Source repository is read-only for this project; only `public-shed-1` is modified.
-- Index, methodology and tracker scaffold committed.
+- Destination: `silicon-valley-mafia/public-shed-1`, `main`, under `silicon-valley-mafia/TDrive/PRs/`.
+- Source: `silicon-valley-mafia/TDrive`, `master`; read-only.
+- Completed: PR #1 (35/35) and PR #6 (7/7).
+- Outstanding: PR #2–#5 and PR #7–#18.
+- For large histories, `GET /compare/{base}...{head}` paginates the complete compare commit series; the `pulls/{n}/commits` endpoint was capped at 250 records in tool responses. Prefer compare endpoint and verify returned sum equals `total_commits`.
 
-## PR #1 checkpoint
+## Completed PRs
 
+### PR #1
 - Source: https://github.com/silicon-valley-mafia/TDrive/pull/1
-- State: closed; GitHub reports `merged=false`. PR body says temporary mirror of upstream PR #201, never merge, close when upstream #201 lands.
-- Head audited: `727859742a5fb217bc80ed8018e73d85521413ee`.
-- Commit count: **35 / 35** retrieved and diff-reviewed.
-- Deep analysis: `PR-01/analysis/DEEP-ANALYSIS.md` (destination commit `a7066d548d02938b65d4ce9f22fc374a5bef054f`).
-- Commit documentation: `PR-01/commits/COMMITS.md` (destination commit `9b3ed58fcd622c0b2ea0caa6ef98718cbd87ef8e`).
-- Tests inspected, not run. Selected workflow-run lookup returned no associated runs; this is not proof that no CI ran.
-- The Unix slash-path local heuristics introduced in commit 15 were removed in commit 33; final behavior avoids guessing.
+- State closed, merged=false; temporary mirror of upstream #201, explicit never-merge instruction.
+- 35/35 commits diff-audited; head `727859742a5fb217bc80ed8018e73d85521413ee`.
+- Summary `PR-01/analysis/DEEP-ANALYSIS.md`; destination commit `a7066d548d02938b65d4ce9f22fc374a5bef054f`.
+- Commit log `PR-01/commits/COMMITS.md`; destination commit `9b3ed58fcd622c0b2ea0caa6ef98718cbd87ef8e`.
+
+### PR #6
+- Source: https://github.com/silicon-valley-mafia/TDrive/pull/6
+- State open, merged=false; head `f326ed332eb84fd7de4fc7455a11306ffc729b96`.
+- 7/7 commits diff-audited; metadata count matched endpoint inventory. CI run `48970023631` confirmed completed/success.
+- Summary `PR-06/analysis/DEEP-ANALYSIS.md`; destination commit `826609e53ef67970fe99aa75914fc6ca58c66ee6`.
+- Commit log `PR-06/commits/COMMITS.md`; destination commit `9473db2f82824cbabe51395f8542520fcf3efbe0`.
 
 ## Inventory and cross-PR relationships
 
-- PR #2: first `per_page=100` page has 100 commits; check page 2 before finalizing count.
-- PR #3: URL import feature; related to PR #2 and #4.
-- PR #4: combined alternative to PR #2 + PR #3; merge PR #4 alone OR #2 and #3, not all three.
-- PR #5: first `per_page=100` page has 100 commits; pagination pending.
-- PR #6: 7 commits in first page.
-- PR #18: CI-only staging round 3; do not merge; body says changes moved to `integration/pr2-pr3`. Verify commit/branch relationship before concluding.
-- PRs #1–#18 all appeared in source PR listing.
+| PR | Head | GitHub compare total commits | Audit status |
+|---:|---|---:|---|
+| #1 | `727859742a5fb217bc80ed8018e73d85521413ee` | 35 | Complete |
+| #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | Not started; compare endpoint works, 6 pages |
+| #3 | `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` | 423 | Not started; compare endpoint works, 5 pages |
+| #4 | `8dbfdfc0ff83200c75b799e7d4a85e1d219cce59` | 1078 | Not started; compare endpoint verified 11 pages |
+| #5 | `44fd5662d66da797778df3a58a6f1a14f37856a1` | 423 | Not started; scratch timing baseline for #3 |
+| #6 | `f326ed332eb84fd7de4fc7455a11306ffc729b96` | 7 | Complete |
+| #7 | `e996883b3bc883ed0d43fb16c09762ab19704d5b` | 953 | Not started; CI-only check, fast-forwarded integration/pr2-pr3 |
+| #8 | `9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f` | 956 | Not started; CI-only settings polish |
+| #9 | `b9d4558c4c1b6d01638bd611456678748a78037b` | 984 | Not started; CI-only screenshots, do not merge |
+| #10 | `6aeea5a3209a571ff5cca5c38dae6ea8cab191cf` | 986 | Not started; CI-only screenshot capture, do not merge |
+| #11 | `5ab2662eb4eb5c6da78c4ce83b9f194ea3777c06` | 1027 | Not started; CI-only screenshot capture, do not merge |
+| #12 | `91289dc9c28bfe187a4e9eb3853122d368eb6a2e` | 1029 | Not started; CI-only screenshot capture after mount row fix |
+| #13 | `95d6ecf5357d470ea7dd9bf6fdabac5838447794` | 1074 | Not started; CI-only retry fixes, do not merge |
+| #14 | `f89ace616c49c9fbc02d4aa95fcd1ea9971369d2` | 1072 | Not started; CI-only saved report nits, do not merge |
+| #15 | `08abcf76b1a582d35a4cc48b484856b5ab6d4a9d` | 1073 | Not started; CI-only upload retry translations, do not merge |
+| #16 | `0242914400ed5a1b7fcefba01fdf6045995e5dc6` | 1073 | Not started; CI-only bug fixes round 1, do not merge |
+| #17 | `47ed560a8bf01ae2cfdd6ddc445c94b84bc83267` | 1077 | Not started; CI-only bug fixes round 2, do not merge |
+| #18 | `05b5435378ec766fadf4dbeae2aba6f14f27396f` | 1075 | Not started; CI-only bug fixes round 3, do not merge |
 
-## Handover protocol
+## Important integration guidance
 
-At session end, update each PR's full commit inventory, audited count, last audited SHA, next SHA, gaps, and destination commits. Update root README and this tracker, then update durable memory. At next session start, reread this tracker and verify destination branch head before resuming.
+- PR #2 and #3 descriptions say PR #4 combines them. Merge either #4 alone or #2 and #3, not all three.
+- PR #6 can be merged independently in any order.
+- PR #5 is a scratch timing baseline for PR #3; it says it should be closed and its branch deleted.
+- PR #7 says tests passed and `integration/pr2-pr3` was fast-forwarded to its head.
+- PRs #8–#18 are described as CI-only/scratch stages and generally explicitly say not to merge; document the purpose without confusing staging with integration.
 
-## PR checkpoints
+## Handover procedure
 
-| PR | Total commits | Fully diff-audited | Last audited SHA | Next commit | Destination status |
-|---:|---:|---:|---|---|---|
-| #1 | 35 | 35 | `727859742a5fb217bc80ed8018e73d85521413ee` | Complete | Summary and commit docs committed |
-| #2 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #3 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #4 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #5 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #6 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #7 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #8 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #9 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #10 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #11 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #12 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #13 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #14 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #15 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #16 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #17 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
-| #18 | Unknown / pagination pending | 0 | — | First commit pending | Not started |
+At session end, update completed totals, last audited SHA, next SHA, gaps and destination commit IDs; refresh README and this tracker; update durable memory. At session start, reread both and verify destination branch head. Never call a PR complete until every compare commit and diff is documented.
