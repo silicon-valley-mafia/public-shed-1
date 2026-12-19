@@ -1,9 +1,38 @@
-# Pull requests — silicon-valley-mafia/TDrive
+# Pull request documentation — silicon-valley-mafia/TDrive
 
-Fork-specific pull-request artifacts live here. The fork PR number must always be read together with the repository name.
+This directory contains an evidence-based history of fork PRs #1–#18 in [silicon-valley-mafia/TDrive](https://github.com/silicon-valley-mafia/TDrive).
 
-- [PR #1 — CI mirror of upstream jeetrex17/TDrive#201](1/README.md)
-  - [CI screenshot archive](1/CI-Screenshots/)
-  - [Full CI screenshot gallery](1/CI-Screenshots/GALLERY.md)
+## Scope and method
 
-This is not upstream PR #1.
+- Source repository: `silicon-valley-mafia/TDrive` (read-only during this project).
+- Target repository: `silicon-valley-mafia/public-shed-1`.
+- Every PR receives a numbered directory, a deep-analysis summary, and a commit-by-commit record.
+- Commit-level claims must be based on the actual commit diff and available PR context. Author intent is distinguished from observed code behaviour.
+- Resolution labels: **Resolved**, **Partially resolved**, **Unresolved**, or **Unverified**. A closed PR is not automatically considered merged or resolved.
+- Missing patches, truncated diffs, tests not independently run, and ambiguous intent must be called out explicitly.
+- Related PRs and staging-only PRs are documented as such; no assumptions that PR numbers correspond to upstream PR numbers.
+
+## Progress
+
+| PR | Folder | Commit inventory | Diff audit | Documentation |
+|---:|---|---|---|---|
+| #1 | [PR-01/](PR-01/) | Pending | Pending | Pending |
+| #2 | [PR-02/](PR-02/) | Pending | Pending | Pending |
+| #3 | [PR-03/](PR-03/) | Pending | Pending | Pending |
+| #4 | [PR-04/](PR-04/) | Pending | Pending | Pending |
+| #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
+| #6 | [PR-06/](PR-06/) | Pending | Pending | Pending |
+| #7 | [PR-07/](PR-07/) | Pending | Pending | Pending |
+| #8 | [PR-08/](PR-08/) | Pending | Pending | Pending |
+| #9 | [PR-09/](PR-09/) | Pending | Pending | Pending |
+| #10 | [PR-10/](PR-10/) | Pending | Pending | Pending |
+| #11 | [PR-11/](PR-11/) | Pending | Pending | Pending |
+| #12 | [PR-12/](PR-12/) | Pending | Pending | Pending |
+| #13 | [PR-13/](PR-13/) | Pending | Pending | Pending |
+| #14 | [PR-14/](PR-14/) | Pending | Pending | Pending |
+| #15 | [PR-15/](PR-15/) | Pending | Pending | Pending |
+| #16 | [PR-16/](PR-16/) | Pending | Pending | Pending |
+| #17 | [PR-17/](PR-17/) | Pending | Pending | Pending |
+| #18 | [PR-18/](PR-18/) | Pending | Pending | Pending |
+
+See [PROJECT-TRACKER.md](PROJECT-TRACKER.md) for the cross-session checkpoint and [METHODOLOGY.md](METHODOLOGY.md) for the required commit template.
