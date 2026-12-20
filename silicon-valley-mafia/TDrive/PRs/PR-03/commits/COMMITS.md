@@ -3416,3 +3416,123 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Synthetic getAsFile behavior is not equivalent to every native WebView implementation; manual Wails WebView checks remain necessary.
 - **Tests / validation:** [skip ci], code commit 3 in the batch started after #230; the fourth code commit should trigger CI.
 - **Follow-up:** Continue with #239 and #240; inspect the exact-head CI run after the fourth code commit.
+
+## Commit #239 — record FileList/items-only regression and next editable-target case
+
+- **SHA:** [48c05cc89e21a70015f279efb584bc0a48e57fe1](https://github.com/silicon-valley-mafia/TDrive/commit/48c05cc89e21a70015f279efb584bc0a48e57fe1)
+- **Message:** U3: record item-only File drop regression [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:25:16 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #238's new stale-state File-kind DataTransfer.items test and reiterates classifier precedence: FileList first, then file-kind items, then string metadata. The log records current code commit 3/4 after run 48344887976 and identifies the next case: File drops on input, select and contenteditable surfaces while stale drag state is active.
+- **Root cause / motivation:** Required rolling state and next test-first step after adding items-only File coverage.
+- **Status:** **Documentation only; no production source changed.**
+- **Classification:** Session handover; regression inventory.
+- **Pros:** Preserves FileList/items precedence and the next editable-surface requirement.
+- **Cons / risks:** Items-only tests are synthetic; native WebView behavior still requires manual validation.
+- **Tests / validation:** No tests changed. CI 48344887976 on #230 had the four newly added negative event-cancellation assertions failing; #234 corrects their oracle.
+- **Follow-up:** #240 adds input/select/contenteditable File drop cases.
+
+## Commit #240 — test File drops on input, select and contenteditable targets
+
+- **SHA:** [998d1318972fcf243eb643846c5daa3621bf2734](https://github.com/silicon-valley-mafia/TDrive/commit/998d1318972fcf243eb643846c5daa3621bf2734)
+- **Message:** U3: cover all editable File drop boundaries
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:26:14 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds one test that nests input, select and contenteditable=true elements inside the file list, sets stale dragState and dispatches Files dragover/drop on each. It asserts that neither browser File capture nor importBrowserFilesForCurrentFolder is called.
+- **Root cause / motivation:** The File-drop path needs to respect the same editable-target exclusion as URL paste/drop; existing coverage did not test all editor element types while stale row state is set.
+- **Status:** **Test-only boundary coverage added; production guard still only explicitly matches contenteditable=true at this point.**
+- **Classification:** Regression test; editor interaction boundaries.
+- **Pros:** Groups three common editable surfaces under a single no-import invariant.
+- **Cons / risks:** Does not yet cover contenteditable empty value, plaintext-only, or nested contenteditable=false islands; #241/#243 add those semantics.
+- **Tests / validation:** No [skip ci] marker was present in the commit subject; source log says it triggered run 48349029697 on this exact head. At first poll, frontend typecheck/lint/coverage/build, generated bindings, Android and static/vulnerability passed; Go/race/Browser/Linux/Windows were active; iOS/Darwin/WebKit queued. No failure reported at that snapshot.
+- **Follow-up:** #241 adds empty and plaintext-only contenteditable tests; #243 adds contenteditable=false island behavior; #244 fixes the production predicate.
+
+## Commit #241 — test empty and plaintext-only contenteditable states
+
+- **SHA:** [26529173c8405d6a1179df58ce9781f5bd8b4c21](https://github.com/silicon-valley-mafia/TDrive/commit/26529173c8405d6a1179df58ce9781f5bd8b4c21)
+- **Message:** U3: cover non-true editable drop targets [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:33:35 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds test cases for a div with contenteditable="" and another with contenteditable="plaintext-only", both nested in the file list. While stale dragState is set, File dragover/drop on either must not capture or import the File.
+- **Root cause / motivation:** HTML contenteditable is an enumerated attribute; empty and plaintext-only values also enable editing. Existing selector only excluded the literal [contenteditable="true"].
+- **Status:** **Test-first regression added; production code still fails these cases until #244.**
+- **Classification:** Test-first browser interaction regression; editor boundary.
+- **Pros:** Expands coverage beyond the simplest true value and exposes an exact selector gap.
+- **Cons / risks:** The tests do not yet cover inherited contenteditable state or explicit false islands; #243 supplies the latter.
+- **Tests / validation:** [skip ci], code commit 1 in the new editable-boundary batch after run 48349029697. No local Vitest result claimed.
+- **Follow-up:** #242 records the test-first state; #243 tests the nearest false ancestor exception.
+
+## Commit #242 — record contenteditable edge-case test-first state
+
+- **SHA:** [2d7f88c2155f022b844527fe06cdfbacae0609b7](https://github.com/silicon-valley-mafia/TDrive/commit/2d7f88c2155f022b844527fe06cdfbacae0609b7)
+- **Message:** U3: record editable contenteditable edge-case regression [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:34:23 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records that #241 adds tests for empty and plaintext-only editable values, while the current isFileListTarget selector matches only input, textarea, select and contenteditable="true". Describes the planned fix: resolve the nearest contenteditable ancestor, interpreting empty/true/plaintext-only as editable and false as a non-editable island.
+- **Root cause / motivation:** Rolling state before the last test in the batch and production predicate repair.
+- **Status:** **Documentation only; no product code changed.**
+- **Classification:** Test handover; DOM semantics research.
+- **Pros:** Makes the HTML enumerated-attribute semantics explicit, including the necessary false exception.
+- **Cons / risks:** Incorrectly blocking all descendants of a contenteditable ancestor would also block a nested false island; a nearest-ancestor implementation is needed.
+- **Tests / validation:** No tests changed. Run 48349029697 on #240 had frontend, bindings, Android and static green at the snapshot; Go/race/Browser/Linux/Windows still in progress; Apple lanes queued.
+- **Follow-up:** #243 tests a false island; #244 implements nearest-ancestor semantics.
+
+## Commit #243 — verify a contenteditable=false island remains a valid drop target
+
+- **SHA:** [e67ff76f806e9950bce4e566fcecfa527d163b8e](https://github.com/silicon-valley-mafia/TDrive/commit/e67ff76f806e9950bce4e566fcecfa527d163b8e)
+- **Message:** U3: cover explicit contenteditable=false drop regions [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:35:07 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds an outer contenteditable=true div inside the file list and a nested child with contenteditable=false. With stale dragState, a File dragover on the false island must be prevented/accepted; drop should schedule browser File capture and ultimately invoke the File importer.
+- **Root cause / motivation:** Nearest contenteditable state determines whether a nested region is editable. A selector such as target.closest('[contenteditable]') that rejects every match would incorrectly block the explicitly non-editable island.
+- **Status:** **Test-first regression added; production implementation follows in #244.**
+- **Classification:** Regression test; nested editor hit-testing semantics.
+- **Pros:** Protects the important exception to broad contenteditable exclusion and forces the production check to inspect the nearest ancestor's actual value.
+- **Cons / risks:** Synthetic DOM only; browser-specific editable inheritance and hit testing need manual validation if this UI pattern is used in production.
+- **Tests / validation:** [skip ci], code commit 2 in the batch. No local Vitest result claimed.
+- **Follow-up:** #244 implements the nearest-ancestor predicate; #245 records batch status.
+
+## Commit #244 — interpret nearest contenteditable ancestor for File drop eligibility
+
+- **SHA:** [28651b718bb155f6e2adf8ea4408387e100ee7de](https://github.com/silicon-valley-mafia/TDrive/commit/28651b718bb155f6e2adf8ea4408387e100ee7de)
+- **Message:** U3: honor all contenteditable states for File drops [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:35:37 UTC
+- **Files:** frontend/src/modules/drop-overlay.ts.
+- **Code changes:** Adds isEditableSurface(target). Input, textarea and select remain excluded. For contenteditable, it obtains the nearest [contenteditable] ancestor and treats every value except "false" as editable; that covers the empty enumerated value, "true" and "plaintext-only". The nearest false ancestor remains a valid non-editable island inside an editable parent. isFileListTarget now delegates to this helper rather than matching only [contenteditable="true"].
+- **Root cause / motivation:** Fixes the selector gap exposed by #241/#243; the previous literal selector missed two valid editing values and could not model a nested false island.
+- **Status:** **Source-level predicate fix implemented; validation was pending at the next handover.**
+- **Classification:** Bug fix; HTML editing-state semantics; drop target eligibility.
+- **Pros:** Aligns with the enumerated contenteditable attribute and resolves inheritance by nearest ancestor; keeps standard form controls excluded.
+- **Cons / risks:** Attribute values are normalized to lowercase but are not trimmed; this is consistent with enumerated attribute parsing, but unusual malformed values should remain explicitly tested if needed. The helper is shared by URL/File/data URI intake and therefore alters all drop/paste acceptance checks using isFileListTarget.
+- **Tests / validation:** Tests from #240/#241/#243 exercise input/select/true/empty/plaintext-only/false-island cases. #245 records run 48349029697 on the preceding head #240, not #244; this fix is code commit 3/4 in the batch. No post-fix CI result yet.
+- **Follow-up:** #245 records CI progress and batch count; #246 adds clipboard FileList/items-only tests as code commit 4/4 and triggers the next run.
+
+## Commit #245 — record editable target checks and prepare clipboard File paste coverage
+
+- **SHA:** [565104e75d99b36d0ddea98fbabc12a51b425dcc](https://github.com/silicon-valley-mafia/TDrive/commit/565104e75d99b36d0ddea98fbabc12a51b425dcc)
+- **Message:** U3: record editable target implementation and paste test [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:36:36 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the editable-target batch: #241 tests empty/plaintext-only values, #243 tests a nested contenteditable=false island, and #244 changes isEditableSurface/isFileListTarget to check the nearest contenteditable ancestor. It records that run 48349029697 targets #240 and, at the log snapshot, frontend coverage and production build, Browser contracts, race, generated bindings, Android and static/vulnerability passed; Linux native dependencies were still installing, Windows in update/package identity checks; iOS/Darwin/WebKit queued. It declares code commit count 3/4 and specifies the fourth commit should add clipboard FileList and items-only File paste tests with CI enabled.
+- **Root cause / motivation:** Maintain rolling state and distinguish run #240's completed checks from the later #241–#244 source changes.
+- **Status:** **Documentation only; no product behavior changed.** #244 is not yet validated by run 48349029697 because that run checked #240.
+- **Classification:** CI evidence; process handover; regression inventory.
+- **Pros:** Correctly pins the CI evidence to #240 and preserves the new code/test batch position.
+- **Cons / risks:** The later source fix #244 is not covered by the run cited in this entry. Queued Apple/WebKit are not passes.
+- **Tests / validation:** Source log reports run 48349029697 on #240; frontend/Browser/race/bindings/Android/static passed; Linux/Windows still in progress; iOS/Darwin/WebKit queued.
+- **Follow-up:** #246 adds clipboard FileList and items-only File tests and is the fourth code commit intended to trigger new CI.
+
+## Commit #246 — test clipboard FileList and items-only File paste routing
+
+- **SHA:** [e69bbd239f64527ab5ee4705614196457048d2c9](https://github.com/silicon-valley-mafia/TDrive/commit/e69bbd239f64527ab5ee4705614196457048d2c9)
+- **Message:** U3: cover clipboard File and item-only pastes
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:37:08 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Extends the clipboardPaste test helper to accept a real FileList-equivalent files array and a separate items array of file-kind items with getAsFile. Adds one test where ClipboardEvent.clipboardData.files contains an image File and the file list receives the paste; the browser-file stage/capture path must receive that File. Adds a second case with an empty files array but one file-kind item in items, verifying the items fallback imports that File as well. Both cases assert neither URL import nor data-URI import was selected.
+- **Root cause / motivation:** Owner ruling C-U3-7 explicitly requires Ctrl/Cmd+V file pastes to use the same review/immediate path as drag. FileList-only tests do not cover WebViews that expose file-kind clipboard items with an empty files collection.
+- **Status:** **Test-only coverage added; exact-head CI result still needs inspection.**
+- **Classification:** Regression tests; clipboard browser intake; WebView compatibility.
+- **Pros:** Covers both standard clipboard file representations and verifies they reach the shared File importer rather than URL/data URI branches.
+- **Cons / risks:** Synthetic ClipboardEvent does not demonstrate every OS/WebView exposes these formats; native paste behavior on supported platforms remains a manual check. These tests assert the shared staging/capture path but not the persisted review-vs-immediate setting by themselves.
+- **Tests / validation:** [skip ci] marker is absent in the commit subject, making this the fourth code commit in the batch since #240 and the intended CI trigger. No exact-head workflow result is recorded in this commit.
+- **Follow-up:** Inspect the CI run triggered by #246 and continue with #247. Do not mark C-U3-7 complete until test, CI, source-ownership and manual platform requirements are satisfied.
