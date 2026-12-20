@@ -3266,3 +3266,274 @@ The implementation now pins reads and refuses to commit incomplete scans. The do
 - **Next commit SHA:** 3c5e314a4b379abcbd0204603bab78110d84e3af — preserve thumbnail index on unsafe shard paths.
 - **CI execution:** not run by this documentation task. PR discussion reports author-stated 12/12 success on 4930f95; direct Actions verification remains pending.
 - **No claim of PR completion:** commits 89–522 remain unaudited.
+
+
+---
+
+## 089 — 3c5e314a4b379abcbd0204603bab78110d84e3af
+
+**Message:** fix: preserve thumbnail index on unsafe shard paths  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 14:38:01 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
+
+### Code changes
+- Changes Has so a failure from checkEntryParentOnRoot removes the indexed entry only when the error is os.ErrNotExist. Other parent-chain failures, including symlink/non-directory or permission errors, return false without forgetting the entry.
+- Splits the final root.Lstat result from the regular-file check. An Lstat ENOENT can invalidate the index entry; another error returns false without forgetting; a non-regular replacement returns false but retains the original index record.
+- Extends TestCacheGetRejectsSymlinkedShardParent to also call Has and verify it does not report the external same-named file as a hit.
+- The test restores the original selected-volume shard after the symlink check and verifies Get can read the original indexed entry again.
+
+### Root cause / motivation
+Commit 086 made thumbnail reads reject symlinked shard parents, but Has still called forgetIfAvailable for every parent or entry error. A symlink replacement or other unsafe path error is not proof that the indexed file disappeared from the selected cache; deleting the index record would lose a recoverable entry when the real shard is restored.
+
+### Status
+**Index retention corrected for non-ENOENT unsafe-path failures.** Has now forgets an indexed entry only when the pinned root confirms the expected path is genuinely absent. Symlink/non-regular/other errors do not erase the index.
+
+### Classification
+**Cache consistency bug fix + filesystem error classification + regression test.**
+
+### Pros
+- Preserves the cache index through temporary symlink replacement or other unsafe-path errors.
+- Keeps Has from reporting an external same-named file as a cache hit.
+- Tests recovery after restoring the original shard path.
+
+### Cons / risks / edge cases
+- A persistent non-ENOENT path error can leave an index entry retained even though it is inaccessible; this is intentional because the error is not authoritative evidence of absence.
+- A genuine ENOENT under a valid pinned root still permits the index entry to be forgotten.
+- The test skips Windows where directory symlink creation may require elevated privileges.
+
+---
+
+## 090 — 40f4ee4e99e9cc453ebe4233895586d28cb6e7a8
+
+**Message:** fix: reject incomplete thumbnail cache reads  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 14:47:06 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
+
+### Code changes
+- Replaces the inline io.ReadAll(io.LimitReader(...)) logic in GetLimited with readCacheEntryLimited(file, info.Size(), limit).
+- Adds readCacheEntryLimited, which rejects a nil reader, non-positive expected size or non-positive limit; reads at most limit+1 bytes; rejects a read beyond limit; and requires the returned byte count to equal the file size captured by Stat before reading.
+- On read failure or a short read, GetLimited now returns a miss without forgetting the indexed entry. The file was already opened and identity-checked, so a read error/short EOF is not proof that the indexed entry vanished.
+- Adds unit tests for complete reads, short reads, injected I/O errors and limit overflow.
+
+### Root cause / motivation
+A concurrent truncation can make io.ReadAll reach EOF and return fewer bytes without an I/O error. The earlier implementation only rejected data larger than the limit; it could accept a truncated byte slice as a valid thumbnail hit. It also removed the index record on a read error even though the file descriptor had already been identity-checked and the failure might be transient.
+
+### Status
+**Incomplete reads are now rejected.** The helper accepts bytes only when the result length exactly matches the stat-reported file size and stays under the caller's limit. Read failures no longer discard the index entry.
+
+### Classification
+**Data-integrity bug fix + read helper + unit tests.**
+
+### Pros
+- Prevents truncated cache content from being returned as a successful hit.
+- Keeps the size bound while requiring full-file contents.
+- Preserves the index through transient read errors.
+- Adds direct unit tests for complete, short, failed and oversized reads.
+
+### Cons / risks / edge cases
+- If the file changes size after Stat, the read is rejected rather than returning partial bytes; callers must be prepared for a cache miss and retry.
+- The expected size is the pre-read stat size, so a same-size in-place content mutation is not detected by this helper alone. Identity tracking and the private cache directory reduce but do not eliminate all external mutation possibilities.
+- No tests were executed during this documentation audit.
+
+---
+
+## 091 — 5f76ac07c4ac02e9f70c54fd152ba3412de843e1
+
+**Message:** ci: make AppImage smoke image apt setup resilient  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 22:13:59 UTC  
+**Files:** .github/appimage-smoke.Dockerfile, .github/workflows/ci.yml.
+
+### Code changes
+- Changes the AppImage smoke Dockerfile's apt update to set Acquire::Retries=3, an HTTP timeout of 20 seconds, and APT::Update::Error-Mode=any.
+- Changes the CI job's Docker build command to use --network host for the smoke image build.
+- Adds a comment clarifying that host networking is used to install smoke-image packages; the built image is still executed with --network none to preserve the offline runtime test.
+
+### Root cause / motivation
+The commit title and Dockerfile comment identify transient package-mirror failures during the AppImage smoke image setup. Retrying apt transport failures and refusing partial package indexes makes the build less fragile while ensuring incomplete apt metadata does not silently pass.
+
+### Status
+**Build setup made more resilient.** The smoke-image package setup retries transient errors and treats any apt-index update error as failure. The image runtime remains network-isolated.
+
+### Classification
+**CI reliability improvement / Docker build configuration.**
+
+### Pros
+- Retries transient apt transport errors.
+- Uses a bounded HTTP timeout.
+- Rejects partial apt indexes.
+- Keeps the runtime smoke test offline even though the builder needs network access.
+
+### Cons / risks / edge cases
+- Host networking is broader than the default Docker bridge; it is limited to the build step in this workflow.
+- The change does not address package version pinning or mirror availability beyond retries.
+- It is workflow configuration only; no application runtime behavior changes.
+
+---
+
+## 092 — e121b9b5b4536511e288f8e963abdd0c8930d1bf
+
+**Message:** fix: bind thumbnail hits to indexed file identity  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 22:17:32 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
+
+### Code changes
+- In GetLimited, captures both the current LRU/list element and its fileInfo while holding the cache mutex before opening the file.
+- After opening and statting the file, requires the descriptor metadata to identify the same file as the metadata stored with the index entry. A same-path replacement is rejected.
+- Replaces unconditional touchLocked with touchIfCurrentLocked, which confirms the originally observed list element is still the current map entry, both file identities match, and the indexed fileInfo still identifies the observed file before moving the element to the MRU position.
+- In Has, similarly captures expected fileInfo, requires the pinned-root entry to be the indexed file identity and refuses a hit if the map element changed before recency update.
+- Adds TestCacheRejectsReplacementAtIndexedPath, which moves the original file aside, creates a different regular file at the same path, verifies Get/Has reject it and Usage remains tied to the original, then restores the original and verifies it is readable.
+- Adds TestCacheDoesNotTouchReplacementGeneration, verifying an old lookup cannot make a later Put generation MRU.
+
+### Root cause / motivation
+The thumbnail index now tracks file identities (commit 065), but GetLimited and Has only verified the opened file was a regular entry at the indexed path. A different regular file could replace the path and be accepted as a cache hit. Also, a reader could finish after a concurrent Put and move the replacement generation to MRU based on an old descriptor. This commit ties both hit acceptance and recency mutation to the exact indexed file generation.
+
+### Status
+**Thumbnail hit identity and stale-touch races addressed in GetLimited and Has.** The opened file must match the fileInfo captured from the indexed entry, and recency only changes if the map/list entry still represents that same generation.
+
+### Classification
+**Filesystem identity correctness fix + concurrency fix + regression tests.**
+
+### Pros
+- Rejects an unindexed regular-file replacement at a known thumbnail path.
+- Prevents a stale read from refreshing the recency of a newer cache generation.
+- Keeps Usage/accounting associated with the indexed original.
+- Adds direct tests for replacement rejection and stale touch prevention.
+
+### Cons / risks / edge cases
+- A file that is replaced with a new inode is treated as a miss even if its bytes happen to match; this is intentional because the index has not authenticated that generation.
+- os.SameFile semantics and fileInfo stability are platform-dependent and must be tested on supported filesystems.
+- A reader may still complete with bytes from the original descriptor if a concurrent writer replaces the path after opening, but it will not update the replacement's LRU position.
+- No tests were run during this documentation audit.
+
+---
+
+## 093 — 3a78a38a578678bce92332689d625aa86541554c
+
+**Message:** fix: validate thumbnail volume after index scan  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 22:20:15 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
+
+### Code changes
+- Adds a final selected-volume validation after WalkDir completes successfully and before ensureInitLocked commits the newly built index.
+- If that final check fails, marks volumeUnavailable so the partial in-memory index is discarded instead of becoming authoritative.
+- Adds TestCacheDoesNotCommitIndexWhenVolumeDisappearsAfterWalk. The test first measures validator calls for a successful scan, then makes the final post-walk validation fail and verifies the cache is not marked initialized and no partial entries or byte accounting are retained.
+
+### Root cause / motivation
+Commit 085 prevents committing an index if a descendant shard disappears during WalkDir, but the selected removable volume could disappear after the final WalkDir callback and before the index is committed. The mount-point path might then resolve to an empty underlying directory, yielding a successful but invalid scan unless the volume is checked again at the commit boundary.
+
+### Status
+**Post-scan volume-loss window addressed.** A final validation is performed after successful traversal and before publishing the index. The regression test asserts that index state is discarded when that boundary check fails.
+
+### Classification
+**Cache correctness bug fix + commit-boundary validation + regression test.**
+
+### Pros
+- Closes the gap between the last scan callback and committing the new index.
+- Prevents an empty replacement mount-point directory from becoming the selected cache's authoritative index.
+- Explicitly distinguishes volume unavailability from a traversal error: partial index is discarded, and the cache is left uninitialized rather than committed dirty as if the volume were present.
+
+### Cons / risks / edge cases
+- The additional validation changes the expected callback count in tests; test fixtures that rely on exact counts must be updated.
+- A volume can still change immediately after the final validation; subsequent cache operations must retain their own per-operation validation and root pinning.
+- The test measures call count for its directory layout, so unrelated changes to initialization call order can make the test brittle.
+
+---
+
+## 094 — 2c5cfd16588fd027d7491f2ca65d2bf4f215038c
+
+**Message:** test: fail cache validator at post-walk boundary  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 22:20:53 UTC  
+**File:** backend/thumbnail/cache_test.go.
+
+### Code changes
+Corrects the validator call selected by TestCacheDoesNotCommitIndexWhenVolumeDisappearsAfterWalk. The test comment now says the guarded scan fails on the final call, and the condition changes from baselineChecks+1 to baselineChecks.
+
+### Root cause / motivation
+Commit 093 introduced a new post-WalkDir validation. The test's original failure index was one call too late, so it did not reliably fail at the intended pre-commit boundary. This commit aligns the injected error with the final call measured by the successful baseline scan.
+
+### Status
+**Test timing corrected.** No production behavior changes.
+
+### Classification
+**Regression-test correction.**
+
+### Pros
+- Makes the test fail at the newly introduced post-walk validation boundary.
+
+### Cons / risks / edge cases
+- It continues to rely on a measured validator-call count.
+- No production behavior or independent test result is supplied by this commit.
+
+---
+
+## 095 — ff67638ef81a6a60022c0fddb1a9258b4bbcb9d3
+
+**Message:** ci: allow host network for AppImage smoke builder  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 22:23:41 UTC  
+**File:** .github/workflows/ci.yml.
+
+### Code changes
+- Replaces the direct Docker build with a short-lived Buildx builder named using GITHUB_RUN_ID.
+- Creates a docker-container driver builder with BuildKit's network.host entitlement explicitly enabled.
+- Adds an EXIT trap to remove the ephemeral builder.
+- Runs buildx inspect --bootstrap, then buildx build with --allow network.host, --network host and --load to build the AppImage smoke image locally.
+- Keeps the later docker run invocation isolated with --network none.
+
+### Root cause / motivation
+Commit 091 enabled host networking on the Docker build command, but the CI environment uses BuildKit and its builder network/entitlement model is distinct from the Docker CLI's build network setting. This commit explicitly configures BuildKit to allow the host network entitlement.
+
+### Status
+**BuildKit entitlement setup added.** The workflow now creates and cleans up a temporary builder with network.host allowed for the package-installing smoke image build. Commit 096 adds the driver-level host network attachment for the builder container itself.
+
+### Classification
+**CI reliability / BuildKit configuration improvement.**
+
+### Pros
+- Makes the intended host-network capability explicit at BuildKit level.
+- Uses a per-run builder to avoid sharing mutable builder state across jobs.
+- Removes the temporary builder on shell exit.
+- Preserves the offline runtime check.
+
+### Cons / risks / edge cases
+- Requires Buildx support and permission to create a docker-container builder with the requested entitlement.
+- An abrupt runner termination can bypass the EXIT trap and leave runner-local builder state until the runner is discarded.
+- Host network access is intentionally enabled during package installation; it should not be confused with the later runtime network isolation.
+
+---
+
+## 096 — 9a1aee1aa6d1af71e1b6ea3b8862cd62fd60197b
+
+**Message:** ci: attach AppImage BuildKit to host network  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 22:24:05 UTC  
+**File:** .github/workflows/ci.yml.
+
+### Code changes
+Adds the Buildx driver option network=host when creating the docker-container builder. The host-network entitlement from commit 095 allows the build step to request host networking, while this driver option attaches the builder container itself to the host network.
+
+### Root cause / motivation
+Commit 095 enabled the entitlement and passed --network host to the build, but the docker-container BuildKit daemon itself still ran on its default builder network. The package-installing build step could still lack the host's working route. This commit attaches the builder service to host networking.
+
+### Status
+**Builder-level host-network attachment added.** It complements the entitlement and per-build host-network request from commit 095. Whether the CI job succeeds depends on the runner's Buildx/Docker configuration; this audit did not execute the workflow.
+
+### Classification
+**CI network configuration fix.**
+
+### Pros
+- Aligns the BuildKit daemon network with the intended package-mirror route.
+- Keeps the builder ephemeral and the resulting smoke image's runtime offline.
+
+### Cons / risks / edge cases
+- Host networking reduces network namespace isolation for the build daemon.
+- It is limited to the AppImage smoke builder, but the job still depends on the hosted runner's Docker/Buildx support for this option.
+- This commit only alters workflow configuration; it provides no job result on its own.
+
+---
+
+## Checkpoint after commit 096
+
+- **Diffs reviewed:** 96 / 522.
+- **Last audited SHA:** 9a1aee1aa6d1af71e1b6ea3b8862cd62fd60197b.
+- **Next commit SHA:** 0bfb31d496e2460a50095fdf0893ab8345fe155e — fix: clean photo staging on cache volume loss.
+- **CI execution:** not run by this documentation task. PR discussion reports author-stated 12/12 success on 4930f95; direct Actions verification remains pending.
+- **No claim of PR completion:** commits 97–522 remain unaudited.
