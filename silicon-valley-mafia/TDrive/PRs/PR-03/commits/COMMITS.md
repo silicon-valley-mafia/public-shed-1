@@ -1878,3 +1878,123 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** The CI evidence is transcribed from the source agent log; historical Actions queries during this documentation continuation returned empty run lists. Manual DOM delivery on macOS/Linux remains unknown. A new session record is only a checkpoint, not evidence of additional product functionality.
 - **Tests / validation:** Run 48251548361 is reported as 11/11 successful on #132; Store package skipped as designed. No local full test suite was run in this documentation session.
 - **Follow-up:** Next source commit #137 begins correcting the timestamp research/logging issue; continue U3, then T, sweep and wrap-up as directed by the branch's current reviewer-owned DIRECTIVE.
+
+## Commit #137 — correct future-dated baseline and design log timestamps
+
+- **SHA:** [d03cc0d487d7f246b24881b9621fb47bbc89e3bd](https://github.com/silicon-valley-mafia/TDrive/commit/d03cc0d487d7f246b24881b9621fb47bbc89e3bd)
+- **Message:** D: correct baseline and design timestamps [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 08:11:04 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Appends a correction for the original Baseline and Design headings previously labelled 2026-12-09 18:52 UTC. Git metadata for b2b742cd85f026bfd794145bbaa3693071571112 shows AuthorDate and CommitDate 2026-12-09T00:23:50+05:30, equivalent to 2026-12-08 18:53:50 UTC. Preserves the original append-only entries but explicitly supersedes their headings. Adds a rolling state: D1 is closed by #132 and run 48251548361; timestamp correction is complete; U3 is the next item.
+- **Root cause / motivation:** The two earlier headings were future-dated because local time and UTC were confused; the owner required correction from actual Git history.
+- **Status:** **Documentation/timestamp correction complete; no product behavior changed.**
+- **Classification:** Documentation correction; audit process; session state.
+- **Pros:** Restores reliable chronology without rewriting the append-only history and identifies the exact timestamp source.
+- **Cons / risks:** The old headings remain visible, relying on the appended correction to supersede them.
+- **Tests / validation:** No code or tests changed; [skip ci] appropriate. The log cites run 48251548361 as 11/11 green on #132.
+- **Follow-up:** #138 resumes U3 payload hardening.
+
+## Commit #138 — bound browser URL and HTML payload parsing
+
+- **SHA:** [7fb42ab6dbc76420c4e6d428681642722707ea0a](https://github.com/silicon-valley-mafia/TDrive/commit/7fb42ab6dbc76420c4e6d428681642722707ea0a)
+- **Message:** U3: bound browser URL and HTML payloads
+- **Author/date:** Deepesh J — 2026-12-09 08:30:36 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/drop-overlay.dom.test.ts; drop-overlay.ts; drop-payload.test.ts; drop-payload.ts.
+- **Code changes:** Adds the shared 8 KiB UTF-8 URL limit before constructing URL objects for URI-list, Firefox and plain-text candidates. Overlong candidates are counted and skipped; valid siblings continue to import with a warning, and an all-overlong set returns a dedicated url-too-large result. Duplicate keys are now parsed URLs with fragments removed while preserving the first original URL string for the actual import, so fragment-only variants do not consume the 21-entry overflow sentinel. The HTML source ceiling expands to roughly 96 MiB plus 64 KiB for a 32 MiB percent-encoded data URI; small fragments (up to 64 KiB) use DOMParser, while larger markup uses a bounded scanner with at most 1,024 tags and 21 extracted media sources. Tests cover normalized fragment dedupe, overlong URLs, valid sibling retention, large HTML data URI and HTML media-source overflow.
+- **Root cause / motivation:** The previous classifier could construct URL objects from arbitrarily long candidates, count fragment-only URL variants as separate items, and reject all HTML over 64 KiB even when it contained an eligible large data URI.
+- **Status:** **Source hardening implemented; first CI exposed malformed test separators rather than a demonstrated production parser defect.** #139 identifies the fixture errors; #140 corrects them. The separate obsolete HTML-size expectation is updated in #141.
+- **Classification:** Resource-bound/security hardening; browser intake improvement; deduplication fix; frontend tests/UX.
+- **Pros:** Enforces the URL byte cap before parsing, prevents fragment variants exhausting the item cap, preserves valid links alongside skipped oversized candidates, and extracts large HTML media sources without constructing a second large DOM.
+- **Cons / risks:** The large HTML text ceiling can be about 96 MiB plus markup because of percent-encoding expansion. The custom UTF-8 counter and regex scanner are security-sensitive. The 21st candidate is an overflow sentinel, not accepted for upload.
+- **Tests / validation:** Adds classifier and DOM regressions. CI 48261533097 on #138 recorded three URI-list fixture failures and one obsolete HTML-size expectation failure; typecheck/lint and seven other jobs passed in the snapshot, while macOS/iOS/WebKit were queued. No local full suite claimed.
+- **Follow-up:** #139 isolates the CRLF fixture defect; #140 fixes those fixtures; #141 updates the stale HTML expectation and adds cleanup/duplicate-prevention coverage.
+
+## Commit #139 — reviewer identifies malformed URI-list CRLF fixtures
+
+- **SHA:** [a2b200a0fd14888c0e6c9c6de0d5368d59a9e152](https://github.com/silicon-valley-mafia/TDrive/commit/a2b200a0fd14888c0e6c9c6de0d5368d59a9e152)
+- **Message:** review: D-U3-2 on 7fb42ab - 3 new tests join with literal backslash text, not CRLF [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 08:40:33 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Adds DEFECT D-U3-2. Three new URI-list tests joined items using two literal backslashes before r/n, so the runtime string contained literal backslash characters, not CRLF line boundaries. The affected cases were fragment-normalized 21-item deduplication, mixed oversized/valid URI-list retention, and the overlay warning for an oversized line with a valid sibling. The reviewer also noted that an oversized input test used literal backslash-n and thus did not exercise real line boundaries.
+- **Root cause / motivation:** CI 48261533097 showed failures in tests added by #138; reviewer traced the common cause to malformed fixture serialization.
+- **Status:** **Test-fixture defect identified; no product fix in this commit.** #140 fixes the three joins.
+- **Classification:** Reviewer defect; test diagnosis; CI review.
+- **Pros:** Separates malformed test input from parser behavior and avoids unnecessary production changes.
+- **Cons / risks:** Without correction, the tests do not exercise separate URI-list records and may misdiagnose the generator/parser.
+- **Tests / validation:** Reviewer records three failing tests on run 48261533097; the independent stale HTML-threshold expectation is addressed later. No source behavior changed.
+- **Follow-up:** #140 corrects the three joins; #141 updates the HTML expectation.
+
+## Commit #140 — correct browser URI-list CRLF fixtures
+
+- **SHA:** [896ec6536eba70eca6b0b96293cd0e99040c1099](https://github.com/silicon-valley-mafia/TDrive/commit/896ec6536eba70eca6b0b96293cd0e99040c1099)
+- **Message:** U3: correct browser URI-list CRLF fixtures
+- **Author/date:** Deepesh J — 2026-12-09 08:43:14 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/drop-overlay.dom.test.ts; drop-payload.test.ts.
+- **Code changes:** Replaces the three malformed literal-backslash joins with actual JS CRLF escapes in the URI-list regression inputs. No production TypeScript source is changed. The log retains the fixture diagnosis and says the separate obsolete HTML >64 KiB expectation remains.
+- **Root cause / motivation:** Direct correction for D-U3-2 from #139; multi-record URI-list tests need actual CRLF boundaries.
+- **Status:** **Test-data defect corrected; CI verification pending here.** #141's later log records the CRLF cases passing in the next run.
+- **Classification:** Test-only bug fix; CI regression correction.
+- **Pros:** Restores valid multi-record test inputs without changing parser implementation.
+- **Cons / risks:** The correction alone does not prove parser correctness; it must be covered by CI.
+- **Tests / validation:** Only test files and review log changed. No local full suite result claimed. The new CI run was intended to validate it; #141 records the later result.
+- **Follow-up:** #141 updates the HTML threshold expectation and adds native-path and batch-cleanup tests.
+
+## Commit #141 — test large HTML extraction, native-path precedence and batch-scoped staging cleanup
+
+- **SHA:** [682a4c7d827e56af7d4ae5f85cfebbbad79c75fa](https://github.com/silicon-valley-mafia/TDrive/commit/682a4c7d827e56af7d4ae5f85cfebbbad79c75fa)
+- **Message:** U3: test HTML drops and batch stage cleanup
+- **Author/date:** Deepesh J — 2026-12-09 08:54:43 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/drop-overlay.dom.test.ts; drop-overlay.ts; drop-payload.test.ts; internal/app/browser_file_import_test.go.
+- **Code changes:** Updates the old classifier test from expecting all HTML over 64 KiB to be rejected to asserting that a media source is extracted from markup padded beyond the DOMParser threshold. Adds a DOM test that a matching native Wails path notification during the 250 ms browser-file fallback window suppresses duplicate browser-byte upload. Corrects mixed-payload warning title to “Some dropped items were skipped” and tests that an HTML data URI still imports while an oversized URL sibling is reported. Adds TestEndURLImportBatchAbortsOnlyItsBrowserFileStages: ending a batch removes only its own incomplete browser stage and accounting lease, invokes its completion callback once, preserves a different batch's stage, and later explicit abort cleans the other stage.
+- **Root cause / motivation:** #138 changes HTML parsing semantics, making the old oversized-HTML test stale. Native path and browser-byte channels can both report one OS drop, so precedence needs a regression. EndURLImportBatch must clean unfinished owned stages without affecting other batches.
+- **Status:** **Tests and wording correction implemented; core frontend/Go test job later passed.** Full cross-platform validation was incomplete/cancelled.
+- **Classification:** Regression tests; lifecycle/resource cleanup hardening; UX wording correction.
+- **Pros:** Tests dual-channel duplicate suppression, batch-scoped staging cleanup, and mixed valid/skipped payload feedback.
+- **Cons / risks:** The stage-ownership test uses distinct batch ids/local temp roots and does not cover a highly concurrent End-vs-begin interleaving. The native marker test simulates state notification rather than a real Wails runtime timing. Translation catalogs are still pending.
+- **Tests / validation:** Run 48265440505 on this head reports frontend/Go tests, bindings, static/vulnerability, browser, Android and race passing; Windows passed. Linux AppImage, WebKit, iOS and macOS were cancelled/unfinished by the reviewer to release macOS runners. Run 48263604039 on #140 failed only on the stale HTML threshold assertion after the CRLF tests were fixed. No local test result claimed.
+- **Follow-up:** #142 protects internal row move handling; #143 flags a possible stale drag-state risk; #144 records the per-run matrices.
+
+## Commit #142 — protect internal row-move drops from browser-payload classification
+
+- **SHA:** [ab296ed71f053d81c908059547b887202434c722](https://github.com/silicon-valley-mafia/TDrive/commit/ab296ed71f053d81c908059547b887202434c722)
+- **Message:** U3: protect internal row moves during browser drops
+- **Author/date:** Deepesh J — 2026-12-09 09:04:51 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/drop-overlay.dom.test.ts; drop-overlay.ts; internal/app/browser_file_import_test.go.
+- **Code changes:** Adds an early if (state.dragState) return in the window drop handler after hiding the overlay, so TDrive's own row move interaction (text/plain = tdrive-move) is not classified as browser data. Adds a DOM regression asserting that while dragState is set, an internal row-move drop is not prevented, routed to URL/data/File import or surfaced as a warning. Strengthens TestBrowserFileImportStageCleansWhenTransferContextIsCanceled by writing and reading a four-byte partial chunk before canceling, then confirming the partial stage directory/token registration is removed.
+- **Root cause / motivation:** Internal row drags can bubble to the global browser import drop listener. The listener should leave internal move payloads to the list's own drop handler. Cancellation cleanup should be tested after an actual partial write, not only for empty stages.
+- **Status:** **Internal row-move guard and partial-stage cancellation test implemented; reviewer flags a potential overbroad guard risk in #143.**
+- **Classification:** Bug fix; internal/external drag routing; cancellation cleanup regression.
+- **Pros:** Prevents unrelated browser-import warning on internal row moves; exercises cleanup of partial bytes after cancellation.
+- **Cons / risks:** It checks global dragState rather than the exact tdrive-move sentinel. If the source row disappears before dragend bubbles to the list, state can remain set and suppress later browser drops. This risk was raised in #143 and remains unresolved at #144.
+- **Tests / validation:** Adds DOM and Go tests. Run 48267102181 on this head: frontend typecheck/lint/coverage/build, Go tests/vet, generated bindings, static/vulnerability, Android, race and browser contracts passed; Linux/Windows/iOS were still in progress and WebKit/macOS queued. This is a partial matrix, not a complete pass.
+- **Follow-up:** #143 records R-U3-3; #144 captures the risk and exact CI states. Next source code step should suppress only the tdrive-move payload and test URI-list import with stale dragState.
+
+## Commit #143 — reviewer flags stale drag-state risk in the row-move guard
+
+- **SHA:** [9798f46e3aa3b26d74c1795446c9f2b997977428](https://github.com/silicon-valley-mafia/TDrive/commit/9798f46e3aa3b26d74c1795446c9f2b997977428)
+- **Message:** review: D-U3-2 closed; RISK R-U3-3 stale dragState can silence browser drops [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 09:12:20 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Closes D-U3-2 based on run 48265440505 on #141, where frontend/Go tests passed, including CRLF fixtures, HTML extraction behavior and batch stage cleanup. Adds RISK R-U3-3: drop-overlay.ts's broad if (state.dragState) return can leave later browser drops silently ignored if the dragged source row is removed or re-rendered before dragend reaches #file-list. The reviewer notes dragend is attached to the file list, so an element removed during the drag may prevent the event from clearing state. Suggests payload-specific suppression based on text/plain === tdrive-move, or a window capture dragend cleanup. Required regression: stale dragState set, then a URI-list drop should still import.
+- **Root cause / motivation:** #142 fixes a legitimate internal-row-drop interaction but uses a broad transient-state test that can suppress unrelated browser drops indefinitely.
+- **Status:** **Risk identified; not fixed in this review commit.** D-U3-2 is closed.
+- **Classification:** Code-review risk; reliability analysis; regression-test requirement.
+- **Pros:** Identifies a potential silent disablement of browser import before it is mistaken for intentional filtering; gives a simple payload sentinel and a reproducer.
+- **Cons / risks:** If left in place, a stale dragState can make all subsequent browser drops disappear until a later internal drag resets it.
+- **Tests / validation:** Reviewer records run 48265440505 core frontend/Go tests passed; run was then cancelled on platform jobs to free scarce Mac runners. No code changed.
+- **Follow-up:** #144 records the risk; #145 should switch to checking the exact tdrive-move payload and add the URI-list-with-stale-state regression.
+
+## Commit #144 — record CI reconciliation and reviewer risk R-U3-3
+
+- **SHA:** [854d8a3345ac2c0bbc922d74e20f0dfea19aac23](https://github.com/silicon-valley-mafia/TDrive/commit/854d8a3345ac2c0bbc922d74e20f0dfea19aac23)
+- **Message:** U3: record recovered CI and review risk [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 09:16:20 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Reconciles job states for three source workflows and adds the current rolling state. Run 48263604039 on #140: Browser, Android, race, Windows, generated bindings, static/vulnerability and Linux passed; frontend build failed on obsolete HTML-size expectation; iOS later passed; WebKit and macOS were cancelled; Windows Store sideload was cancelled. Run 48265440505 on #141: frontend/Go tests, bindings, static, browser, Android, race and Windows passed; WebKit, iOS, macOS and Linux/AppImage were cancelled by the reviewer to free Mac runners; Windows Store sideload cancelled. Run 48267102181 on #142: frontend, Go tests/vet, bindings, static, Android, race and browser passed; Linux/Windows/iOS were in progress, WebKit/macOS queued at this snapshot. The log records reviewer risk R-U3-3 and the next source inspection task.
+- **Root cause / motivation:** Attach CI results to the exact commit head, distinguish completed jobs from cancelled/queued/in-progress jobs and preserve the newly identified stale-drag-state risk.
+- **Status:** **CI/session documentation only; no product fix.** R-U3-3 remains open at this checkpoint. The #142 test job was green, but its full platform matrix was not completed in the log.
+- **Classification:** CI evidence; session recovery; risk handover.
+- **Pros:** Prevents false-green reporting, gives exact per-run platform status and defines the next reproducible bug fix.
+- **Cons / risks:** Job states are snapshots and can change later; queued/in-progress is not a pass. The broad dragState guard remains in source.
+- **Tests / validation:** No tests changed. CI records transcribed from branch agent/reviewer logs; historical Actions lookup returned no run objects in this continuation.
+- **Follow-up:** #145 should implement exact payload sentinel suppression plus stale dragState URI-list test, then continue U3 batch/cancellation and disk-full audit. WKWebView and WebKitGTK remain manual platform questions.
