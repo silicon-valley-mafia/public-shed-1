@@ -5100,7 +5100,7 @@ The diagnostics previously labelled destination-side downloads as generic outsid
 
 - **Diffs reviewed:** 140 / 522.
 - **Last audited SHA:** 1166102dc69f79823f9f91c2e2063040c58ec17e.
-- **Next source commit:** retrieve from compare page 8; commit 140 is the final entry on compare page 7.
+- **Next source commit:** 0de35ebfa717864c2e1b05d72556986f0e12dd08 — test: cover destination-local staging classifications.
 - **Cleanup finding:** datadir.RemoveCacheDir now pins full-logout recursive cache-child removal to an opened cache root and rejects non-direct-child names. A test simulates a cache path swap and checks the replacement mount-point data survives.
 - **Updater metadata finding:** the staged installer file now returns FileInfo captured after the verified copy, not metadata from the empty file before copying.
 - **Observability finding:** successful staging events are now genuinely opt-in; failures remain logged with path-safe error classes. Download destination staging is distinguished from source-local upload and TDrive cache storage.
