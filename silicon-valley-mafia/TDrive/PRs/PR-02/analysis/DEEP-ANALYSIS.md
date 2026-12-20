@@ -767,7 +767,7 @@ There is a sequencing limitation in the workflow: GitHub's default Bash runner u
 
 ### State after commit 284
 
-- Memory-setting copy is translated across all 24 desktop locale catalogs. Commit 277 fixes the last German and Dutch Maximum fallbacks. The Ukrainian U+FFFD in the unrelated “Opening image…” value remains unresolved.
+- Memory-setting copy is translated across all 24 desktop locale catalogs. Commit 277 fixes the last German and Dutch Maximum fallbacks. Commit 264 introduced U+FFFD into six unrelated existing translations: fa.json (Persian Telegram folder-search copy), he.json (Hebrew “Enter fullscreen”), ja.json (Japanese playlist label), ko.json (Korean “Retry started”), pl.json (Polish empty-file warning), and uk.json (Ukrainian “Opening image…”). Parent #263 contains no U+FFFD in any of these six files, confirming that all six regressions were introduced by #264.
 - The cache recovery notice now refreshes its labels when the active desktop locale changes, with DOM coverage.
 - Run 48102388719 was red with named frontend/static/Windows failures; the fixes are committed in 276–279.
 - Run 48104272784's interim handover reports frontend/Go tests, app race, Windows Wails, Android, Browser, static and bindings successful; Linux Wails was still running and macOS/iOS/WebKit queued. No full-run conclusion is recorded.
