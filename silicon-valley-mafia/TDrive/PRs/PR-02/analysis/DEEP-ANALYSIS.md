@@ -278,3 +278,16 @@ Second, the cache overlap guard becomes filesystem-identity aware for Windows ju
 Third, Windows default cache paths become profile-aware. The conventional APPDATA/LOCALAPPDATA Roaming/Local pair retains LOCALAPPDATA/TDrive. When APPDATA identifies a nonstandard persistent profile while LOCALAPPDATA is reused, the cache is placed in a stable TDrive-profile namespace under LOCALAPPDATA. A SHA-256-derived 128-bit path identifier is based on the normalized persistent data directory, not on a username or account secret. The old shared TDrive cache directory is not migrated or deleted by this change. Commit 127 then removes an ownership-classification fallback that would have bypassed that profile-aware mapping.
 
 Finally, the updater and tests are brought under the central datadir path contract. The updater no longer has an independent temporary-directory fallback when the central resolver fails, and logout tests use datadir.CacheDir rather than reconstructing the old OS-cache path manually.
+
+
+## Additional findings from commits 129–136
+
+The PR adds a shared cache/staging observability layer. GUI and daemon startup now record which cache source was selected and the resolved configuration/cache/temp roots. Successful cache and staging writes emit component-level byte counts when TDRIVE_CACHE_TRACE is enabled; failures are always recorded. The first instrumentation version passed raw errors into the logger, but commit 130 replaces error strings with bounded error classes and error types because PathError can contain a full user pathname. This is an important privacy correction: telemetry should be useful for diagnosing write failures without recording filenames or payload content.
+
+The storage classifier distinguishes TDrive's cache, source-local upload fallback, generic OS temp, and the updater's intentional install-target staging. The coverage grows across thumbnails, upload ciphertext/parts, WebDAV buffers, encryption temp files, rendition sources, photo-backup staging, updater partial downloads, archive import/extraction, Unix mpv sessions, video frames and poster generation.
+
+The same sequence narrows stale video-thumbnail cleanup to the active data profile. Workspace names under os.TempDir include a hash of the normalized persistent-data path, lowercased on Windows. A profile's stale sweep now scans only its prefix; legacy unscoped workspaces are deliberately left for ordinary OS temp cleanup to avoid deleting another profile's session frames.
+
+The updater install handoff is explicitly classified as install_target in commit 136. This reinforces the earlier architecture: the application copies and hashes payload bytes from a pinned updater-cache descriptor into a private temp beside the install target, rather than asking the installer to reopen the removable cache pathname. The diagnostic exception is explicit and tested, not an accidental classification as generic outside-cache data.
+
+One operational caution follows from the implementation: startup root/environment diagnostics are emitted even when TDRIVE_CACHE_TRACE is off, whereas successful write events are opt-in and failures are always logged. These records are written to a private application log, but absolute paths and environment values should still be treated as sensitive local diagnostic information.
