@@ -9,7 +9,7 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 - Destination: `silicon-valley-mafia/public-shed-1`, `main`, under `silicon-valley-mafia/TDrive/PRs/`.
 - Source: `silicon-valley-mafia/TDrive`, `master`; read-only.
 - Completed: PR #1 (35/35), PR #2 (522/522) and PR #6 (7/7).
-- In progress: PR #3, commits 1–24 / 423 diff-reviewed and documented. Last audited SHA: `e5d7cf71040bda7abd0c63f6aa289f170552a1a5`; next commit #25: `a7a332642aeccbad9bc8550f55c8679b1eb39ad6`.
+- In progress: PR #3, commits 1–80 / 423 diff-reviewed and documented. Last audited SHA: `57edbd7aaf362acb6f96d49e8bc9e4434f8d5255`; next commit #81: `04d61526eb9fe4d58f6bc53a8cbda383c28819d3`.
 - Outstanding: PR #4–#5 and PR #7–#18. PR #2's older 324/522 checkpoint below is historical; its current audit is 522/522 complete.
 - PR #3 inventory method: the compare endpoint reported `total_commits=423` but its returned commit arrays were incomplete in this connector response. The branch commit list (`GET /repos/silicon-valley-mafia/TDrive/commits?sha=<head>`) was paginated until the exact PR base SHA; 423 commits before base were confirmed and numbered base-to-head. For other large PRs, verify pagination counts and base ancestry rather than relying on a capped `pulls/{n}/commits` response.
 
@@ -35,7 +35,7 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 |---:|---|---:|---|
 | #1 | `727859742a5fb217bc80ed8018e73d85521413ee` | 35 | Complete |
 | #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 522/522 diff-audited; complete |
-| #3 | `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` | 423 | 24/423 diff-audited; in progress |
+| #3 | `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` | 423 | 80/423 diff-audited; in progress |
 | #4 | `8dbfdfc0ff83200c75b799e7d4a85e1d219cce59` | 1078 | Not started; compare endpoint verified 11 pages |
 | #5 | `44fd5662d66da797778df3a58a6f1a14f37856a1` | 423 | Not started; scratch timing baseline for #3 |
 | #6 | `f326ed332eb84fd7de4fc7455a11306ffc729b96` | 7 | Complete |
