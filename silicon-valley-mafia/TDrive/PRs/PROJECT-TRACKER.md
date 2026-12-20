@@ -236,3 +236,16 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Deep analysis was extended through commit 140. The commit log checkpoint records the exact next SHA.
 - No tests were run during this documentation audit. PR discussion's 12/12 success report remains author-reported pending direct Actions verification.
 - Commits 141–522 remain unaudited; do not mark PR #2 complete.
+
+
+## PR #2 detailed-audit checkpoint — after commit 148
+
+- Audited commit count: 148 / 522.
+- Last audited source SHA: 8947ec853892587ec32136b27e8e85b1aa273801.
+- Next source commit from compare page 8: 784f76cd32ebc1afc3b3fc6d26dffa99b293e615 (fix: classify file symlinks through cache junctions).
+- Source PR remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; compare inventory remains 522 commits.
+- Commits 141–148 cover destination-local telemetry classification tests and publication failure logging; distinct ErrPathOutsideCache versus ErrCacheUnavailable upload semantics; untrusted-marker fail-closed behavior; an independently verified empty commit 144; corrected error-class assertions; Windows junction-aware cache ownership classification; cache-root canonicalization fallback for junction spelling; and architecture documentation.
+- Empty commit 144 has zero file changes and the same tree SHA as its parent. It is logged as a no-op commit, not test coverage.
+- Deep analysis now records the upload fallback distinction and the potential breadth of canonicalExistingDirectory's EvalSymlinks fallback.
+- No tests were run during this documentation audit. PR discussion's 12/12 success report remains author-reported pending direct Actions verification.
+- Commits 149–522 remain unaudited; do not mark PR #2 complete.
