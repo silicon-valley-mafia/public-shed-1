@@ -1290,3 +1290,36 @@ The reviewer also leaves open whether an alternative junction spelling of the ex
 **CI/testing:** run 48269004944 on #359 and run 48270779018 on #361 are source-agent-log reports; neither run could be retrieved directly through the Actions API here. The next reviewer entry records run 48273784230 failing on #364 due to undefined strings. No local Go, Node/Vitest or gofmt execution was performed. Source requires Go 1.26.11; the available local toolchain remains 1.23.2.
 
 The next exact source commit is #365, 896b8d727c21f8bd4bf6a7e5940b9b2cacd4c066. At the end of #364, 158 of the 522 PR #2 commits remain unaudited.
+
+
+### D-R4-1 compile correction and exact-head closeout (#365–370)
+
+#365 records that D-R4-1 is still pending verification on #364 and deliberately keeps CL-10 as P. #366 then identifies why: the overlap guard references strings.EqualFold without importing strings. The reviewer turns this into D-R4-5 and strengthens the evidence gate: after a Go code push, both Tests/frontend and Static/vulnerability analysis must pass on that exact head before more code is pushed. The static job compiles every package; an earlier head's green run is not valid evidence for the new SHA.
+
+#367 adds the missing strings import only. #368 records the required exact-head gate. Reviewer commit #369 closes D-R4-5 and D-R4-1 based on run 48275836171 on d5e00c0. The run's Tests/frontend and Static/vulnerability jobs passed, and the Go test output included both internal/app and backend/datadir packages, containing TestValidateCacheBaseRejectsOverlapWithCurrentCustomCache and TestCleanupPendingCacheLocationsPreservesActiveNestedCache. Thus the original active-cache parent/child logic compiled and its two new regressions passed. CL-10 can advance from P to T for those tested cases.
+
+That initial closeout did not eliminate every platform edge. Run 48275836171 subsequently showed a Windows-only failure in the “same current cache remains selectable” subtest. The path returned by EvalSymlinks used a DOS 8.3 short-name spelling while the saved active cache preference retained the long spelling; string equality and EqualFold could not recognise that the paths were the same directory object. The same run also exposed an unrelated macOS fixture problem: the external-image preview regression set the shared budget to 8 MiB, but the native ImageIO sampled decoder reserves a fixed 16 MiB encoded buffer. These are distinct from the original undefined-strings compile error.
+
+### Windows filesystem identity and macOS fixture correction (#371–372)
+
+#371 makes two small, separate corrections:
+- For active-cache equality, after normalized string/case-folded comparisons fail, the code stats active.Base and compares that FileInfo with the already-open selected-root handle's FileInfo using os.SameFile. If they are the same filesystem object, exact active-root reselection is permitted; if they are distinct, the existing parent/child overlap guard still rejects the conflicting target. This handles Windows short-name/long-name spellings without weakening the overlap check for distinct roots.
+- The external-image fallback test now sets the process-budget limit to previousUsed + 32 MiB rather than a fixed 8 MiB. This allows the native sampled ImageIO decoder's fixed 16 MiB working reservation plus the preview surface; production preview admission behavior is unchanged.
+
+The following run ledger (#373) reports run **48280084965** on this exact #371 SHA: Tests/frontend, static/vulnerability, targeted race, generated bindings, Browser contracts, Android, Linux Wails, Windows Wails and macOS Wails all passed. It specifically records the exact-active-cache Windows regression passing and the adjusted external-image preview test passing in macOS native cache/auth/media tests. WebKit and iOS were still queued, and Windows Store sideload was skipped. The GitHub workflow-run and jobs API calls in this audit returned empty/404, so those outcomes are attributed to the source agent-log and #373 run ledger, not independently retrieved job objects. Do not call this a complete platform matrix pass.
+
+#372 is a log-only handover. It states that a D-R4-2 test-only patch was prepared but not yet pushed: repeatedly run cleanup while the old volume is unavailable, retain the zero-attempt journal record and mount-staging bytes for six offline starts, recover them after remount, and preserve the existing five-attempt expiry for permanent invalid-root failures. The production cleanup fix and matrix/architecture update are intentionally still separate and unpushed at #372.
+
+### Combined assessment after commit 372
+
+**D-R4-1 / CL-10:** The missing-import compile defect is corrected by #367 and the original parent/child regression tests pass in run 48275836171. A Windows short-name identity issue found in that run is fixed by #371 with os.SameFile. Run 48280084965 then reports the Windows same-active-cache test passing on #371. CL-10's tested status is justified for the covered lexical nesting and exact active-root identity cases; the broader matrix/V/X requirements remain open.
+
+**External image preview test:** The macOS failure on #367's run was caused by an undersized test budget (8 MiB versus the decoder's fixed 16 MiB encoded reservation), not by the preview implementation refusing a valid preview. #371 changes the test allowance to 32 MiB above currently used memory; the #373 ledger reports the macOS regression passing. The earlier code-level observation still applies: the test's increase is test-only.
+
+**D-R4-2:** Not fixed in this batch. #372 only hands over a prepared test-first patch. At this checkpoint, the offline-volume journal-loss defect remains open; no claim that cleanup now retains the record.
+
+**D-R4-3 / D-R4-4:** The five-file gofmt gap and limit-decrease waiter behavior remain in the reviewer queue. They have not been addressed by #365–372.
+
+**CI/testing:** run 48275836171 on #367 is reviewer-reported as passing Tests/frontend and Static/vulnerability and as running the two D-R4-1 tests; its Windows and macOS platform jobs found the follow-on issues described above. Run 48280084965 on #371 is recorded in #372/#373 as passing core tests, static, race and all listed native build jobs except queued WebKit/iOS and skipped Windows Store. Direct Actions retrieval was empty/404 in this audit. No local Go/Node tests or gofmt were run; the source's required Go toolchain remains 1.26.11 versus the available local Go 1.23.2.
+
+The next exact source commit is #373, 05637594fade54eccbf59718ec6158923546a1f9. At the end of #372, 150 of the 522 PR #2 commits remain unaudited.
