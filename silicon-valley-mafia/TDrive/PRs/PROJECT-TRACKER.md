@@ -210,3 +210,16 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Deep analysis was extended with the default-cache boundary and missing-child symlink findings.
 - No tests were run during this documentation audit. The PR discussion's 12/12 green claim remains author-reported pending direct Actions verification.
 - Commits 121–522 remain unaudited; do not mark PR #2 complete.
+
+
+## PR #2 detailed-audit checkpoint — after commit 128
+
+- Audited commit count: 128 / 522.
+- Last audited source SHA: d435d74ff4756eda44d0017f240c82ff9324cf6b.
+- Next source commit from compare page 7: 4954dcd016e274f78462ff6f3bae7e333901bc4b (feat: trace Windows cache resolution and writes).
+- The source PR remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; compare inventory remains 522 commits.
+- Commits 121–128 cover iOS-only native Photos staging ownership; Windows environment-variable casing and default/custom cache junction tests; a shared os.SameFile-based PathsOverlap helper reused by photo-backup validation; profile-specific default Windows cache paths for nonstandard APPDATA profiles; profile-aware cache ownership classification; and use of datadir.CacheDir in auth logout test setup.
+- The conventional Windows APPDATA/LOCALAPPDATA layout keeps the historic LOCALAPPDATA/TDrive cache path. Nonstandard APPDATA profiles get a hashed profile-specific sibling under LOCALAPPDATA; the old shared directory is not migrated/deleted by this change.
+- Deep analysis now records both the Windows junction alias-detection mechanism and profile cache isolation.
+- No tests were run during this documentation audit. PR comment CI's 12/12 success report remains author-reported pending direct Actions verification.
+- Commits 129–522 remain unaudited; do not mark PR #2 complete.
