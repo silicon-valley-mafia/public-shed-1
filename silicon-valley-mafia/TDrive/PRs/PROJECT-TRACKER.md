@@ -839,3 +839,13 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 
 
 
+
+
+## PR #3 detailed-audit checkpoint — after commit #88 (2026-12-21)
+
+- Audited: 88 / 423 commits. Last source SHA: `9343d04104f3c77fd7f95b19cf7b51abf24882be`.
+- Next source commit: #89 `a2ce8a9d982cc8fcaf08f20886e384f0ea67c0e5` (U3 browser drop/data URI parsing). 335 commits remain.
+- #82 separates generated physical staging basename (`payload-*`) from Telegram display name via `UploadWithFailuresNamed`, fixing the earlier proposal deviation. #83 adds missing `fmt` import after CI #310 found compile failures on the #82 head.
+- #85/#86 add browser payload classification and route HTTP(S) URI-list, Firefox URL and HTML image/video source payloads through the existing queue. #87/#88 add streaming image/video data-URI decoding with a 32 MiB decoded ceiling and bounded encoded-string length.
+- U3 remains partial: the classifier recognizes `DataTransfer.files`, but this range does not implement upload of those browser File bytes; blob object URLs are reported unsupported. Linux GTK3 native URI-list interception and real Windows/macOS WebView behavior remain unresolved/unverified.
+- Validation: CI #310 on #82 failed Linux/Windows/Android compile because `fmt` was not imported; #83 is skip-CI and there is no later green exact-head run by #88. The next run needs to validate the named uploader and the U2/U3 test surfaces. PR #3 remains open, unmerged and audit-in-progress.
