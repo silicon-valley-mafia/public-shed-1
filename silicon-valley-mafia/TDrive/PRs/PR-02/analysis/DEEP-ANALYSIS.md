@@ -174,3 +174,16 @@ The temp cleanup API now distinguishes cache-owned from source-local fallback fi
 The upload ownership rule is now explicit: a cache-owned file is opened beneath a pinned cache root and must not enter resumable upload if that path reopens the source by pathname. An external source can still use the ordinary path/resumable path. Symlink classification is asymmetric by design: external symlink into cache is cache-owned; in-cache symlink escaping cache must fail closed.
 
 The CI workflow adds concurrency cancellation for stale PR runs, trading historical-run completeness for faster feedback on the newest head. Finally, thumbnail Get/Has behavior is corrected for temporary volume loss: open descriptors close on all post-open returns, and a transient validation failure no longer discards an otherwise-existing cache index entry.
+
+
+## Additional findings from commits 57–64
+
+Cache preference loading is now shared at the datadir layer and is invoked by both desktop startup and the standalone CLI daemon. The preference loader distinguishes absent preferences from invalid-present preferences: an absent file allows the platform default; a malformed, empty or unreadable existing preference installs an unusable override to avoid silent fallback. The cache root is checked against persistent application data, including symlink targets. A cache-child symlink into durable app data is explicitly rejected. The loader's preference read is still unbounded in commit 057 and is addressed later by commit 067.
+
+The thumbnail cache's consistency model is becoming more complete:
+- A failed Has/Get lookup may only invalidate the same in-memory list element that it observed; a newer concurrent Put replacement is preserved.
+- If a Put published a file but then lost the volume before indexing/accounting, indexDirty schedules a full rebuild after active writers finish.
+- Has pins the cache root before checking for a hit, and uses that same root for the entry and timestamp update.
+- Eviction pins the root before deciding that an entry is missing. It only forgets a key when absence is confirmed on the selected filesystem, not when a volume/path check fails.
+
+These are not just disk-operation safety changes; they protect LRU metadata and byte accounting across mount interruptions and concurrent writers. Cache availability can temporarily return false while retaining an entry for later recovery, and cache operations may report an error even when a file was already published. Callers must not interpret every failure as proof of non-publication.

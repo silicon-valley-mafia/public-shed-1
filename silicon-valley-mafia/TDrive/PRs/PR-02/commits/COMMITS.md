@@ -322,3 +322,295 @@ The prior GetLimited combined open and post-open volume validation in one condit
 - **Next commit SHA:** 7690ab93eeecdd059b9e1bc879466dd197e60a13 — reject cache symlinks into persistent data.
 - **CI execution:** not run by this documentation task. PR discussion reports author-stated 12/12 success on 4930f95; direct Actions verification remains pending.
 - **No claim of PR completion:** commits 57–522 remain unaudited.
+
+
+---
+
+## 057 — 7690ab93eeecdd059b9e1bc879466dd197e60a13
+
+**Message:** fix: reject cache symlinks into persistent data  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 05:57:49 UTC  
+**Files:** backend/daemon/server.go, new backend/datadir/cache_location.go, backend/datadir/datadir_test.go, docs/architecture/cache-storage.md, internal/app/cache_location.go.
+
+### Code changes
+
+**Shared preference loader**
+- Adds a shared cache preference filename constant and JSON preference model in backend/datadir/cache_location.go.
+- Adds LoadCustomCacheLocation for desktop platforms. It reads the persisted cache-location.json from TDrive's persistent data directory, parses the selected base and marker, and installs the explicit custom-cache override before validating the selected volume.
+- Verifies the selected base exists as a real directory, canonicalizes it and checks that it is not overlapping persistent application data.
+- Checks the TDrive cache child. If it is a symlink, it resolves the target and rejects it; if the target overlaps persistent application data, the function explicitly clears the override to prevent using the unsafe location. Non-directory or symlink cache roots are rejected.
+- Validates the marker and retains the canonical custom-cache base on success.
+- Mobile platforms return without loading this desktop-specific preference.
+
+**Daemon and desktop integration**
+- Calls LoadCustomCacheLocation during CLI daemon startup before constructing the core engine. If loading fails, the daemon warns but retains fail-closed behavior for a configured unavailable volume rather than silently switching to the OS cache.
+- Replaces the desktop app's duplicated preference parsing/marker handling with the shared datadir loader, then retains a desktop-specific writable-base validation step.
+- Adds tests for loading a saved preference, retaining an unavailable-volume override, rejecting marker mismatch, rejecting data-directory overlap, rejecting a cache-child symlink into persistent data, and rejecting a symlinked base.
+- Updates architecture documentation to state that the GUI backend and standalone CLI daemon load the same preference.
+
+### Root cause / motivation
+Before this commit, cache preference loading was implemented inside the desktop application. The standalone CLI daemon could construct the backend without loading the user's saved cache choice, and therefore could use a different cache root. The commit also hardens against a cache directory symlink that redirects disposable cache operations into the persistent application-data tree.
+
+### Status
+**Shared loader and daemon integration added.** GUI and CLI now share cache preference loading. Tests cover the stated data-overlap and symlink scenarios. The code retains a valid selected override on ordinary unavailable-volume errors; it deliberately clears the override for certain unsafe persistent-data overlap cases so the app can use a non-overlapping default cache.
+
+### Classification
+**New shared backend capability + correctness/security fix + tests + architecture documentation.**
+
+### Pros
+- Keeps GUI and CLI daemon cache selection consistent.
+- Makes persistent-data overlap checks part of the shared backend rather than only desktop startup.
+- Preserves fail-closed behavior for an unavailable selected removable volume.
+- Adds tests for marker mismatch, overlap and symlinked paths.
+
+### Cons / risks / edge cases
+- The preference is read with os.ReadFile without an explicit size cap in this commit; commit 067 later bounds and pins persisted preference access.
+- Some invalid-preference branches clear the override, while unavailable-volume branches preserve it. This is a meaningful fallback-policy distinction, not a uniform “all errors fail closed” behavior.
+- The daemon only warns on load error and continues startup; cache-dependent operations must continue to fail safely when the selected override remains active but unavailable.
+- The shared loader skips Android and iOS; mobile preference semantics are intentionally not changed here.
+
+---
+
+## 058 — 09fe768f0ba0492f92a46aae7ba2a54a19b60958
+
+**Message:** test: compare canonical cache paths on Windows  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 06:10:17 UTC  
+**File:** internal/app/cache_location_test.go.
+
+### Code changes
+Changes the legacy-preference fail-closed test to compare the loaded cache base using canonicalTestPath rather than filepath.Abs. The assertion now accounts for platform-specific path canonicalization before comparing the expected base with datadir.CacheBase.
+
+### Root cause / motivation
+The commit message identifies Windows path canonicalization. A path that is absolute but not canonical may differ in casing, volume spelling or alias resolution from the actual stored cache base. The old test could fail on Windows even when the implementation correctly canonicalized the preference.
+
+### Status
+**Test portability corrected.** No production behavior changes.
+
+### Classification
+**Cross-platform test fix.**
+
+### Pros
+- Makes the assertion compare like-for-like canonical paths.
+- Reduces Windows-only false failures caused by path spelling.
+
+### Cons / risks / edge cases
+- The commit changes only one test assertion.
+- It does not add a new Windows runtime behavior check beyond the canonical path assertion.
+
+---
+
+## 059 — 862b1bbe5af3b5dab6bf7c2b0615d07ae05eec3d
+
+**Message:** fix: fail closed on invalid cache preference  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 06:28:05 UTC  
+**Files:** backend/datadir/cache_location.go, backend/datadir/datadir_test.go.
+
+### Code changes
+- Changes LoadCustomCacheLocation to distinguish an absent preference from a present but unreadable preference. If ReadFile reports not-exist, it checks Lstat; only a truly absent path selects the OS-default behavior. A dangling symlink or another present-but-unreadable path is treated as invalid.
+- Calls failClosedCacheLocationPreference for a present preference that cannot be read, is malformed JSON, or has an empty base.
+- Adds failClosedCacheLocationPreference, which sets a deliberately unusable custom-cache override using the preference-file path itself as the base and an empty marker. That makes later CacheDir resolution fail instead of silently using the system cache.
+- Adds TestLoadCustomCacheLocationFailsClosedForMalformedPreference and TestLoadCustomCacheLocationKeepsDefaultWhenPreferenceIsAbsent.
+
+### Root cause / motivation
+A missing cache preference legitimately means “use the OS cache.” A present but unreadable, dangling or malformed preference is different: silently treating it as absent can redirect cache writes to the system volume even though the user previously selected a custom volume. The commit distinguishes these states and chooses fail-closed behavior for the invalid-present case.
+
+### Status
+**Malformed/unreadable preference fallback addressed for the shown cases.** Truly absent preferences preserve default behavior; a present preference that cannot be trusted installs an unusable override and returns an error. The new tests cover malformed JSON and absence.
+
+### Classification
+**Fail-closed configuration bug fix + helper + regression tests.**
+
+### Pros
+- Prevents a damaged or dangling preference from silently restoring OS-default cache writes.
+- Explicitly preserves default behavior when no preference has ever been created.
+- Provides tests that distinguish absence from corruption.
+
+### Cons / risks / edge cases
+- The deliberately invalid override uses the preference-file path as though it were a cache base. This is a fail-closed sentinel technique, but error messages may describe a file as a selected cache directory.
+- The new tests do not cover every read failure such as permissions, I/O errors or all dangling-symlink cases.
+- The shared preference read remains unbounded until commit 067.
+
+---
+
+## 060 — f6df02b7d0ff5ef37522c455f7a5eed259c3c8bc
+
+**Message:** fix: preserve thumbnail index during volume loss  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 06:32:36 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
+
+### Code changes
+- Replaces direct LRU/index deletion after entry lookup errors in GetLimited and Has with forgetIfAvailable.
+- Adds forgetIfAvailable, which first revalidates the cache directory and only forgets the indexed key if the selected volume is still available.
+- Adds TestCachePreservesIndexWhenVolumeDisappearsDuringPathLookup. It exercises both Has and GetLimited, moves the selected cache directory away while a path lookup is about to occur, places an empty replacement at the configured path, and makes the validator report volume loss. It then restores the original directory and verifies the cached bytes remain readable.
+
+### Root cause / motivation
+A path lookup can return not-exist when the selected volume has disappeared and an empty mount-point replacement is visible. The previous lookup-error path could then remove the key from the in-memory index even though the entry still existed on the selected filesystem. This commit makes index invalidation conditional on the selected cache volume still being valid.
+
+### Status
+**Transient-volume-loss index deletion addressed in the changed GetLimited/Has paths.** The regression test covers missing paths caused by simulated volume replacement and recovery after the original volume is restored.
+
+### Classification
+**Cache consistency bug fix + regression test.**
+
+### Pros
+- Prevents temporary volume unavailability from being recorded as a permanent cache miss.
+- Preserves LRU/index metadata for later recovery.
+- Adds deterministic tests for both Has and GetLimited.
+
+### Cons / risks / edge cases
+- The helper still removes the key when the volume validates but the underlying file is genuinely absent; callers must keep the validator authoritative.
+- A lookup can race with a concurrent Put replacing the same key; commit 061 later adds an index-entry identity check so a failed older lookup cannot erase the new entry.
+- The new test simulates directory relocation rather than a physical removable-volume event.
+
+---
+
+## 061 — 97d8a6be22890f094a965f69cf8a07fe10e0ab78
+
+**Message:** fix: preserve concurrent thumbnail cache replacements  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 06:37:01 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
+
+### Code changes
+- In GetLimited, captures the current list.Element pointer for the key while holding the cache mutex, then passes it into forgetIfAvailable whenever a lookup fails.
+- In Has, similarly captures the indexed list element before releasing the mutex.
+- Changes forgetIfAvailable to require a non-nil expected list element, revalidate the selected volume, then reacquire the mutex and remove the key only if the map still contains the exact same list.Element pointer.
+- Adds TestCacheDoesNotForgetConcurrentReplacementAfterLookupFailure, exercising Has and GetLimited. The test pauses stale-entry cleanup after the validator call, publishes a replacement value with Put, releases the paused lookup, and checks the replacement remains retrievable.
+
+### Root cause / motivation
+Commit 060 prevented index deletion when the volume was unavailable, but a second concurrency case remained: a lookup can observe a missing old file, pause, and then race with Put publishing a new file under the same key. If cleanup later removes the key by name only, it can erase the new entry from the in-memory index. The pointer comparison prevents the stale lookup from deleting a newer index entry.
+
+### Status
+**Concurrent replacement/index invalidation race addressed in the shown paths.** The index entry is removed only if it is still the exact entry observed by the failed lookup. Tests cover Has and GetLimited with a concurrent Put replacement.
+
+### Classification
+**Concurrency bug fix + race regression tests.**
+
+### Pros
+- Prevents stale lookup cleanup from deleting a newer value published under the same cache key.
+- Makes invalidation conditional on both volume availability and in-memory entry identity.
+- Adds a deterministic synchronization-based test for the race.
+
+### Cons / risks / edge cases
+- The correctness relies on capturing the list.Element while holding the mutex and comparing it under the mutex when forgetting.
+- The new test uses channels/atomics to coordinate one interleaving; it is not a substitute for running the Go race detector or broader stress tests.
+- No cache filesystem behavior changes for the successful lookup path.
+
+---
+
+## 062 — 89451e335dccc1f5bf4e877496b9bed58ab070cf
+
+**Message:** fix: rebuild thumbnail index after interrupted publication  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 06:54:08 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
+
+### Code changes
+- Adds an indexDirty flag to the thumbnail Cache state.
+- Marks the index dirty when Put has published or may have published a file but subsequent selected-volume validation, entry inspection or accounting fails.
+- Adds markIndexDirty, which sets the flag under the cache mutex.
+- Changes Put's deferred active-writer accounting: when the last active Put finishes and indexDirty is set, it calls ensureInitLocked to rebuild.
+- Changes ensureInitLocked to return while writers are active and to rebuild from disk when indexDirty is true. It clears the old map/LRU/byte counters, scans the selected cache root again, and repopulates the index after active writers have finished.
+- Resets indexDirty when Clear succeeds or when initialization finds the root unavailable in the relevant branch.
+- Adds TestCacheReindexesEntryPublishedBeforeVolumeDisappears, which triggers volume loss after the file is published but before the Put call can finish. It asserts Put reports the loss, the published file remains, and Has/Get can recover the entry after the volume is restored.
+
+### Root cause / motivation
+A Put may successfully publish a cache file through an opened root, then detect that the selected volume became unavailable before it can update in-memory accounting. If the file is left safely on disk but the index never learns about it, the cache can contain an unindexed entry until restart. The dirty flag schedules a rebuild once concurrent writers are no longer active.
+
+### Status
+**Interrupted-publication index recovery added.** The code marks the index dirty on the relevant post-publication failure paths and rebuilds after active writers complete. The regression test covers a volume-loss event immediately after publication and verifies recovery after remount.
+
+### Classification
+**Cache consistency bug fix + index-recovery mechanism + regression test.**
+
+### Pros
+- Prevents safely published cache files from remaining invisible to the in-memory index after volume loss.
+- Waits for active writers to finish before scanning so the rebuild does not mistake their live temp files for crash residue.
+- Resets accounting and reconstructs it from the on-disk cache.
+- Adds a focused regression test.
+
+### Cons / risks / edge cases
+- Rebuilding can be more expensive than updating one entry; it is restricted to the recovery path.
+- The recovery depends on the selected volume becoming valid again before ensureInitLocked scans.
+- Concurrent writer interactions, Clear, and indexDirty transitions need race-detector/test coverage beyond the single test added here.
+- The cache can report an error to the Put caller even though the file was successfully published; callers must treat the file as possibly present after an error.
+
+---
+
+## 063 — 14d8dfa7b9dd3d88622f3c68a99adea358dfda9e
+
+**Message:** fix: pin roots for thumbnail cache hits  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 07:01:53 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
+
+### Code changes
+- Changes Has to open a pinned thumbnail-cache root before checking the entry, instead of doing a path-based check and then opening a root only for the timestamp update.
+- Validates every intermediate shard parent through checkEntryParentOnRoot, checks the final entry with root.Lstat, and requires it to be a regular file.
+- Keeps the opened root for the timestamp update, using touchFileOnRoot on the same root and verified file metadata.
+- Reorders ensureInitLocked's early-return checks so an already initialized, clean index can return without calling checkDir there; dirty/uninitialized state still validates the cache and waits for active writers.
+- Updates existing validator-call-count expectations and concurrent replacement test synchronization to account for the additional validation calls while Has pins its root.
+- Adds TestCacheHasRejectsVolumeLossWhilePinningRoot, simulating replacement at the final root-validation step and checking Has does not report a hit from the replacement mount-point directory; after restoring the original root, Get still recovers the entry.
+
+### Root cause / motivation
+Has previously used a path-based Lstat to report a cache hit, then opened a root only after that lookup for timestamp updates. A mount could disappear between checks and a coincidental file at the old mount-point path could be mistaken for the selected cache entry. This commit pins the root before reporting the hit and uses that same root for the metadata update.
+
+### Status
+**Pinned-root lookup added to Has.** The new test covers a volume loss while opening/pinning the root and confirms Has does not report a hit from the replacement path. The ensureInitLocked change also avoids unnecessary validation on the already-initialized clean-index fast path.
+
+### Classification
+**Filesystem-safety bug fix + cache-hit correctness improvement + regression test.**
+
+### Pros
+- Prevents a path-based hit check from reading metadata from the wrong filesystem after a mount change.
+- Uses one pinned root for entry inspection and access-time updates.
+- Preserves index recovery behavior while avoiding unnecessary checkDir work for a clean initialized index.
+
+### Cons / risks / edge cases
+- Has can now fail to report a hit if the selected volume becomes unavailable at any point while pinning; this is the intended fail-closed result.
+- The helper's validator call count changed, which required updates to timing-sensitive tests; future refactors must avoid brittle reliance on exact invocation counts where possible.
+- GetLimited already opens the file descriptor; this commit specifically closes the remaining path-based lookup gap in Has.
+
+---
+
+## 064 — a1a975726e6bfe20307e166092ae588619b88351
+
+**Message:** fix: pin cache eviction to selected volume  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 07:13:28 UTC  
+**Files:** .github/workflows/ci.yml, backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
+
+### Code changes
+- Adds backend/datadir and backend/thumbnail to the CI workflow's targeted Go test package list.
+- Changes checkEntryParentOnRoot to preserve os.ErrNotExist context when a parent directory is missing rather than mapping every parent failure to a generic symlink/non-directory error.
+- Reworks removeLocked to openPinnedRoot before deciding whether a key is missing. It inspects parent components and the entry relative to the opened root.
+- If a parent or final entry is genuinely absent on the pinned selected filesystem, it closes the root and removes the stale index entry. If root opening or another validation/inspection step fails, it preserves the index and returns false.
+- For the test removeFile seam, it checks entry identity and the selected volume before calling the injected remover. Production removal delegates to removeFileIfSameOnRoot using the same opened root.
+- Adds TestCacheRemoveLockedPreservesIndexWhenVolumeDisappearsDuringLookup. It replaces the public path during the initial validation, then verifies eviction returns false and leaves the index entry intact; after restoring the selected directory, Get can read the entry again.
+
+### Root cause / motivation
+Eviction previously performed a cache check and then path-based lookup/removal. When the volume disappears, an ENOENT or empty replacement path can be mistaken for a genuinely missing entry and the cache index can be discarded. This change pins the selected root before classifying absence and only forgets entries when absence is confirmed on that root.
+
+### Status
+**Eviction is now rooted to the selected volume in the changed removeLocked path.** A transient root/volume failure returns false and preserves the index; a genuine missing entry inside a valid pinned root can be forgotten. A regression test covers a disappearing selected volume during eviction. CI also explicitly runs datadir and thumbnail packages.
+
+### Classification
+**Filesystem-safety bug fix + cache consistency fix + test coverage/CI improvement.**
+
+### Pros
+- Stops path replacement or unmount from making eviction delete an unrelated file or forget a still-existing selected-volume entry.
+- Uses one pinned root for parent validation, entry inspection and deletion.
+- Distinguishes genuine missing entries from volume-validation failures.
+- Adds the thumbnail/datadir packages to the targeted test matrix.
+
+### Cons / risks / edge cases
+- Eviction returns false on ambiguous filesystem errors, potentially retaining entries longer than the configured budget until a later valid pass.
+- The test-only removeFile callback remains a pathname-based seam, but it is guarded by opened-root identity checks before invocation.
+- The code closes the root manually along multiple branches; future changes should preserve close-on-all-paths behavior.
+- The test simulates path replacement and validator failure; it does not prove every physical filesystem failure mode.
+
+---
+
+## Checkpoint after commit 064
+
+- **Diffs reviewed:** 64 / 522.
+- **Last audited SHA:** a1a975726e6bfe20307e166092ae588619b88351.
+- **Next commit SHA:** 89c1dacc74261c5625b19e8f217fafef1d449e46 — guard thumbnail eviction against unindexed replacements.
+- **CI execution:** not run by this documentation task. PR discussion reports author-stated 12/12 success on 4930f95; direct Actions verification remains pending.
+- **No claim of PR completion:** commits 65–522 remain unaudited.

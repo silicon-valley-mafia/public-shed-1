@@ -127,3 +127,14 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Owner-aware cleanup semantics are now distinct: RemoveCacheTemp is cache-only/direct-child; RemoveTempFile can remove external source-local scratch and only requires selected-volume validation when the file is cache-owned. Follow later call sites to see whether returned cleanup errors are handled or intentionally ignored.
 - No tests were run in this audit. The author-reported PR CI remains unverified through the Actions API.
 - Commits 57–522 remain unaudited.
+
+
+## PR #2 detailed-audit checkpoint — after commit 064
+
+- Audited commit count: 64 / 522.
+- Last audited source SHA: a1a975726e6bfe20307e166092ae588619b88351.
+- Next source commit from compare page 4: 89c1dacc74261c5625b19e8f217fafef1d449e46.
+- Commits 57–64 cover shared persisted cache preference loading for the GUI and CLI daemon; canonical path assertion correction on Windows; fail-closed handling for invalid preferences; thumbnail index preservation through transient volume loss; concurrent replacement-safe index invalidation; indexDirty rebuild after interrupted publication; pinned-root Has checks; and selected-volume-pinned thumbnail eviction. CI's targeted backend package list gains datadir and thumbnail.
+- Shared loader preference reads are still unbounded at commit 057; commit 067 later addresses size and safe preference-file access. Keep that follow-up linked when auditing.
+- No tests were run in this documentation audit. The PR comment's 12/12 CI statement remains author-reported and Actions verification is pending.
+- Commits 65–522 remain unaudited.
