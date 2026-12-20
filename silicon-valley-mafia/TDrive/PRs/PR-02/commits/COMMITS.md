@@ -5887,7 +5887,7 @@ This commit implements the three F1a defects identified in commit 158 and priori
 
 - **Diffs reviewed:** 160 / 522.
 - **Last audited SHA:** d2abe4d99aae05aa5292d6d6d909a2d73594d5d4.
-- **Next source commit:** retrieve from compare page 9; commit 160 is the final entry on compare page 8.
+- **Next source commit:** d8b7c9dc39677b3226926ae5bf28fdcbe1823777 — reviewer F1a check; new F1b localization defect.
 - **Review-loop finding:** the first F1 reset action was implemented in commit 157, reviewed in 158, reprioritized in 159, and patched for the three F1a defects in 160. F1 is not marked reviewer-VERIFIED by the code commit itself.
 - **Localization caution:** commit 160 adds strings to 24 desktop locale JSON files but also changes unrelated existing translations in some files; the garbled-text edits are recorded as potential collateral damage.
 - **CI execution:** no tests were run during this documentation audit. The PR's author-reported 12/12 result remains unverified through direct Actions API.
