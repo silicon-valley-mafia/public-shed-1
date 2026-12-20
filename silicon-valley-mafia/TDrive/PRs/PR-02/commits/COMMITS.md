@@ -10475,3 +10475,408 @@ No tests added or executed. No local test execution or completed CI result was i
 - **Remaining accounting limits:** previously documented external-session shared-cache omission, cache read-lease gap, thumbnail source/destination surface undercount and fMP4 source-plus-output undercount remain open unless later commits explicitly fix them.
 - **CI/testing:** #298 is the only commit in this batch without [skip ci], but this audit's push/pull_request workflow-run lookups and commit-status lookup returned empty results. No local Go tests were run. Do not report this batch CI-green.
 - **Remaining PR #2 commits:** 301–522 remain unaudited (222 commits). Do not mark PR #2 complete.
+
+
+
+## 301 — 0d0b824c9f0fedbe3338f692518670d465c660e8
+
+**Message:** feat: reserve memory before native and portable thumbnail decoding  
+**Author/date:** Deepesh J — 2026-12-08 17:08:37 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/0d0b824c9f0fedbe3338f692518670d465c660e8  
+**Files modified:**
+- backend/thumbnail/generate.go
+- backend/thumbnail/local.go
+- backend/thumbnail/local_android.c
+- backend/thumbnail/local_android.go
+- backend/thumbnail/local_apple.c
+- backend/thumbnail/local_apple.go
+- backend/thumbnail/local_portable.go
+- backend/thumbnail/local_test.go
+- build/android/app/src/main/java/com/wails/app/GalleryImage.java
+
+### Code changes
+This extends image-memory admission from the portable Generate path to local-file, memory-backed, native and Go thumbnail generation.
+
+**Shared pixel reservation helper.** Adds maxNativeSourcePixels (200 million) and reservePixelSurface(width, height). It rejects non-positive dimensions, checks the width × height × 4 calculation for overflow, enforces the native source pixel ceiling, and calls ProcessBudget.TryReserve for a four-byte-per-pixel estimate. Generate now calls this helper and delegates the actual image decode/render/JPEG encoding to generateDecoded. The helper is deliberately split so callers that already hold a source-pixel reservation can call generateDecoded without reserving the same source a second time.
+
+Generate itself retains its existing 24-million-pixel portable/Go decode guard before reservation. The broader 200-million-pixel bound is for native sampled-decode admission; it does not mean the portable decoder can decode a 200 MP image.
+
+**Local reader and file handling.** GenerateLocal now captures the incoming reader position immediately and restores it on return. For an os.File source it checks that the file is regular, has a non-negative size and is no larger than localSourceLimit (30 MiB). It first asks the platform-native backend for dimensions. If metadata is available, it reserves the pixel surface before invoking the native sampler on the file path. This lets ImageIO/BitmapFactory sample directly from the pinned file without first copying the compressed file into a Go byte slice. If the native path is unavailable/not handled, that reservation is released before the fallback path proceeds.
+
+**Reader-backed / decrypted sources.** For sources that need to be read into memory, GenerateLocal seeks to the end to obtain a stable compressed length, checks the 30 MiB source bound and overflow-checks a two-copy compressed-byte reservation. It obtains that reservation before io.ReadAll because Go retains the raw snapshot and Android JNI may create another byte-array copy. It verifies the number of bytes read still equals the measured source length, checks cancellation, probes native dimensions if available or falls back to image.DecodeConfig, and then takes a separate pixel reservation before calling a native decoder or generatePortableLocalReserved. Both reservations are released on every return path, and the original reader position is restored.
+
+**Apple native metadata.** The Apple C layer adds ImageIO metadata-only dimension probes for local paths and in-memory data. It reads pixel width/height from CGImageSource properties, rejects invalid or over-200-million-pixel dimensions, and releases CoreFoundation objects. The Go wrapper maps the native result into known dimensions / unsupported-native-probe / ErrTooLarge outcomes.
+
+**Android native metadata.** The Android JNI layer binds a new Java GalleryImage.dimensions method. It uses BitmapFactory.Options.inJustDecodeBounds, so the metadata probe does not allocate a Bitmap. The C bridge obtains the two dimensions, checks the same 200-million-pixel cap and returns a status code. Go wrappers support path and encoded-byte sources. If the JNI binding is unavailable, the helper reports dimensions as unknown so the caller falls back to the Go metadata/decode path. A non-cgo/portable stub supplies the new symbols on other builds.
+
+**Portable fallback.** The old platform-specific source pixel policy is factored into checkPortablePixelLimit: desktop retains maxSourcePixels, while Android/iOS portable decoding retains the 2-million-pixel ceiling. generatePortableLocal reserves the decoded source surface and calls generatePortableLocalReserved; GenerateLocal can call the reserved form when it already owns that reservation, avoiding double charging.
+
+**Tests.** Adds ProcessBudget refusal tests for GenerateLocal and Generate. The Apple native-source test raises the budget to a test-specific allowance before asserting that a 25 MP decrypted in-memory JPEG uses sampled native decoding without writing a plaintext temporary file. Existing tests continue to cover reader-position restoration, orientation and metadata behavior, native file handling, cancellation and unsafe source rejection.
+
+### Root cause / motivation
+The preceding thumbnail reservation work (#290) covered Thumbnail.Generate, but GenerateLocal has distinct paths: native file samplers, decrypted reader-backed bytes, JNI copies and portable decoding. Those paths could allocate compressed copies or decoded pixel buffers without first joining ProcessBudget. The commit adds dimension probing before decoder allocation and separately charges compressed and decoded working sets. The source comments and actual new call paths support this motivation.
+
+### Status
+**Partially resolved.** Native file, native byte and portable/Go decode paths now attempt admission before their principal compressed-copy and pixel-surface allocations. The source-length stability check and reader-position restoration protect the local reader contract. The new Android and Apple metadata calls give the code dimensions without allocating the decoded bitmap.
+
+The budget remains an estimate, not an exact peak-heap cap. The pixel reservation models one full four-byte-per-pixel source surface. Portable Go rendering can also allocate a destination RGBA surface while the decoded source remains live; native samplers and encoders can have additional output/temporary allocations. The earlier #290 dual-surface concern is therefore not fully closed by this refactor. The compressed-byte reservation is an explicit two-copy estimate for reader-backed/JNI input; the direct native file path avoids those Go/JNI compressed copies.
+
+### Classification
+Memory-budget feature / native thumbnail improvement / portability change / test addition.
+
+### Pros
+- Moves admission before the full source read and before native/Go pixel decoding.
+- Avoids an unnecessary compressed source copy for supported native file-path decoding.
+- Uses metadata-only ImageIO and BitmapFactory probes rather than decoding just to discover dimensions.
+- Separates already-reserved decode helpers to avoid double-reserving across GenerateLocal and Generate.
+- Preserves source reader position, bounds compressed input, checks size stability and honors context cancellation.
+- Keeps platform-specific native support behind build tags and provides non-native stubs.
+
+### Cons / risks
+- A four-byte-per-pixel source estimate does not charge all simultaneous transform/output/encoder allocations.
+- Native metadata and decoder behavior is platform-specific. The audit did not build Apple or Android cgo targets locally.
+- A native dimension probe that cannot determine dimensions falls back to the Go path; unsupported/unknown formats still depend on the registered Go decoders.
+- ProcessBudget is still a logical admission counter, not a limit on OS/native/JVM/ImageIO allocations.
+- The new local tests mutate the process-global budget and restore the previous limit. They are not synctest tests, but future tests that call ProcessBudget from a synctest bubble need isolated budgets; #306–307 address this broader testing constraint elsewhere.
+
+### Tests / CI
+Adds tests for process-budget refusal and updates the Apple native sampled-source test. The code commit triggered run 48114686186. The source reviewer record in #306 later identifies a fatal synctest-related test failure in that run; the source agent log at #302 initially recorded most jobs as in progress and queued. Direct workflow-run and commit-status lookups in this audit returned no results. No local Go/Android/Apple tests were run.
+
+---
+
+## 302 — 1515d0b4e888a84946db59e0093fc94a8befeab7
+
+**Message:** docs: record fMP4 CI closeout and thumbnail budget work  
+**Author/date:** Deepesh J — 2026-12-08 17:10:12 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/1515d0b4e888a84946db59e0093fc94a8befeab7  
+**Files modified:** .review/AGENT-LOG.md (documentation only).
+
+### Code / documentation changes
+Appends the R2 fMP4 CI closeout and thumbnail admission implementation summary to the source agent log.
+
+It records run 48111887705 at the #292 head b458d1c9. Tests/frontend, static analysis, targeted race, Linux Wails and Windows Wails failed on the same compile-time misuse of Plan.Bytes (the field is a Range, not an integer) and a missing errors import in fmp4_test.go. Android also reported that the NDK build could not find android/log.h; the log explicitly leaves it unresolved whether that is a runner/NDK configuration problem or reproducible source/toolchain issue. Browser contracts, WebKit, generated bindings, iOS, macOS Wails and Windows Store jobs were cancelled after the run was superseded. The log identifies later compile-fix commits #294, #293 and #295.
+
+It also records run 48113402929 at #298's code head as cancelled/superseded, without claiming any passing jobs.
+
+The remainder documents #301's thumbnail reservation architecture: shared reservePixelSurface, generateDecoded for caller-held reservations, compressed-source reservation before ReadAll, native ImageIO/BitmapFactory metadata probes, portable platform-specific pixel limits, reader position restoration, two compressed-copy accounting for byte-backed/JNI sources, and tests. It records run 48114686186 as in progress at the 17:09 UTC poll, with eight job groups in progress and WebKit/macOS/iOS queued.
+
+### Root cause / motivation
+This is an append-only engineering/CI handover record. It preserves the failures that blocked the previous fMP4 head and documents the intended design and validation state of the new thumbnail-budget commit. It does not itself change production behavior.
+
+### Status
+**Documentation checkpoint complete; no runtime fix in this commit.** The compile failures described for run 48111887705 are followed by code corrections in earlier commits #293–295, which are already documented. The NDK android/log.h failure remains explicitly unclassified in this record. Run 48114686186 is not recorded as green here; the later reviewer note in #306 identifies a fatal process-budget/synctest failure in its Tests/frontend job.
+
+### Classification
+Documentation / CI closeout / implementation handover.
+
+### Pros
+- Records named failing job groups and the actual compile errors instead of only saying CI failed.
+- Separates the NDK include-path issue from confirmed Go compile errors.
+- States which jobs were cancelled and does not turn cancellation into PASS.
+- Documents the native and portable thumbnail paths and their reservation ownership.
+
+### Cons / risks
+- This is the source agent's report, not independent CI API verification. Current direct workflow/status lookups did not retrieve run records.
+- The 17:09 status is a timestamped snapshot; later reviewer evidence supersedes the apparent in-progress state for at least one job.
+- The Android NDK missing-header cause is not diagnosed in this commit.
+- The source log remains an agent-maintained audit artifact; its claims should be compared with actual diffs and review notes.
+
+### Tests / CI
+No code/test changes. The recorded 48111887705 matrix was red/cancelled as above; 48113402929 was cancelled; 48114686186 was in progress at the logged poll. No test is claimed to pass solely because this document lists it.
+
+---
+
+## 303 — 329c2cfc5a7989fcc683cd8cf2b197ebec96a909
+
+**Message:** fix: isolate upload budget tests from global process budget  
+**Author/date:** Deepesh J — 2026-12-08 17:11:50 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/329c2cfc5a7989fcc683cd8cf2b197ebec96a909  
+**Files modified:**
+- backend/services/file/upload_memory_budget_test.go
+- backend/services/file/upload_single.go
+
+### Code changes
+The upload memory-budget unit tests stop mutating ProcessBudget. Each test now creates a standalone memorylimit.NewBudget with a deterministic limit (1024 or 256 bytes), passes that budget to reservePhotoSnapshotWithBudget, and asserts the isolated budget returns to zero after the reservation is released. This removes the previous test's dependency on process-global prior usage and its SetLimit/t.Cleanup restoration.
+
+Production upload_single.go introduces reservePhotoSnapshotWithBudget(ctx, budget, size). It validates the optional snapshot size, rejects a nil budget explicitly, and calls the supplied budget's blocking Reserve. ErrReservationTooLarge still means an optional snapshot that cannot fit under the total limit is skipped; other errors propagate. The existing reservePhotoSnapshot(ctx, size) wrapper is retained and delegates to the helper with ProcessBudget, so production call sites continue using the process singleton at this point.
+
+### Root cause / motivation
+The process budget is a singleton with mutable shared limit and notification state. Tests that change it can interfere with each other and, as the next reviewer note #306 explains, can interact badly with testing/synctest bubbles when signal operations happen from a different bubble. The isolated helper lets unit tests test reservation semantics without changing global process state.
+
+### Status
+**Partially resolved.** The two upload budget unit tests are isolated from ProcessBudget and no longer change its limit. However, actual upload code still uses the reservePhotoSnapshot wrapper that delegates to ProcessBudget. Therefore the separate RunImport photo-upload path exercised inside a synctest bubble is not yet injectable at this commit. #307 adds a Service-level test seam and changes uploadSingleWithObserver to use it. This commit is a partial test-isolation improvement, not the complete synctest repair.
+
+### Classification
+Test-isolation bug fix / testability refactor / budget helper API.
+
+### Pros
+- Unit tests use independent budgets and no longer depend on global prior usage.
+- The helper supports deterministic capacity/cancellation tests and can be reused with a bubble-local budget.
+- Nil budget is handled explicitly rather than panicking.
+- Production behavior remains backward-compatible through the wrapper.
+
+### Cons / risks
+- The production wrapper still binds to ProcessBudget; any test or call path that reaches it from synctest remains exposed.
+- The wrapper becomes unused after #307 redirects production calls to reservePhotoSnapshotWithBudget; #308's static-analysis record reports U1000, and #309 later removes it.
+- This is helper-level testability, not end-to-end confirmation of safe cross-bubble budget ownership.
+
+### Tests / CI
+Changes two existing tests to use NewBudget. The commit is marked [skip ci]. No local Go tests were run in this audit.
+
+---
+
+## 304 — 607831786c23cd1200c7d4af38ae93df51e69e0e
+
+**Message:** feat: reserve preview download working sets  
+**Author/date:** Deepesh J — 2026-12-08 17:12:36 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/607831786c23cd1200c7d4af38ae93df51e69e0e  
+**Files modified:**
+- backend/services/file/download.go
+- backend/services/file/preview_memory_budget_test.go (new)
+
+### Code changes
+PreviewFile now participates in ProcessBudget for the overlapping allocations involved in downloading a file, optionally decrypting it and constructing the base64 preview payload.
+
+After reading Telegram metadata and looking up encryption metadata, PreviewFile checks both the stored/ciphertext size and plaintext size against the existing preview payload limit. It then calls reservePreviewFileWorkingSet(ProcessBudget, doc.Size, plaintextSize) before obtaining the encryption key and before starting the download. A request that cannot be reserved returns the existing errPreviewTooLarge feedback. The reservation is held across the download, decryption and payload construction and released on return.
+
+The new previewFileWorkingSetBytes helper computes an estimate using:
+- Twice the stored/ciphertext size to allow for the source buffer and buffer capacity/growth headroom.
+- Twice the plaintext size for the plaintext buffer and its capacity/growth headroom.
+- The estimated base64-encoded plaintext/output size.
+- A fixed 1 MiB allowance for other overlapping working-set overhead.
+
+All arithmetic is checked for uint64 overflow, and non-positive or over-payload-limit input sizes are rejected. reservePreviewFileWorkingSet uses TryReserve, not Reserve: if capacity is temporarily occupied, the optional preview fails immediately rather than waiting behind media cache entries or other work.
+
+The download callback no longer copies the completed attempt buffer with append(downloaded[:0], attempt.Bytes()...). It assigns downloaded = attempt.Bytes(), avoiding a second copy of the downloaded payload. The worker-local bytes.Buffer is safe to leave because the returned slice keeps its backing array alive.
+
+The new tests verify the working-set formula, invalid/over-limit rejection, successful admission and idempotent release, and refusal without a reservation when the budget is too small.
+
+### Root cause / motivation
+Before this commit, PreviewFile could simultaneously hold downloaded ciphertext, decrypted plaintext, and a base64 output string without reserving those overlapping allocations. The new formula explicitly accounts for their coexistence and buffer-growth capacity. This brings another potentially large file-preview path under the R2 admission policy.
+
+### Status
+**Partially resolved.** The operation now reserves a conservative estimated working set before download/decryption/output construction and avoids one redundant ciphertext copy. It does not provide an exact heap measurement or guarantee that every allocation made by cryptographic, buffer, Wails or frontend code is covered.
+
+There is also a lifetime boundary worth preserving in follow-up review: the reservation is deferred inside the withPreviewSession callback, while PreviewPayload.DataBase64 is returned to the caller after that callback completes. Thus the charge protects construction of the payload, but does not remain attached to the returned Go string for any later retention/serialization lifetime. Native/Wails/frontend copies remain outside the Go budget.
+
+The non-blocking admission path maps any TryReserve refusal (including temporary contention where the requested amount might fit after other reservations are released) to ErrReservationTooLarge and then to errPreviewTooLarge. That deliberately avoids waiting, but can present temporary memory pressure to the user as a file-size failure.
+
+### Classification
+New feature / memory-admission improvement / download optimization / tests.
+
+### Pros
+- Charges the combined ciphertext, plaintext and base64-building working set before the full transfer begins.
+- Includes buffer capacity headroom and a fixed overhead allowance rather than accounting only len(data).
+- Uses checked arithmetic and rejects invalid/oversized input early.
+- Avoids an additional full ciphertext copy after Telegram download.
+- Fails quickly on memory pressure because preview is optional and should not stall indefinitely.
+- Uses an isolated NewBudget in helper tests rather than changing the process singleton.
+
+### Cons / risks
+- The formula is an estimate; actual buffer growth and crypto implementation behavior may differ.
+- Returned PreviewPayload.DataBase64 outlives the callback's reservation; its later Go/Wails/frontend lifetime is not covered by that token.
+- Temporary contention is reported through the existing "file too large" error path, conflating memory pressure with file size.
+- The fixed 1 MiB overhead is a policy allowance, not a measured maximum for every platform or MIME type.
+- No integration test in this commit exercises concurrent previews contending with range-cache/image reservations.
+
+### Tests / CI
+Adds four helper-level tests for estimate, invalid inputs, accounting/release and capacity refusal. The commit is marked [skip ci]. No local Go tests were run.
+
+---
+
+## 305 — 2f2f0f2f9788efa9bd707700408cf7769b87d02b
+
+**Message:** fix: make process budget notifications synctest-safe [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 17:13:55 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/2f2f0f2f9788efa9bd707700408cf7769b87d02b  
+**Files modified:**
+- backend/memorylimit/budget.go
+- backend/memorylimit/budget_test.go
+
+### Code changes
+Replaces Budget's generation-channel notification mechanism with sync.Cond:
+- Budget removes the changed channel and stores a *sync.Cond associated with its mutex.
+- NewBudget initializes the condition variable.
+- Reserve registers a context.AfterFunc callback that locks the budget and broadcasts on cancellation, then waits in a loop with Cond.Wait while there is insufficient capacity.
+- SetLimit and Reservation.Release continue to signal all waiters through notifyLocked, now implemented as Cond.Broadcast.
+- condLocked lazily creates the condition if a zero-value Budget is used.
+- The old ProcessBudgetLimitChangeAcrossSynctestBoundary test is added. It changes the process singleton's limit inside synctest.Test and restores the prior limit outside the bubble.
+
+The commit comment says a sync.Cond can safely be signalled across testing/synctest bubble boundaries. That assertion is incorrect and is explicitly challenged by #306.
+
+### Root cause / motivation
+Run 48114686186 exposed fatal error: close of synctest channel from outside bubble in Budget.notifyLocked when SetLimit signalled the process-wide budget. The intent here is to replace closing/recreating the changed channel with a condition variable and context-triggered Broadcast so cancellation can wake waiters without a channel close. The reviewer later establishes that this does not remove the cross-bubble synchronization restriction.
+
+### Status
+**Not fixed; attempted synchronization refactor is incomplete and the safety claim is wrong.** The Go testing/synctest isolation rule quoted in #306 says a goroutine in a bubble blocked on Cond.Wait cannot be woken from outside that bubble without a fatal error. The commit's new test only changes the process budget inside a bubble and restores it outside; it does not establish that a waiter blocked inside a bubble can safely be notified externally.
+
+Commit #307 corrects the comment, removes the cross-bubble test and instead creates a NewBudget and its waiter/signals wholly inside a synctest bubble. It also injects an isolated budget into the affected upload test path.
+
+### Classification
+Attempted bug fix / synchronization refactor / test addition; later reviewer identifies a regression in the correctness claim.
+
+### Pros
+- sync.Cond provides a conventional broadcast mechanism for multiple waiters.
+- Reserve now checks ctx.Err in the admission loop and uses a cancellation callback to wake a blocked waiter.
+- The refactor centralizes waiter notification through notifyLocked.
+
+### Cons / risks
+- The core cross-bubble synctest issue is not solved by changing channels to Cond.Broadcast.
+- context.AfterFunc introduces a signalling goroutine; its execution context must obey the same bubble ownership restriction when the Budget has a waiter inside a synctest bubble.
+- The added test gives false confidence because it does not place a waiter on the condition variable and then signal it from outside.
+- The comment is factually incorrect according to the reviewer-cited synctest isolation rule.
+- The commit is [skip ci]; no execution evidence validates the new test.
+
+### Tests / CI
+Adds TestProcessBudgetLimitChangeAcrossSynctestBoundary. #306 later documents the fatal error and why the test does not prove cross-bubble waiter safety. No local tests were run in this audit.
+
+---
+
+## 306 — f822e34f96ca436dda0cfe97ab3626a0a8a6b0bd
+
+**Message:** review: R1-CI-3 notes from run 48114686186 [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-08 17:17:36 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/f822e34f96ca436dda0cfe97ab3626a0a8a6b0bd  
+**Files modified:** .review/REVIEW.md (review/audit notes only).
+
+### Code / documentation changes
+Appends an R1-CI-3 review section tied to run 48114686186 and the #301/#305 heads. It records the exact failure in Tests and frontend build: fatal error: close of synctest channel from outside bubble in memorylimit.Budget.notifyLocked, reached through SetLimit in TestReservePhotoSnapshotWaitsForBudgetAndReleases. The note explains that a Go fatal error terminates the test process without an ordinary FAIL test line, which may also explain earlier silent FAIL TDrive/internal/app race jobs. The latter relationship is explicitly a likelihood, not a proven root cause.
+
+The review note directly rejects #305's assertion that sync.Cond can be signalled safely across testing/synctest bubbles. It cites the synctest isolation rule that Cond.Wait is durably blocking and waking a goroutine blocked in a bubble from outside that bubble is fatal. It sets a specific ownership rule: a Budget used in synctest must be created in that bubble and must only be signalled there; ProcessBudget must not be used inside such a bubble. If a production dependency needs a budget in a synctest path, the reviewer requests injection through a field or option.
+
+It also comments on scope: the PR is titled around custom cache location, while memory limit and memory reservations are expanding while CI is red. The reviewer asks to stop adding features until Linux and Windows CI are green and then let the owner decide whether the memory work belongs in this PR or should be split.
+
+### Root cause / motivation
+This commit preserves reviewer findings and a concrete CI blocker. It is a documentation/review artifact, not an implementation fix. It corrects the false confidence created by #305 and specifies the required isolation model.
+
+### Status
+**Review finding recorded; code issue not fixed by this commit.** #307 implements the requested local-budget injection for the upload test path and corrects the misleading comment. This commit itself only documents the problem and scope objection.
+
+### Classification
+Reviewer/audit documentation / CI diagnosis / scope feedback.
+
+### Pros
+- Names the failing test and notification path rather than leaving a generic red result.
+- Separates the confirmed backend/services/file fatal error from the inferred explanation for the earlier internal/app bare FAIL.
+- Provides a concrete synctest ownership rule and remediation direction.
+- Raises an explicit scope decision rather than assuming all R2 work must remain in this PR.
+
+### Cons / risks
+- The note is stored in the repository's review artifact; it is not by itself evidence that a formal GitHub review comment was posted.
+- It does not fix the process-global budget usage.
+- The instruction to pause further features pending Linux/Windows green is reviewer direction; subsequent commits in this PR still need to be checked against it.
+
+### Tests / CI
+No code/test changes. It records the fatal error observed in run 48114686186. No new pass/fail result is established by this documentation commit.
+
+---
+
+## 307 — 267fbdfc7881be2948e453be853e6e6387c19d4f
+
+**Message:** fix: isolate memory budgets used by synctest tests  
+**Author/date:** Deepesh J — 2026-12-08 17:22:44 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/267fbdfc7881be2948e453be853e6e6387c19d4f  
+**Files modified:**
+- backend/memorylimit/budget.go
+- backend/memorylimit/budget_test.go
+- backend/services/file/service.go
+- backend/services/file/upload_control_test.go
+- backend/services/file/upload_single.go
+
+### Code changes
+This implements the main isolation requirements from #306.
+
+**Budget documentation and test.** The ProcessBudget comment now explicitly tells tests inside testing/synctest to inject a NewBudget created inside the bubble and to keep all waiters and SetLimit/Release signalling inside that same bubble. The Reserve comment removes #305's false claim and states that ProcessBudget must not be passed into synctest code.
+
+The old process-singleton cross-boundary test is removed. A replacement TestBudgetWaiterWakesInsideSynctestBubble creates NewBudget(128) inside synctest.Test, reserves all 128 bytes, starts a goroutine waiting for 64, uses synctest.Wait to establish that the waiter is blocked, verifies it has not been admitted, releases the held reservation inside the same bubble, then checks the waiter is admitted and releases its reservation before asserting Used returns to zero. This tests the supported same-bubble lifecycle.
+
+**Injectable upload budget.** The file Service gains an internal photoSnapshotBudget *memorylimit.Budget test seam. photoSnapshotBudgetForUploads returns the injected budget when present and otherwise falls back to ProcessBudget. uploadSingleWithObserver now calls reservePhotoSnapshotWithBudget using this selected budget instead of calling the global wrapper directly.
+
+The affected TestCancellingOneImportFileLetsTheImportFinish test uses .jpg files inside synctest. It now assigns a NewBudget(1 MiB) inside the bubble before exercising RunImport, keeping the reservation manager, waiters and releases within that bubble. The other reviewed synctest tests use text files or independent worker-local budgets and do not take this photo-snapshot path, according to the follow-up audit recorded in #308.
+
+### Root cause / motivation
+#306 attributes a fatal test process exit to using a process-global Budget whose notification state can be signalled across synctest bubble boundaries. The solution is dependency injection for the test path: create a local Budget inside the bubble and ensure the upload path uses it. It also replaces #305's misleading comment/test with a same-bubble condition-variable test.
+
+### Status
+**Partially resolved.** The targeted upload test path and the new Budget waiter test now keep Budget creation, waiters and signals within the synctest bubble. Production behavior still defaults to ProcessBudget when no test override is set. The comment now states the correct restriction.
+
+However, this commit leaves the old reservePhotoSnapshot(ctx, size) ProcessBudget wrapper in upload_single.go even though uploadSingleWithObserver now calls the new injected helper. The source agent log in #308 records static analysis failing with U1000 because that wrapper is unused. #309 removes it. Thus this commit is not yet static-analysis clean in the recorded run.
+
+### Classification
+Bug fix / dependency injection / test-isolation refactor / regression test.
+
+### Pros
+- Replaces global singleton mutation in the affected synctest upload path with a bubble-local budget.
+- Tests a real blocked waiter and release within the same bubble rather than merely changing a global limit across the boundary.
+- Keeps production fallback behavior unchanged when no test budget is injected.
+- Documents the invariant where ProcessBudget is declared and where Reserve implements cancellation/wait behavior.
+
+### Cons / risks
+- The seam is internal mutable Service state; it is intended for tests and must be set before the upload work starts, not changed concurrently with in-flight uploads.
+- The old wrapper remains unused at this commit and causes the U1000 static-analysis finding recorded by #308.
+- The process budget can still be misused by other synctest call paths not covered by the scan; future code must preserve injection or avoid invoking it from a bubble.
+- The change repairs the known file-upload/synctest path but does not itself prove the full internal/app race failure is resolved.
+
+### Tests / CI
+Replaces the cross-boundary test with a same-bubble waiter test and changes the import-cancellation test to inject a bubble-local budget. The code commit triggered run 48117569582. The #308 source log records generated bindings success, static analysis failure on the unused wrapper, other Go/race/platform jobs in progress and macOS/iOS/WebKit queued. Direct workflow/status API calls in this audit returned no run records. No local tests were run.
+
+---
+
+## 308 — 92403f8e42329c80a8a28d637977b7cb620d1dd3
+
+**Message:** review: record R1-CI-3 synctest audit [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 17:28:24 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/92403f8e42329c80a8a28d637977b7cb620d1dd3  
+**Files modified:** .review/AGENT-LOG.md (documentation only).
+
+### Code / documentation changes
+Appends the synctest audit and current CI blocker to the source agent log.
+
+It records run 48117569582 testing #307:
+- Generated bindings: success.
+- Static/vulnerability analysis: failure on U1000, identifying reservePhotoSnapshot as unused after the upload call path moved to reservePhotoSnapshotWithBudget.
+- Tests/frontend, targeted race, Linux Wails, Windows Wails, Android and Browser contracts: in progress at the poll.
+- macOS Wails, iOS and WebKit: queued.
+
+The log also records a scoped source audit of synctest and ProcessBudget usage in internal/app and backend/services/file. It states that the four internal/app auth startup synctest tests do not reach memory preference application or ProcessBudget reservation paths; five upload concurrency tests use text files; the upload-control synctest import test uses .jpg files and now injects a bubble-local NewBudget; the backup rendition-worker synctest test uses a separate worker-local reservation; and the upload/preview memory-budget unit tests use standalone NewBudget values outside synctest. It records that the revised Budget comments now accurately require same-bubble creation and signalling.
+
+The agent log preserves the original fatal error and states that #307 isolates the tested path, but the current race/Go result is still pending. It explicitly says not to claim the earlier internal/app silent race failure fixed until the current targeted race result is available. The recorded next action is to remove only the unused wrapper and avoid further R2 feature work until Linux and Windows are green.
+
+### Root cause / motivation
+This commit records the reviewer-requested isolation audit and CI state after #307. It is a documentation/checkpoint commit, not a code change.
+
+### Status
+**Audit checkpoint complete; CI blocker not yet cleared.** The unused wrapper identified by static analysis remains in the code at this commit. Linux/Windows and race jobs were still in progress at the source log's poll, so no full green result is established. The next source commit must be inspected to see whether the dead wrapper is removed and whether the remaining jobs complete successfully.
+
+### Classification
+Documentation / test-scope audit / CI checkpoint.
+
+### Pros
+- Names the exact CI run, tested code head, one completed success and one completed failure, while distinguishing in-progress and queued jobs.
+- Records where ProcessBudget does and does not appear in synctest test paths.
+- Preserves the reviewer requirement to inject a bubble-local Budget instead of relying on the process singleton.
+- Calls out the remaining unused wrapper and the specific next correction.
+
+### Cons / risks
+- The source agent log is an implementation team's checkpoint, not an independent CI query result. Direct workflow/status queries in this audit returned no records.
+- The scan scope is limited to internal/app and backend/services/file as stated; it does not prove no other package has a ProcessBudget/synctest interaction.
+- The documented R1 CI result is incomplete; no targeted race conclusion or Linux/Windows closeout is recorded here.
+
+### Tests / CI
+No code/test changes. Run 48117569582 had one generated-bindings success and one static-analysis failure at the recorded poll; all remaining named jobs were either in progress or queued. No local Go/race tests were run.
+
+---
+
+## Checkpoint after commit 308
+
+- **Diffs reviewed and documented:** 308 / 522.
+- **Last audited source SHA:** 92403f8e42329c80a8a28d637977b7cb620d1dd3.
+- **Next source commit:** b22ab22739da264521a31727773c7faa3af94886 (#309, fix: remove unused photo snapshot reservation wrapper [skip ci]).
+- **Source PR:** #2 remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory remains 522 commits and 223 changed files.
+- **R2 thumbnail coverage:** #301 extends ProcessBudget reservations to native file/byte thumbnail samplers and portable Go decoding. It charges reader-backed compressed input (including possible JNI copies) before ReadAll and decoded source pixels before decoding. A 200 MP native-source cap is separate from the lower portable decoder pixel limits. The estimate still does not charge every simultaneous source/destination/encoder/native allocation.
+- **Preview working set:** #304 reserves an estimate for overlapping stored bytes, plaintext bytes, base64 payload and buffer-growth overhead before download/decrypt/encoding. It avoids one redundant downloaded-byte copy. The charge is released when the callback returns, while PreviewPayload.DataBase64 is returned to the caller; caller/Wails/frontend retention is outside the token's lifetime. Temporary contention also uses the existing "file too large" error path.
+- **Synctest diagnosis:** #306 records the named fatal failure from run 48114686186 and rejects #305's claim that sync.Cond notifications are safe across synctest bubble boundaries. #307 creates a bubble-local Budget and injects it into the affected photo-upload test path. Do not use ProcessBudget inside synctest; same-bubble creation and signalling are required.
+- **Remaining static blocker:** #307 leaves reservePhotoSnapshot unused after production calls move to reservePhotoSnapshotWithBudget. #308 records U1000 in static analysis on run 48117569582. #309 is expected to remove that wrapper; inspect the actual diff rather than assuming the fix.
+- **CI/testing:** #302 records run 48111887705 red on fMP4 Range/type and missing-import compile failures; Android also reported missing android/log.h in the NDK environment, cause unverified. Run 48113402929 was cancelled. Run 48114686186 had a named fatal synctest failure. Run 48117569582 reported generated bindings success and static analysis failure; Go/race/Linux/Windows/Android/Browser jobs were still in progress and macOS/iOS/WebKit queued at the #308 poll. This audit's direct workflow/status lookups returned no records and no local tests were run.
+- **Reviewer scope feedback:** #306 asks to pause further memory-budget feature expansion until Linux and Windows CI are green and let the owner decide whether the memory work should be split from the PR's original custom-cache-location scope. This is recorded as reviewer guidance; no PR state or scope action was taken.
+- **Remaining PR #2 commits:** 309–522 remain unaudited (214 commits). Do not mark PR #2 complete.
