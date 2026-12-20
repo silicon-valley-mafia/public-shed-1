@@ -4626,3 +4626,316 @@ The cache path is no longer always the conventional OS cache base plus TDrive. O
 - **Metadata:** exact subjects, dates and changed-file lists were captured from GitHub commit metadata for each entry 121–128.
 - **CI execution:** no tests were run during this documentation audit. PR discussion's 12/12 result remains author-reported pending direct Actions verification.
 - **No claim of PR completion:** commits 129–522 remain unaudited.
+
+
+---
+
+## 129 — 4954dcd016e274f78462ff6f3bae7e333901bc4b
+
+**Message:** feat: trace Windows cache resolution and writes  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 05:07:16 UTC  
+**Files:** backend/daemon/server.go, backend/datadir/datadir.go, backend/datadir/datadir_test.go, backend/services/file/service.go, backend/thumbnail/cache.go, backend/updater/download.go, docs/architecture/cache-storage.md, internal/app/app.go.
+
+### Code changes
+
+**Cache-resolution diagnostics**
+- Adds CacheTraceEnabled, controlled by TDRIVE_CACHE_TRACE values 1, true, yes or on.
+- Adds cacheSourceLabel to distinguish disabled cache, selected removable volume, explicit platform override, Windows profile-scoped default, and ordinary OS UserCacheDir default.
+- Adds LogCacheConfiguration(process). It records the process role, PID, GOOS, cache source, trace-enabled state, Go's resolved config/cache roots, TDrive's persistent/cache paths, and on Windows the APPDATA, LOCALAPPDATA, USERPROFILE, TEMP, TMP and XDG_CACHE_HOME environment values and os.TempDir.
+- Calls LogCacheConfiguration("gui") during GUI service startup and LogCacheConfiguration("daemon") during daemon startup.
+
+**Write telemetry**
+- Adds LogCacheWrite for known cache-directory writes and LogTempFileWrite / LogStagingWrite for temporary and staging files.
+- Staging telemetry classifies storage as TDrive cache, source-local upload staging, or outside cache. The event records the component, PID, storage class, byte count and cache root where applicable.
+- Cache-write failures are logged regardless of the trace switch; successful cache/staging write events are emitted when TDRIVE_CACHE_TRACE is enabled.
+- Hooks telemetry into encrypted upload scratch creation, multipart upload-part staging, thumbnail cache writes and updater partial-download writes.
+
+**Tests and documentation**
+- Adds tests that distinguish a cache-owned temp from a source-local upload temp and verify the trace does not contain their filenames or payload bytes.
+- Adds a Windows-focused test that verifies the selected profile-scoped cache root and records APPDATA/LOCALAPPDATA/TEMP/TMP/XDG_CACHE_HOME in startup diagnostics.
+- Documents how to enable cache trace and what information is recorded.
+
+### Root cause / motivation
+The commit introduces diagnostics to understand cache selection and write placement, particularly on Windows where APPDATA/LOCALAPPDATA and launcher-provided TEMP/TMP values can affect the effective profile and temp roots. It also adds component-level byte-count telemetry so unexpected storage growth can be traced to a cache or staging producer.
+
+### Status
+**Opt-in successful-write telemetry and startup cache diagnostics added to the changed paths.** Write failures are logged even when successful-write tracing is disabled. GUI and daemon both emit configuration diagnostics.
+
+### Classification
+**Observability feature + cross-service instrumentation + tests + architecture documentation.**
+
+### Pros
+- Records the cache root and cache-source classification actually resolved by TDrive.
+- Distinguishes cache writes from source-local upload scratch.
+- Adds per-component write byte counts for thumbnails, uploads and updater partial downloads.
+- Includes the Windows environment inputs most relevant to profile/cache-path diagnosis.
+- Provides tests that guard against logging filenames or payload contents.
+
+### Cons / risks / edge cases
+- Startup diagnostics include absolute configuration/cache/temp paths and Windows environment values. Although these are written to the private application log and do not include file contents, paths can reveal local directory structure and should be treated as sensitive diagnostic data.
+- TDRIVE_CACHE_TRACE gates successful write telemetry, but the startup cache-configuration record is called unconditionally by the GUI and daemon.
+- In this first instrumentation commit, failures are passed to slog as raw errors. A PathError may include a full pathname; commit 130 replaces raw error text with error classes and types.
+- This is logging instrumentation, not a cache quota or storage-limiting mechanism.
+- No tests were run during this documentation audit.
+
+---
+
+## 130 — 2d0ad51f496ebfc238951f532f7f328377181d5f
+
+**Message:** fix: isolate Windows thumbnail temp cleanup by profile  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 05:23:09 UTC  
+**Files:** backend/datadir/datadir.go, backend/datadir/datadir_test.go, backend/media/video_thumbnails.go, backend/media/video_thumbnails_test.go, backend/thumbnail/poster_desktop.go, docs/architecture/cache-storage.md.
+
+### Code changes
+
+**Privacy-safe error telemetry**
+- Refines cacheSourceLabel to distinguish the conventional Windows LOCALAPPDATA default from a profile-scoped default.
+- Adds cacheWriteErrorAttrs. It maps common errors to a bounded error_class such as short_write, permission_denied, not_found, already_exists, closed or operation_failed, and records only the error type.
+- Explicitly avoids logging raw error strings because os.PathError includes full paths and source-local staging may contain user filenames.
+- Extends Windows configuration diagnostics with the expected default Wails WebView2 user-data path, derived from UserConfigDir and the executable name.
+- Extends LogStagingWrite to identify files beneath os.TempDir as os_temp_dir, in addition to TDrive cache and source-local upload staging.
+
+**Profile-scoped video thumbnail workspaces**
+- Adds videoThumbnailTempPrefixForProfile. It resolves the persistent data directory, normalizes the path, lowercases it on Windows, hashes a versioned representation, and derives a unique workspace prefix for that data profile.
+- Changes video-thumbnail workspace creation to use the profile-derived prefix under os.TempDir.
+- Changes stale video-thumbnail cleanup to enumerate only workspaces with the current profile's prefix.
+- Adds staging telemetry for workspace creation and generated video-thumbnail frames.
+- Adds video-poster workspace/frame telemetry in the desktop poster generator.
+- Updates architecture documentation to state that video-preview workspaces remain session-only plaintext under os.TempDir and that stale cleanup is restricted to the current profile.
+
+**Tests**
+- Adds a Windows case-normalization test for the profile-derived temp prefix.
+- Extends logging tests to check os_temp_dir classification, permission-denied error classification and the absence of leaked path/payload strings.
+- Extends Windows diagnostic tests to include the expected WebView2 user-data directory.
+
+### Root cause / motivation
+Two issues are addressed. First, logging raw write errors can reveal a full source pathname through PathError. Second, multiple Windows APPDATA profiles may share one TEMP/TMP directory; a generic video-thumbnail temp prefix allows one profile's stale-temp sweep to inspect and delete another profile's live session workspace.
+
+### Status
+**Error telemetry no longer includes raw error strings in the changed logging helpers, and video-thumbnail temporary workspaces are namespaced by the persistent data profile.** Stale cleanup now scans only the active profile's prefix.
+
+### Classification
+**Privacy hardening + cross-profile temp isolation + observability enhancement + regression tests.**
+
+### Pros
+- Replaces potentially path-bearing error strings with stable error classes and Go error types.
+- Differentiates the conventional Windows cache source from a profile-scoped default.
+- Prevents one APPDATA profile's stale-video-temp sweep from deleting another profile's session frames.
+- Keeps plaintext preview frames in OS temp rather than incorrectly moving session-only workspaces into persistent cache.
+- Extends classification to generic OS-temp staging.
+
+### Cons / risks / edge cases
+- Legacy unscoped video-thumbnail workspaces are no longer swept by the profile-specific cleanup. The documentation says they are left to normal OS temp cleanup, which avoids cross-profile deletion but may leave old workspaces longer.
+- The profile prefix depends on the normalized persistent-data path; any path normalization or profile-resolution change must preserve stable mapping.
+- The WebView2 path is diagnostic information, not a path that this change redirects or owns.
+- No tests were run during this documentation audit.
+
+---
+
+## 131 — 2d1b74487c37887222bb54d60af1ee1e168db866
+
+**Message:** test: harden cache tracing and profile cleanup  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 05:25:18 UTC  
+**Files:** backend/datadir/datadir.go, backend/datadir/datadir_test.go, backend/media/video_thumbnails.go, backend/media/video_thumbnails_test.go, docs/architecture/cache-storage.md.
+
+### Code changes
+- Reformats the cache diagnostic attribute construction and the error-class append calls for readability.
+- Adds/retains assertions that the diagnostic output includes the expected Wails WebView2 default user-data path.
+- Adds/retains a test assertion that the conventional Windows cache source is labelled windows_localappdata_default.
+- Adjusts the thumbnail output-read path so an empty output is converted into an explicit empty-output error before staging telemetry is emitted.
+- Extends the Windows video-thumbnail profile-isolation test to verify that changing only the case of the data-profile path does not change the hashed prefix.
+- Updates the architecture text to explain that old unscoped temp workspaces are left for OS cleanup and corrects the documented WebView2 path spelling.
+
+### Root cause / motivation
+This is a follow-up test and correctness pass for the diagnostic/profile-isolation work in commit 130. It stabilizes the path-casing contract and ensures that the empty-frame case is logged as a concrete failure rather than as a nominal zero-byte success.
+
+### Status
+**Focused trace assertions and Windows profile-prefix case coverage strengthened.** The patch also includes formatting cleanup and a correction to empty-frame error ordering.
+
+### Classification
+**Test hardening + small diagnostic correctness fix + documentation correction.**
+
+### Pros
+- Explicitly tests profile-prefix stability for case-only Windows path changes.
+- Makes empty video-thumbnail output a classified error before logging.
+- Keeps the trace helpers readable after their initial multi-function addition.
+
+### Cons / risks / edge cases
+- This is a narrow follow-up; it does not add a new cache-selection or cleanup algorithm.
+- The Windows-specific case test still requires native Windows execution to be meaningful.
+- No tests were run during this documentation audit.
+
+---
+
+## 132 — 5d57faf64d75a16e7adb7986187f3bfff3c9ca48
+
+**Message:** feat: trace cache-backed staging writes  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 05:25:44 UTC  
+**Files:** backend/mountdav/put_body_buffer.go, backend/services/encryption/service.go, backend/services/file/rendition_prepare.go, internal/app/photo_backup_staging.go.
+
+### Code changes
+- Adds LogTempFileWrite telemetry to unknown-length WebDAV PUT body buffering after copy/rewind.
+- Adds telemetry for encryption-service ciphertext temp files after encryption and rewind.
+- Changes PrepareRemoteRenditionsWithinBudget to named return values so its deferred cleanup can log the final result error; records the stored rendition-source temp before calling RemoveCacheTemp.
+- Adds LogCacheWrite for photo-backup staging after the file copy and descriptor/stat checks, including the combined result of copy, output-stat, close and source-stat errors.
+
+### Root cause / motivation
+Commit 129 instrumented some major producers, but other cache-backed scratch paths could still consume disk without component-level write records. This commit fills those instrumentation gaps across WebDAV, encryption, rendition preparation and photo-backup staging.
+
+### Status
+**Write telemetry added to the changed scratch producers.** Rendition logs the operation's final named return error from its deferred cleanup; photo-backup logs the combined staging result.
+
+### Classification
+**Observability coverage expansion / cross-service instrumentation.**
+
+### Pros
+- Adds visibility for cache-backed scratch that was missing from the initial instrumentation set.
+- Captures the final rendition preparation outcome before temp cleanup.
+- Photo-backup telemetry includes copy and descriptor-validation errors rather than only the byte count.
+
+### Cons / risks / edge cases
+- The event remains metadata only; it does not establish persistent write durability or cache capacity limits.
+- Logging occurs before cleanup, so the trace describes staging completion/failure rather than the later cleanup result.
+- No tests were run during this documentation audit.
+
+---
+
+## 133 — 0fa44c7fd58775a9f9f5ed85f9cd889e08506ab3
+
+**Message:** test: isolate thumbnail workspace cleanup fixtures  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 05:26:46 UTC  
+**Files:** backend/media/video_thumbnails_test.go, docs/architecture/cache-storage.md.
+
+### Code changes
+- Reworks TestSweepStaleVideoThumbnailDirsIsolatedByDataProfile to register datadir reset and temp-directory removal with t.Cleanup rather than relying on one manually deferred cleanup closure.
+- Registers cleanup for the profile-A workspace as soon as it is created, before later operations can fail.
+- Registers cleanup for profile B separately after it is created.
+- Corrects the documented WebView2 default path from a doubled path separator to a single separator.
+
+### Root cause / motivation
+The profile-isolation test mutates package-global datadir state and creates two OS temp directories. Cleanup performed only at the end of the test can be missed or become awkward when an intermediate assertion/failure occurs. Registering cleanup immediately ensures the global profile and both temp directories are restored on every test exit path.
+
+### Status
+**Test fixture cleanup made more robust.** Production behavior is unchanged.
+
+### Classification
+**Test hygiene / fixture reliability / documentation correction.**
+
+### Pros
+- Ensures global datadir state is reset even after a mid-test failure.
+- Ensures each created temp directory is scheduled for cleanup as soon as it exists.
+- Corrects the WebView2 path in the architecture note.
+
+### Cons / risks / edge cases
+- No production code or new behavior is introduced.
+- The profile isolation test still needs native Windows execution for its Windows-specific casing branch.
+- No tests were run during this documentation audit.
+
+---
+
+## 134 — 10cab8c69ce3561bd3561d053a16580f92e191d7
+
+**Message:** fix: correct temp directory classification  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 05:29:14 UTC  
+**File:** backend/datadir/datadir.go.
+
+### Code changes
+Changes LogStagingWrite so that after checking TDrive cache ownership and the special source-local upload-part category, it classifies any other file whose absolute path is beneath os.TempDir as os_temp_dir. The previous conditional only applied the OS-temp classification through a narrower branch.
+
+### Root cause / motivation
+Commit 130 added OS-temp classification, but its conditional placement did not cover all intended generic staging components. This follow-up makes the classification apply to all non-cache, non-source-local staging entries that actually reside beneath the process temp directory.
+
+### Status
+**Generic OS-temp classification broadened for the changed logging helper.** No file placement, cleanup or cache selection logic changes.
+
+### Classification
+**Diagnostic classification bug fix.**
+
+### Pros
+- Ensures video frames and other generic staging files under os.TempDir are labelled os_temp_dir.
+- Keeps the more specific tdrive_cache and source_local classifications higher priority.
+
+### Cons / risks / edge cases
+- The classification is based on path containment under os.TempDir; callers should continue passing the actual staging path and not a relative alias.
+- No test is changed in this commit; the relevant assertion was added in commit 130.
+- No tests were run during this documentation audit.
+
+---
+
+## 135 — 9666b38863c240780fb5abeecd601a5ccdc0494e
+
+**Message:** chore: trace archive and media temp workspaces  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 05:45:16 UTC  
+**Files:** backend/media/mpv_thumbnail_session_unix.go, backend/services/file/import.go.
+
+### Code changes
+- Adds LogStagingWrite when a Unix mpv thumbnail session workspace is created, using the mpv-thumbnail-session component label.
+- Adds LogStagingWrite when an archive-import temporary workspace is created.
+- Adds LogStagingWrite after each archive member extraction, recording the destination-local or OS-temp staging classification, extracted byte count and combined copy/close error.
+
+### Root cause / motivation
+Earlier instrumentation covered thumbnail cache entries, uploads, encryption, WebDAV, updater partials, rendition preparation and photo-backup staging. Unix mpv session workspaces and archive extraction remained untraced. This commit adds those producers to the same component/storage telemetry.
+
+### Status
+**Archive-import and Unix mpv workspace telemetry added.** This is diagnostic-only; temp placement and extraction policy are not changed.
+
+### Classification
+**Observability coverage expansion.**
+
+### Pros
+- Extends storage attribution to archive extraction and Unix mpv workspace creation.
+- Logs actual bytes extracted and write/close failure.
+- Uses the same storage classifier as the other scratch producers.
+
+### Cons / risks / edge cases
+- Only the Unix mpv thumbnail session file is changed; platform-specific implementations should be checked separately.
+- Trace is still opt-in for successful events, while failures are logged.
+- No tests were run during this documentation audit.
+
+---
+
+## 136 — 5ff438890a183eedb8836a2a4defc36f79d22aca
+
+**Message:** test: trace updater handoff outside cache  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 05:50:34 UTC  
+**Files:** backend/datadir/datadir.go, backend/updater/download.go, backend/updater/download_test.go.
+
+### Code changes
+- Changes LogStagingWrite to classify the updater-install-stage component as install_target. This is a deliberate exception: the verified installer handoff is staged beside the application install target rather than under the removable cache or the user's source directory.
+- Changes stageVerifiedPayloadFromCache to named return values so its deferred staging trace can report the final error result.
+- Tracks the number of bytes copied from the opened, hash-verified updater cache payload into the target-local temp file.
+- Adds a deferred LogStagingWrite event with component updater-install-stage, copied bytes and final error.
+- Adds TestStageVerifiedPayloadLogsInstallTargetSeparatelyFromCache. It stages a verified updater payload, checks returned file metadata, verifies the trace contains the component/storage/byte count, and confirms the output does not expose the staged pathname or payload bytes.
+
+### Root cause / motivation
+Commit 129/130 introduced cache and staging trace categories, but the updater's verified installer handoff is intentionally outside the cache. Treating it as generic outside_cache would make expected installation staging indistinguishable from source-local or unrelated external writes. The new explicit install_target label clarifies that it is an intentional local copy made only after reading the verified cached payload through the pinned cache root.
+
+### Status
+**Updater installer handoff is explicitly classified and instrumented as install_target.** The trace records the copied byte count and result without exposing the install-target path or payload.
+
+### Classification
+**Observability classification fix + regression test.**
+
+### Pros
+- Distinguishes intentional target-local verified installer staging from cache writes and source-local upload scratch.
+- Makes the trace report the final staging result.
+- Adds a privacy regression test for path and payload secrecy.
+- Reinforces the design that installation consumes a verified local copy, not a path re-resolved from a potentially vanished removable cache.
+
+### Cons / risks / edge cases
+- The install_target label is keyed to a component string; renaming the component requires updating the classifier and tests together.
+- This logging change does not itself alter the pinned-source copy or installer invocation behavior.
+- No tests were run during this documentation audit.
+
+---
+
+## Checkpoint after commit 136
+
+- **Diffs reviewed:** 136 / 522.
+- **Last audited SHA:** 5ff438890a183eedb8836a2a4defc36f79d22aca.
+- **Next source commit:** retrieve from compare page 7; expected inventory position is commit 137.
+- **Observability finding:** TDRIVE_CACHE_TRACE enables successful cache/staging write telemetry; startup configuration paths and cache roots are logged regardless of the switch, while failures are logged in all modes. Error classes replace raw error strings to prevent PathError from leaking source filenames.
+- **Profile isolation finding:** video-thumbnail temp workspaces are hash-prefixed by the persistent data profile and stale cleanup scans only the current profile. Unscoped legacy workspaces are left for normal OS temp cleanup.
+- **Updater handoff finding:** the verified payload is copied from the pinned cache descriptor into a private target-local temp, and commit 136 labels that as install_target rather than cache or source-local staging.
+- **CI execution:** no tests were run during this documentation audit. The PR discussion's 12/12 success report remains author-reported pending direct Actions verification.
+- **No claim of PR completion:** commits 137–522 remain unaudited.
