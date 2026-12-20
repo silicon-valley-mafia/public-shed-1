@@ -11818,6 +11818,314 @@ Agent log / regression-fix closeout / CI cadence record.
 - **Toolchain/testing limits:** no local Go tests or repository-wide gofmt were run. The repository requires Go 1.26.11; the available local Go was 1.23.2. Only a limited helper-shape gofmt check is recorded in the source log.
 - **Source PR #2 status:** checked via GitHub API on 2026-12-21; state open, not draft, not merged. Base `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`; head `192927422396f664a18aa0919a0d433321d1c8d7`; latest API update timestamp 2026-12-12T12:38:24Z. No PR state or branch-topology action was performed.
 
+---
+
+## 333 — 91154abea0757e8a14b99b4bfdf52aea4bb05330
+
+**Message:** docs: record cancelled validation run [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 21:19:52 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/91154abea0757e8a14b99b4bfdf52aea4bb05330  
+**Files:** .review/AGENT-LOG.md (documentation only).
+
+### Documentation changes
+Records the final outcome for run 48161838268 on code head #331. The branch advanced to Markdown-only commit #332 while the run was active. Generated bindings succeeded; Tests/frontend, static/vulnerability analysis, Linux Wails, Browser contracts, Windows Wails, targeted race, Android, Darwin Wails, iOS, WebKit and Windows Store sideload were cancelled or not run.
+
+### Status
+**CI outcome documented; no source change.** Run 48161838268 ended cancelled, not green. Its one successful job was generated bindings; no Linux or race validation was obtained.
+
+### Classification
+CI closeout / agent log / validation evidence.
+
+### Tests / CI
+Documentation-only; [skip ci] is appropriate. Direct Actions retrieval in this audit returned 404; outcome is taken from the source agent log. Current check/status queries for #331 still return zero check runs and pending status.
+
+---
+
+## 334 — fd3b59cc0c1ca28261e090d56c9df23f228eeb79
+
+**Message:** fix: honor configured GVFS runtime root [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 21:20:31 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/fd3b59cc0c1ca28261e090d56c9df23f228eeb79  
+**Files:** internal/app/mount.go; internal/app/mount_test.go.
+
+### Code changes
+Updates isLinuxGVFSMountPath to use the same runtime-root selection as the Linux connector instead of hard-coding only /run/user/<uid>/gvfs. The helper now checks configured $XDG_RUNTIME_DIR/gvfs when XDG_RUNTIME_DIR is non-empty and absolute, and $HOME/.gvfs as the legacy fallback. Each candidate uses filepath.Rel and component-boundary semantics. Input is required to be absolute and is cleaned before comparison.
+
+The table test controls HOME and XDG_RUNTIME_DIR, covering the configured runtime root, root itself, nested long Unicode directories, legacy root, unrelated/different runtime roots, traversal outside the GVFS root, sibling names and ordinary paths.
+
+### Root cause / motivation
+#328 fixed over-broad redaction but missed the connector's configurable runtime root. The connector reads XDG_RUNTIME_DIR; the view helper previously recognised only /run/user/<uid>/gvfs. This aligns view-side classification with the runtime root the connector actually selected.
+
+### Status
+**Custom runtime-root gap corrected in this revision.** #336 later restores explicit recognition of the conventional canonical /run/user/<uid>/gvfs tree as a compatibility case in addition to the configured root and legacy home path.
+
+### Classification
+Linux GVFS privacy/display correction / environment-aware path matching / regression-test expansion.
+
+### Pros
+- Uses the configured root rather than assuming a fixed system path.
+- Retains the legacy $HOME/.gvfs fallback when no valid absolute runtime root is configured.
+- Keeps path matching component-aware and rejects similarly named siblings and traversal outside the selected root.
+- Tests use a non-standard temporary runtime root, exercising the missed environment case.
+
+### Cons / risks
+- The helper reads process environment at call time; the test mutates it with t.Setenv and is not parallel.
+- At this intermediate commit, canonical /run/user/<uid>/gvfs is no longer automatically recognised when a different configured runtime root exists. #336 addresses this compatibility case.
+
+### Tests / CI
+Tests are added/updated but not executed in this audit. The commit carries [skip ci]; code validation is expected at a later batch trigger.
+
+---
+
+## 335 — d1add7d7d919a2be910d2d0f8b02370dffd9a67e
+
+**Message:** test: cover legacy GVFS runtime fallback [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 21:21:01 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/d1add7d7d919a2be910d2d0f8b02370dffd9a67e  
+**Files:** internal/app/mount_test.go.
+
+### Code changes
+Adds TestIsLinuxGVFSMountPathFallsBackToLegacyHomeWithoutAbsoluteRuntimeDir. It runs two subcases: XDG_RUNTIME_DIR unset and set to a relative value. In both cases the helper must still recognise a path under $HOME/.gvfs.
+
+At this intermediate version, the test also asserts that conventional /run/user/1000/gvfs is not accepted when it is not the configured runtime root. #336 later changes that assertion to the clearly non-standard /run/session/1000/gvfs path when restoring canonical-root matching.
+
+### Root cause / motivation
+The #334 implementation only adds XDG_RUNTIME_DIR/gvfs when the variable is absolute. A missing or relative value must not disable the older $HOME/.gvfs compatibility route.
+
+### Status
+**Legacy fallback behavior receives an explicit regression test.** No production code changes.
+
+### Classification
+Linux GVFS fallback regression test / environment edge case.
+
+### Tests / CI
+Test added but not run locally. [skip ci] is used; full verification remains outstanding.
+
+---
+
+## 336 — 2cf1c4bdff0985c0196d7dbb720dd73416103010
+
+**Message:** fix: retain canonical GVFS path masking [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 21:21:37 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/2cf1c4bdff0985c0196d7dbb720dd73416103010  
+**Files:** internal/app/mount.go; internal/app/mount_test.go.
+
+### Code changes
+Adds a canonical Linux GVFS root check before the environment-derived root list. After path cleaning, isLinuxGVFSMountPath recognises /run/user/<numeric-uid>/gvfs by exact components and validates the UID with strconv.ParseUint. It then checks configured XDG_RUNTIME_DIR/gvfs and legacy $HOME/.gvfs roots.
+
+The main table test accepts the standard canonical GVFS path and explicitly rejects a non-standard path under /run/session. The legacy-fallback test is updated to use that non-standard case, avoiding conflict with the canonical compatibility rule.
+
+### Root cause / motivation
+#334 made the helper honour custom runtime roots but removed the old standard-path recogniser. This commit preserves canonical default, custom configured and legacy home layouts while keeping component-level boundaries.
+
+### Status
+**Compatibility correction implemented.** #337 adds a direct assertion against the actual MountView output.
+
+### Classification
+Linux GVFS display compatibility / path-classifier correction / test adjustment.
+
+### Pros
+- Restores conventional /run/user/<uid>/gvfs masking.
+- Retains support for custom absolute XDG_RUNTIME_DIR values.
+- Keeps a numeric UID requirement for the conventional path and rejects the non-standard /run/session lookalike.
+- Preserves the legacy home fallback.
+
+### Cons / risks
+- When a custom XDG_RUNTIME_DIR points elsewhere, the canonical /run/user/<uid>/gvfs spelling is still treated as GVFS. This compatibility choice can also redact an ordinary path deliberately placed below that canonical directory.
+- Tests assert lexical classification, not filesystem identity or live desktop GVFS mount state.
+
+### Tests / CI
+Tests updated but not executed locally. [skip ci]; #337 adds a direct MountView boundary test.
+
+---
+
+## 337 — aa402c543a6061c5830b61733350d32ea04d576c
+
+**Message:** test: verify mount view masks custom GVFS paths  
+**Author/date:** Deepesh J — 2026-12-08 21:22:01 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/aa402c543a6061c5830b61733350d32ea04d576c  
+**Files:** internal/app/mount_test.go.
+
+### Code changes
+Adds TestMountViewRedactsConfiguredGVFSMountPath. The test sets a temporary absolute XDG_RUNTIME_DIR, constructs a mounted status whose location is below that runtime root's gvfs directory, and verifies mountView returns the friendly label TDrive, not the internal filesystem path.
+
+The test then constructs an ordinary absolute path below a similarly named gvfs-other directory and verifies the full ordinary path remains visible. This checks the helper through the actual WebView projection rather than only testing the classifier.
+
+### Root cause / motivation
+#334–336 adjust the classification rules to handle custom, canonical and legacy roots. This test validates the externally projected MountView result and protects ordinary-path behavior restored in #328.
+
+### Status
+**Direct regression test added.** It covers the custom runtime display case and a sibling-directory non-match.
+
+### Classification
+Linux MountView privacy regression test / configured runtime path.
+
+### Tests / CI
+This commit has no [skip ci], but current commit check-runs and status queries return zero checks and pending status; commit-specific workflow lookup returns no runs. No test pass is established. Run 48161838268 predates #334–337 and was cancelled, so it does not validate these changes.
+
+---
+
+## 338 — 45307786f42f98cec31fb11804f6c26170d788cf
+
+**Message:** fix: keep cache reset available when volume is missing [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 21:54:07 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/45307786f42f98cec31fb11804f6c26170d788cf  
+**Files:** frontend/src/ui/settings/SettingsWindow.svelte; frontend/src/ui/settings/settings-window.dom.test.ts.
+
+### Code changes
+Changes the Storage section's Use default row condition from cacheLocation?.base to cacheLocation?.base || cacheLocationIssue. Previously, if the selected volume was unavailable and the cache-location API could not return the selected base, the reset control was hidden even though the user needed it to recover.
+
+The DOM test is rewritten to simulate getCacheLocation rejecting with an unavailable-volume error while getCacheLocationStartupIssue returns the cached-volume warning. It asserts the Storage section and unavailable path/warning are visible, the Use default button is still rendered, clicking it calls useDefaultCacheLocation once, and the UI displays the restart-needed status.
+
+### Root cause / motivation
+The reset action was conditional on successfully resolving a non-empty base. When the selected removable volume had disappeared, resolving the current cache location could fail and the user lost the UI route back to the OS default.
+
+### Status
+**UI recovery path restored for the reported unavailable-volume state.** The test covers the failing API state plus a non-empty startup issue and confirms the reset call and status text.
+
+### Classification
+Frontend recovery UX / unavailable custom-cache volume / DOM regression test.
+
+### Pros
+- Exposes the recovery action in the precise failure state that previously hid it.
+- Keeps the control hidden when the default cache is active and no issue exists.
+- Tests the action, not just the button's presence.
+
+### Cons / risks
+- The render condition depends on cacheLocationIssue being populated. If cache lookup fails for a different reason and no startup issue is returned, this condition does not expose Use default.
+- Open-folder remains disabled when cacheLocation is unavailable, which is appropriate because there is no resolved folder to open.
+
+### Tests / CI
+DOM test updated but not run locally. [skip ci]; no CI result is attached to this commit.
+
+---
+
+## 339 — dc03ebeaceb96cc58ec8638e33ac4d48004cc4b3
+
+**Message:** fix: retain cache journal until mount recovery [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 21:54:18 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/dc03ebeaceb96cc58ec8638e33ac4d48004cc4b3  
+**Files:** backend/datadir/datadir_test.go.
+
+### Intended test addition
+Adds TestPendingMountStagingKeepsCacheCleanupRecordUntilRecovery. The fixture creates an active cache and a previous cache with volume markers, places a staged write under the previous cache's mount-staging/42 root, schedules that old cache for cleanup, and then selects the active cache.
+
+The test calls CleanupPendingCacheLocations more times than the normal retry limit. On each call it expects errPendingMountStaging, verifies the cleanup journal still has its one record, verifies Attempts stays at zero, asks PendingCacheStagingRoots(42) for the old staging root, and checks that the staged file still exists. It then simulates successful mount recovery by removing the staged file and its drive/staging directories; a subsequent cleanup must remove the old cache and its pending-cleanup journal.
+
+### Critical unrelated deletion in the same commit
+The diff for this test-only commit reports **71 additions and 982 deletions** in backend/datadir/datadir_test.go. Direct parent/child comparison confirms:
+- Parent (#338): 90,015 bytes, 2,595 lines and 82 Test* functions.
+- Child (#339): 60,031 bytes, 1,684 lines and 48 Test* functions.
+- **35 pre-existing test functions disappear; one new test is added**, for a net reduction of 34 test functions.
+
+The deleted test names are:
+- TestOpenCacheFileReportsOutsidePath
+- TestCreateCacheTempReturnsAbsoluteNameAndRemovesSafely
+- TestCreateCacheTempUsesOpenedCacheDirectoryAfterPathReplacement
+- TestCacheDirRejectsOversizedVolumeMarker
+- TestCacheDirRejectsCustomRootWithoutRecordedMarker
+- TestCacheDirRejectsSelectedBaseSymlink
+- TestCacheDirRejectsMarkerSymlink
+- TestCacheDirRejectsCacheRootSymlink
+- TestCacheDirAcceptsMatchingVolumeMarker
+- TestCacheDirRejectsDifferentVolumeMarker
+- TestCustomCacheConfiguredDistinguishesPlatformOverrides
+- TestOpenCacheFileDoesNotUseDefaultCacheWhenPreferenceIsUnavailable
+- TestRemoveTempFileLeavesFileWhenCachePreferenceIsUnavailable
+- TestCacheBaseReportsConfiguredOverride
+- TestOverrideResolvedAtCallTime
+- TestCreateCacheTempUsesPrivateCacheOverride
+- TestCleanupCacheTempsStopsWhenCustomVolumeIdentityChanges
+- TestCreateCacheTempRejectsUnavailableCustomVolume
+- TestCleanupCacheTempsRemovesOnlyOwnedScratchFiles
+- TestCleanupCacheTempsKeepsGoingWhenOneCannotBeRemoved
+- TestRemoveCacheTempRemovesFileWhenCacheVolumeIsValid
+- TestRemoveCacheTempLeavesFileWhenCacheVolumeChanges
+- TestRemoveCacheTempDoesNotRemoveReplacedPath
+- TestRemoveTempFileRemovesExternalFallbackWhenCacheVolumeIsUnavailable
+- TestRemoveTempFilePreservesCacheTempWhenVolumeIdentityChanges
+- TestLoadCustomCacheLocationFailsClosedForMalformedPreference
+- TestLoadCustomCacheLocationDisablesCacheWhenPreferenceDirectoryIsUnavailable
+- TestLoadCustomCacheLocationRejectsRelativeBase
+- TestLoadCustomCacheLocationOverridesWindowsLocalAppData
+- TestLoadCustomCacheLocationKeepsDefaultWhenPreferenceIsAbsent
+- TestLoadCustomCacheLocationRejectsOversizedPreference
+- TestLoadCustomCacheLocationRejectsSymlinkedPreference
+- TestRemoveTempFileCleansSourceLocalTempThroughSymlinkedDirectory
+- TestCreateCacheTempErrorNamesUnavailableCustomCacheFolder
+- TestOpenCacheDirKeepsSelectedVolumeDescriptorAfterPathReplacement
+
+The removed set spans outside-cache rejection, safe temp creation/removal, volume-marker validation, symlink/replacement defenses, cache override semantics, unavailable-cache fail-closed behavior and cleanup error handling. The commit message describes journal retention, not removal of this pre-existing test coverage. The inspected change does not explain the deletions or show them being moved to another test file. Treat this as a **high-priority unexplained test-suite regression / possible accidental truncation**, not evidence that the associated production protections were intentionally removed. The commit changes the test file only; deleted tests do not by themselves prove a runtime behavior regression, but the lost regression coverage materially weakens validation of the cache-location security boundary.
+
+### Root cause / motivation
+The intended motivation is to prove that a cleanup journal must remain available while its old mount staging tree contains data referenced by the durable mount-write recovery journal. Deleting that parent cache too early could orphan staged data and remove the only path needed to rediscover it.
+
+### Status
+**New recovery test added, but the commit is not acceptable as a test-only change without accounting for the 35 deleted tests.** No production implementation changes occur in #339 itself.
+
+### Classification
+Recovery-ordering regression test / unexplained deletion of unrelated datadir regression tests.
+
+### Tests / CI
+The new test is authored but not run in this audit. [skip ci] is present. #337 check/status queries returned zero checks and pending status; #338–339 also have no attached CI result. The deleted test suite must be restored or the loss explicitly justified and replacement coverage identified before treating this commit as verified.
+
+---
+
+## 340 — e35dc556def5f8dc0de6b420c7732f4493c071ff
+
+**Message:** fix: preserve pending mount recovery cleanup roots [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 21:54:30 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/e35dc556def5f8dc0de6b420c7732f4493c071ff  
+**Files:** backend/datadir/cache_cleanup.go.
+
+### Code changes
+Changes the retry handling in cleanupPendingCacheLocations(preserveMountStaging bool). After removePendingCacheTree reports an error, the new branch checks whether startup cleanup is preserving mount staging and the error is errPendingMountStaging. In that case it appends a descriptive deferred-cleanup error, retains the original cleanup record in remaining, and continues without incrementing record.Attempts.
+
+This branch runs before the generic retry counter and the five-attempt abandonment rule. It distinguishes a deliberate ordering dependency (mount-write recovery still needs the old staging path) from an ordinary cache-cleanup failure. The record remains available to PendingCacheStagingRoots until mount recovery consumes the staging data. Once the staging tree is empty, a later cleanup pass can remove the old cache and journal record.
+
+The special case is gated by preserveMountStaging; the after-logout cleanup entry point passes false because full logout has already removed the persistent mount-write journal.
+
+### Root cause / motivation
+#339 adds a regression test showing that the previous generic retry policy could age out a cleanup record even though staged mount data was still waiting for recovery. Removing the record would leave the old staging tree without the cleanup-journal reference used by PendingCacheStagingRoots.
+
+### Status
+**Production ordering guard implemented.** The code now retains the record indefinitely for the specific pending-mount-staging condition and does not consume the ordinary retry budget. The general retry cap remains for other cleanup errors.
+
+### Classification
+Cache cleanup lifecycle fix / mount-write recovery ordering / persistent-journal retention.
+
+### Pros
+- Protects the path-discovery record while staged files still require recovery.
+- Prevents repeated startup attempts from exhausting the five-failure budget for a non-failure condition.
+- Leaves ordinary cleanup retry/drop behavior unchanged.
+- Keeps the post-logout path distinct, where the persistent recovery journal is no longer needed.
+
+### Cons / risks
+- The retention rule depends on the mount recovery path eventually removing staged entries and invoking cleanup again. This audit verifies the helper/test contracts, not an end-to-end process restart with a real interrupted mount write.
+- Since #339 deletes 35 unrelated tests in the same change set, this new recovery test cannot compensate for the lost coverage until that deletion is explained or restored.
+
+### Tests / CI
+No new test in #340; the test is introduced in #339. Both commits carry [skip ci], and no local Go tests were run. Repository Go 1.26.11 is required; available local Go is 1.23.2. No CI success is claimed.
+
+---
+
+## Checkpoint after commit 340
+
+- **Diffs reviewed and documented:** 340 / 522.
+- **Last audited source SHA:** e35dc556def5f8dc0de6b420c7732f4493c071ff (#340).
+- **Next source SHA:** f845e81bc37a04dbeddae46918d1f77336a6871d (#341, expose cache reset for unavailable runtime volume).
+- **Remaining PR #2 commits:** 182 (341–522).
+- **Run 48161838268 final outcome (#333):** cancelled after the branch advanced to #332. Generated bindings succeeded; tests/frontend, static analysis, Linux Wails, Browser, Windows, race, Android, Darwin, iOS, WebKit and Store jobs were cancelled/not run. No validation of #328–331 is supplied by that run.
+- **GVFS path privacy (#334–337):** #334 makes the classifier honour an absolute configured XDG_RUNTIME_DIR/gvfs plus legacy $HOME/.gvfs; #335 tests legacy fallback when the runtime variable is absent or relative; #336 restores canonical /run/user/<uid>/gvfs recognition; #337 exercises custom-path redaction through mountView while preserving a sibling gvfs-other ordinary path. The earlier #332 custom-runtime display gap is corrected in source. No checks/statuses are attached to #337; its status is pending.
+- **Unavailable-volume reset (#338):** Storage now displays Use default when either a custom base exists or the startup issue is populated. The DOM test simulates cache lookup failure, verifies the warning and Unavailable path, clicks reset, and checks the restart status.
+- **Mount recovery cleanup journal (#339–340):** #339 adds a test that verifies pending staging blocks old-cache cleanup and keeps its journal discoverable across more than five attempts. #340 implements the production branch that retains that record without incrementing retries while errPendingMountStaging applies.
+- **High-priority #339 audit issue:** the same test-only commit deletes 982 lines from backend/datadir/datadir_test.go: the file shrinks from 90,015 to 60,031 bytes and 2,595 to 1,684 lines. Function inventory falls from 82 to 48 tests: 35 old tests disappear and one new test is added. The deleted tests covered cache marker checks, symlink and path replacement rejection, unavailable-cache behavior, cache-temp ownership/cleanup and other regression cases. The commit message does not explain the deletion. Do not treat the test-suite change as a cleanly scoped addition.
+- **CI/testing:** run 48161838268 is cancelled and supplies only a generated-bindings success. #337 has zero check runs and zero status entries (pending); #338–340 are skipped. No new test or CI pass is claimed. No local Go tests ran; Go 1.26.11 is required but only 1.23.2 is available in the audit environment.
+- **Source PR #2:** checked via GitHub API on 2026-12-21; open, not draft, not merged. Base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; head 192927422396f664a18aa0919a0d433321d1c8d7. No PR state or branch-topology action was performed.
+
+
+
+
 
 
 
