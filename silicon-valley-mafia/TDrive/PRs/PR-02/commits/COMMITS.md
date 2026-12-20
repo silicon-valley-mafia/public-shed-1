@@ -8808,3 +8808,225 @@ This is the first implementation slice of Phase R (RAM detection and a pure pref
 
 ### Classification
 Platform RAM detection / memory-limit calculation / unit tests.
+
+---
+
+## 245 — 66cada4ee44f31abf3b17271b22f5a2a0044eda1
+
+**Message:** feat(memory): persist validated memory limit preferences [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:42:57 UTC  
+**Files:** internal/app/memory_limit.go, internal/app/memory_limit_test.go.
+
+### Code changes
+- Adds Wails methods GetMemoryLimit and SetMemoryLimit, resolving the persisted preference against detected physical RAM and platform mobile status.
+- Stores preference in memory-limit.json under the persistent datadir, separate from the disposable cache location.
+- Missing preference defaults to Auto; the setter calculates/validates the requested profile before writing.
+- Writes through a temp file, syncs and closes it, then renames it over memory-limit.json.
+- Adds tests for persistence across App instances, invalid Custom values not replacing an existing valid preference, physical-RAM detection fallback, symlink rejection and trailing JSON values.
+
+### Risks / defects visible in this first version
+- The loader uses Lstat followed by os.Open, but does not compare the opened file identity with the Lstat result and does not cap the input size.
+- Its second JSON decode rejects a second valid JSON value but ignores non-EOF syntax errors, so trailing malformed bytes can be accepted.
+- The writer relies on CreateTemp's default permissions rather than explicitly enforcing 0600, has no serialized concurrent-writer policy, and uses os.Rename directly for replacement (a portability concern on Windows).
+- The method comment says the new preference applies on the next restart; this is the intended behavior in this first implementation, before the later runtime-application commit.
+
+### Status
+A first persistence/API slice with useful basic tests. It does not apply a runtime memory limit. The tests are present but were not run by this documentation audit.
+
+### Classification
+Preference persistence / Wails API / initial security and persistence tests.
+
+---
+
+## 246 — 785be0167f090b28376cb18daa2a9f24d64bce6c
+
+**Message:** feat(memory): add Storage controls for memory profiles [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:47:14 UTC  
+**Files:** frontend/src/api.ts, frontend/src/api/memory-limit.ts, frontend/src/ui/settings/SettingsWindow.svelte, frontend/src/ui/settings/settings-window.dom.test.ts, internal/app/memory_limit.go, internal/app/memory_limit_test.go.
+
+### Code changes
+- Adds a frontend API wrapper for GetMemoryLimit and SetMemoryLimit, typed for Auto, Low, Balanced, High and Custom.
+- Adds a Memory limit subsection to Settings → Storage and makes the Storage section available on mobile; the cache-location controls remain hidden on mobile.
+- The UI loads the current profile, displays the effective limit / hard maximum / detected physical RAM, disables Custom when the calculator reports no available floor, and validates Custom as a safe integer within the effective minimum and maximum before saving.
+- The initial UI reports that a restart is needed to apply the preference.
+- Adds a DOM test for saving a memory profile and showing the effective value.
+- Fixes the second JSON decode to require io.EOF; malformed trailing bytes now return an error rather than being accepted.
+
+### Important integration blocker
+The frontend API imports GetMemoryLimit and SetMemoryLimit from the committed Wails bridge file, but those generated exports are absent at this point. Generated bindings must come from the pinned Wails generator; they must not be hand-edited. The absence is explicitly identified in the later R1 audit at commit 248.
+
+### Risks / edge cases
+- New copy is rendered via desktopText and later receives catalog entries, but the initial UI does not yet provide the reviewer-required explanation that the active backend process owns the full setting while the alternate GUI/daemon owner uses it on its next start.
+- Persistence still lacks an explicit 0600/failure-preserves-old-file regression test, and the loader still lacks a size cap and opened-file identity check in this revision.
+- The UI displays effective values, which is important because preset values can be clamped on low-RAM devices.
+
+### Classification
+Settings UI / frontend bridge / client-side validation / DOM test.
+
+---
+
+## 247 — 40d12bb42fb8cac822ac5fa4928b049a80cb0e5a
+
+**Message:** review: directive answers the two R design questions; next code commit runs CI [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:49:35 UTC  
+**File:** .review/DIRECTIVE.md.
+
+### Code changes
+No production code changes. The reviewer accepts the R0 memory inventory and calculator/preset design, including the 70% transient-work reserve, and initially proposes a no-broker process share: the active transfer/mount process gets the majority, while a second GUI/daemon process receives the remainder. This split is later superseded after process-lock evidence is supplied.
+
+The directive also:
+- Requires the next code commit to omit [skip ci] so CI runs on the restored test file and initial R code.
+- Keeps the one-workflow-per-four-code-commits cadence after that run.
+- Marks OS-level hard caps (job objects, cgroups, RLIMIT) out of scope, requiring an explicit UI disclaimer that WebView, mpv and native decoders can allocate outside the Go target.
+- Adds four concrete R2 gaps: one aggregate LRU cap across media range caches; pixel reservations before image and thumbnail decoding; a cap or streaming path for fMP4 segment building; and targeted tests for each.
+
+### Status
+Reviewer design acceptance and work-order update only. The initial 70/30 process split is provisional and is replaced in commits 250–251.
+
+### Classification
+Reviewer design ruling / CI governance / Phase R scope.
+
+---
+
+## 248 — 8387c9826f2295a9695a0af1d8340918e87d8a41
+
+**Message:** docs: record memory setting audit findings [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 12:03:13 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+No production code changes. Records an R1 audit of commits 244–246 and a blocking defect list:
+1. Wails generated bridge methods GetMemoryLimit and SetMemoryLimit are missing from committed frontend/bindings.
+2. The saved preference is not applied to Go's runtime: there is no debug.SetMemoryLimit or runtime/debug wiring in the inspected tree.
+3. The separate daemon has no startup load/apply path.
+4. The 8-GiB mobile Max test expects 655 MiB despite the accepted 512 MiB hard cap.
+5. Persistence lacks an explicit private-mode assertion and a replacement-failure test proving the prior preference survives.
+6. Custom/fallback UI needs more coverage, especially unknown RAM, mobile limits and clamped presets.
+7. The restart messaging must be reconciled with applying a new setting to the active process and the daemon's next startup.
+
+The audit also specifies the arithmetic checks on 1-GiB and unknown-RAM devices and notes that the native-memory disclaimer must not promise immunity from system OOM.
+
+### Status
+This is a valuable self-audit, not evidence the issues were fixed. It records that the next code commit must trigger CI, that generated bindings cannot be hand-edited, and that a workflow-generated binding diff must be applied byte-for-byte in a separate commit.
+
+### Classification
+R1 code audit / defect inventory / CI and generated-code handover.
+
+---
+
+## 249 — be3f89974149739e374800f3f86bf3f65c8fb771
+
+**Message:** docs: record memory process ownership question [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 12:09:15 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+No production code changes. Records a source-backed process ownership analysis:
+- GUI acquires processlock with role "gui" and constructs the core Engine.
+- CLI daemon acquires the same user-data-directory lock with role "daemon" and constructs the same core Engine.
+- The heavy consumers (uploads, downloads, crypto, media, previews and mounts) are wired into that common Engine graph.
+- The lock documentation and tests establish that GUI and daemon cannot run simultaneously against the same per-user data directory; the second owner receives ErrAlreadyRunning. The role is metadata, not a separate lock namespace.
+
+The agent proposes that whichever process owns the lock receives 100% of the configured memory setting, and asks the reviewer to confirm this rather than retaining a 70/30 split.
+
+### Status
+Process-ownership evidence and a question. No application code changes.
+
+### Classification
+Architecture evidence / process-lock proof / design question.
+
+---
+
+## 250 — d314d5f414254cfb71ad2ed0fbbf6aa375739b2f
+
+**Message:** review: directive replaces the process split with single-owner 100% [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 12:22:07 UTC  
+**File:** .review/DIRECTIVE.md.
+
+### Code changes
+No production code changes. Withdraws the earlier split proposal and rules that the one process holding the shared process lock receives 100% of the configured setting. Both GUI and daemon startup paths must load and apply the preference; a Settings update applies immediately to the active owner, while the alternate executable picks it up on its next start. The UI must not show separate app/background-service shares.
+
+The directive also specifies that generated Wails bindings must be copied byte-for-byte from the CI Generated bindings job in a dedicated commit, with the run URL recorded. No hand-edited generated output is allowed.
+
+### Status
+This is the controlling process-ownership ruling for the following memory implementation. It does not itself implement either startup path.
+
+### Classification
+Reviewer design correction / single-owner process allocation / generated-bindings procedure.
+
+---
+
+## 251 — 7915bf404fbc63b00d831097b285130e3d6a9b09
+
+**Message:** review: rulings on the R1 audit and the process-ownership question [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 12:22:10 UTC  
+**File:** .review/REVIEW.md.
+
+### Code changes
+No production code changes. Confirms the R1 audit correctly found real gaps. Reviewer rulings:
+- Keep the exclusive process lock; do not change it.
+- Whichever process owns the lock applies the full memory preference and Go soft limit.
+- Both GUI and daemon startup paths must load/apply the preference and be tested.
+- Settings should say the change applies immediately to the active GUI process; the daemon uses it on its next start.
+- Generated bindings must be obtained from CI and applied byte-for-byte in a dedicated commit.
+- The next code commit must trigger CI; the R2 range-cache LRU, image/thumbnail pixel reservations and fMP4 segment cap remain queued.
+
+### Status
+Reviewer acceptance and scope direction. It is not a verification of the implementation.
+
+### Classification
+Reviewer audit ruling / process ownership / CI and generated-code governance.
+
+---
+
+## 252 — 997219585a878863c33af8f9dbefffd3462b6d39
+
+**Message:** fix: apply memory limits safely across backend startup  
+**Git author/date:** Deepesh J — 2026-12-08 12:27:19 UTC  
+**Files:** backend/daemon/server.go, backend/memorylimit/limit.go, backend/memorylimit/limit_test.go, frontend/src/ui/i18n/catalogs/desktop/*.json (24 locale catalogs), frontend/src/ui/settings/SettingsWindow.svelte, frontend/src/ui/settings/settings-window.dom.test.ts, internal/app/app.go, internal/app/memory_limit.go, internal/app/memory_limit_test.go.
+
+### Code changes
+
+**Preference reader and runtime application**
+- Moves preference parsing into backend/memorylimit.ReadPreference. It requires a regular, non-empty file no larger than 4 KiB, checks the opened file is still the same file observed by Lstat, bounds the read, requires a JSON object, and rejects malformed trailing bytes or a second JSON value.
+- ResolveFromFile falls back to Auto if the saved preference is missing/invalid or no longer calculates, while returning the read/calculation error so startup can log a warning.
+- Apply sets Go's runtime soft memory target using debug.SetMemoryLimit, with a guard against zero or an int64 byte-conversion overflow. ApplyFromFile resolves and applies the preference.
+- GUI ServiceStartup calls applyMemoryLimitPreference after acquiring the exclusive process lock. Settings SetMemoryLimit now persists and immediately applies the effective value to that active Go process.
+- The calculator now disables Custom when physical RAM is unknown and corrects the mobile 8-GiB Max assertion to 512 MiB; an explicit test covers the mobile hard cap and rejects Custom 513 MiB.
+- Persistence now explicitly chmods the temp file to 0600, limits the serialized payload to 4 KiB, serializes concurrent writes with a mutex, syncs and closes before replacement, and reuses replaceCacheLocationFile. New tests check private mode, preserve-old-file behavior on injected replacement failure, oversized input, malformed trailing bytes and current-process runtime application.
+
+**Settings and localization**
+- The save status changes to “Memory limit saved and applied to this process.”
+- Adds the required disclaimer: the setting limits TDrive-managed working memory; WebView, mpv and native decoders may allocate additional memory outside it.
+- Adds the 15 memory-setting strings to all 24 desktop locale catalogs. At this commit the new values in the non-English catalogs are English fallback copy; no translation completion should be inferred.
+- The settings DOM test is extended to check that the copy describes the active process and the memory boundary.
+
+### Critical defects / incomplete integration at this commit
+1. **Daemon startup is not wired.** backend/daemon/server.go adds an import of backend/memorylimit but has no reference to that package anywhere else in the file and no ApplyFromFile/Apply call. As committed, the import is unused (a Go compile error), and the daemon owner does not apply the stored setting. This directly violates the controlling two-startup-path ruling from commits 250–251.
+2. **Generated Wails bridge remains absent.** The committed frontend/bindings/TDrive/internal/app/app.ts at this SHA still has neither GetMemoryLimit nor SetMemoryLimit, and commit 252 does not modify generated binding files. The frontend API continues to import methods that the committed bridge does not export.
+3. **The scope is still only a Go soft target.** This commit adds no shared reservation manager and does not integrate reservations with upload, download, preview or staging allocations. It does not yet implement the accepted aggregate media-cache LRU, pixel reservations for image/thumbnail decoding or fMP4 segment cap. It is not a hard process-RSS or system-memory ceiling.
+4. **UI ownership messaging is incomplete.** The status says the new limit is applied to this process, but does not also explain that the alternate daemon executable uses the saved value on its next start, as required by the reviewer. The Go method comment still says it applies on the next TDrive restart, which is stale relative to the immediate Apply call.
+5. **CI outcome is not established by this audit.** Commit 252 is the first code commit without [skip ci], as required by the directive. The queried commit-status endpoint exposed no status entries (pending, zero statuses); do not claim this commit or its tests passed.
+
+### Status
+Partial R1 progress, not complete. The GUI process now applies the validated Go soft limit on startup and immediately after Settings saves. The daemon path and generated frontend bridge are still blockers at this exact commit; subsequent commits must be checked for their fixes. The R2 reservation integration and consumer-level protections remain outstanding.
+
+### Classification
+Runtime memory-target application / safer preference persistence / settings disclaimer / incomplete daemon and generated-binding integration.
+
+---
+
+## Checkpoint after commit 252
+
+- **Diffs reviewed:** 252 / 522.
+- **Last audited source SHA:** 997219585a878863c33af8f9dbefffd3462b6d39.
+- **Next source commit:** f834ffc21bb02224d8f8db054d39b2a36dfa0ca7 (#253, fix: resolve memory limit bindings dynamically [skip ci]).
+- **Source PR:** #2 remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- Commits 245–252 introduce validated memory preference persistence, Settings controls, the R1 defect audit, reviewer process-lock ruling and GUI runtime soft-limit application.
+- The proposed 70/30 GUI/daemon split is withdrawn: processlock enforces a single active backend owner, which receives 100% of the configured total.
+- At commit 252, GUI startup and Settings changes apply debug.SetMemoryLimit, but the daemon has an unused memorylimit import and no call to apply the preference; the committed Wails binding file also still lacks GetMemoryLimit/SetMemoryLimit. These are concrete integration blockers at this historical commit.
+- R2's shared reservation manager, media range-cache aggregate LRU, image/thumbnail pixel reservations and fMP4 segment cap are not yet implemented.
+- The new non-English catalog values are English fallback copy, not completed translations. The Settings disclaimer correctly distinguishes TDrive-managed memory from WebView/mpv/native-decoder allocations.
+- The CI-trigger instruction is followed by commit 252 (no [skip ci]); this audit has not established a successful workflow result for that SHA.
+- No tests were run during this documentation audit. Source tests are documented as added, not independently passing.
+- **Commits 253–522 remain unaudited (270 commits).**
