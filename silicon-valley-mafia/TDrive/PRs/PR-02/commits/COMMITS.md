@@ -3921,8 +3921,8 @@ Commits 104–106 propagated cache-unavailable handling into datadir resolution,
 
 ## 109 — 9c76e1a960f636dc33d2ac45b39ab6538cb3ce54
 
-**Message:** Commit subject not recovered from the connector response; see [source commit](https://github.com/silicon-valley-mafia/TDrive/commit/9c76e1a960f636dc33d2ac45b39ab6538cb3ce54) for the authoritative message.  
-**Files:** backend/datadir/datadir.go and related cache consumers (confirm exact list in source commit before final PR sign-off).
+**Message:** fix: honor explicit platform cache overrides  
+**Files:** backend/datadir/datadir.go, backend/datadir/datadir_test.go, backend/services/file/service.go, internal/app/media.go.
 
 ### Code changes
 Introduces CacheOverrideConfigured as a predicate distinct from CustomCacheConfigured. CustomCacheConfigured continues to mean a user-selected cache base that carries removable-volume marker validation. CacheOverrideConfigured means any explicit cache override is installed, including platform-managed roots configured with SetCache.
@@ -3933,7 +3933,7 @@ Updates thumbnail and file-service cache selection to use the broader predicate 
 The previous cache API used CustomCacheConfigured for multiple meanings. That is too narrow for platform-owned cache roots (such as app-private mobile storage) and too broad if interpreted as “all overrides require removable-volume marker checks.” The new predicate separates “an explicit cache root exists” from “this is a user-selected custom volume with a marker.”
 
 ### Status
-**Predicate distinction introduced in the reviewed implementation.** Exact all-file scope and original subject remain metadata-verification items; do not treat this entry's path list as exhaustive until the source commit metadata is rechecked.
+**Predicate distinction introduced in the reviewed implementation.** The verified four-file diff adds the predicates and updates datadir tests, file-service temp placement, and app thumbnail-cache selection.
 
 ### Classification
 **API/semantic refactor + cross-platform cache correctness.**
@@ -3946,14 +3946,14 @@ The previous cache API used CustomCacheConfigured for multiple meanings. That is
 ### Cons / risks / edge cases
 - Callers must choose the correct predicate. Using CustomCacheConfigured for all explicit roots can cause wrong fallback; using CacheOverrideConfigured to trigger marker validation could reject platform-managed storage.
 - The process-global state and platform-specific initialization order need careful testing.
-- Subject and exact file inventory need verification from the source commit metadata.
+- Marker validation and explicit override detection remain separate predicates; callers must select the correct one.
 
 ---
 
 ## 110 — 78e71fdebb93cce528808194a267a2ee8d6ba606
 
-**Message:** Commit subject not recovered from the connector response; see [source commit](https://github.com/silicon-valley-mafia/TDrive/commit/78e71fdebb93cce528808194a267a2ee8d6ba606) for the authoritative message.  
-**Files:** video-thumbnail workspace implementation and tests (exact source file paths need metadata recheck).
+**Message:** fix: recreate removed video thumbnail workspaces  
+**Files:** backend/media/video_thumbnails.go, backend/media/video_thumbnails_test.go.
 
 ### Code changes
 The diff changes lifecycle handling for video-thumbnail workspaces:
@@ -3966,7 +3966,7 @@ The diff changes lifecycle handling for video-thumbnail workspaces:
 Video-thumbnail workspaces are transient, but a selected cache root can be replaced or removed while the workspace is live. Cleanup based solely on the remembered path can then target a different directory. Retaining opened-directory identity protects cleanup; recreation addresses the complementary case where the workspace was genuinely removed and a subsequent operation needs it again.
 
 ### Status
-**Workspace identity-aware cleanup and recreation behavior added in the changed code.** Exact production file list, test names, and commit subject are metadata follow-ups before the PR-level final audit.
+**Workspace identity-aware cleanup and recreation behavior added in the changed code.** Verified files are backend/media/video_thumbnails.go and backend/media/video_thumbnails_test.go.
 
 ### Classification
 **Filesystem-safety fix + workspace lifecycle correction + tests.**
@@ -3979,17 +3979,18 @@ Video-thumbnail workspaces are transient, but a selected cache root can be repla
 ### Cons / risks / edge cases
 - Identity metadata can become stale and must be refreshed when a new workspace root is created.
 - If the original root is unavailable, cleanup should fail safely and may leave scratch data behind.
-- Exact test coverage and platform behavior remain to be confirmed from the commit patch.
+- The added regression test verifies recreation after another process removes the remembered workspace directory.
 
 ---
 
 ## 111 — 9c7835cb1e60992b335762785f3bbfff031f490e
 
-**Message:** Commit subject not recovered from the connector response; see [source commit](https://github.com/silicon-valley-mafia/TDrive/commit/9c7835cb1e60992b335762785f3bbfff031f490e) for the authoritative message.  
+**Message:** ci: test media workspaces on desktop platforms  
+**Git author/date:** silicon-valley-mafia — 2026-12-01 23:43:10 UTC  
 **File:** .github/workflows/ci.yml.
 
 ### Code changes
-Extends native desktop CI coverage to the video-thumbnail workspace/package tests alongside the earlier datadir and thumbnail cache tests. This puts the additional filesystem lifecycle behavior under native OS testing rather than relying solely on Linux or compile-only validation.
+Changes the native desktop cache test command to `go test -count=1 ./backend/datadir ./backend/thumbnail ./backend/media`, adding the media package to the existing datadir and thumbnail tests.
 
 ### Root cause / motivation
 The video-thumbnail workspace code now depends on path identity, directory cleanup and recreation semantics. Those filesystem behaviors vary across supported desktop platforms, so the workflow adds native execution coverage.
@@ -4006,24 +4007,24 @@ The video-thumbnail workspace code now depends on path identity, directory clean
 
 ### Cons / risks / edge cases
 - Additional native tests increase CI duration and may require platform-specific skips.
-- The exact test command and matrix placement must be checked against the final workflow at PR head.
+- This commit changes the native desktop test command; the final workflow matrix must still be reviewed as part of the PR-head audit.
 - No CI run was independently executed in this documentation audit.
 
 ---
 
 ## 112 — 469c74a8498a7e499457d486038eb8f2fd216e7a
 
-**Message:** Commit subject not recovered from the connector response; see [source commit](https://github.com/silicon-valley-mafia/TDrive/commit/469c74a8498a7e499457d486038eb8f2fd216e7a) for the authoritative message.  
-**File:** Windows cache/profile/data-directory architecture documentation (exact path needs metadata recheck).
+**Message:** docs: clarify Windows cache profile boundaries  
+**File:** docs/architecture/cache-storage.md.
 
 ### Code changes
-Adds documentation describing Windows-specific cache, profile and persistent data directory placement/semantics. The document distinguishes cache storage from durable application data and explains the Windows path model used by the app.
+Updates `docs/architecture/cache-storage.md` with a Windows profile/process-boundary section. It documents APPDATA as the persistent config root, LOCALAPPDATA as the default cache root, GUI-launched CLI inheritance of environment/preferences, isolation across separate APPDATA profiles, possible shared default cache when LOCALAPPDATA is shared, and fail-closed behavior when the persistent preference root is unavailable.
 
 ### Root cause / motivation
 The PR now has explicit cache behavior across desktop and platform-managed roots. Windows path semantics and default profile/cache locations need to be documented alongside the opened-root and preference handling rules.
 
 ### Status
-**Documentation added.** No runtime behavior changes. Exact document path and wording should be verified from the source diff before PR-level sign-off.
+**Windows profile-boundary documentation added in `docs/architecture/cache-storage.md`.** No runtime behavior changes.
 
 ### Classification
 **Documentation / platform architecture note.**
@@ -4034,7 +4035,7 @@ The PR now has explicit cache behavior across desktop and platform-managed roots
 
 ### Cons / risks / edge cases
 - Documentation must be updated if the app's Windows storage convention changes.
-- The exact file path and subject remain to be verified from source metadata.
+- The documented environment behavior remains coupled to Go's Windows UserConfigDir and UserCacheDir resolution and should be revisited if those platform conventions change.
 - No code or test behavior changes.
 
 ---
@@ -4044,6 +4045,6 @@ The PR now has explicit cache behavior across desktop and platform-managed roots
 - **Diffs reviewed:** 112 / 522.
 - **Last audited SHA:** 469c74a8498a7e499457d486038eb8f2fd216e7a.
 - **Next source commit:** retrieve from compare page 7; do not infer it from a truncated page response.
-- **Metadata gaps:** exact commit subjects and complete file inventories for commits 109–112 need a final source metadata recheck; entries deliberately mark these gaps rather than guessing.
+- **Metadata:** subjects, dates and full changed-file lists for commits 109–112 were rechecked against GitHub commit metadata; remaining review is semantic against later changes, not missing inventory.
 - **CI execution:** not run during this documentation audit. The PR discussion's 12/12 result remains author-reported pending direct Actions verification.
 - **No claim of PR completion:** commits 113–522 remain unaudited.
