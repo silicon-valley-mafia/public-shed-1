@@ -6617,3 +6617,297 @@ The owner wants visible, regular branch progress while the reviewer is directing
 - **Review process:** commit 176 adds a ten-minute heartbeat while GO and a reasoned early-CI exception, separate from the four-code-commit budget.
 - **Test execution:** no tests were run during this documentation audit. The source agent log says local Go/Vitest tests were blocked; first CI is confirmed red. Later CI results must be checked rather than assumed.
 - **No claim of PR completion:** commits 177–522 remain unaudited.
+
+
+---
+
+## 177 — 0595aa2147b82633b95650604b40be3bcb12b136
+
+**Message:** review: F2a check at d0b690e1, heartbeat gap, AGENT-LOG rewrite [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 06:56:50 UTC  
+**File:** .review/REVIEW.md.
+
+### Code changes
+Records the reviewer's F2a check at commit d0b690e1:
+- Confirms the unavailable and restart notice states both have a dismiss control.
+- Confirms the design tokens are defined in the Settings and theme token stylesheets and the old var(--fg) usage is gone.
+- Confirms the visible notice is a plain sentence naming the folder and the raw error is behind a collapsed Details disclosure.
+- Confirms no localization catalog entries were added, in accordance with the build-first/translations-last owner rule.
+- Marks F2a FIXED, awaiting CI run 2.
+
+Adds two small follow-ups to the next code commit:
+1. **F2a-1 error-contract test:** pin the exact output of cacheLocationUnavailableError for a selected base and device-missing error, using filepath.Join so Windows path separators are handled correctly. Update the stale startup-issue test fixture that still contains quoted paths.
+2. **F2a-2 DOM timing:** wrap the final notice-dismissal assertion in vi.waitFor, consistent with the earlier dismissal test, to avoid a timing race.
+
+The review also records:
+- A 13+ minute gap since the prior agent commit while GO. It is gap 1 and a warning, not a strike; future gaps over ten minutes count.
+- The agent log was rewritten in commit 169. The reviewer says it must remain append-only; corrections should be added as timestamped Correction entries rather than editing existing history.
+- CI batch count is two code commits (F6a and F2a); F3 is #3 and F4 #4 to trigger run 2, unless a justified early CI reason is recorded.
+
+### Root cause / motivation
+The reviewer wants the user-visible error format to be an explicit compatibility contract because the AppRoot notice parses that string to extract the folder. The DOM test also needs to wait for Svelte's state update after clicking Dismiss. The review records governance concerns separately from the product defects.
+
+### Status
+**F2a marked FIXED pending CI, with two small test/documentation follow-ups.** No production or test code changes in this review commit.
+
+### Classification
+**Reviewer verification + follow-up test requirements + process compliance review.**
+
+### Pros
+- Explicitly confirms the three functional F2a requirements against the source diff.
+- Identifies that the frontend parser depends on a backend error string and asks for a test to pin that contract.
+- Separates a timing-related DOM-test reliability issue from production behavior.
+- Records the heartbeat gap as a warning rather than retrospectively treating it as a strike.
+
+### Cons / risks / edge cases
+- Parsing a free-form backend error string remains a coupling risk even when its format is pinned by a test.
+- F2a remains awaiting CI run 2.
+- Append-only agent-log requirements are process policy; this documentation audit has not run the source agent's checks.
+- No tests were run during this documentation audit.
+
+---
+
+## 178 — 10cea06d572015ffa62e746667630bc8686d78bd
+
+**Message:** review: directive 06:59, F2a checked, follow-ups folded into the next code commit  
+**Git author/date:** Deepesh J — 2026-12-08 06:57:04 UTC  
+**File:** .review/DIRECTIVE.md.
+
+### Code changes
+Updates the work order to record F6a and F2a as the first two code commits in the current CI batch:
+- F6a commit 87c5d21d is #1.
+- F2a commit d0b690e1 is #2 and was reviewed at 06:59 as functionally fixed, awaiting CI run 2.
+- Requires F2a-1 (exact backend error-format test and stale fixture update) and F2a-2 (wait for DOM dismissal update) inside the next code commit, without creating a separate CI run for either.
+- Reasserts that AGENT-LOG is append-only for the agent; corrections must be appended as timestamped correction entries.
+- Sets F3 as next after the F2a test follow-ups, then F4 mount-write staging, then F5 best-effort logout and previous-cache cleanup.
+
+### Root cause / motivation
+The reviewer has accepted the functional F2a fix but asked for two small safeguards. The directive keeps those follow-ups bundled into the next code commit before proceeding to the RAM-disk policy and staging/logout tasks.
+
+### Status
+**Work order updated.** No production code, tests or CI changes.
+
+### Classification
+**Reviewer directive / sequencing and process update.**
+
+### Pros
+- Keeps F2a's test follow-ups small and inside the existing CI batch.
+- Preserves the four-code-commit checkpoint: F3 becomes #3, F4 #4.
+- Explicitly prevents further rewriting of the historical agent log.
+
+### Cons / risks / edge cases
+- The directive is a point-in-time work order and is superseded later.
+- It does not itself implement F2a-1 or F2a-2.
+- No tests or CI were run by this directive.
+
+---
+
+## 179 — 7a961812c6ae8116b4bee590307f0a4ecfbf809d
+
+**Message:** F2a: pin unavailable cache location error  
+**Git author/date:** Deepesh J — 2026-12-08 08:19:37 UTC  
+**File:** internal/app/cache_location_test.go.
+
+### Code changes
+- Adds TestCacheLocationUnavailableErrorNamesSelectedFolder.
+- Builds a selected cache base under /mnt/archive and constructs the expected cache folder with filepath.Join(base, "TDrive").
+- Calls cacheLocationUnavailableError with the selected base and a synthetic "device is missing" error.
+- Requires the exact formatted error to equal: Cache folder + selected TDrive directory + is unavailable: device is missing.
+- Updates TestGetCacheLocationStartupIssueReturnsCapturedIssue so its fixture uses the unquoted path format rather than the previous %q-quoted format.
+
+### Root cause / motivation
+The frontend now parses the backend error to extract the selected cache folder. The reviewer wants the Go error shape pinned so a future wording change cannot silently degrade the UI to a generic message. The use of filepath.Join makes the test portable across Windows and Unix path separators.
+
+### Status
+**Backend error-format contract test added and stale fixture updated.** Production logic is unchanged. The test was not run during this documentation audit.
+
+### Classification
+**Regression test / API-format contract.**
+
+### Pros
+- Pins the exact prefix, folder path and suffix used by the frontend extraction logic.
+- Uses filepath.Join so Windows and Unix expected paths differ correctly.
+- Removes an outdated fixture that still showed the old quoted path.
+
+### Cons / risks / edge cases
+- The test makes a free-form error string a cross-language contract. A structured folder/message DTO would be less brittle, though this commit follows the reviewer's requested design.
+- The commit changes only tests, not the cache error formatter.
+- No tests were run during this documentation audit.
+
+---
+
+## 180 — 7577b1c44c954ebd9c8475c6b706de4511de1b9d
+
+**Message:** F2a: await cache notice dismissal in DOM test  
+**Git author/date:** Deepesh J — 2026-12-08 08:19:43 UTC  
+**File:** frontend/src/ui/app/AppRoot.dom.test.ts.
+
+### Code changes
+Changes the final assertion in the test "keeps the raw startup error behind Details and allows dismissing the notice in both states" from an immediate query to an awaited vi.waitFor assertion after clicking the dismiss button.
+
+### Root cause / motivation
+Svelte updates the DOM asynchronously in response to state changes. The preceding test already waits for the notice to disappear after dismissal, but the second test asserted synchronously and could race the component update. This commit makes both tests use the same waiting pattern.
+
+### Status
+**DOM test timing assertion hardened.** No production UI logic changes.
+
+### Classification
+**Frontend test reliability fix.**
+
+### Pros
+- Prevents a timing-sensitive immediate assertion from failing before the Svelte state update is rendered.
+- Aligns the dismissal assertion with the established wait pattern in the prior test.
+
+### Cons / risks / edge cases
+- It improves test synchronization but does not prove the test passes.
+- No Vitest execution was performed during this documentation audit.
+
+---
+
+## 181 — 1f4b635c4348998f5a9546db105459454e2c8a8c
+
+**Message:** docs: record F2a follow-ups [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:19:45 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+Appends a Round 2 completion entry and records F2a-1 and F2a-2 as implemented:
+- F2a-1 is associated with TestCacheLocationUnavailableErrorNamesSelectedFolder and the corrected startup-issue fixture.
+- F2a-2 is associated with the vi.waitFor update in the AppRoot DOM test.
+- Both are explicitly marked TEST BLOCKED because the GitHub API-only session could not run Go or Vitest.
+- The log says no external PR comments/formal review submissions were present and treats DIRECTIVE.md and REVIEW.md as the review authority.
+
+### Root cause / motivation
+This is the reviewer-required evidence record for the two F2a follow-ups. It preserves the fact that source changes were made without claiming tests were executed.
+
+### Status
+**F2a follow-ups recorded as implemented, with test execution blocked.** This is an agent log entry, not reviewer verification or a passing CI result.
+
+### Classification
+**Review/process evidence log.**
+
+### Pros
+- Records exactly which test and fixture changes were made.
+- Keeps IMPLEMENTED distinct from TEST BLOCKED.
+- Avoids claiming local test success where execution was unavailable.
+
+### Cons / risks / edge cases
+- The agent log says Round 2 DONE while CI run 2 is still pending in the reviewer directive; the commit's completion statement should be interpreted as code-task completion, not CI acceptance.
+- This is an append-only process artifact and does not change product code.
+- No tests were run during this documentation audit.
+
+---
+
+## 182 — 916376e17a1dc07b185ed8e0f20e2d2ef0350b3e
+
+**Message:** docs: record F3 fail-closed recovery decision [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:20:16 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+Records the F3 policy decision:
+- Keeps the selected-volume marker requirement and fail-closed cache behavior.
+- Rejects recreating a missing marker merely because the visible directory is empty and writable.
+- Explains the mount-point ambiguity: after an ordinary removable volume disappears, the underlying mount-point directory may also be empty and writable. Recreating the marker there would make the application silently treat the wrong filesystem as the selected volume.
+- States that a rebooted RAM disk must be selected again by the user so the new marker is created on the actual mounted filesystem.
+- Requires both architecture documentation and the PR description to explain the recovery behavior.
+
+### Root cause / motivation
+The reviewer finding F3 identified that a RAM disk or freshly formatted removable volume loses its marker after reboot and remains unusable. The owner chooses the fail-closed policy because automatic marker recreation cannot distinguish a genuinely mounted empty RAM disk from an empty underlying mount-point directory.
+
+### Status
+**Policy decision documented; no code behavior changes.** A rebooted RAM disk requires explicit reselection. The existing Choose again recovery action is intended to make this recoverable without silently weakening volume identity.
+
+### Classification
+**Design decision / security policy.**
+
+### Pros
+- Preserves the original wrong-filesystem write protection.
+- Makes RAM-disk recovery explicit and user controlled.
+- Avoids automatic marker regeneration on a possibly unmounted mount point.
+
+### Cons / risks / edge cases
+- A rebooted RAM disk cannot be automatically reattached to the previous cache identity; the user must select the drive again.
+- A new marker identity means the old cache contents are not automatically recognized as the same volume.
+- This entry is an agent decision record; subsequent reviewer acceptance must be checked separately.
+- No tests were run during this documentation audit.
+
+---
+
+## 183 — df3152bd38a1a48752292cc89fb2a4039d00575a
+
+**Message:** docs: record F3 marker recovery decision [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:21:06 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+- Appends a timestamped correction explaining that the earlier Round 2 entry referred to pending SHA evidence because the GitHub contents API had not returned a conventional git-log listing.
+- Repeats the F3 decision: keep marker identity validation, do not recreate a missing marker merely because a directory is writable, and require the user to select a rebooted RAM disk again.
+- Reiterates that the architecture note should state this recovery behavior and that Choose again provides the supported recovery route.
+
+### Root cause / motivation
+This commit clarifies the reviewer's expected source-of-truth for SHAs and corrects the earlier agent-log wording around pending commit evidence while reiterating the selected-volume recovery decision.
+
+### Status
+**Documentation/provenance correction only.** No code, test or marker algorithm changes.
+
+### Classification
+**Process documentation correction / design-decision restatement.**
+
+### Pros
+- Makes the F3 decision easy to locate in the append-only log.
+- Clarifies the earlier pending-SHA statement without rewriting history.
+- Keeps the selected-volume marker rationale explicit.
+
+### Cons / risks / edge cases
+- Repeats the same F3 decision rather than introducing additional policy detail.
+- Does not establish reviewer approval of F3 by itself.
+- No tests were run during this documentation audit.
+
+---
+
+## 184 — 70aa21981bbd6e18512f3850de722bbe18e4793b
+
+**Message:** F4: stage mounted writes in configured cache  
+**Git author/date:** Deepesh J — 2026-12-08 08:21:09 UTC  
+**File:** backend/mountcontroller/writer.go.
+
+### Code changes
+- Removes the direct os.UserCacheDir import/use from the mount writer setup.
+- Imports backend/datadir and resolves the cache root through datadir.CacheDir.
+- If the central cache resolver fails, returns an ErrInvalidConfiguration-wrapped error that preserves the underlying cache error rather than choosing an independent OS cache path.
+- Leaves the subsequent mount-write adapter construction to use this resolved cache root.
+
+### Root cause / motivation
+The reviewer finding F4 says mount write staging still used the OS user cache instead of the selected TDrive cache. This meant mounted-drive writes could continue consuming the system disk even after the user moved the cache to another volume. The change routes that staging root through the central cache resolver.
+
+### Status
+**Mount write staging now uses datadir.CacheDir in the touched writer setup.** The failure path also respects the central fail-closed behavior and preserves the underlying cache resolution error. The later review/tests must establish whether all mount staging producers use this writer path and whether byte placement is verified.
+
+### Classification
+**Cross-service cache-routing fix / mount staging integration.**
+
+### Pros
+- Aligns mount staging with the same selected/default cache path used by other TDrive services.
+- Avoids bypassing overlap and custom-volume validation through os.UserCacheDir.
+- Preserves the underlying cache error for diagnostics.
+- Addresses the core F4 disk-placement concern at the writer construction point.
+
+### Cons / risks / edge cases
+- A single cache-root substitution does not prove every mount write/temporary artifact uses that root; the reviewer explicitly requested an inventory of all disk-heavy paths.
+- If datadir.CacheDir rejects the selected volume, mount writer initialization fails rather than using an independent default cache. This is consistent with fail-closed safety but affects availability.
+- No tests are included in this commit and no tests were run during this documentation audit.
+
+---
+
+## Checkpoint after commit 184
+
+- **Diffs reviewed:** 184 / 522.
+- **Last audited SHA:** 70aa21981bbd6e18512f3850de722bbe18e4793b.
+- **Next source commit:** 0176c44209d2b7575f9aad7e879b0b7f5137aede — docs: clarify RAM disk cache recovery and staging.
+- **F2a:** reviewer marked the functional notice fixed; commits 179–180 add the exact backend error-format test and asynchronous DOM dismissal wait. Agent log records tests BLOCKED, not passed.
+- **F3:** decision (c) retains marker validation and fail-closed behavior. Rebooted RAM disks must be selected again; automatic recreation of a marker on an empty writable mount point is unsafe because that path may be the underlying system filesystem.
+- **F4:** mount controller writer setup now resolves staging through datadir.CacheDir rather than os.UserCacheDir. Full coverage of all heavy staging paths remains to be established.
+- **Process:** commit 177 records a heartbeat warning (gap >10 minutes while GO) and requires AGENT-LOG to remain append-only. No strike was assigned for that first gap.
+- **CI:** first F6 CI run was red; F2a follow-ups and F3/F4 code work are being batched for the next CI checkpoint. No tests were run during this documentation audit.
+- **No claim of PR completion:** commits 185–522 remain unaudited.
