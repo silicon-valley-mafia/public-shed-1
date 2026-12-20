@@ -2059,3 +2059,63 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests / validation:** Run 48273259649 on #148 reported eight non-Apple job groups green: Tests/frontend, race, Static/vulnerability, Browser, bindings, Linux, Windows and Android. macOS still in progress; iOS and WebKit queued in the cited snapshot. No independent historical Actions result retrieved in this session; status attributed to source review.
 - **Follow-up:** #149 records D-U3-4 closure and asks for an item-X decision on unsolicited Content-Encoding; #150 begins D-U3-5 lock testing.
 
+
+## Commit #149 — close gzip data-integrity defect and retain unsolicited encoding as a policy question
+
+- **SHA:** [30e0c2307081a73431eb2b9c3cbf99eec3c7c8d7](https://github.com/silicon-valley-mafia/TDrive/commit/30e0c2307081a73431eb2b9c3cbf99eec3c7c8d7)
+- **Message:** review: D-U3-4 closed (run 48273259649), X note on unrequested Content-Encoding [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 09:53:04 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Records D-U3-4 closure using test-first evidence: run 48271435959 on #147's parent failed the new test (43 staged bytes vs 67 expected and Accept-Encoding requested gzip), while run 48273259649 on #148 passed eight non-Apple CI groups: Tests, race, static/vulnerability, browser, generated bindings, Linux, Windows and Android. The reviewer cancelled the baseline run to free macOS runner capacity. Adds a distinct item-X question: a server may send Content-Encoding: gzip even when the client did not request gzip, and the downloader will preserve those encoded bytes under the server-provided filename (for example report.txt). The reviewer asks whether to keep raw bytes as delivered or reject/flag an unexpected content encoding when the filename lacks a compressed extension; this is explicitly not declared a defect.
+- **Root cause / motivation:** Preserve the test-first closure and distinguish automatic transport decompression (confirmed corruption) from unsolicited server encoding (a separate product/security policy question).
+- **Status:** **D-U3-4 closed according to reviewer CI evidence; unsolicited encoding remains an item-X decision/test question.**
+- **Classification:** Reviewer closure; CI evidence; adversarial test planning.
+- **Pros:** Uses exact-head CI evidence and avoids reopening a fixed defect based on a different edge case.
+- **Cons / risks:** The cited run had eight non-Apple jobs green; macOS/iOS/WebKit were still incomplete in that record. The unsolicited encoding behavior needs a reasoned disposition.
+- **Tests / validation:** Run 48273259649 on #148: eight non-Apple groups passed. Run 48271435959 on #147 confirmed the parent failure and was then cancelled by reviewer. No code changed.
+- **Follow-up:** #150/#151 add test-first coverage for D-U3-5; item X must document the unsolicited Content-Encoding choice.
+
+## Commit #150 — add test-first URL-batch lock-contention regression
+
+- **SHA:** [3262b4b180aed330cc561c9632a128814931bcd1](https://github.com/silicon-valley-mafia/TDrive/commit/3262b4b180aed330cc561c9632a128814931bcd1)
+- **Message:** U3: test URL import batch lock contention
+- **Author/date:** Deepesh J — 2026-12-09 09:56:03 UTC
+- **Files:** .review/AGENT-LOG.md; internal/app/url_import_budget_test.go.
+- **Code changes:** Adds TestURLImportBatchAcquireDoesNotHoldMutexForWholeAttempt. It creates a batch, calls acquire and keeps the returned release callback outstanding, then launches begin from a separate goroutine. The competing begin must return errURLImportBatchActive within 100 ms rather than block on the first attempt's mutex. A sync.Once wrapper guarantees the first lease is released even if the test takes the failure path, and the test verifies the waiting begin then returns.
+- **Root cause / motivation:** D-U3-5 says urlImportBatchBudget.acquire retains b.mu until the caller calls release, which spans an entire download and Telegram upload. This unnecessarily blocks begin/end/reserveItem/charge for the duration of network work.
+- **Status:** **Test-first regression added; source is expected to fail on the parent.** Run 48275889883 later confirms that failure in both the main Go test and targeted race job.
+- **Classification:** Test-first concurrency regression; lock-lifetime verification.
+- **Pros:** Separates active-batch rejection from mutex contention; gives a bounded 100 ms criterion and avoids leaking the lock/goroutine on failure.
+- **Cons / risks:** A wall-clock threshold can be sensitive to extreme CI load, though the test targets a short in-memory critical section rather than throughput.
+- **Tests / validation:** Source log reports run 48275889883 on #150 failed specifically at this new test because begin remained blocked >100 ms, both in main Tests and targeted race. Frontend typecheck/lint/coverage/build passed; Static, Generated bindings, WebKit and Android passed in the snapshot; other platforms were still in progress/queued. No local Go execution claimed.
+- **Follow-up:** #151 adds the separate renderer-restart/stale-stage regression. Implement short critical sections and per-attempt identity only after both failing-parent cases are understood.
+
+## Commit #151 — add test-first renderer-restart batch reset and browser-stage cleanup regression
+
+- **SHA:** [94e48e7ce686f5588d6b410c34d1b9501c0ddbee](https://github.com/silicon-valley-mafia/TDrive/commit/94e48e7ce686f5588d6b410c34d1b9501c0ddbee)
+- **Message:** U3: test URL import batch reset after renderer restart
+- **Author/date:** Deepesh J — 2026-12-09 10:05:48 UTC
+- **Files:** .review/AGENT-LOG.md; internal/app/browser_file_import_test.go.
+- **Code changes:** Adds TestBeginURLImportBatchReplacesAbandonedRendererBatchAndAbortsItsBrowserStages. It opens a URL batch through App.BeginURLImportBatch, registers an incomplete browser-file stage owned by that token, then simulates a fresh renderer calling BeginURLImportBatch without access to the old token. The new begin must return a distinct token, unregister/delete the old browser stage and invoke its finish callback exactly once.
+- **Root cause / motivation:** D-U3-5 identifies that a WebView reload/crash can lose the in-memory batch token. The existing strict begin path rejects a second begin while the old token remains active until its idle expiry or application restart, locking out imports after renderer recovery.
+- **Status:** **Second test-first regression added; expected to fail on the parent.** At this point the log records no CI result for the new test yet.
+- **Classification:** Test-first lifecycle regression; stale renderer recovery.
+- **Pros:** Tests recovery at the App API boundary and includes cleanup of incomplete browser stages as part of replacing the abandoned batch.
+- **Cons / risks:** Final behavior must distinguish a genuinely abandoned renderer from a still-live renderer's active batch. A reset must cancel old contexts and prevent late charge/end callbacks from mutating a replacement batch.
+- **Tests / validation:** Adds one Go test only; no local run claimed. The previous run 48275889883 confirmed #150's lock contention test fails on the parent. The renderer-reset test is newly added and its own failing-parent CI evidence is pending.
+- **Follow-up:** #152 confirms the #150 failure and records the new test as pending; the eventual D-U3-5 fix must address both tests together.
+
+## Commit #152 — confirm D-U3-5 lock failure and record independent SSRF audit
+
+- **SHA:** [c9bb39a37ae6b70956dd14449c5608b6401e47df](https://github.com/silicon-valley-mafia/TDrive/commit/c9bb39a37ae6b70956dd14449c5608b6401e47df)
+- **Message:** review: D-U3-5 baseline confirmed, SSRF audit (no defect) + mixed-DNS test for X [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 10:09:55 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Confirms the test-first baseline for D-U3-5: run 48275889883 on #150 failed TestURLImportBatchAcquireDoesNotHoldMutexForWholeAttempt because begin remained blocked beyond 100 ms in both main Tests and targeted race. Reviewer then cancelled remaining jobs to free macOS capacity. Separately audits the SSRF implementation at #148: DNS lookup is performed inside DialContext, every answer is checked, the connection dials the validated IP, proxy use is disabled, redirects are revalidated/re-dialed through the same path, and sensitive headers are removed across authorities. The reviewed IP policy includes IPv4-mapped addresses, well-known NAT64 with embedded IPv4 checks, local-use NAT64, 6to4, Teredo, documentation/reserved IPv6 blocks, CGNAT, loopback/private/link-local, Oracle/AWS/GCP/Azure metadata endpoints, benchmark and multicast ranges. Reviewer reports no new SSRF defect. Adds an item-X test request for mixed DNS answers: if a hostname resolves to both public and private/loopback addresses (example 8.8.8.8 and 127.0.0.1), the entire resolution must be rejected and the private address must never be dialed.
+- **Root cause / motivation:** Preserve the concrete failing-parent evidence for D-U3-5 and perform an independent security audit after the recent downloader changes; add a regression for reject-all mixed DNS answers to prevent a future “skip unsafe addresses” relaxation.
+- **Status:** **D-U3-5 baseline confirmed; implementation not yet fixed.** SSRF review found no current defect, but the mixed-DNS regression requested for item X remains outstanding.
+- **Classification:** Reviewer finding; CI/test evidence; SSRF security audit; adversarial-test planning.
+- **Pros:** Confirms the concurrency test genuinely fails on the parent and documents the actual dial-time SSRF control chain. Adds a precise mixed-DNS requirement.
+- **Cons / risks:** Source audit is not a substitute for a dedicated mixed-answer regression covering every resolver behavior. The renderer-reset test from #151 has no failing-parent CI proof in this record.
+- **Tests / validation:** Run 48275889883 on #150 fails the lock-contention test in main Go tests and targeted race; reviewer cancelled the remaining jobs. No local Go tests in this audit; no result for #151's renderer-reset case is recorded.
+- **Follow-up:** Implement D-U3-5 with both test-first cases (short mutex critical sections and renderer-start replacement/cleanup), then add the mixed public/private DNS regression for item X and proceed to D-U3-6 Windows filename tests.
