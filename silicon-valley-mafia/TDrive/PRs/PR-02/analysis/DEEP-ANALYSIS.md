@@ -1407,3 +1407,46 @@ W-B2 remains P at #412: the code is a [skip ci] commit 2/4 of the current batch,
 ### Batch assessment
 
 D-R4-3 is closed for the five guarded files, and its Windows mountwrite timeout test now has exact-head pass evidence. D-R4-4 has a correct-looking admission-time change and post-fix run evidence, but no completed test-first red due cancelled runs. Phase W has begun with a reusable harness, W-B1 code in partial status, and W-B2 code in partial status. The write-path scenario matrix, full inventory document, Phase Z and broader V/X/A/C work remain outstanding.
+
+
+## Update after commits 413–432 — Phase W expansion
+
+### W-B2 archive workspaces
+
+#413 adds multiple-archive lifetime assertions: two workspaces must survive through the shared tasks.flush(), both extracted files must upload, and no workspace remains after return. The raw-archive fallback test also asserts workspace cleanup. #414 adds cancellation from the folder-creation callback and checks context.Canceled, no extracted uploads, import_complete and no leftover workspace. Run 380 (48326956520) is reported in the source agent log on exact #414: core Go/frontend tests, Static, bindings, Browser, WebKit, Windows, Darwin, Android and targeted race PASS; Linux AppImage failed only while retrieving Ubuntu mirror packages (404); iOS was cancelled and Windows Store skipped. Direct historical Actions retrieval was unavailable.
+
+The test coverage is materially better than at #412, but does not close the path-swap gap. extractArchiveToWorkspace validates the workspace once with Lstat/SameFile, then the archive callback uses filepath.Join, os.MkdirAll and createUniqueExtractFile on absolute paths. It does not keep an os.Root for the extraction lifetime or perform child operations relative to that root. A workspace or selected-volume replacement after preflight is therefore untested. Treat this as a defense-in-depth/path-safety verification gap, not evidence that ordinary imports escape their workspace.
+
+### W-B3 mountdav resume scratch
+
+#415 adds test-first selected-cache, private-mode, unavailable-volume and pinned-root contracts. #417 implements a private randomized cache workspace and passes ParentRoot/RootRelative to mountscratch.Store; chunk creation/open/Lstat/removal are performed through the pinned os.Root. Writable server startup fails closed when the selected cache is unavailable. #418 tests intermediate/final-file deletion after renaming the original workspace and creating a replacement at the old path. #419 tests writable startup refusal without OS-temp fallback.
+
+Run 385 (48341846881) on #419 is reported passing Tests/frontend, Static, Linux, Android, Browser and bindings; Windows failed only because the test expected POSIX 0700 permission bits and Windows reported 0777. #420 guards that assertion on Windows without changing production mode. Run 388 on later #423 reports Windows passing with the guard in its ancestry. Broader platform completion on an unchanged #420 head was not established.
+
+A shared cleanup API gap remains. RemoveCacheDirIfSame compares the current cache child with the caller's expected FileInfo, then calls removeCacheDirOnRoot. The helper checks the cache root and compares the child it currently sees with the current pathname, but it is not passed the original expected identity. If the original workspace is renamed and a replacement is installed under the same random name between the first comparison and the helper's later lookup, that replacement may be removed by root.RemoveAll. Tests cover a replacement already present before the API call, not a concurrent replacement inside the check/use window. Random names and 0700 permissions reduce exposure; this is a low-probability API-contract/TOCTOU gap, not a demonstrated ordinary-use exploit. Carry expected identity into the final removal check or pin the child directory itself.
+
+Do not conflate this with RemoveTempFile: that routine captures the opened file identity, opens the containing directory via os.OpenRoot, checks parent identity and root-relative child SameFile, validates the cache volume if relevant, and unlinks via the pinned root. mountscratch.Store likewise keeps resume chunk I/O root-relative.
+
+### W-B4 source-local encrypted multipart staging
+
+#421 documents/tests the desktop exception where a named local source and absent custom-cache override cause encrypted upload parts to stage beside the source. An explicit custom cache wins; Android/iOS, unnamed source and unavailable source-directory paths use selected cache. The default part-size ceiling is MaxPartBytes (1,900 MiB). #422 tests fallback after the source directory has been deleted, verifies byte integrity and ensures the source directory is not recreated. A read-only-source test is not deterministic on privileged runners.
+
+upload.go derives a staging directory from the source reader's Name and passes it to stageUploadPart. createTempWithFallback prefers os.CreateTemp in that directory only for desktop/no-override cases. RemoveTempFile then uses parent/file identity checks and pinned-root unlink. A complete encrypted multipart Service.Upload scenario should still assert all real part locations and cleanup after success, failure and cancellation; current W-B4 tests are predominantly helper/configuration level.
+
+### W-harness W-01 through W-07
+
+- W-01 adds real plaintext single-document Service.Upload measurement under default and custom cache, with no scratch-file writes expected.
+- W-02 adds real plaintext multipart upload and part-size metadata checks. The original fixture did not match its boundary vector; #425 corrects it to a 13-byte payload split 4/4/4/1.
+- W-03 compares plain and encrypted single-part upload. Plain sends no ciphertext temp; encrypted single-part writes one selected-cache ciphertext temp with expected TDE1 bytes (50-byte header + payload + 16-byte AEAD tag for the small fixture). It does not test encrypted multipart source-local staging.
+- W-04 applies Low memory limits (simulated 8 GiB RAM, 256 MiB Go memory limit, 70% transient budget) to multipart plaintext Service.Upload and checks that no extra scratch spill occurs.
+- W-05 uses a cancellation-aware Telegram fake for encrypted upload at 0/50/99% under default/custom cache, checking ciphertext write bytes/location, cancellation and no leftover file or accepted send.
+- W-06 injects a definitive Telegram send failure after ciphertext staging and checks same cleanup invariants.
+- W-07 exercises plain single-file download cancellation at 0/50/99%, under default/custom cache, requiring no published destination and removal of destination-local scratch. The docs correctly explain that final output, encrypted ciphertext, multipart pieces and rollback backups remain beside destination for same-directory atomic rename. Encrypted/folder download coverage is still absent.
+
+Run 388 (48345813216) on #423 is reported passing Tests/frontend, Static, Browser, bindings, Android and Windows; Linux/race/Darwin/WebKit/iOS/Windows Store were incomplete/cancelled. Run 389 (48347480564) on #427 is reported passing Tests/frontend, Static, targeted race, Windows, Android and bindings; several other platform jobs were cancelled/incomplete. Run 391 (48349600678) on exact #431 failed compilation across Tests/frontend, Static, race, Linux and Windows because writepaths_test.go lacked the io import. #432 adds the import, but no post-fix CI run is recorded; run 389 predates W-05/W-06/W-07 and does not validate them.
+
+### Measurement and overall status
+
+The harness snapshots files but skips directory entries. Its 5 ms sampler can miss very short-lived files, and telemetry depends on explicit LogStagingWrite/LogTempFileWrite calls. Therefore a no-event/no-delta result is strong for instrumented and observable writes, but does not prove that every uninstrumented short-lived or directory-only write is absent. W-01..W-24, cache-writes inventory and Phase Z remain incomplete.
+
+W-B2 has improved lifecycle tests and reported core CI but remains partial pending root-relative extraction/path-swap coverage and full platform closure. W-B3 has sound pinned-root chunk I/O but retains the shared directory expected-identity race described above. W-B4 is documented and fallback-tested but should receive a full encrypted multipart service test. W-01..W-04 have reported core pass evidence on later heads; W-05..W-07 lack a post-#432 rerun after #431's missing-import failure. Phase W and Phase Z remain incomplete.
