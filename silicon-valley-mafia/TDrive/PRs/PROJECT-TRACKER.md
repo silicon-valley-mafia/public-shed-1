@@ -223,3 +223,16 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Deep analysis now records both the Windows junction alias-detection mechanism and profile cache isolation.
 - No tests were run during this documentation audit. PR comment CI's 12/12 success report remains author-reported pending direct Actions verification.
 - Commits 129–522 remain unaudited; do not mark PR #2 complete.
+
+
+## PR #2 detailed-audit checkpoint — after commit 140
+
+- Audited commit count: 140 / 522.
+- Last audited source SHA: 1166102dc69f79823f9f91c2e2063040c58ec17e.
+- Next source commit: 0de35ebfa717864c2e1b05d72556986f0e12dd08 (test: cover destination-local staging classifications).
+- Source PR remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; compare inventory remains 522 commits.
+- Commits 129–140 document cache root/environment tracing, write-component byte telemetry, privacy-safe error classes, profile-hashed video temp workspaces, WebDAV/encryption/rendition/photo-backup/archive/mpv staging instrumentation, pinned-root logout cleanup, updater staged-file metadata corrections, and destination-local download telemetry.
+- The destination-local category now distinguishes downloads staged beside the user's chosen destination from cache writes, source-local upload staging, OS-temp workspaces and installer-target handoff.
+- Deep analysis was extended through commit 140. The commit log checkpoint records the exact next SHA.
+- No tests were run during this documentation audit. PR discussion's 12/12 success report remains author-reported pending direct Actions verification.
+- Commits 141–522 remain unaudited; do not mark PR #2 complete.
