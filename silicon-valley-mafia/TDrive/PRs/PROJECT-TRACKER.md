@@ -452,3 +452,18 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - R2 begins next: aggregate reservation manager, cross-session range-cache LRU, image/thumbnail pixel reservations and bounded/charged/streamed fMP4 segments.
 - No tests were run during this documentation audit. Reported CI results are taken from the source agent/reviewer logs, not rerun here.
 - Commits 285–522 remain unaudited (238 commits).
+
+
+
+## PR #2 detailed-audit checkpoint — after commit 292
+
+- **Audited commits:** 292 / 522.
+- **Last audited source SHA:** b458d1c9cab80fa6ca95e105155890758414f074 (#292).
+- **Next source commit:** 8df0de20924b9f0652018dc649734f7e5ca9e266 (#293, fix: import errors for fMP4 budget tests [skip ci]).
+- **Source PR:** #2 remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- **Destination commits this batch:** commit ledger appended in destination commit d3d41893c246fcfa945ba969fd844723da173da9; PR deep analysis appended in 758b0a7487e877e60fca1551914dfd2e5ca08932; index/tracker corrected in aaf2a62609ac17868c443b5eee7dd04fb80f59dc.
+- **R2 progress:** #286 adds the process-local memory reservation budget and links it to 70% of the effective configured limit; #287 corrects unsigned-underflow when lowering the limit and integrates a 64 MiB shared LRU range cache for normal and raw-drive sessions; #289–291 add original/preview/external image and thumbnail pixel admission; #292 introduces a 64 MiB estimated fMP4 segment cap and budget-owning HLS write path.
+- **Open implementation findings:** external OpenExternal sessions still omit SessionOptions.RangeCache; cache.get returns a slice without a lease, so eviction can release accounting while a reader still holds the bytes; thumbnail generation reserves one decoded source surface although render creates a concurrent destination surface; fMP4 reserves only the difference between output estimate and source bytes rather than the combined simultaneous source/output footprint; compatibility byte-slice wrappers release reservations before returning retained bytes.
+- **CI/testing:** commit #288 records run 48108843535 in progress with macOS Wails, iOS and WebKit queued. This audit could not retrieve a completed workflow or commit-check result. No tests were run locally. Test additions are documented as source changes, not independently passing evidence.
+- **Source agent-log issue:** the earlier deletion/truncation problem at commit 265 remains unresolved through this checkpoint.
+- **Remaining work:** commits 293–522 remain unaudited (230 commits). Phase C and subsequent R2 review are not complete. Do not mark PR #2 complete.
