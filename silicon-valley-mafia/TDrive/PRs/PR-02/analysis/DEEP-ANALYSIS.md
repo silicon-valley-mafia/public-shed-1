@@ -392,3 +392,14 @@ The review also adds two robustness requirements before the journal can be accep
 - F5-2c: ScheduleCacheCleanup's read-modify-write needs cross-process serialization because GUI and CLI daemon could otherwise overwrite each other's appended records. A process-local mutex alone would not prove safety across both processes.
 
 The agent's Phase A completion entry is therefore historical and superseded. The reviewer directive says Phase A is not verified until the cross-profile target, malformed-journal handling, journal concurrency and required platform checks are resolved. The build-first/translations-last plan and hold on Phase B/C remain in force.
+
+
+## Additional findings from commits 217–220
+
+The reviewer explicitly rejects the first profile-aware cleanup model as a destructive cross-profile bug. Persisting only Base and reconstructing Base/TDrive is insufficient because Windows nonstandard profiles can resolve their cache directory to LOCALAPPDATA/TDrive-profile-<id>. The cleanup code would otherwise delete the conventional TDrive directory used by another profile. Commit 218 fixes the data model by storing both Base and the exact Directory leaf. Validation accepts only the conventional appDir name or a TDrive-profile- prefix followed by the exact 32-character lowercase hexadecimal identifier. Active-root comparison, mount-staging inspection and deletion all use the stored leaf. A Windows regression test creates both the profile-specific and conventional directories, removes the former and asserts the latter remains intact.
+
+Commit 219 makes malformed cleanup journals recoverable. It classifies malformed JSON, invalid records, non-regular files and invalid metadata as an invalid journal, moves the journal to a timestamped .bad path and lets startup continue with an empty queue. It retains at most one older quarantine file. The implementation uses path-based operations in the persistent config directory, and an invalid journal is quarantined as a whole; valid records beside a corrupt record are preserved as bytes but not processed in that pass. These are important limits to keep visible in the review.
+
+Commit 220 serializes scheduling, cleanup and journal rewrites with a package-level mutex, and adds an eight-writer goroutine test. This proves in-process lost-update protection. It is not a cross-process lock; the implementation relies on the documented application invariant that the GUI and CLI daemon cannot own the same data directory concurrently. The mutex is held while old cache roots are deleted, so Settings scheduling operations wait for a cleanup pass to finish.
+
+The reviewer has not marked Phase A verified at this point. The exact-leaf fix, malformed-journal quarantine and journal synchronization are code changes that still require review and platform CI evidence. The process-level mutual-exclusion assumption must remain true for the journal mutex to be sufficient.
