@@ -2711,3 +2711,123 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** The test assumes FlushEvents delivers the event before the events_flushed notification. The existing event subscription helper's exact ordering and listener cleanup semantics need to be read before changing production behavior.
 - **Tests / validation:** [skip ci], code commit 3/4 in the current batch. No local Vitest execution claimed.
 - **Follow-up:** #192 should add the fourth code change, triggering CI under the owner budget; inspect source listener and FlushEvents ordering before applying any progress-subscription fix.
+
+## Commit #192 — keep URL progress subscribed through the Wails event flush and remove the legacy URL-only runner
+
+- **SHA:** [4761c5cd03f5bba222a415fe31964b09d7e36024](https://github.com/silicon-valley-mafia/TDrive/commit/4761c5cd03f5bba222a415fe31964b09d7e36024)
+- **Message:** C-U3-7: keep URL progress listener through event flush
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:32:32 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.ts.
+- **Code changes:** Adds optional progress subscription to BrowserImportItem. URL review rows now provide a subscription function separately from their upload function. The shared uploadBrowserBatch subscribes before starting the operation, executes the bridge inside withEventsDelivered, and unsubscribes in finally only after queued Wails events have flushed. Moves shared progress accounting into that one runner for URL, browser File and data-URI entries. Removes the obsolete uploadURLBatch / enqueueURLImportItems path (approximately 190 lines), including its duplicate cancellation, Activity status, batch context, failure summary and queue handling. Removes the now-unused URLImportItem import.
+- **Root cause / motivation:** #191 introduces a test showing Wails may flush runtime events after the bridge Promise resolves. The prior URL adapter used Promise.finally to unsubscribe, risking loss of the last progress event. The older URL-only runner duplicated the new common runner.
+- **Status:** **Progress listener lifecycle fix and runner consolidation implemented; this head's CI later exposed summary and test-isolation failures corrected by #194.**
+- **Classification:** Bug fix; orchestration refactor; progress event lifecycle; dead-code removal.
+- **Pros:** Listener lifetime now follows event-flush completion; URL and browser sources share one runner, cancellation policy, progress accounting and cleanup.
+- **Cons / risks:** Every future event-backed source must subscribe before upload and remain subscribed through the flush. URL-only summary behavior needs to be retained after consolidation; #194 adds source-kind classification.
+- **Tests / validation:** #191 adds a progress-through-flush regression. CI 48325124145 on this head later recorded TypeScript/lint passing but Vitest failing three tests (2,532 passed / 3 failed): URL-only summary text and two tests affected by persisted immediate-mode leakage. Frontend build and Go tests/vet were skipped. Browser, generated bindings, static and Android passed; race/Linux/Windows were still running and Apple/WebKit queued at that snapshot. No local full suite claimed.
+- **Follow-up:** #193 adds mounted staged-row removal coverage; #194 fixes URL summary and preference test isolation; #195 records the CI cadence deviation.
+
+## Commit #193 — add mounted test for removing a staged File before confirmation
+
+- **SHA:** [9b19cc600664cf5651cd80be2ed5abef9517abf2](https://github.com/silicon-valley-mafia/TDrive/commit/9b19cc600664cf5651cd80be2ed5abef9517abf2)
+- **Message:** C-U3-7: test removing staged files from review
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:36:42 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/ui/modals/url-import-modal.dom.test.ts.
+- **Code changes:** Adds a mounted modal test with a staged File row and a URL row. Clicking the File row's accessible Remove control must remove its name from the modal, preserve the URL entry, and cause onConfirm to return only the URL.
+- **Root cause / motivation:** #184 tested URL row removal; the staged File/data-URI branch additionally owns a source-map token and must be excluded from confirmation when removed.
+- **Status:** **Modal selection test added; it checks confirm payload but not immediate release of the source-map reference.** #198 later adds that resource-lifecycle behavior.
+- **Classification:** Mounted integration test; selection/removal regression.
+- **Pros:** Tests the actual Svelte modal and confirm payload for a mixed source list.
+- **Cons / risks:** At this point, the backing File object can remain in the in-memory map until the overall review session ends.
+- **Tests / validation:** No skip-CI marker, so this commit triggered run 48325978725 (source log #195). Its test job repeated the three pre-existing failures reported for #192; no new failure was attributed to this test.
+- **Follow-up:** #194 fixes summary wording and test storage isolation; #198 makes source release immediate on removal.
+
+## Commit #194 — preserve URL-specific summaries and isolate drop-mode state in transfer tests
+
+- **SHA:** [a788c61ddf0a2506a653b3a6334e8bb6e05e8950](https://github.com/silicon-valley-mafia/TDrive/commit/a788c61ddf0a2506a653b3a6334e8bb6e05e8950)
+- **Message:** C-U3-7: preserve URL summaries and isolate drop preference tests
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:41:17 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts; frontend/src/modules/transfers.ts.
+- **Code changes:** Adds sourceKind (URL, File or data URI) to BrowserImportItem and assigns it in each adapter. Failure notification now distinguishes URL-only lists, which retain URL-specific title/body, from mixed/File/data-URI batches, which use browser-item wording. Adds localStorage mode reset before each transfer DOM test so an immediate-mode preference from one test does not leak into tests expecting the review default.
+- **Root cause / motivation:** Run 48325124145 exposed three failures: URL-only batches received browser-item wording, and immediate-mode localStorage leaked into later browser File/URL tests.
+- **Status:** **Source/test fixes implemented, but the exact-head workflow was still in progress when #195 recorded it.**
+- **Classification:** User-facing bug fix; test isolation; source classification.
+- **Pros:** Preserves stable URL-only error text after runner consolidation; makes tests independent of stored mode from prior test cases.
+- **Cons / risks:** Source-kind tagging must be updated if more BrowserImportItem kinds are introduced. Immediate-mode tests must opt in explicitly; absent setting is now review.
+- **Tests / validation:** Commit triggered run 48326924551 because it also lacked skip-CI, contributing to a CI budget deviation. That run was still in progress at the recorded checkpoint; no full green result claimed.
+- **Follow-up:** #195 records process deviation; #196 hardens modal destroy cancellation; #198/#199 release source refs on row removal.
+
+## Commit #195 — record unintended extra CI runs and current recovery state
+
+- **SHA:** [779f9d501481fa48436335de2aba72786616ef26](https://github.com/silicon-valley-mafia/TDrive/commit/779f9d501481fa48436335de2aba72786616ef26)
+- **Message:** U3: record CI budget deviation and latest recovery state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:44:12 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records that #193 and #194 were both pushed without skip-CI, starting workflows 48325978725 and 48326924551 only two code commits apart. This violates the owner rule of no more than one workflow per four code commits. Reconciles run 48325124145 on #192: TypeScript/lint passed; Vitest failed three tests (2,532 pass / 3 fail) for URL-summary wording and mode leakage; frontend build/Go tests/vet skipped; Browser, bindings, static and Android passed; race/Linux/Windows were in progress and Apple/WebKit queued. Run 48325978725 on #193 repeated the pre-fix failures. Run 48326924551 on #194 was still in progress with no failure recorded at the last poll. Next workflow is to wait until four new code commits have accrued.
+- **Root cause / motivation:** Preserve exact run/commit mapping and transparently record the CI scheduling error.
+- **Status:** **CI/process evidence only; no source behavior changed.** #194 had not yet received a final green result.
+- **Classification:** CI evidence; process governance; session handover.
+- **Pros:** Prevents false-green reporting and makes the next permitted validation point explicit.
+- **Cons / risks:** Extra workflows consumed CI capacity; in-progress and queued jobs are not passes.
+- **Tests / validation:** Source review log records results above; no code tests changed.
+- **Follow-up:** #196–#199 are the next code batch; #199 is identified in the source rolling log as its fourth code commit and intended CI trigger.
+
+## Commit #196 — cancel a pending review only when the modal is still open at destruction
+
+- **SHA:** [3d356ab3614754589de5ac206322b1f0b1078f51](https://github.com/silicon-valley-mafia/TDrive/commit/3d356ab3614754589de5ac206322b1f0b1078f51)
+- **Message:** C-U3-7: cancel open modal through current destroy callback [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:45:36 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/ui/modals/UrlImportModal.svelte.
+- **Code changes:** Replaces direct onDestroy(onCancel) from #190 with an onDestroy closure that checks the current reactive modal open state before invoking onCancel. Cancellation now occurs only if the modal remains open at destruction.
+- **Root cause / motivation:** #190 added teardown cancellation, but unconditional onDestroy(onCancel) can invoke Cancel after the user already confirmed or explicitly closed the modal.
+- **Status:** **Targeted lifecycle hardening implemented; exact CI validation pending.**
+- **Classification:** Bug fix; Svelte lifecycle; cancellation/idempotency.
+- **Pros:** Retains dashboard-teardown cleanup while avoiding cancellation after a completed confirmation.
+- **Cons / risks:** Correctness depends on the reactive open state being updated before component destruction. Tests should cover confirm then unmount, explicit cancel then unmount, and unmount while pending.
+- **Tests / validation:** No test diff; [skip ci], code commit 1/4 after the #194 workflow batch. No local Svelte run.
+- **Follow-up:** #197 isolates legacy immediate-mode tests; #198 releases source refs on row removal; #199 adds data-URI cleanup coverage.
+
+## Commit #197 — pin legacy direct-import tests to explicit immediate mode
+
+- **SHA:** [b172d2a38c17e3b492dec18231afc31e84a2fb9f](https://github.com/silicon-valley-mafia/TDrive/commit/b172d2a38c17e3b492dec18231afc31e84a2fb9f)
+- **Message:** C-U3-7: pin legacy browser import tests to immediate mode [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:48:32 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts.
+- **Code changes:** Sets localStorage preference to immediate in four legacy tests that intentionally exercise direct behavior: dropped File upload/Activity, two close-together File drops, valid pasted image data URI and browser staging failure cleanup.
+- **Root cause / motivation:** The product default changed to review mode by owner requirement. Legacy tests must state their intended mode rather than rely on the old implicit immediate default.
+- **Status:** **Test isolation/correct contract fix; production code unchanged.**
+- **Classification:** Test maintenance; compatibility regression.
+- **Pros:** Makes test intent explicit and avoids order/storage leakage.
+- **Cons / risks:** Future tests must choose review or immediate deliberately; missing preference now means review.
+- **Tests / validation:** [skip ci], code commit 2/4 after #194. No local suite run.
+- **Follow-up:** #198 consolidates row-removal handling and releases references; #199 tests data-URI source cleanup.
+
+## Commit #198 — release retained browser File/data-URI references immediately when a review row is removed
+
+- **SHA:** [f426c2a90d27a4b84e34a6449eaf4a986a8da528](https://github.com/silicon-valley-mafia/TDrive/commit/f426c2a90d27a4b84e34a6449eaf4a986a8da528)
+- **Message:** C-U3-7: release staged sources when review rows are removed [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:52:23 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/modals/url-import.ts; frontend/src/ui/modals/UrlImportModal.svelte; frontend/src/ui/modals/url-import-modal.dom.test.ts.
+- **Code changes:** Adds removeURLImportReviewItem(id) to the modal controller. It finds the row in the open payload and, for staged File/data-URI rows, calls discardBrowserFileReviewStage before removing it. The Svelte modal calls this helper first; typed URL rows continue to be removed by rewriting the URL textarea. Adds mounted test that creates a real File review source, removes the row, and checks takeBrowserFileReviewStage returns null immediately.
+- **Root cause / motivation:** #193 proved removed File rows were absent from the confirm payload, but their underlying File reference remained in the in-memory map until the overall review ended.
+- **Status:** **Immediate source-release behavior implemented for staged rows; data-URI counterpart is added in #199.**
+- **Classification:** Lifecycle/resource cleanup fix; modal controller refactor; regression test.
+- **Pros:** Releases source memory as soon as the user removes the row, rather than waiting for Confirm/Cancel; centralizes row removal so callers share cleanup behavior.
+- **Cons / risks:** The helper returns false for a typed URL row, which remains handled by component textarea logic. Future source types must be recognized by the staged-source property and discarded here.
+- **Tests / validation:** Adds a File source map take-null test. [skip ci], code commit 3/4. No local Vitest run claimed.
+- **Follow-up:** #199 adds data-URI counterpart and is the fourth code commit/CI trigger in this batch.
+
+## Commit #199 — test immediate release of a removed data-URI review source
+
+- **SHA:** [ad3fb33091493374bfada56b68c7b266373863db](https://github.com/silicon-valley-mafia/TDrive/commit/ad3fb33091493374bfada56b68c7b266373863db)
+- **Message:** C-U3-7: test releasing data URI sources on review removal
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:54:03 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/ui/modals/url-import-modal.dom.test.ts.
+- **Code changes:** Adds the data-URI counterpart to #198's File source release test. It creates a staged image data URI, opens the modal with that row, removes it through the accessible Remove control, then asserts takeBrowserFileReviewStage returns null.
+- **Root cause / motivation:** The in-memory source registry retains both File objects and raw data-URI strings; #198 covered File only.
+- **Status:** **Test-only regression added; exact-head CI result remains to be inspected.**
+- **Classification:** Regression test; source-reference lifecycle cleanup.
+- **Pros:** Verifies both staged browser source kinds release retained references when removed, not just on Cancel.
+- **Cons / risks:** The test proves map deregistration, not timing of JavaScript garbage collection. The map's cap is count-based rather than a byte-weighted cap; data-URI raw string size is bounded separately by the data-URI input validator.
+- **Tests / validation:** The source rolling log identifies this as code commit 4/4 and the intended CI-triggering push. No workflow result is in this commit. Earlier run 48326924551 on #194 had 2,532/2,536 Vitest passing with four legacy immediate-mode tests failing; #197 pins those tests to immediate and #198/#199 add source release tests. The new run on #199 must validate the combined fixes.
+- **Follow-up:** Inspect the exact-head workflow triggered by #199, including Vitest, Go tests/vet, race and all platform jobs, before marking C-U3-7 complete.
