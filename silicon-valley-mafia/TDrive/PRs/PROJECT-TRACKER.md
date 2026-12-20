@@ -264,3 +264,16 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Deep analysis now distinguishes implementation changes from review governance and records the historical initial review state.
 - No tests were run during this documentation audit. PR discussion's 12/12 success report remains author-reported pending direct Actions verification.
 - Commits 157–522 remain unaudited; do not mark PR #2 complete.
+
+
+## PR #2 detailed-audit checkpoint — after commit 160
+
+- Audited commit count: 160 / 522.
+- Last audited source SHA: d2abe4d99aae05aa5292d6d6d909a2d73594d5d4.
+- Next source commit from compare page 9: d8b7c9dc39677b3226926ae5bf28fdcbe1823777 (reviewer F1a check; new F1b localization defect).
+- Source PR remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; compare inventory remains 522 commits.
+- Commits 157–160 implement the Use default cache location action, document three reviewer-found defects, reprioritize F1a ahead of F2, and fix desktop-only visibility, generated binding comments and locale strings.
+- The F1a patch also modifies unrelated existing strings in some locale catalogs with apparent garbled/replacement-character text. The next review commit identifies this as F1b; restoration is still pending at this checkpoint.
+- F1 is not yet marked reviewer-VERIFIED based solely on the code commit. The next review round must be read for reviewer status and F1b restoration.
+- No tests were run during this documentation audit. The PR's author-reported 12/12 result remains unverified via direct Actions API.
+- Commits 161–522 remain unaudited; do not mark PR #2 complete.
