@@ -117,3 +117,12 @@ U3 is only partially implemented. HTTP(S) URI lists, Firefox URL drags, HTML ima
 CI #310 on #82 failed Linux/Windows/Android compilation because the new named-upload validator omitted `fmt`; #83 adds the import but has no later green CI result by #88. #85–#88 also have no successful exact-head CI evidence in this range. The next run must validate the named upload path, Go data URI decoder, browser handlers, generated bindings and the U2 aggregate budget/queue/progress tests.
 
 **Last audited:** #88 `9343d04104f3c77fd7f95b19cf7b51abf24882be`. **Next:** #89 `a2ce8a9d982cc8fcaf08f20886e384f0ea67c0e5`. **335 commits remain.**
+
+
+## PR #3 audit update — commits 1–96 (2026-12-21)
+
+The detailed audit now covers **96 of 423 commits**. Recent U3 commits add backend-owned private browser File staging and a real frontend byte path: browser Files are read and transferred in ordered 128 KiB chunks, staged under opaque generated filenames, then sent through the existing named uploader. Data URIs use the same bounded staging path (32 MiB decoded cap). The shared 20-item/8 GiB batch controls, 2 GB per-file cap, 1 GiB cache reserve, queue, progress and cancellation machinery are reused. The native file-drop path is preferred when a matching Wails event arrives within the implemented coordinate/time window.
+
+The #92 implementation was not immediately green: #93 found missing generated exports/mocks, malformed-base64 error classification and a broken no-DOM HTML fallback. #94 repairs the exports/mocks and error classification and adds a bounded fallback; #95 corrects its regex escaping. CI #96 records that the run created for #95 had all 11 jobs queued, not passed. The earlier #311 run was for #87 and reported adjacent test/import failures. Thus browser File byte intake exists in source, but the latest code repairs still need completed validation. Real browser/WebView delivery on Windows, macOS and Linux remains separate from unit tests; Linux GTK3 URI-list interception is an outstanding platform concern.
+
+**Last audited:** #96, `3dad38775954dbf803af32c86c1331c0a314b0fc`. **Next:** #97, `dc87ea8d0ffc4baab66f1e9d146177e16aa31e21`. **327 commits remain.** Current PR #3 is open, unmerged, mergeable and not draft. A current-head check query on 2026-12-21 returned no check runs; the PR description claims a later all-green run, but that claim remains distinct from independently observed check data.
