@@ -1030,3 +1030,124 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests / validation:** #308: browser/Linux/Windows/Android/static pass, generated bindings and frontend coverage fail, race in progress, macOS/iOS/WebKit queued. #309: race/browser/Linux/Windows/Android/static pass, generated bindings and frontend coverage fail, Darwin/iOS/WebKit queued. No local test runs. #77–79 are not validated by a later run in this batch.
 - **Follow-up:** Next code-triggered CI run must verify #77–#79 (generated binding + test mocks), execute the backend budget unit tests and confirm #73 queue overflow, #71 progress and #75 8 GiB quota. Then continue at #81. Keep the CI skip budget aligned with reviewer directives.
 
+
+
+## Commit #81 — revalidate U2 resource controls and document U3 platform constraints
+
+- **SHA:** [04d61526eb9fe4d58f6bc53a8cbda383c28819d3](https://github.com/silicon-valley-mafia/TDrive/commit/04d61526eb9fe4d58f6bc53a8cbda383c28819d3)
+- **Message:** D: record U2 research delta and Wails drop delivery [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 19:43:41 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Re-reads the security/reliability, verification-matrix and browser intake proposals, and rechecks source at #80. Records that U2 now has 20 distinct inputs, 8 GiB backend batch accounting, 2 GB per-response cap, 1 GiB free-space reserve, one active queue worker, ten waiting batches and queue-full feedback. Confirms sequential item handling and that ambiguous bridge failures remain outcome_unknown/non-retryable. Reasserts HTTP non-2xx and HTML/XHTML landing-page rejection. Documents that physical staging still uses the sanitized remote name at this head and why. Rechecks pinned Wails beta.22: Linux GTK3 `text/uri-list` path is claimed and local `file://` conversion is the only native output, so HTTPS URI-list can be consumed before WebKit; Windows WebView2 `AllowExternalDrop` cannot be disabled without also breaking internal HTML5 DnD; macOS has filename-only overlay and URL/HTML behavior remains unverified.
+- **Root cause / motivation:** Establish a fresh U2/U3 architecture baseline after the new aggregate controls, and revisit the original browser-drop requirement against the exact pinned Wails source.
+- **Status:** **Research/baseline only; no production fix.** It is a timestamped checkpoint at commit #80; subsequent #82 changes the staging-name design and #85–#87 implement some U3 payload handling.
+- **Classification:** Architecture/security research; platform investigation; documentation.
+- **Pros:** Shows the effective limit layers and separates HTTP acquisition coverage from remaining browser payload limitations; identifies the actual Linux GTK3 interception mechanism rather than proposing an ineffective app flag.
+- **Cons / risks:** This is already superseded in part by subsequent commits: #82 separates physical staging and display names, and #85–#87 add URL/data URI parsing and import paths. Linux/macOS cross-platform drag delivery remains unverified. The note's status must not be reused as the current implementation state without applying later commits.
+- **Tests / validation:** No code changed. It calls for real Windows Chrome/Firefox, macOS Safari/Chrome and Linux GTK3 Chrome/Firefox tests, including URI-list, HTML, local-file and unsupported blob payloads.
+- **Follow-up:** #82 resolves the physical staging-name deviation; #85–#88 implement payload classification, URL routing and bounded data URI decode. Platform delivery and actual File/Blob byte intake still need further audit.
+
+## Commit #82 — separate private staging basename from Telegram display filename
+
+- **SHA:** [9ec5fb9830e6f9d3da392e1a2fa3c9950662dd28](https://github.com/silicon-valley-mafia/TDrive/commit/9ec5fb9830e6f9d3da392e1a2fa3c9950662dd28)
+- **Message:** U2: separate URL staging names from upload display names
+- **Author/date:** Deepesh J — 2026-12-08 19:48:58 UTC
+- **Files:** backend/services/file/upload.go; upload_failures.go and upload_failures_test.go; upload_single.go; url_download.go and url_download_test.go; internal/app/app.go.
+- **Code changes:** Downloader now creates a random `payload-*` file inside its private staging directory rather than naming the physical file after the remote resource. The trusted display name is carried separately through a new `UploadWithFailuresNamed` API and `uploadOptions.fileNames`; upload processing validates that display-name count matches file-path count, sanitizes names using `safeURLImportDisplayName`, and passes each name to `uploadSingleWithObserverNamed`. Upload failure observer labels, log messages, failure classification and projection metadata now use that logical name rather than `filepath.Base(stagingPath)`. The existing upload API remains source-compatible by delegating to the named variant with no override. Adds success/failure tests that prove a random staging leaf still produces the expected Telegram/projection name and that failure records retain the display name.
+- **Root cause / motivation:** #42/#60/#69/#81 recorded a security/design deviation: proposal required app-generated opaque local staging names while keeping remote filename only as upload metadata. Initial path-based upload code derived Telegram's display filename from the physical local path. This commit changes the upload service contract narrowly so the two concerns can be separated.
+- **Status:** **Design deviation corrected in source; immediate CI #310 exposed a missing fmt import in the new validation helper.** The new feature's compile failure is not a behavioral failure in the name-separation logic; #83 adds the missing import. Later CI is required to verify both backend and frontend integration.
+- **Classification:** Security/privacy improvement; uploader API enhancement; refactor; regression tests.
+- **Pros:** Remote untrusted name no longer becomes a physical cache filename; random staging leaf reduces path/name exposure and collision assumptions; user-visible Telegram filename, thumbnail/projection metadata and failure labels remain preserved. Existing callers keep their behavior.
+- **Cons / risks:** Adds a second upload API and parallel named helper; fileNames must remain aligned to filePaths and sanitized consistently. The `uploadOptions.fileNames` optional slice introduces extra internal API state. Any new uploader caller that uses opaque staging paths must supply the intended display name or get `payload-*` as its visible name.
+- **Tests / validation:** Adds `TestUploadWithFailuresNamedKeepsDisplayNameSeparateFromStagingPath` and `TestUploadWithFailuresNamedReportsTheDisplayNameOnFailure`, plus a URL downloader assertion that physical basename starts with `payload-`. CI #310 ran against this commit and failed Linux/Windows/Android library compile due `undefined: fmt` at upload_failures.go:60; tests/frontend and race/static/browser jobs were in progress and macOS/iOS/WebKit queued. No local test pass is claimed.
+- **Follow-up:** #83 fixes the missing import; #84 records the exact CI #310 state. Audit uploader failure paths and any caller supplying named staging files.
+
+## Commit #83 — fix missing fmt import in named upload validation
+
+- **SHA:** [6a7aeba83f65b408bdd9c06776089b9a4f9a2845](https://github.com/silicon-valley-mafia/TDrive/commit/6a7aeba83f65b408bdd9c06776089b9a4f9a2845)
+- **Message:** U2: import fmt for named upload validation [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 19:51:29 UTC
+- **Files:** backend/services/file/upload_failures.go only.
+- **Code changes:** Adds `fmt` to the standard-library import block because `UploadWithFailuresNamed` introduced in #82 uses `fmt.Errorf` to identify the invalid item index when a display name sanitizes to empty.
+- **Root cause / motivation:** CI #310 reported a compile error at `upload_failures.go:60:11: undefined: fmt` for Linux, Windows and Android library builds.
+- **Status:** **Compile defect fixed in source; not validated by #310 because that run was already pinned to #82.** A later CI run is needed.
+- **Classification:** Compile/build bug fix.
+- **Pros:** Minimal one-import correction restores compilation of the new named upload API.
+- **Cons / risks:** No runtime logic change; does not validate the named upload success/failure semantics or platform-specific build matrix.
+- **Tests / validation:** No test changes. #310 remains a failure for the exact old head. This corrective commit is marked [skip ci] under the stated CI budget.
+- **Follow-up:** #84 records CI #310; #89 or later CI should confirm the import repair and named-uploader tests.
+
+## Commit #84 — record named staging design and CI #310 status
+
+- **SHA:** [ffd18449e6e811127e84fe5d11e7154bfb4a65cd](https://github.com/silicon-valley-mafia/TDrive/commit/ffd18449e6e811127e84fe5d11e7154bfb4a65cd)
+- **Message:** D: record generated staging name and CI 310 [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 19:53:19 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records that #82 now uses generated `payload-*` staging leaves while passing a sanitized logical display name through `UploadWithFailuresNamed`, preserving Telegram metadata/projection/failure name. Records CI #310 run 48146528652 on exact #82 SHA: generated bindings passed; Linux/Windows/Android Go-library build failed solely on undefined fmt at upload_failures.go:60; tests/frontend was in progress at coverage stage after typecheck/lint and several media/package checks passed; race/static/browser in progress; macOS/iOS/WebKit queued. Notes #83 imports fmt and is a separate CI-suppressed code commit, so it cannot change the immutable checked-out #310 head.
+- **Root cause / motivation:** Preserve a precise validation snapshot and distinguish the production change from its one-line compile integration defect.
+- **Status:** **Evidence/documentation only; no code fixed.** #83 fixes the compile issue in the source tree, but #310 itself remains failed for #82 and provides no result for #83.
+- **Classification:** CI evidence; architecture decision record.
+- **Pros:** Confirms generated bindings were unaffected and isolates the compile blocker to one missing standard-library import; establishes that opaque staging has replaced the earlier design deviation.
+- **Cons / risks:** Other jobs remained pending, so #82's tests and overall portability were still unverified; queued jobs must not be treated as passes.
+- **Tests / validation:** CI #310: generated bindings PASS; Linux/Windows/Android compile FAILED on missing fmt; tests/frontend, race, static/vulnerability and browser in progress; macOS/iOS/WebKit queued.
+- **Follow-up:** Verify #83 in a later run, then continue U3 payload work and platform evidence.
+
+## Commit #85 — classify browser drag/paste payloads
+
+- **SHA:** [35c340e22ea1bf2701e0beadb19a3187af6613e7](https://github.com/silicon-valley-mafia/TDrive/commit/35c340e22ea1bf2701e0beadb19a3187af6613e7)
+- **Message:** U3: classify browser drop payloads [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 19:57:53 UTC
+- **Files:** new frontend/src/modules/drop-payload.ts and drop-payload.test.ts.
+- **Code changes:** Introduces a discriminated-union classifier: `files`, `urls`, `data-uri` or `unsupported` (`blob`/`empty`). It prefers actual `DataTransfer.files`; otherwise checks URI list, Firefox `text/x-moz-url`, HTML image/video sources (`img[src]`, `video[src]`, `video source[src]`) and plain text in that order. URL candidates must be absolute HTTP(S), have a host and contain no embedded username/password; URI-list comments are ignored; duplicate URL strings are removed; HTML is parsed via DOMParser; image/video data URIs are recognized but other data media types are ignored; blob-only payloads are reported as unsupported. A safe getter catches browsers that throw while reading formats.
+- **Root cause / motivation:** Implements the first stage of U3 research from #21/#42/#60: browser data arrives in different formats and should be classified before deciding whether to use the URL importer, data decoder or an actionable unsupported response.
+- **Status:** **Classifier and unit tests added; no end-to-end routing in this commit.** The discriminant for `files` is present, but later #86/#87 handlers route URLs and data URIs; actual File[] byte intake is not wired by these commits and remains an open gap.
+- **Classification:** New feature component; frontend parser; tests.
+- **Pros:** Explicit precedence and typed outcomes; guards credentials/non-HTTP schemes; preserves multiple HTTP links; separates unsupported blob references from empty/no-op payloads; tests cover URI-list, Firefox, HTML, data URI and invalid cases.
+- **Cons / risks:** `DataTransfer.files` objects are only returned by the classifier; no uploader path consumes their bytes in #85–#88. HTML parsing supports only explicit img/video src elements, not CSS backgrounds, canvas/blob fetching or arbitrary DOM types. Browser APIs may expose different payloads depending on OS/WebView; classifier tests cannot prove native delivery. Duplicate filtering is exact-string based at this stage; canonicalization still occurs in URL list parser.
+- **Tests / validation:** Adds seven unit tests for files precedence, multi-URL URI lists, Firefox payload, HTML media sources, data-URI type filtering, URL rejection and blob/empty outcomes. [skip ci], no pass claim.
+- **Follow-up:** #86 connects URL payloads and clipboard paste to queue; #87 adds data URI staging; platform-level delivery remains open.
+
+## Commit #86 — route browser URL drops and HTML/URI-list paste into the existing import queue
+
+- **SHA:** [7e5990314f64120c2425a5f2f0c61fbf340fa048](https://github.com/silicon-valley-mafia/TDrive/commit/7e5990314f64120c2425a5f2f0c61fbf340fa048)
+- **Message:** U3: route browser URL drops through import queue [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 20:00:10 UTC
+- **Files:** frontend/src/modules/drop-overlay.ts; drop-overlay.dom.test.ts; transfers.ts.
+- **Code changes:** Adds global drop and paste handlers while preserving the existing overlay. Drop/paste is accepted only over `#file-list`, and not inside input/textarea/select/contenteditable controls; it also requires an active channel and a real folder view. URL candidates are parsed with the existing bounded URL-import model (20-item limit, validation/dedup and text cap), destination/encryption are captured, and valid items are put into the same upload queue/Activity as manually entered URLs. It provides actionable warning for blob-only drops and reports skipped/invalid/oversized links. Extracts `enqueueURLImportItems` so modal-based and browser-originated imports share Activity, queue-full behavior, destination check and serial upload. Adds DOM tests for dropping URL lists only on file list, overlay title, HTML image/video paste and blob warning.
+- **Root cause / motivation:** #85 introduced a pure classifier but no user path consumed its `urls` result. This commit wires browser-originated URL payloads and paste into the existing uploader rather than inventing a second upload path.
+- **Status:** **URL and supported HTML paste paths implemented in frontend; data URI is explicitly still unsupported here and is addressed in #87.** Browser native delivery on Linux/macOS is not proven; the GTK3 interceptor problem from #43/#60 remains.
+- **Classification:** New feature; frontend integration; UX; regression tests.
+- **Pros:** Reuses all U2 queue limits, quota lease, destination handling, Activity progress/cancel and privacy rules; blocks arbitrary drops outside intended file list; handles multiple browser URLs.
+- **Cons / risks:** `files` payload from #85 is not handled by `handleDropPayload`, which currently acts on URLs and unsupported/blob and data URI only; raw File/Blob byte upload remains missing. Handler depends on receiving DOM events; GTK3 may consume HTTPS uri-list first. The explicit warning for blob URLs is correct because they are origin-bound opaque references inaccessible to the Go process. Text/paste is intentionally filtered to file-list targets.
+- **Tests / validation:** Adds DOM tests for off-target drop ignored, URI-list URLs imported, overlay displayed, img/video HTML paste routed and blob warning. No CI result in this commit.
+- **Follow-up:** #87 adds bounded data URI decode; #88 improves plain-text detection and input-length guard. Manual cross-platform browser drop validation remains mandatory.
+
+## Commit #87 — decode and stage bounded image/video data URLs
+
+- **SHA:** [6ad5e07970a4c91bd8ae17a22d96d217a3c59954](https://github.com/silicon-valley-mafia/TDrive/commit/6ad5e07970a4c91bd8ae17a22d96d217a3c59954)
+- **Message:** U3: decode bounded image and video data URI drops
+- **Author/date:** Deepesh J — 2026-12-08 20:06:37 UTC
+- **Files:** new backend/services/file/data_url_download.go and data_url_download_test.go; backend/services/file/url_download.go and url_download_test.go; frontend/src/modules/drop-overlay.ts and drop-overlay.dom.test.ts; frontend/src/modules/transfers.ts; internal/app/app.go.
+- **Code changes:** Adds `URLDownloader.DownloadDataURI`, a streaming decoder for `data:` media. It accepts only image/* and video/* MIME types using mime.ParseMediaType; supports strict base64 (standard and raw) and a custom percent-decoding reader; maps a controlled set of MIME subtypes to safe extensions and generic `Dropped image.*` / `Dropped video.*` names. Decoded data is limited to 32 MiB; each bounded chunk is checked against the per-file maximum, free-space reserve and existing 8 GiB batch ConsumeBytes callback before writing to a private 0700 directory with 0600 generated `payload-*` file. Partial data is removed on error/cancellation/quota failure. App bridge dispatches `data:` inputs to DownloadDataURI and retains normal URL download path otherwise; failures use generic “Dropped image/video” display rather than logging the large raw URI. Frontend adds `importDataURLForCurrentFolder`, validates image/video media type, applies a preliminary encoded-length ceiling, captures destination and queues one item through U2. Drop/paste now routes data-URI results to this function instead of warning “not supported”. Adds tests for base64 image bytes, percent-encoded video, invalid/text HTML, malformed encodings, over-limit URI, batch budget rejection/cleanup, drop and paste routing.
+- **Root cause / motivation:** The accepted U3 behavior includes browser drag/paste where the browser provides a self-contained data URL rather than an HTTP(S) URL. #85/#86 could classify but not stage/import this payload type.
+- **Status:** **Image/video data-URI path implemented in code; validation and hardening follow in #88.** This handles `data:` payloads supplied to DOM, not browser File[] bytes nor blob: object URLs. No cross-platform evidence proves all browser engines deliver such data.
+- **Classification:** New feature; backend decoder; frontend integration; security/resource hardening; tests.
+- **Pros:** Incremental decode avoids holding the decoded 32 MiB file in one in-memory buffer; integrates with per-file cap, 1 GiB free-space reserve and 8 GiB backend batch accounting; private generated staging preserves the new opaque-name design; cleanup on failure avoids partial uploads.
+- **Cons / risks:** The MIME type comes from untrusted data URI metadata and is a hint, not content sniff/format validation. 32 MiB decoded limit is separate from encoded string length and is checked while streaming; a later raw-input bound is added in #88. `data:` URI content may be large, so the bridge still receives a large string. It is not a safe mechanism for `blob:` URLs because blob storage is renderer-origin scoped. The code needs robust strict base64/percent handling and memory limits, verified by tests/CI.
+- **Tests / validation:** Adds Go tests for successful stage, generated names, byte accounting, percent decode, invalid MIME/syntax, encoded over-limit, callback rejection and no residual stage; frontend DOM tests for image data URL drop and video data URL paste. No CI result for #87 in this commit.
+- **Follow-up:** #88 moves a total raw-string bound into the parser before constructing the decoder and repairs malformed test expectations. Remaining U3 gap: File[] bytes and OS/WebView delivery.
+
+## Commit #88 — cap raw data URI length and repair data-drop test assertions
+
+- **SHA:** [9343d04104f3c77fd7f95b19cf7b51abf24882be](https://github.com/silicon-valley-mafia/TDrive/commit/9343d04104f3c77fd7f95b19cf7b51abf24882be)
+- **Message:** U3: fix data URI and drag test checks [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 20:10:45 UTC
+- **Files:** backend/services/file/data_url_download.go and data_url_download_test.go; frontend/src/modules/drop-overlay.dom.test.ts; drop-overlay.ts; drop-payload.test.ts.
+- **Code changes:** Adds an early raw string size check in `dataURIReader`: `len(raw)` must not exceed `URLDataURIMaxBytes*3 + 512`, returning ErrURLDataURITooLarge before MIME/base64 parsing or reader creation. This closes the gap where the decoder bounded decoded bytes but could still receive an arbitrarily large encoded/percent-escaped input string. Clarifies free-space test constants with parentheses; fixes three `expect(...).toEqual(...)` parenthesis errors in `drop-payload.test.ts`; extends drop overlay logic so `text/plain` only triggers supported drag UI when the target is the file list and classifier returns a supported payload, rather than showing the overlay for arbitrary plain text. Adds a test verifying actionable plain-text data URIs show the overlay.
+- **Root cause / motivation:** #87's 32 MiB decoded streaming cap did not place a hard upper bound on the raw bridge string before decoding, and the new classifier tests had unbalanced parentheses. A broad `text/plain` dragover match could show the import overlay for unrelated text.
+- **Status:** **Input-boundary and test syntax fixes implemented; no later CI result in #81–#88 validates them yet.**
+- **Classification:** Security/resource-boundary fix; test fix; UX filtering improvement.
+- **Pros:** Prevents extremely large encoded text from being passed to the streaming decoder; fixes the test suite syntax; avoids noisy overlays for arbitrary plaintext drags while retaining valid image/video data URLs over the file list.
+- **Cons / risks:** The raw cap formula allows up to about 96 MiB plus header before rejecting, which is expected for worst-case percent encoding of 32 MiB; browser/bridge still transiently carries that raw string. MIME subtype acceptance is restricted by earlier parser validation but not content-sniffed. The drag classifier only reports File[] as a payload; this commit still does not upload browser File objects.
+- **Tests / validation:** Adds a DOM test for `text/plain` data URI overlay and repairs existing payload test assertions. The Go data-URI tests include malformed/oversized base64 and partial-stage cleanup. No CI pass is recorded in this commit; next CI must validate Go test syntax, decoder edge cases, frontend tests and generated binding freshness.
+- **Follow-up:** Next commits must verify #82/#83 named-uploader change, #85–#88 U3 URL/data URI flows; explicitly track lack of actual `DataTransfer.files` byte upload and Linux/macOS drag delivery.
