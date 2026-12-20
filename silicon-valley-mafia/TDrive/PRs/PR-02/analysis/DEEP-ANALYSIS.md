@@ -187,3 +187,14 @@ The thumbnail cache's consistency model is becoming more complete:
 - Eviction pins the root before deciding that an entry is missing. It only forgets a key when absence is confirmed on the selected filesystem, not when a volume/path check fails.
 
 These are not just disk-operation safety changes; they protect LRU metadata and byte accounting across mount interruptions and concurrent writers. Cache availability can temporarily return false while retaining an entry for later recovery, and cache operations may report an error even when a file was already published. Callers must not interpret every failure as proof of non-publication.
+
+
+## Additional findings from commits 65–72
+
+Thumbnail eviction now checks the identity of the file generation represented by the LRU record. This closes a race where a concurrent Put had replaced the disk entry but had not yet updated the index: an eviction of the older record must not delete the new replacement. Entries without recorded identity fail safe and wait for index reconstruction.
+
+The persisted cache preference is now more robust in two dimensions. Commit 066 replaces the earlier Windows remove-then-rename preference save with a platform-specific atomic replacement helper (MoveFileEx with REPLACE_EXISTING and WRITE_THROUGH on Windows). Commit 067 bounds the JSON preference to 4 KiB and pins the actual file across read using Lstat, descriptor Stat, SameFile, LimitReader and post-read Lstat. This resolves the unbounded read that existed when the shared loader was introduced in commit 057.
+
+The updater installer flow closes the path-reopen race identified at commit 048. Commit 068 copies from a verified file descriptor under an opened cache root into a private temp beside the install target, hashes the copied bytes and then gives the installer that staged path. A cache-directory replacement after staging can no longer redirect the installer to a different payload at the old cache path. The installer temp introduces an additional disk-space/writability requirement next to the target.
+
+The next two commits refine staging lifecycle: commit 069 distinguishes the verified input temp from the installer’s own staging work area and preserves it while stale entries are removed on Linux; commit 072 applies the same exception to macOS and Windows. The common cleanup routine removes stale entries under both staging prefixes but keeps the active verified payload. Commit 070 and 071 are test-import and formatting-only corrections.

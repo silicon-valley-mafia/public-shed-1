@@ -138,3 +138,15 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Shared loader preference reads are still unbounded at commit 057; commit 067 later addresses size and safe preference-file access. Keep that follow-up linked when auditing.
 - No tests were run in this documentation audit. The PR comment's 12/12 CI statement remains author-reported and Actions verification is pending.
 - Commits 65–522 remain unaudited.
+
+
+## PR #2 detailed-audit checkpoint — after commit 072
+
+- Audited commit count: 72 / 522.
+- Last audited source SHA: 9606f6a750e415a7acedbaecaec20306967d36c6.
+- Next source commit from compare page 4: c8605dc8d7d93534be268d7e0e2e7393eeb1c4ff.
+- Commits 65–72 cover inode identity in thumbnail LRU entries to block eviction of unindexed replacements; atomic cache preference replacement on Windows; bounded (4 KiB) and identity-pinned persisted preference reads; copying checksum-verified update bytes from a pinned cache descriptor into a private temp beside the install target; and preserving this active verified staging temp during Linux, macOS and Windows installer staging cleanup.
+- The commit 048 concern about path-based installer handoff is addressed by commit 068: installer receives a local verified copy sourced from the pinned descriptor, rather than the removable cache path.
+- The earlier Windows preference remove-before-rename risk from the initial cache feature is addressed by commit 066.
+- No tests were run during this documentation audit. PR comments' 12/12 result remains author-reported; Actions API verification pending.
+- Commits 73–522 remain unaudited.
