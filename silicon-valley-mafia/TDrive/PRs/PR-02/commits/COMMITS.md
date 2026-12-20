@@ -3537,3 +3537,138 @@ Commit 095 enabled the entitlement and passed --network host to the build, but t
 - **Next commit SHA:** 0bfb31d496e2460a50095fdf0893ab8345fe155e — fix: clean photo staging on cache volume loss.
 - **CI execution:** not run by this documentation task. PR discussion reports author-stated 12/12 success on 4930f95; direct Actions verification remains pending.
 - **No claim of PR completion:** commits 97–522 remain unaudited.
+
+
+---
+
+## 097 — 0bfb31d496e2460a50095fdf0893ab8345fe155e
+
+**Message:** fix: clean photo staging on cache volume loss  
+**Git author/date:** silicon-valley-mafia — 2026-12-01 22:25:41 UTC  
+**Files:** internal/app/photo_backup_staging.go, internal/app/photo_backup_test.go.
+
+### Code changes
+- Adds cleanupPhotoBackupStageDirectory, receiving the already-open staging root, relative resource-directory name, absolute reported path and original directory metadata.
+- The helper validates the selected cache volume, inspects the resource directory through the captured root handle, compares its identity with the original directory using os.SameFile, and removes it with stagingRoot.RemoveAll(relative).
+- Adds TestPhotoBackupCleanupUsesPinnedRootAfterVolumePathReplacement. The test creates staged data, relocates the original cache directory, creates a replacement at the old path and checks that cleanup affects the original opened root rather than the replacement.
+
+### Root cause / motivation
+Photo-backup staging creation was already rooted, but failure cleanup could still be redirected if the removable cache path changed meaning after unmount. The patch moves the affected cleanup path to the same pinned staging root that created the resource directory.
+
+### Status
+**Pinned-root cleanup added for the changed staging-failure path.** The test checks replacement-path preservation. This commit does not claim to rewrite every photo-backup cleanup path.
+
+### Classification
+**Filesystem-safety fix + cleanup refactor + regression test.**
+
+### Pros
+- Avoids re-resolving the selected cache path during the changed cleanup path.
+- Verifies the staged child still matches the originally opened directory.
+- Adds a controlled volume-path replacement regression test.
+
+### Cons / risks / edge cases
+- If volume validation fails, cleanup is refused and the stage can remain as an orphan.
+- The successful-operation cleanup callback must still be checked independently; this diff addresses the cleanup path it changes.
+- The test simulates directory relocation rather than physical media removal.
+
+---
+
+## 098 — 5ba400b0bca9430c7f133552566404dc5861766e
+
+**Message:** fix: remove unused thumbnail touch helper  
+**Git author/date:** silicon-valley-mafia — 2026-12-01 22:26:53 UTC  
+**File:** backend/thumbnail/cache.go.
+
+### Code changes
+Deletes the unused touchLocked method. The identity-aware touchIfCurrentLocked helper superseded it by confirming the current index-list element and indexed file identity before changing recency.
+
+### Root cause / motivation
+Earlier thumbnail-cache concurrency fixes introduced a safer recency-update operation. This cleanup removes the now-unused, weaker helper.
+
+### Status
+**Dead code removed.** No live callers are changed by the diff.
+
+### Classification
+**Refactor / dead-code cleanup.**
+
+### Pros
+- Removes an obsolete method that could encourage weaker, unconditional LRU updates.
+- Leaves the identity-aware recency path as the supported implementation.
+
+### Cons / risks / edge cases
+- No behavior or test coverage changes.
+- Future code should continue to use the identity-aware method.
+
+---
+
+## 099 — 67c73a7b905ff2f806cb1a81a685c9882771abfa
+
+**Message:** ci: test native cache storage on desktop platforms  
+**Git author/date:** silicon-valley-mafia — 2026-12-01 22:28:47 UTC  
+**File:** .github/workflows/ci.yml.
+
+### Code changes
+Adds a native desktop CI step to run go test -count=1 ./backend/datadir ./backend/thumbnail after Go setup. The comment says cache storage uses os.Root and platform-specific filesystem behavior, so it should be exercised on native desktop runners rather than only by Linux execution or cross-compilation.
+
+### Root cause / motivation
+The cache implementation now depends on opened-root semantics, file identity, rename behavior and filesystem permissions. Cross-compiling does not exercise those runtime behaviors.
+
+### Status
+**Native cache-test step added in this workflow revision.** The next commit removes it and commit 101 restores it, so this is one stage in the final workflow history, not the final CI state.
+
+### Classification
+**CI test-coverage improvement.**
+
+### Pros
+- Executes datadir and thumbnail package tests on native desktop runners.
+- Exercises actual filesystem behavior on each runner.
+- Uses -count=1 to avoid cached test results.
+
+### Cons / risks / edge cases
+- Native filesystem tests can be slower or platform-sensitive.
+- Commit 100 removes this step temporarily.
+- No CI result is attached to this commit itself.
+
+---
+
+## 100 — 1ca1b5f0cea71dc699366c14980ca63f3a04b8df
+
+**Message:** fix: reject relative cache preference bases  
+**Git author/date:** silicon-valley-mafia — 2026-12-01 22:30:29 UTC  
+**Files:** .github/workflows/ci.yml, backend/datadir/cache_location.go, backend/datadir/datadir_test.go.
+
+### Code changes
+- Requires the persisted preference Base value to be an absolute path in LoadCustomCacheLocation. Relative values are rejected and activate fail-closed handling.
+- Adds TestLoadCustomCacheLocationRejectsRelativeBase, which saves a relative path derived from an environment variable, loads it and verifies that it is rejected.
+- Removes the native cache-storage test step added in commit 099. The diff shows that CI coverage change but does not explain its motivation.
+
+### Root cause / motivation
+The GUI and standalone CLI daemon can have different current working directories. A relative cache path would therefore resolve to different locations in different processes. Requiring an absolute path makes the selected cache root stable across those entry points.
+
+The reason for removing the native CI step is not stated in this commit's message or diff.
+
+### Status
+**Relative preference paths are rejected.** The CI test step is removed here and restored in commit 101.
+
+### Classification
+**Configuration correctness fix + regression test + temporary CI coverage regression.**
+
+### Pros
+- Prevents current-working-directory differences from changing the meaning of a saved preference.
+- Adds a focused regression test.
+- Uses fail-closed handling instead of reinterpreting the path.
+
+### Cons / risks / edge cases
+- Existing relative preferences become invalid and require the user to choose a valid absolute path.
+- The commit temporarily removes native cache tests from CI.
+- The reason for that CI removal is unverified.
+
+---
+
+## Checkpoint after commit 100
+
+- **Diffs reviewed:** 100 / 522.
+- **Last audited SHA:** 1ca1b5f0cea71dc699366c14980ca63f3a04b8df.
+- **Next source commit:** d7bb8a029745b5ae7310642f3abbf76840cc8a9b.
+- **CI execution:** not run during this documentation audit. The PR discussion's 12/12 result remains author-reported pending direct Actions verification.
+- **No claim of PR completion:** commits 101–522 remain unaudited.
