@@ -13809,3 +13809,125 @@ The test additionally requires the cleanup journal to be removed after reload, d
 - **W-18 status:** unresolved at #456. The next range contains the product-side canonicalization and alias-aware equality work; this batch does not claim the defect fixed.
 - **Local verification:** no local Go tests, compile, gofmt or frontend tests were run. Source requires Go 1.26.11; available Go is 1.23.2.
 - **Repository boundary:** no TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
+
+
+### 457 — 554993ea67c1ea2b839b40a366dd2fddc40ca7e6
+**Message:** W-18: canonicalize selected cache base paths [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:33:12 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/554993ea67c1ea2b839b40a366dd2fddc40ca7e6  
+**Files:** .review/AGENT-LOG.md, backend/datadir/datadir.go.
+
+Adds canonicalCacheBase and applies it to SetCache and SetCustomCache. Non-empty inputs become absolute, cleaned, longest-existing-prefix-resolved paths, so a missing leaf is normalized without creating it. This aligns process-local selection with persisted preference reload and targets the Windows short-name versus long-name CacheDir spelling mismatch.
+
+**Classification:** Product path canonicalization.  
+**Qualification:** This first version resolves through a final-component symlink before CacheDir can reject it. The resulting fail-closed regression is recorded at #462 and corrected by #461; #457 alone is not a safe final state.  
+**CI:** [skip ci].
+
+---
+
+### 458 — 205c60b4eff0fda3ac0222469905b92bba92d8e5
+**Message:** W-18: compare cache paths by directory identity [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:34:56 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/205c60b4eff0fda3ac0222469905b92bba92d8e5  
+**Files:** .review/AGENT-LOG.md, backend/datadir/cache_cleanup.go, backend/datadir/cache_location.go, backend/datadir/datadir.go.
+
+Adds sameDirectoryPath: compare cleaned spellings first (case-insensitively on Windows), then compare existing directory prefixes by os.SameFile and require identical unresolved suffixes. This recognizes 8.3 aliases and directory aliases while keeping distinct missing descendants unequal. Uses the helper for pending-cache-cleanup target equality and active-cache consistency checks in OpenCacheFile and CreateCacheDir.
+
+**Classification:** Product path-identity hardening.  
+**CI:** [skip ci].
+
+---
+
+### 459 — 2f1ae0e42e150d07ea14dc6d38f86a13bfd4f45c
+**Message:** W-18: complete cache path identity audit and regression coverage  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:39:00 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/2f1ae0e42e150d07ea14dc6d38f86a13bfd4f45c  
+**Files:** .review/AGENT-LOG.md, backend/datadir/cache_location.go, backend/datadir/datadir_test.go, backend/media/video_thumbnails.go, backend/mountdav/resume.go, docs/architecture/cache-storage.md, internal/app/updates.go.
+
+Exports datadir.SameCacheDirectoryPath and uses it for video-thumbnail workspace validation, both mountdav resume-store root checks, and desktop updater cache validation. Adds TestSameCacheDirectoryPathRecognizesDirectoryAliases: the symlink alias and physical directory compare equal; matching missing suffixes compare equal; different missing descendants do not. Symlink setup skips if unavailable. Updates the cache-storage architecture guide with canonical setter/reload and identity-comparison behavior.
+
+**Classification:** Product call-site audit, regression coverage and architecture documentation.  
+**CI:** No [skip ci] suffix; triggers run 48376410392. That run exposes the issues documented at #462; no post-fix green run is recorded in this range.
+
+---
+
+### 460 — e066c18e3b6092e3be211e8bfd69de79ff777604
+**Message:** W-18: record Windows daemon test audit [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:41:08 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/e066c18e3b6092e3be211e8bfd69de79ff777604  
+**Files:** .review/AGENT-LOG.md only.
+
+Records the Windows daemon cache-location test audit: earlier daemon assertions had already moved to directory identity via os.Stat/os.SameFile in #451/#452. The log says run 48376410392 was still pending/in progress at the 18:42 UTC poll; this commit adds no source behavior change.
+
+**Classification:** Audit/CI handoff only.  
+**CI:** [skip ci].
+
+---
+
+### 461 — 298551f4b9906575acf1a1713c5977e8d589649d
+**Message:** W-18: preserve fail-closed symlink validation  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:45:29 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/298551f4b9906575acf1a1713c5977e8d589649d  
+**Files:** .review/AGENT-LOG.md, backend/datadir/datadir.go, backend/datadir/datadir_test.go, backend/datadir/writepaths_test.go.
+
+Corrects #457 after its resolver followed an existing symlink before fail-closed validation. canonicalCacheBase now makes the base absolute/cleaned, then Lstats the selected base. A final-component symlink or non-directory keeps its spelling so CacheDir can reject it; only a real directory is canonicalized. A missing leaf still uses the longest existing prefix without being created. The unavailable-custom-cache test now builds its expected error path from the canonical existing parent plus the missing leaf.
+
+**Classification:** Product security correction and test expectation update.  
+**CI:** [skip ci]; no later validation run is included in this batch.
+
+---
+
+### 462 — 3db5d5e22e7536e2ec64c210baf79ac9dd23a259
+**Message:** review: run 48376410392 - symlink regression, gofmt, harness 2x double count [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 18:46:18 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/3db5d5e22e7536e2ec64c210baf79ac9dd23a259  
+**Files:** .review/REVIEW.md only.
+
+Records three causes in run 48376410392 on #459: (1) symlink validation regressions in TestCacheDirRejectsSelectedBaseSymlink, TestLoadCustomCacheLocationRejectsSymlinkedPreference and internal/app's symlinked-base test because #457 canonicalized before fail-closed checks; (2) gofmt failure from an extra blank line before existingPathIdentity in cache_location.go; and (3) Windows write-path harness double-counting because a short 8.3 customBase and canonical selected-cache path represented the same tree as two roots. The last issue doubled measured upload-ciphertext, WebDAV PUT and archive values and caused outside/unclassified write reports.
+
+The reviewer records Linux job 148562237068 and Windows job 148562237397 failed. The later agent-log snapshot reports Static, Android and generated bindings passed, with main Tests and Race failed. Browser and queued Darwin/iOS/WebKit conclusions are not established.
+
+**Classification:** CI failure diagnosis/reviewer handoff; no source fix.  
+**CI:** Run 48376410392; this commit is [skip ci].
+
+---
+
+### 463 — 0a511795416aff2731e259aad68e45fefd9c7fdf
+**Message:** review: 298551f symlink fix OK; harness root should be the canonical base, not CacheDir [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 18:48:13 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/0a511795416aff2731e259aad68e45fefd9c7fdf  
+**Files:** .review/REVIEW.md only.
+
+Confirms the #461 Lstat-first rule. It also corrects the harness root: selectedCache is the private <base>/TDrive child, whereas the measured custom-cache root must be the canonical base. Using selectedCache would omit base-level artifacts such as the volume marker and duplicate the selected-cache root. The correct root is filepath.Dir(selectedCache).
+
+**Classification:** Reviewer validation/direction only; no code change.  
+**CI:** [skip ci].
+
+---
+
+### 464 — 68596d306d6f095ea3771686b9e8a46ac89c28e7
+**Message:** W-18: normalize Windows cache test roots [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:52:56 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/68596d306d6f095ea3771686b9e8a46ac89c28e7  
+**Files:** .review/AGENT-LOG.md, backend/datadir/cache_location.go, backend/datadir/datadir_test.go, backend/datadir/writepaths_test.go.
+
+Removes the extra blank line flagged by gofmt. Adds test helpers to canonicalize existing paths and existing parents while preserving missing leaves, then updates CacheBase, CacheDir, temp-file and trace expectations to canonical spellings. The write-path harness retains callerParent for the alias regression but builds measured roots from its EvalSymlinks-resolved parent; its custom-cache root is filepath.Dir(selectedCache), preserving marker and TDrive-child coverage exactly once. This is test/harness and formatting work, not a production behavior change.
+
+**Classification:** Test/harness and formatting correction.  
+**CI:** [skip ci]; no post-#464 validation run is recorded.
+
+---
+
+## Checkpoint after commit 464
+
+- **Audited:** 464 / 522 commits; 58 remain.
+- **Last audited source SHA:** 68596d306d6f095ea3771686b9e8a46ac89c28e7 (#464).
+- **Next source SHA:** 34d08fbaa32943a7449a8cd379d4194c62e7ae0a (#465, W-18 align remaining Windows cache path expectations).
+- **Batch:** 8 commits (#457–464); compare order, author/date metadata and individual diffs inspected.
+- **W-18 implementation:** #457 canonicalizes SetCache/SetCustomCache inputs. #458 adds identity-aware equality for cleanup and active-cache consistency checks. #459 exports the helper to thumbnail, mountdav and updater consumers and adds alias/suffix regression coverage. #461 corrects the initial symlink-following regression by preserving final-component symlink/non-directory spelling before canonicalization.
+- **Reviewer/CI:** #460 records the Windows daemon-test audit. Run 48376410392 on #459 exposed symlink validation regression, a gofmt issue and duplicate Windows write-path roots. #462 records those causes; #463 confirms the #461 correction and specifies the canonical base as the harness root; #464 updates expectations/root registration and removes the formatting defect.
+- **CI status:** Source reviewer/agent-log records Linux and Windows Wails, main Tests and Race failing on run 48376410392; Static, Android and generated bindings passing. Browser and queued Darwin/iOS/WebKit outcomes are not conclusively captured. The direct workflow-run lookup returned no run records in this audit; status is attributed to source review/agent-log notes. #461 and #464 are [skip ci], with no post-fix exact-head green run documented.
+- **Resolution:** Product implementation is present and the three named causes have corresponding corrections, but their effectiveness is not CI-verified. Classify W-18 as **partially resolved / unverified**.
+- **Local verification:** No local Go tests, compile, gofmt or frontend tests were run.
+- **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
+

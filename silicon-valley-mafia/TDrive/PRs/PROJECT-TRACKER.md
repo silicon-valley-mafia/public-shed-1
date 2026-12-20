@@ -738,3 +738,20 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - **W-18 status:** open at #456. The next range contains the product-side cache-base canonicalization and path-identity changes.
 - **Local verification:** no local Go tests, compile, gofmt or frontend tests were run. Source requires Go 1.26.11; available Go is 1.23.2.
 - **Repository boundary:** no TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
+
+
+## PR #2 detailed-audit checkpoint — after commit 464 (2026-12-21)
+
+- **Audited:** 464 / 522 commits; 58 remain.
+- **Last audited source SHA:** 68596d306d6f095ea3771686b9e8a46ac89c28e7 (#464).
+- **Next source SHA:** 34d08fbaa32943a7449a8cd379d4194c62e7ae0a (#465, W-18 align remaining Windows cache path expectations).
+- **Batch:** 8 commits (#457–464); compare order, author/date metadata and individual diffs inspected.
+- **W-18 canonicalization:** #457 applies canonicalCacheBase to SetCache/SetCustomCache. The initial resolver follows existing symlinks; #461 corrects this by Lstat-checking the selected base and preserving symlink/non-directory spelling for fail-closed validation. Missing paths still canonicalize their longest existing prefix without creating the leaf.
+- **W-18 identity semantics:** #458 adds sameDirectoryPath using cleaned spelling, existing directory identity (os.SameFile) and identical unresolved suffixes. It is used by pending cleanup and OpenCacheFile/CreateCacheDir checks. #459 exports SameCacheDirectoryPath and applies it to video thumbnails, mountdav resume roots and updater cache validation, with alias/missing-suffix regression coverage.
+- **Architecture documentation:** #459 updates docs/architecture/cache-storage.md with canonical setter/reload behavior and alias-aware comparison.
+- **Reviewer/CI:** #460 records the Windows daemon-test audit. Run 48376410392 on #459 exposed symlink validation regression, cache_location.go gofmt failure and Windows write-path root alias double-counting. #462 records the failures; #463 confirms #461's Lstat-first correction and specifies filepath.Dir(selectedCache) as the harness custom root; #464 corrects path expectations/root registration and removes the formatting defect.
+- **CI status:** Source review/agent-log records Linux and Windows Wails, main Tests and Race failing on run 48376410392; Static, Android and generated bindings passing. Browser and queued Darwin/iOS/WebKit outcomes are not conclusive. Direct workflow-run retrieval returned no records in this audit, so status is attributed to source review/agent-log notes. #461 and #464 are [skip ci]; no post-fix exact-head green run is documented.
+- **Resolution:** Product implementation is present and the three named CI causes have corresponding corrections, but their effectiveness is unverified. Record as **partially resolved / unverified**, not closed.
+- **Local verification:** No local Go tests, compile, gofmt or frontend tests were run.
+- **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
+
