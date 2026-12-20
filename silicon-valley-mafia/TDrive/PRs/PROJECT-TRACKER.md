@@ -385,3 +385,20 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Commit 252 is the first non-[skip ci] code commit after the reviewer instruction, but this documentation audit did not obtain a successful Actions result for it.
 - No tests were run during this documentation audit. Source tests are recorded as additions, not as independently passing.
 - Commits 253–522 remain unaudited (270 commits).
+
+## PR #2 detailed-audit checkpoint — after commit 260
+
+- Audited commit count: 260 / 522.
+- Last audited source SHA: d0108fae8da6dc267d56f4ff69f886c767d678e6.
+- Next source commit: 716001239deac30002fc9ed7f3c8b043f4174083 (#261, docs: preserve next-session TDrive workflow instructions).
+- Source PR #2 remains open/unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- The commit ledger and deep analysis now cover 253–260; this checkpoint is 260/522, with 262 commits remaining.
+- Commit 257 applies the three-file Wails-generated binding diff from CI run 48062138466 in a dedicated bindings-only commit.
+- Commit 254 wires daemon startup to ApplyFromFile; commit 258 extracts/tests both GUI and daemon startup helpers and corrects the three GUI persistence test paths to use datadir.Dir().
+- Run 272 / 48062138466 is reviewer-RED: three internal/app failures across Linux tests/frontend, Windows Wails and targeted race. Static/vulnerability analysis, Android, Linux Wails and Browser contracts passed; iOS, Darwin and WebKit were cancelled; Windows Store was skipped. The Generated bindings job failed with the expected diff, subsequently applied in commit 257.
+- Commit 258's fixture corrections and startup-helper tests landed after run 272; no passing workflow for that corrected head is established in this checkpoint.
+- GUI/daemon remain mutually exclusive under processlock; the active owner gets 100% of the total. Settings now says the value applies immediately to the current process and is used by the background service on its next start.
+- R1 preference/runtime integration is substantially wired, but clean CI confirmation is outstanding. R2's shared reservation budget, aggregate media range-cache cap/LRU, direct-image and thumbnail pixel reservations, and fMP4 segment cap/streaming remain outstanding.
+- Memory-specific keys in the 24 non-English catalogs remain English fallback strings through commit 258; commit 264 and later must be checked for actual translations.
+- No tests were run during this documentation audit. Source test additions are recorded but not independently marked passing.
+- Commits 261–522 remain unaudited (262 commits).
