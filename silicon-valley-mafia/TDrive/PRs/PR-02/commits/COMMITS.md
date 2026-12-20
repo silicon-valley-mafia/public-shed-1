@@ -13931,3 +13931,140 @@ Removes the extra blank line flagged by gofmt. Adds test helpers to canonicalize
 - **Local verification:** No local Go tests, compile, gofmt or frontend tests were run.
 - **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
 
+
+### 465 — 34d08fbaa32943a7449a8cd379d4194c62e7ae0a
+**Message:** W-18: align remaining Windows cache path expectations [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:56:49 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/34d08fbaa32943a7449a8cd379d4194c62e7ae0a  
+**Files:** .review/AGENT-LOG.md, backend/datadir/datadir_test.go.
+
+Updates Windows-sensitive expected paths after SetCache/SetCustomCache began canonicalizing real directories. The unavailable-volume expectation uses canonicalPathWithMissingLeafForTest so the existing parent is canonical while the intentionally missing leaf remains. The junction-backed cache assertion canonicalizes the test parent but retains the junction component in the expected selected path. The valid volume-marker test compares CacheDir against a canonicalized base. It also initially switches malformed/relative preference expectations to the helper that canonicalizes the parent plus final component; #467 later corrects those two cases because the final component is an existing regular file whose caller spelling is intentionally preserved by fail-closed handling.
+
+**Classification:** Test expectation alignment only; no product behavior change.  
+**CI:** [skip ci].
+
+---
+
+### 466 — 68914f307c2a5aba43442d93c023a15c43b3ba09
+**Message:** W-18: cover setter symlink and missing-base validation  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:00:14 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/68914f307c2a5aba43442d93c023a15c43b3ba09  
+**Files:** .review/AGENT-LOG.md, backend/datadir/datadir_test.go.
+
+Adds TestSetCacheCanonicalizesMissingLeafWithoutCreatingIt. SetCache must store the canonical parent plus missing leaf, while os.Lstat confirms that setting the cache did not create the missing base. Adds TestCacheSettersPreserveSymlinkBaseForFailClosedValidation for both SetCache and SetCustomCache: the setters must retain the symlink spelling, and CacheDir must reject it instead of silently accepting the symlink target. The symlink test skips Windows because creating directory symlinks may require elevated privileges; on other platforms it skips if symlink creation is unavailable.
+
+These tests protect the Lstat-first behavior introduced by #461 and the no-create behavior for a missing selected base.
+
+**Classification:** Test-only regression coverage for fail-closed setter behavior.  
+**CI:** This is the fourth code commit in the W-18 correction batch and triggers run 48380653732. The later agent-log snapshot records two remaining Windows test expectation failures for existing regular preference files; #467 corrects them.
+
+---
+
+### 467 — b89daf78813a63ee512db87ee19f6dfd7d5e6bf8
+**Message:** W-18: preserve fail-closed preference path spelling in tests [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:08:03 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/b89daf78813a63ee512db87ee19f6dfd7d5e6bf8  
+**Files:** .review/AGENT-LOG.md, backend/datadir/datadir_test.go.
+
+Corrects the expected path in TestLoadCustomCacheLocationFailsClosedForMalformedPreference and TestLoadCustomCacheLocationRejectsRelativeBase. Both preferences are existing regular files, not missing leaves. canonicalCacheBase deliberately preserves an existing non-directory's absolute caller spelling rather than following/canonicalizing that final component, so the tests now build the expectation with filepath.Abs(configPath). This distinguishes the desired fail-closed spelling behavior from canonicalization of real directories and missing paths.
+
+**Classification:** Test-only correction; no product code change.  
+**CI:** [skip ci]. Run 48380653732 on #466 had Static, Race, Android and generated bindings passing at the recorded poll, while Windows failed these two expected-path assertions. Tests/frontend, Linux Wails and Browser were still running, with Darwin/iOS/WebKit queued; no complete run conclusion is established by that snapshot.
+
+---
+
+### 468 — 06cd4460ef866810eca7f0a2a6f74831116e9747
+**Message:** W-21: cover custom-cache logout preservation boundaries [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:18:31 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/06cd4460ef866810eca7f0a2a6f74831116e9747  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/auth/logout_test.go.
+
+Adds TestClearUserDataFullLogoutCustomCacheKeepsDefaultAndForeignFiles. The fixture selects a marker-backed custom cache, places unrelated sentinels at the custom base and TDrive cache root, creates all five allow-listed cache-temp prefixes, and populates thumbnail, mount-staging, photo-backup-stage and photo-backup-desktop trees. It then calls ClearUserData(LogoutFull).
+
+The test requires user-scoped persistent files to be removed, all owned cache-temp and staging entries to disappear, and four unrelated items to remain byte-for-byte unchanged: the volume marker, a file beside the TDrive child under the custom base, a foreign file inside the cache child, and a sentinel in the OS-default cache. The SPEC-MATRIX marks W-21 as implemented/pending exact-head CI.
+
+**Classification:** Test-only logout cleanup-boundary coverage; no production behavior change.  
+**CI:** [skip ci]. No exact-head validation is recorded for this test in this range.
+
+---
+
+### 469 — 6bc18903206e69a9e9ec33d0ba56ef2dc85a42d5
+**Message:** W-22: measure three concurrent uploads with image preview [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:23:41 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/6bc18903206e69a9e9ec33d0ba56ef2dc85a42d5  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/datadir/writepaths_test.go.
+
+Adds TestWritePathHarnessThreeConcurrentUploadsAndPreview and a blocking Telegram fake. The test starts three encrypted uploads through one service with MaxConcurrentUploads=3. Each send is held after its ciphertext temp has been created in the selected cache, giving the harness a deterministic point where all three files coexist. While those sends remain blocked, it runs PreviewFile on an earlier uploaded PNG fixture through the same service and verifies the decoded Base64 payload, MIME type and exact bytes.
+
+The test then releases all sends, checks all three encrypted upload results, verifies exactly three upload-ciphertext write events in the selected TDrive cache, compares event bytes and sampled peak bytes with the sum of the three ciphertext metadata sizes, and requires no unexpected file deltas, removals or unclassified paths. The test serializes only its SQLite projection callback with a mutex; the fake Telegram send paths and preview run concurrently. Bounded contexts and deferred release/wait cleanup limit the risk of stranded test goroutines on failure.
+
+**Classification:** Test-only concurrent upload/preview and selected-cache write-accounting coverage. It does not use a live Telegram service and does not modify production concurrency behavior.  
+**CI:** [skip ci]. Exact-head CI is pending.
+
+---
+
+### 470 — f3ccbd5de7f3e88f95a9bb9bc2e64143afa1e9c3
+**Message:** W-23: test Unicode Windows custom cache paths beyond MAX_PATH  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:27:32 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/f3ccbd5de7f3e88f95a9bb9bc2e64143afa1e9c3  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/datadir/datadir_test.go.
+
+Adds Windows-only TestLoadCustomCacheLocationSupportsUnicodeLongWindowsBase. It builds a 12-component custom-cache base containing non-ASCII Chinese characters and verifies the path length exceeds 260 runes (the fixture characters are BMP, so the count also exceeds the equivalent UTF-16 code-unit threshold). It creates the directory and volume marker, persists the cache-location preference, reloads it through LoadCustomCacheLocation, and checks canonical CacheBase and CacheDir output. It then creates a cache temp under the long selected path, verifies its parent with SameCacheDirectoryPath, removes it, confirms the temp is gone and confirms the marker remains unchanged. Non-Windows platforms skip this Windows-specific test.
+
+The SPEC-MATRIX changes W-23 from missing to implemented/pending Windows CI. This is a targeted end-to-end test of the selected-cache resolver and temp-file lifecycle under a long Unicode base; it does not by itself exercise every Windows consumer of the cache path.
+
+**Classification:** Windows-only test coverage; no product code change.  
+**CI:** No [skip ci] suffix; it triggers run 48386144220. The reviewer later records two Windows Wails path-expectation failures in other test packages.
+
+---
+
+### 471 — 1eba6d31d4e6d4eaaf25d7cb2025749f99986177
+**Message:** review: 2 Windows 8.3 test failures left on f3ccbd5 (updater, services/file) [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 19:35:45 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/1eba6d31d4e6d4eaaf25d7cb2025749f99986177  
+**Files:** .review/REVIEW.md only.
+
+Records the outcome of Windows Wails run 48386144220, job 148597255709, on #470. The earlier datadir_test path expectation failures are gone, but two tests still expect the raw short 8.3 spelling from t.TempDir while the product correctly returns the canonical long spelling:
+
+1. backend/updater/cache_test.go — TestDefaultCacheDirUsesCentralCacheResolver.
+2. backend/services/file/service_cache_location_test.go — TestCreateTempWithFallbackUsesConfiguredCacheRoot.
+
+In both cases, got uses the canonical runneradmin spelling while want was built from the raw RUNNER~1 temp path. The reviewer asks for expected values to use datadir's exported CacheBase getter or a canonicalized base, and separately requests a wider sweep of exact path-string comparisons in internal/app, updater, photo-backup, services/file import, mountdav, media and mountcontroller tests.
+
+The broader list is a set of candidate assertions to inspect; this note does not establish that every listed assertion is failing. No run-wide green conclusion or final status for the other platforms is contained in this reviewer entry.
+
+**Classification:** Reviewer/CI diagnosis only; no source change.  
+**CI:** Documents Windows Wails failures in run 48386144220.
+
+---
+
+### 472 — 32795222b6b7bfcea47cef16c3c85cdb34b9f80c
+**Message:** W-23: align remaining Windows cache path expectations [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:55:13 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/32795222b6b7bfcea47cef16c3c85cdb34b9f80c  
+**Files:** backend/services/file/service_cache_location_test.go, backend/updater/cache_test.go.
+
+Fixes the two confirmed Windows assertions from #471. Both tests now construct their expected path from datadir.CacheBase after SetCache has canonicalized the selected base: the file-service fallback temp test expects <CacheBase>/TDrive, and the updater cache test expects <CacheBase>/TDrive/updates. This follows the product's public canonical path rather than reconstructing a path from the original t.TempDir spelling.
+
+**Classification:** Test-only Windows expectation correction; no product code change.  
+**CI:** [skip ci]. No post-#472 run is recorded in this batch. The broader candidate-comparison sweep requested at #471 is not evidenced by this commit's two-file diff and remains an audit item.
+
+---
+
+## Checkpoint after commit 472
+
+- **Audited:** 472 / 522 commits; 50 remain.
+- **Last audited source SHA:** 32795222b6b7bfcea47cef16c3c85cdb34b9f80c (#472).
+- **Next source SHA:** 1a8cdff9a5656da5f74e16a5affb9587f782e0e8 (#473, review: record remaining Windows path expectation fix).
+- **Batch:** 8 commits (#465–472); compare order, author/date metadata and individual diffs inspected.
+- **W-18 Windows follow-through:** #465 aligns datadir test expectations with canonical bases and junction-parent paths. #466 adds setter symlink-preservation and missing-leaf/no-create regressions. #467 corrects two fail-closed preference expectations to use filepath.Abs because the existing regular file spelling is deliberately preserved. W-18's known setter/identity defects have corresponding tests and implementation changes, but post-fix CI is still not green/complete in this range.
+- **W-21 logout:** #468 adds full logout coverage for owned custom-cache temp/staging entries while protecting the volume marker, foreign files at base/cache levels and the OS-default cache sentinel.
+- **W-22 concurrency:** #469 adds a deterministic three-encrypted-upload overlap point and runs an image preview while all three ciphertext temps coexist. It checks the aggregate selected-cache peak and event accounting and uses a test fake, not live Telegram.
+- **W-23 Windows long path:** #470 adds a Windows-only Unicode cache base exceeding 260 runes, persists/reloads the preference and creates/removes a cache temp. It is targeted coverage, not evidence every Windows cache consumer handles extended paths.
+- **CI:** Run 48380653732 on #466 had Static, Race, Android and generated bindings passing at the logged poll; Windows failed two expected-path assertions later corrected by #467, while Tests/frontend, Linux Wails and Browser were still running and Darwin/iOS/WebKit queued. Run 48386144220 on #470 is recorded by #471 as failing Windows Wails tests in updater and services/file because expected paths used raw short-name t.TempDir strings. The reviewer says earlier datadir_test path failures were gone. #472 fixes the two confirmed expected-path failures using datadir.CacheBase, but is [skip ci]; no post-#472 CI result is recorded. Other platform outcomes for run 48386144220 are not established by the reviewer note.
+- **Outstanding audit item:** #471 requests a wider exact-path-comparison sweep across internal/app, updater, photo_backup, services/file import, mountdav, media/video_thumbnails and mountcontroller. #472 changes only the two confirmed Windows failures; the wider sweep is not evidenced as complete.
+- **Resolution:** W-18's main canonicalization and fail-closed setter behavior are implemented and covered by tests, but exact-head CI verification and the broader path-comparison sweep remain incomplete. W-21/W-22/W-23 are test coverage only and pending CI.
+- **Local verification:** No local Go tests, build, gofmt or frontend tests were run.
+- **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
+
+

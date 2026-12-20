@@ -755,3 +755,21 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - **Local verification:** No local Go tests, compile, gofmt or frontend tests were run.
 - **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
 
+
+## PR #2 detailed-audit checkpoint — after commit 472 (2026-12-21)
+
+- **Audited:** 472 / 522 commits; 50 remain.
+- **Last audited source SHA:** 32795222b6b7bfcea47cef16c3c85cdb34b9f80c (#472).
+- **Next source SHA:** 1a8cdff9a5656da5f74e16a5affb9587f782e0e8 (#473, review: record remaining Windows path expectation fix).
+- **Batch:** 8 commits (#465–472); compare order, author/date metadata and individual diffs inspected.
+- **W-18 Windows follow-through:** #465 adjusts datadir expected paths for canonical bases, missing leaves and a junction-backed cache. #466 adds setter regressions for missing-leaf/no-create behavior and preserving final-component symlink spelling so CacheDir fails closed. #467 corrects malformed/relative preference tests to use filepath.Abs because an existing regular preference file keeps its absolute caller spelling. W-18 has implementation and regression coverage, but this range does not establish a final all-platform green run.
+- **W-21 logout:** #468 adds full logout tests for five owned temp prefixes and thumbnail/mount/photo staging trees under a marker-backed custom cache, while requiring the volume marker, foreign base/cache files and OS-default cache sentinel to survive.
+- **W-22 concurrent upload + preview:** #469 adds three simultaneous encrypted uploads, blocks Telegram sends after selected-cache ciphertext temp creation, runs an image preview during that overlap, and checks aggregate selected-cache peak/event accounting and cleanup. This uses a test fake and changes no production concurrency behavior.
+- **W-23 Unicode long Windows path:** #470 adds a Windows-only test with a 12-component Unicode base exceeding 260 runes, persisted preference reload, CacheDir resolution and cache-temp create/remove. It tests the central cache route, not every Windows cache consumer.
+- **CI:** Run 48380653732 on #466 had Static, Race, Android and generated bindings passing at the logged poll; Windows failed two fail-closed preference-path expectations later corrected by #467, while Tests/frontend, Linux Wails and Browser were still running and Darwin/iOS/WebKit queued at that snapshot. Run 48386144220 on #470 is recorded by #471 as failing Windows Wails tests in updater and services/file because expected paths used raw short-name t.TempDir strings. The reviewer says earlier datadir_test path failures were gone. #472 fixes the two confirmed expected-path failures using datadir.CacheBase, but is [skip ci]; no post-#472 CI result is recorded. Other platform outcomes for run 48386144220 are not established by the reviewer note.
+- **Outstanding audit item:** #471 requests a wider exact-path-comparison sweep across internal/app, updater, photo_backup, services/file import, mountdav, media/video_thumbnails and mountcontroller. #472 changes only the two confirmed Windows failures; the wider sweep is not evidenced as complete.
+- **Resolution:** W-18's main canonicalization and fail-closed setter behavior are implemented and covered by tests, but exact-head CI verification and the broader path-comparison sweep remain incomplete. W-21/W-22/W-23 are test coverage only and pending CI.
+- **Local verification:** No local Go tests, build, gofmt or frontend tests were run.
+- **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
+
+

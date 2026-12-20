@@ -1544,3 +1544,41 @@ Run 48376410392 was triggered by #459 and is recorded in reviewer commit #462. I
 
 The run on #459 is not a validation of #461/#464. Source reviewer/agent-log records report Linux and Windows Wails, main Tests and Race failing; Static, Android and generated bindings passing. Browser's final result and Darwin/iOS/WebKit outcomes are not established. Direct workflow-run lookup returned no records in this audit, so these statuses are attributed to the source reviewer/agent log. Since the corrective commits are [skip ci] and no post-#464 green run is recorded, W-18 is **partially resolved but unverified**. No local Go tests, compile, gofmt or frontend tests were run.
 
+
+## Update after commits 465–472 — W-18 Windows expectation cleanup, W-21 logout, W-22 concurrency and W-23 long paths
+
+### W-18 Windows path expectation follow-through
+
+#465 updates several datadir tests whose expected path strings still used raw t.TempDir spellings after SetCache/SetCustomCache began returning canonical paths. The changes cover an unavailable custom-cache base with a missing leaf, the junction-backed cache path, and the valid volume-marker path. #466 adds direct tests for the setter contract: SetCache must canonicalize the existing parent of a missing leaf without creating it, and both SetCache and SetCustomCache must preserve an existing symlink's spelling so CacheDir fails closed. The symlink test skips on Windows because directory symlink creation may require elevated rights.
+
+#467 corrects two expectations that #465 had canonicalized too aggressively. A malformed or relative preference is an existing regular file passed to the fail-closed setter; canonicalCacheBase intentionally preserves that non-directory's absolute spelling. Those tests now use filepath.Abs(configPath), not canonicalPathWithMissingLeafForTest. This keeps the tests aligned with the intended distinction between real-directory canonicalization, missing-leaf canonicalization and fail-closed preservation of an existing non-directory.
+
+### W-21: full logout ownership boundaries
+
+#468 adds TestClearUserDataFullLogoutCustomCacheKeepsDefaultAndForeignFiles. It places all five recognized temp prefixes and four owned staging trees (thumbnails, mount-staging, photo-backup-stage and photo-backup-desktop) beneath a marker-backed custom cache, then calls ClearUserData(LogoutFull). The assertions require user-scoped persistent records and owned cache entries to be removed, while the selected-volume marker, a foreign file in the custom base, a foreign file inside the TDrive cache child and a sentinel in the OS-default cache remain unchanged.
+
+This is useful boundary coverage for the public full-logout cleanup path. It verifies synthetic files/directories representing the allow-listed owned names; it is not a live interactive logout or a test of every possible nested foreign file topology. The source log states the existing implementation delegates to RemoveCacheDir and CleanupCacheTemps; #468 changes tests and SPEC-MATRIX only.
+
+### W-22: three concurrent encrypted uploads while preview runs
+
+#469 adds TestWritePathHarnessThreeConcurrentUploadsAndPreview and a blocking Telegram fake. Three encrypted uploads are released concurrently with MaxConcurrentUploads set to three. The fake blocks each Telegram send after the ciphertext temp has been created, producing a deterministic overlap point at which the harness samples the custom-cache peak. An image preview then runs through the same service while the three sends remain blocked; the test verifies that the preview returns the expected image/png MIME and exact PNG bytes.
+
+After releasing the sends, the test validates all three encrypted results, exactly three selected-cache upload-ciphertext events, aggregate event bytes and sampled peak bytes against the sum of ciphertext metadata sizes, and absence of leftover/unclassified path deltas. A mutex serializes the test service's SQLite projection callback only; the fake send paths remain concurrent. This is deterministic test-harness coverage with a fake Telegram transport, not a production semaphore change or live-network test.
+
+### W-23: Unicode Windows cache path beyond MAX_PATH
+
+#470 adds a Windows-only regression that creates a 12-component Unicode custom-cache base exceeding 260 runes. The fixture writes a marker and persisted preference, reloads the preference, verifies canonical CacheBase and CacheDir, creates a cache temp below that root, checks the parent with SameCacheDirectoryPath, removes the temp and verifies the marker remains intact. The fixture characters are BMP, so the rune-length check also exceeds 260 UTF-16 code units. Other operating systems skip this platform-specific test.
+
+This verifies the central cache-selection and temp-file lifecycle on a long Unicode path in the Windows test environment. It does not demonstrate that every cache-consuming package or external Windows process handles all extended-length path forms.
+
+### W-23 CI findings and remaining path sweep
+
+Reviewer commit #471 records Windows Wails run 48386144220 (job 148597255709) on #470. It says the prior datadir_test expectation failures are gone, but two further assertions fail because their expected paths were built from raw t.TempDir strings while the product correctly returns the canonical long path: TestDefaultCacheDirUsesCentralCacheResolver in backend/updater/cache_test.go, and TestCreateTempWithFallbackUsesConfiguredCacheRoot in backend/services/file/service_cache_location_test.go.
+
+#472 fixes those two test-only failures by deriving expected directories from datadir.CacheBase, yielding <CacheBase>/TDrive/updates for the updater and <CacheBase>/TDrive for the file service. The commit changes only those two test files.
+
+The #471 reviewer note also asks for a broader sweep of exact path comparisons in internal/app/cache_location_test.go, updater tests, photo-backup tests, services/file import tests, mountdav, media/video_thumbnails and mountcontroller. That list is a reviewer-requested audit scope, not a list of confirmed failures. #472's two-file diff does not establish that the broader sweep is complete. The next audit range should check whether those other expectations compare canonical getter values, filesystem identity, or still reconstruct from an uncanonicalized t.TempDir path.
+
+Run 48386144220 is described in the reviewer note only for the Windows Wails job and the two failures above. No final pass/fail status for other platforms is established by that entry. #472 is [skip ci], so its fixes and the W-21/W-22/W-23 tests have no post-#472 validation run recorded here. No local Go tests, build, gofmt or frontend tests were run.
+
+

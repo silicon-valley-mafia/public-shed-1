@@ -17,7 +17,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | PR | Folder | Commit inventory | Diff audit | Documentation |
 |---:|---|---|---|---|
 | #1 | [PR-01/](PR-01/) | 35 | 35 | Complete |
-| #2 | [PR-02/](PR-02/) | 522 | 464 | In progress — commits 001–464 documented |
+| #2 | [PR-02/](PR-02/) | 522 | 472 | In progress — commits 001–472 documented |
 | #3 | [PR-03/](PR-03/) | Pending | Pending | Pending |
 | #4 | [PR-04/](PR-04/) | Pending | Pending | Pending |
 | #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
@@ -53,11 +53,14 @@ The next unreviewed commit is **#457**, SHA 554993ea67c1ea2b839b40a366dd2fddc40c
 The source PR remains open, not draft and not merged. Source TDrive remains read-only.
 
 
-## PR #2 audit update — commits 457–464 (2026-12-21)
+## PR #2 audit update — commits 457–472 (2026-12-21)
 
-The detailed commit audit now covers **464 of 522 commits**. This batch follows W-18 from the path-spelling defect through canonical setter behavior and identity-aware cache-root comparisons. #457 canonicalizes SetCache/SetCustomCache inputs; #458 adds identity matching for cleanup and active-cache guards; #459 exports the helper to thumbnail, mountdav and updater consumers and adds alias/suffix coverage. The initial canonicalizer followed final-component symlinks and triggered fail-closed regression failures, corrected by #461's Lstat-first behavior.
+The detailed audit now covers **472 of 522 commits**. Commits #457–467 complete the main W-18 path canonicalization/test follow-through: selected bases are canonicalized without creating missing leaves, setter symlink spellings remain fail-closed, and Windows expected paths are adjusted to distinguish existing regular preference files from missing paths. The two incorrect expected-path adjustments for existing preference files were corrected in #467.
 
-Run 48376410392 on #459 also exposed a gofmt issue and Windows write-path harness double-counting caused by 8.3 and canonical aliases being registered as separate roots. #462 records the three causes, #463 clarifies that the measured custom root must be the canonical base (not the TDrive child), and #464 fixes the harness roots/path expectations and removes the formatting defect. Source logs report Linux/Windows Wails, main Tests and Race failed; Static, Android and generated bindings passed. Browser and queued Darwin/iOS/WebKit outcomes are not established. The follow-up fixes are [skip ci]; no post-#464 green CI is documented, so W-18 remains partially resolved/unverified. No local Go tests, compilation, gofmt or frontend tests were run.
+The next test additions cover W-21 full logout preservation boundaries (#468), W-22 three concurrent encrypted uploads plus image preview (#469), and W-23 a Windows-only Unicode cache base exceeding 260 characters (#470). Run 48386144220 on #470, as recorded by reviewer #471, found two remaining Windows 8.3-vs-canonical-path expectation failures in updater and services/file tests. #472 fixes both by using datadir.CacheBase() to build expected paths. The reviewer also requested a wider sweep of other exact-path assertions; that sweep is not established by #472's two-file diff and remains open.
 
-The next unreviewed commit is **#465**, SHA 34d08fbaa32943a7449a8cd379d4194c62e7ae0a (W-18 align remaining Windows cache path expectations). There are **58 commits remaining** in PR #2.
+No post-#472 CI run is recorded. Run 48386144220's other platform outcomes are not established by the reviewer note. No local Go tests, builds, gofmt or frontend tests were run. W-21/W-22/W-23 are implemented as tests but remain pending exact-head CI evidence.
+
+The next unreviewed commit is **#473**, SHA 1a8cdff9a5656da5f74e16a5affb9587f782e0e8 (review: record remaining Windows path expectation fix). There are **50 commits remaining** in PR #2.
+
 
