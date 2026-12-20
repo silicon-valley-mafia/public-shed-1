@@ -11257,3 +11257,342 @@ Adds datadir, mountscratch, staging and coordinator lifecycle tests. They were n
 - **Verification limits:** no local Go/Vitest tests were run in this documentation pass. The source log says the repository requires Go 1.26.11 while the available runtime is Go 1.23.2. Run 48134016311 was recorded in the reviewer file but could not be independently retrieved through the Actions API in this audit.
 - **Source PR #2:** remains open and unmerged at the recorded compare head. No PR state or branch topology was changed.
 
+---
+
+## 317 — eeb4f5a20083a260d58dfc63eefd715f7600ca86
+
+**Message:** fix: reject replaced staging root paths [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 19:20:54 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/eeb4f5a20083a260d58dfc63eefd715f7600ca86  
+**Files:** .review/AGENT-LOG.md; backend/mountscratch/store.go; backend/mountscratch/store_test.go.
+
+### Code changes
+After opening the child staging root through the pinned parent os.Root, NewStore now compares the opened child descriptor with the directory visible at the absolute display path. It rejects missing, symlinked, non-directory or replaced paths with ErrInvalidConfig, and closes the new child descriptor on this failure path.
+
+Adds TestNewStoreRejectsDisplayPathReplacedDuringConstruction. The test opens the parent, renames its pathname, recreates the old parent/staging path, and then attempts to construct the Store using the original parent descriptor. Construction must fail rather than return a Store whose descriptor and display/recovery path point at different trees.
+
+### Root cause / motivation
+#316 pinned active I/O to the selected cache volume, but the parent descriptor could still refer to the original volume after the absolute path used in journal/recovery metadata had been replaced. This identity check ensures both refer to the same directory when the Store is created.
+
+### Status
+**Source fix implemented; validation pending at this commit.** The test is added and the commit is [skip ci]. Run 48142270317 later tests this code on the #319 descendant; the source log records the Go and targeted race suites as successful.
+
+### Classification
+Filesystem path/descriptor identity hardening / regression test.
+
+### Pros
+- Rejects a mismatch between the opened child root and its display/recovery path.
+- Closes the child descriptor on the new error path.
+- Exercises the construction-time replacement window directly.
+
+### Cons / risks
+- The rename-based test skips Windows due to open-directory rename semantics; Windows platform validation remains important.
+- Display/recovery paths must not become authority for active staging I/O, which remains rooted in the descriptor.
+
+### Tests / CI
+Adds a Unix-style path-replacement regression test. No local Go test was run. Run 48142270317 on #319 records the Go suite and targeted race job as successful; direct Actions retrieval returned 404 in this audit, so those results are source-log evidence.
+
+---
+
+## 318 — f5649414900763779d936a72104b7a45cae48fe3
+
+**Message:** test: cover pinned staging paths and concurrency [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 19:25:44 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/f5649414900763779d936a72104b7a45cae48fe3  
+**Files:** .review/AGENT-LOG.md; backend/mountscratch/store_test.go.
+
+### Code/test changes
+Adds TestPinnedStoreSupportsUnicodeLongPathsAndConcurrentOperations. It creates a multi-component Unicode staging root with repeated long path segments, seeds an existing file, opens the parent as os.Root, and constructs a pinned Store with AccountExisting enabled. It verifies startup accounting includes the existing file, then starts 24 goroutines that concurrently create distinct Unicode-named staging files. All writes must succeed and the expected directory entry count must be present.
+
+The source log adds an F4 edge-case inventory covering invalid configuration, unavailable custom volumes, parent/root replacement, symlinked components, Unicode/long paths, concurrent root operations, close/drain lifecycle, platform differences and legacy recovery. It also identifies backend/mountdav/resume.go as the separate path-only production mountscratch caller; that caller uses a private temporary directory and its own Server.Stop cleanup.
+
+### Root cause / motivation
+The descriptor-backed staging implementation introduced in #316–317 needed focused coverage for existing-file accounting, non-ASCII paths and concurrent use of one pinned root. This commit adds that test evidence and documents adjacent caller/lifecycle constraints.
+
+### Status
+**Test coverage added; not independently executed at this commit.** The source log says local Go 1.23.2 is below the repository's Go 1.26.11 requirement. Run 48142270317 later executes the descendant Go/race suites and records them successful.
+
+### Classification
+Regression tests / concurrency and path-compatibility coverage / source audit.
+
+### Pros
+- Covers AccountExisting on a populated pinned root.
+- Exercises 24 concurrent creates with Unicode filenames.
+- Extends the path tests beyond simple ASCII and replacement cases.
+- Records the distinct mountdav caller rather than forcing pinning onto its private temp directory.
+
+### Cons / risks
+- The test uses a multi-component long path but is not a full maximum-path matrix across operating systems/filesystems.
+- No runtime code changes are made in this commit.
+- Local tests were not run before the next CI batch.
+
+### Tests / CI
+Adds one concurrent Unicode-root test. The run 48142270317 source log records the descendant Go/race suites as successful; Mac and mobile platform details are updated in #323.
+
+---
+
+## 319 — eb6d3d9260caed52b71a2c49c0a614205b373792
+
+**Message:** test: verify mount staging closes after drain  
+**Author/date:** Deepesh J — 2026-12-08 19:27:16 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/eb6d3d9260caed52b71a2c49c0a614205b373792  
+**Files:** .review/AGENT-LOG.md; backend/mountwrite/coordinator_test.go.
+
+### Code/test changes
+Adds TestCoordinatorCloseWaitsForActiveOperationBeforeClosingPinnedStagingRoot. The test creates a real journal and pinned DiskStagingStore, then starts a Move whose remote commit is held by a test channel. Once the Move reaches the remote commit, it starts Coordinator.Close.
+
+The test waits until the coordinator reports Accepting=false and Active=1, and proves Close has not returned. While the operation is active, it successfully creates and removes a probe file through the pinned staging root, proving the descriptor is still open. It then releases the remote commit, waits for Move and Close to finish, and verifies later staging creates return mountscratch.ErrClosed.
+
+The source log says this is the fourth code commit after run 307 and deliberately omits [skip ci] to trigger the next validation run. No manual workflow dispatch was issued.
+
+### Root cause / motivation
+#316 added descriptor closure to Coordinator.Close after Drain. Earlier tests verified eventual descriptor release but not that an admitted operation keeps the descriptor alive until completion. This regression tests the Drain-before-Close ordering.
+
+### Status
+**Lifecycle behavior covered; descendant CI records Go/race success.** Run 48142270317 tests the #319 head. It records the executed Go and targeted race jobs as successful, but reviewer follow-up #323 identifies a Mac-only failure in a different package.
+
+### Classification
+Concurrency/lifecycle regression test / shutdown-order verification.
+
+### Pros
+- Proves Close stops accepting new work while it waits for an active operation.
+- Proves the pinned staging root remains usable during Drain.
+- Proves the descriptor is closed after Drain and later operations fail.
+- Exercises a real Move path rather than a synthetic active counter alone.
+
+### Cons / risks
+- Covers one blocked Move and a staging probe; it does not exhaust every operation type or cancellation interleaving.
+- It validates the Go coordinator/store lifecycle, not physical unmount behavior on every OS.
+
+### Tests / CI
+Run 48142270317 is recorded as green for Go/frontend, targeted race, static/vulnerability, bindings, Browser contracts, Android, Linux Wails and Windows Wails. The initial agent poll listed macOS/iOS/WebKit cancelled and Windows Store sideload skipped. Reviewer follow-up #323 reports iOS success on rerun, Wails darwin/arm64 failure on a Mac-only image-preview test, WebKit still cancelled and Windows Store sideload still skipped. The overall run is therefore not green. Direct Actions retrieval returned 404; test results are source-artifact evidence.
+
+---
+
+## 320 — 863bec0513f733e3fe6cc3fc6f53230b09ff38ff
+
+**Message:** review: owner decision - RAM budget stays in this PR [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-08 20:06:38 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/863bec0513f733e3fe6cc3fc6f53230b09ff38ff  
+**Files:** .review/REVIEW.md (documentation only).
+
+### Documentation changes
+Records the owner's explicit decision that the process-wide RAM-budget work stays in PR #2. The previous reviewer HOLD is lifted. The implementation is directed to finish remaining Budget call sites from the existing inventory, add a regression test for each, keep the inventory current, and neither split nor revert the seven earlier budget changes or the two R2 accounting fixes.
+
+The review note also records the F4 additions (#316–319) and says run 48142270317 on #319 is queued at that point. It reiterates that defect/CI-red fixes come first and cancelled Mac/iOS legs are not blockers.
+
+### Root cause / motivation
+The prior reviewer checkpoint #315 paused further RAM-budget expansion pending the owner's keep-or-split decision. This commit records the choice to retain the work in the existing PR and finish the remaining call sites there.
+
+### Status
+**Scope decision resolved; no code change.** The RAM-budget HOLD is lifted. No split, revert, merge, approval, close or retarget action is performed by this commit.
+
+### Classification
+Owner decision / scope governance / reviewer documentation.
+
+### Pros
+- Resolves whether the expanded memory-budget work stays in this PR.
+- Authorizes completion of remaining inventoried call sites with tests.
+- Preserves the already accepted range/fMP4 gap fixes.
+
+### Cons / risks
+- Retaining the memory work expands a PR originally focused on custom cache location.
+- The inventory and tests must remain synchronized as more call sites are added.
+- This commit does not validate code or clear the later Mac-specific preview failure.
+
+### Tests / CI
+Documentation only. [skip ci]. No new test or CI result.
+
+---
+
+## 321 — 9bd295c19bb26659f82704ca3b757ffbf37148da
+
+**Message:** fix: reject cache locations inside active mounts [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 20:10:39 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/9bd295c19bb26659f82704ca3b757ffbf37148da  
+**Files:** .review/AGENT-LOG.md; backend/datadir/datadir.go; backend/mountos/connector_linux.go; backend/mountos/connector_linux_test.go; internal/app/cache_location.go; internal/app/cache_location_test.go; internal/app/mount.go; internal/app/mount_test.go.
+
+### Code changes
+Adds T3 cache-location exclusions to prevent selecting a cache folder inside TDrive's own default cache tree or inside a currently active TDrive mount.
+
+**Default cache path.** Adds datadir.DefaultCachePath(), which computes the OS-default TDrive cache path without creating it and resolves existing symlink/junction ancestors. Cache validation now rejects a selected base equal to or beneath this canonical path.
+
+**Path-component comparison.** Adds cachePathIsWithin(parent, candidate) using filepath.Rel and filepath.IsLocal rather than string-prefix comparison. Tests cover identical paths, descendants, a sibling with a shared textual prefix and a parent path.
+
+**Active mount exclusion.** SelectCacheLocation obtains the current mount controller's status and passes its active location plus any Windows drive root into validation. A selected base or its resulting TDrive child that is equal to or beneath the active mount path is rejected with errUnsafeCacheLocation.
+
+**Linux GVFS path discovery.** The Linux connector tries to resolve the actual POSIX directory for its active DAV mount under $XDG_RUNTIME_DIR/gvfs, with ~/.gvfs as a legacy fallback. It matches exact host and port attributes from the GMountSpec, ignores symlink/non-directory entries and requires exactly one match. If no unique path is found, the connector retains its friendly label. internal/app.mountView maps an absolute Linux GVFS path back to the friendly label before crossing the WebView boundary, keeping the filesystem path internal.
+
+**Regression tests.** Adds tests for selecting inside the default cache, active mount root/descendants, path-component comparisons, exact Linux host/port matching, runtime and legacy GVFS roots, ambiguous/symlinked entries, and keeping the internal GVFS path out of the mount view.
+
+### Root cause / motivation
+Previous validation rejected overlap with persistent application data but did not reject a custom cache root nested below TDrive's OS-default cache tree or beneath an active TDrive mount. Linux's friendly mount label was not a filesystem path, so validation needed an internal GVFS path resolver without exposing that implementation path to the WebView.
+
+### Status
+**Implemented; CI/device validation pending.** This is code commit 1 after run 311 and is marked [skip ci]. The source log says tests were authored but not locally run because Go 1.23.2 is below the repository's Go 1.26.11 requirement. Real Windows/Linux/macOS device checks are still requested where available.
+
+### Classification
+Cache-location safety / path-containment validation / platform mount integration.
+
+### Pros
+- Prevents selecting a cache folder beneath the default cache tree.
+- Uses component-aware containment rather than textual-prefix comparisons.
+- Blocks cache selection inside known active mount locations.
+- Resolves Linux DAV paths from exact endpoint host/port and avoids exposing the GVFS path to the WebView.
+- Adds OS-specific and path-boundary regression tests.
+
+### Cons / risks
+- Linux ambiguity handling is fail-open for this exclusion: when multiple or symlinked GVFS entries prevent a unique match, the connector falls back to a non-path label, and cache validation skips non-absolute labels. If an actual selectable GVFS directory exists but cannot be uniquely resolved, active-mount exclusion may be bypassed; this should fail closed or identify an authoritative path.
+- SelectCacheLocation takes a mount-status snapshot but does not acquire the mount lifecycle gate across validation and preference save. A concurrent mount transition is not covered by the tests and could make the snapshot stale.
+- Linux sessions without a resolvable GVFS FUSE path rely on the logged limitation that the virtual mount is not selectable as a normal directory.
+- The tests do not replace real-device checks for Windows drive roots, macOS mount paths and Linux GVFS variants.
+
+### Tests / CI
+Adds default-cache nesting, active-mount containment, component-boundary, Linux GVFS resolution and mount-view privacy tests. No local Go tests were run. [skip ci]. No CI result on #321 is established.
+
+---
+
+## 322 — ee31e72e71f6f8b463af74102476667273ef1771
+
+**Message:** fix: reserve Telegram upload part buffers [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 20:19:44 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/ee31e72e71f6f8b463af74102476667273ef1771  
+**Files:** .review/AGENT-LOG.md; backend/tgclient/gotd.go; backend/tgclient/upload_memory_budget.go; backend/tgclient/upload_memory_budget_test.go.
+
+### Code changes
+Adds a process-budget reservation around gotd multipart uploads. Gotd.sendFileWithThumbnail calls reserveUploadPartWorkingSet before starting the uploader, defers release, and holds the reservation through the source upload and optional thumbnail upload. The estimator uses the repository-pinned github.com/gotd/td v0.145.1 dependency and uploader.MaximumPartSize.
+
+Small uploads reserve three part-sized buffers: one part buffer, one bin.Buffer.ResetN scratch allocation and one serialized RPC payload. Large/unknown-size uploads reserve (3*UploadThreads + 2) part-sized buffers for producer/queue/worker buffers, scratch and concurrent RPC serialization. A large thumbnail also selects the large-upload estimate. All concurrent sends contend on ProcessBudget. The existing uploadPartSlots semaphore remains a separate limit on concurrent RPCs.
+
+Adds four tests for estimate arithmetic, refusal before the uploader starts, cancellation while waiting and reservation release. The source log clarifies that the estimate covers gotd/Go-managed buffers, not Telegram transport internals, kernel socket buffers or total process RSS.
+
+### Root cause / motivation
+Earlier R2 work reserved Telegram download buffers but not the upload-side multipart working set. Concurrent sends could allocate producer/queue/worker and serialized request buffers without contending for the shared ProcessBudget. The #320 owner decision authorizes finishing this remaining call site in PR #2, with tests.
+
+### Status
+**Implementation and tests added; CI validation pending.** This is code commit 2 after run 311 and is [skip ci]. The source log says local Go tests and gofmt were not run because Go 1.23.2 is below the repository's Go 1.26.11 requirement.
+
+### Classification
+Memory-budget coverage expansion / upload working-set admission / regression tests.
+
+### Pros
+- Reserves the estimated uploader working set before gotd allocates part buffers.
+- Makes simultaneous sends contend on the same process Budget.
+- Includes producer/queue/workers, scratch and serialized RPC buffers rather than only active RPC slots.
+- Keeps the existing part semaphore as a separate concurrency control.
+- Tests refusal before upload, cancellation while waiting and idempotent release.
+
+### Cons / risks
+- The estimate depends on the pinned gotd v0.145.1 implementation and must be revisited if the dependency or its buffer lifecycle changes.
+- It covers TDrive/gotd-managed buffers, not Telegram transport internals, kernel buffers, native allocations or process RSS.
+- Isolated-Budget tests do not independently validate real ProcessBudget contention under multiple production sends.
+
+### Tests / CI
+Four unit tests added but not run locally. [skip ci]. No CI result on #322 is established.
+
+---
+
+## 323 — becc7bcdf594f39300b5aaafeb51ea1d2b4e44f9
+
+**Message:** review: macOS run results [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-08 20:38:48 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/becc7bcdf594f39300b5aaafeb51ea1d2b4e44f9  
+**Files:** .review/REVIEW.md (documentation only).
+
+### Documentation changes
+Records the reviewer follow-up for run 48142270317, which tested #319 (eb6d3d92). The reviewer reports:
+- iOS simulator/device build: success on rerun.
+- Wails darwin/arm64: failure, job 147775804687.
+- WebKit media contracts: cancelled again because no macOS runner was available.
+- Windows Store sideload: skipped.
+
+The macOS failure is isolated to backend/media test TestOpenImageSamples50MegapixelJPEG (darwin+cgo build tag). A 6144×8192 grayscale JPEG should produce a 1200×1600 preview, but OpenImage returned no preview. ImageIO can sample JPEG/HEIC/HEIF during decode, while the Go reservation charged the full 50 MP RGBA source surface (201,326,592 bytes). Linux/Windows builds could not run this darwin-only integration test.
+
+The reviewer asks for a correction to the native ImageIO reservation estimate while keeping the existing integration test unchanged, then asks for CI without [skip ci].
+
+### Root cause / motivation
+A platform-specific mismatch in the R2 thumbnail admission path: the native decoder can sample during decode, but Go admission treated the input as a full-resolution RGBA allocation and refused a valid preview.
+
+### Status
+**Darwin-only defect identified; fix requested.** This commit records a CI/reviewer finding, not a code correction. #324 attempts the requested estimate change.
+
+### Classification
+Reviewer finding / platform-specific CI failure / memory-estimate correction request.
+
+### Pros
+- Names the exact failed job and darwin-only regression test.
+- Explains why Linux/Windows had not exposed the problem.
+- Requests a concrete fix while preserving the integration test.
+
+### Cons / risks
+- The note focuses on the Mac rerun and is not a fresh independent query of every other job.
+- WebKit media contracts remain unvalidated due runner availability.
+- The proposed correction still needs Mac CI validation.
+
+### Tests / CI
+Run 48142270317 is recorded by the reviewer as iOS success, Wails darwin/arm64 failure, WebKit cancelled and Windows Store sideload skipped. The earlier agent log records Go/frontend, targeted race, static/vulnerability, bindings, Browser, Android, Linux and Windows success. Direct Actions retrieval returned 404; this remains source-artifact evidence.
+
+---
+
+## 324 — 1ab758c7a83b40bc9956cd06ff283915b285185f
+
+**Message:** fix: account for ImageIO sampled decode working set  
+**Author/date:** Deepesh J — 2026-12-08 20:47:11 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/1ab758c7a83b40bc9956cd06ff283915b285185f  
+**Files:** .review/AGENT-LOG.md; backend/thumbnail/generate.go; backend/thumbnail/local.go; backend/thumbnail/local_android.go; backend/thumbnail/local_apple.c; backend/thumbnail/local_apple.go; backend/thumbnail/local_portable.go; backend/thumbnail/local_test.go.
+
+### Code changes
+Implements the requested sampled-ImageIO accounting path.
+
+**Sampling metadata.** The Apple ImageIO metadata probe now returns a sampled flag alongside dimensions. JPEG, HEIC and HEIF source types are marked as formats ImageIO can downsample during thumbnail decode. Android and portable/native-unsupported builds report sampled=false.
+
+**Bounded working-set estimate.** GenerateLocal routes known dimensions through reserveLocalPixelSurface. For sampled formats, it computes max-edge output dimensions with fitWithin, reserves three output-sized RGBA surfaces (output pixels × 4 × 3) plus 16 MiB for encoder/native and Go-copy buffers, and reserves that amount from ProcessBudget before native decode. Other formats retain full-source-raster reservation. Native source dimensions still have the 200 MP cap.
+
+For the reported 6144×8192 source with a 1600-pixel max edge, the output is 1200×1600 and the sampled reservation is 39,817,216 bytes, rather than the 201,326,592-byte full-raster estimate that caused the failure.
+
+**Tests.** Adds TestSampledNativePixelReservationUsesBoundedImageIOSurfaces, which verifies the exact estimate, successful reservation/release under a 64 MiB test Budget and refusal of the full-raster estimate. Adds Apple-only TestNativeImageDimensionsReportsJPEGDecodeSampling. The existing TestOpenImageSamples50MegapixelJPEG integration test is left unchanged.
+
+### Root cause / motivation
+#323 records that ImageIO samples large JPEG/HEIC/HEIF sources during decode, but Go admission reserved the full source image at four bytes per pixel. The budget gate rejected a preview whose native thumbnail surfaces were bounded by the requested max edge. #324 changes the estimate to match that native sampled path.
+
+### Status
+**Source correction implemented; CI validation pending.** The commit intentionally omits [skip ci] to trigger the full CI matrix and macOS regression. In this audit, commit-specific workflow lookup and GitHub check/status queries returned no workflow runs or checks; commit status remained pending with zero attached statuses. No CI pass is claimed.
+
+### Classification
+Platform-specific memory-accounting fix / native decoder metadata plumbing / regression tests.
+
+### Pros
+- Aligns memory admission with ImageIO decode-time sampling instead of rejecting every large source by full raster size.
+- Keeps other formats conservative by retaining full-source reservation.
+- Shares the sampled capability result between metadata probing and native decode.
+- Adds an isolated-Budget arithmetic test and Apple-only metadata test.
+- Preserves the existing 50 MP integration test unchanged.
+
+### Cons / risks
+- The reduced estimate is specific to JPEG/HEIC/HEIF and depends on ImageIO using decode-time subsampling for those types; other codecs remain on the full-raster path.
+- The 16 MiB encoder/copy allowance assumes the 8 MiB TDRIVE_MAX_ENCODED limit bounds the native CFData output. In the inspected C code, this size check occurs after CGImageDestinationFinalize; CFData may grow beyond 8 MiB before that check and then be rejected. The estimate is therefore not a strict allocator-level cap for unusually large encoded output.
+- Native ImageIO/CGImage internals and allocator overhead remain estimates, not hard process-RSS enforcement.
+- Android reports sampled=false in this change; the sampled estimate specifically fixes the Apple ImageIO failure.
+
+### Tests / CI
+Adds one general Budget arithmetic/release test and one Apple-only sampling-metadata test; leaves the 50 MP integration test unchanged. No local Go/gofmt run was possible because available Go is 1.23.2 while the repository requires Go 1.26.11. GitHub exposed no check runs/statuses for #324 in this audit, so its intended CI validation remains unconfirmed.
+
+---
+
+## Checkpoint after commit 324
+
+- **Diffs reviewed and documented:** 324 / 522.
+- **Last audited source SHA:** 1ab758c7a83b40bc9956cd06ff283915b285185f (#324).
+- **Next source commit:** 0a9574837946841f8b8dd71fc92855b70558aef4 (#325, fix: remove duplicate upload error declaration).
+- **Remaining PR #2 commits:** 198 (325–522).
+- **F4 staging:** #317 rejects a mismatch between the opened child root and visible display/recovery path; #318 adds Unicode/long-path and 24-way concurrent-create coverage; #319 proves Coordinator.Close drains an active Move before closing the pinned root. Run 48142270317 records Go/race and the named Linux/Windows/Android/static/Browser/bindings jobs successful. Reviewer rerun reports iOS success, a darwin-only 50 MP JPEG preview failure, WebKit cancelled and Windows Store sideload skipped. Direct Actions retrieval returned 404.
+- **Owner scope:** #320 records the decision to keep RAM-budget work in PR #2 and lifts the previous HOLD. Remaining inventoried call sites may be implemented here with tests; no split/revert.
+- **T3 cache selection:** #321 rejects locations inside the default cache tree or a known active mount and resolves Linux GVFS paths internally. Tests are authored but not run; [skip ci]. Risks: ambiguous/symlink GVFS detection falls back to a non-path label which validation skips, and mount status is not lifecycle-locked across validation/save.
+- **Upload memory admission:** #322 reserves gotd upload part buffers before uploader start and adds isolated-Budget tests; estimate is tied to gotd v0.145.1. Tests not run locally; [skip ci].
+- **macOS ImageIO defect:** #323 records run 48142270317 failure of TestOpenImageSamples50MegapixelJPEG on darwin/arm64 because full 50 MP RGBA source was reserved despite ImageIO sampled decode; iOS succeeded on rerun and WebKit remained cancelled.
+- **ImageIO correction:** #324 adds sampled metadata for JPEG/HEIC/HEIF and charges three output-sized surfaces plus 16 MiB. The 50 MP integration test remains unchanged. No workflow/check/status is attached to #324 in this audit; status is pending. The post-encode 8 MiB CFData check means the 16 MiB estimate is not a hard encoder-allocation bound.
+- **Remaining R2 boundaries:** external OpenExternal sessions still need verification for shared RangeCache wiring; native/WebView/codec memory remains outside the Go Budget; preview payload lifetime extends beyond reservation. The #313 cache-reader lease and fMP4 source-plus-output gaps remain resolved at inspected call sites.
+- **Verification limits:** no local Go/Vitest/gofmt tests ran. Source requires Go 1.26.11; available toolchain is Go 1.23.2. Run 48142270317 is sourced from reviewer/agent log because the Actions run object was not retrievable. Commit #324 has no visible checks/status in this audit.
+- **Source PR #2:** remains in progress; no PR state or branch-topology action was performed.
+
+

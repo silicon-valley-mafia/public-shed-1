@@ -1009,3 +1009,66 @@ Tests are added for selected-cache path replacement, staging-root replacement, s
 
 The next exact source commit is #317, eeb4f5a20083a260d58dfc63eefd715f7600ca86. At the end of #316, 206 of 522 PR #2 commits remain unaudited.
 
+---
+
+## Pinned-staging lifecycle closure, cache-location exclusion and remaining RAM call sites — commits 317–324
+
+This batch finishes the F4 descriptor-root lifecycle tests, records the owner's decision to retain RAM-budget work in PR #2, adds T3 cache-location exclusions, adds Telegram upload-side memory admission, and addresses a macOS-only ImageIO preview failure exposed by the first real darwin CI run.
+
+### F4 child-root identity and lifecycle (#317–319)
+
+#317 closes a construction-time split between the pinned staging descriptor and the absolute display/recovery path. After opening the child through the pinned parent root, mountscratch.NewStore compares the opened directory identity with the absolute path using os.SameFile, rejects symlink/non-directory/missing/replaced paths, and closes the handle on failure. This supplements #316's root-relative component checks: active I/O was already descriptor-rooted, but journal/recovery metadata must not name a different directory.
+
+#318 adds a Unicode/multi-component path and concurrency test. It also enables startup AccountExisting against an already populated pinned root, then has 24 goroutines create Unicode-named staging files concurrently. Its source log inventories root replacement, symlinks, long paths, concurrent operations, close lifecycle, legacy recovery and the second production mountscratch caller (backend/mountdav/resume.go), which remains path-based under a private temporary directory with Server.Stop cleanup.
+
+#319 adds the missing lifecycle assertion: an admitted Move is blocked in its remote commit, Coordinator.Close begins and stops accepting new work, but the staging root remains usable while Active is still one. Once the Move completes, Close returns and later staging operations receive mountscratch.ErrClosed. This validates Drain-before-Close rather than merely proving that Close eventually releases the descriptor.
+
+The three F4 code commits are covered by run 48142270317 on #319. The source log records the Go/frontend, targeted race, static/vulnerability, generated bindings, Browser, Android, Linux and Windows jobs as successful. The first agent poll lists iOS, WebKit and macOS cancelled, with Windows Store sideload skipped. Reviewer follow-up #323 reports the iOS build succeeded on rerun, Wails darwin/arm64 failed on a Mac-only image preview test, WebKit remained cancelled, and Windows Store sideload remained skipped. Thus the executed Go/race and named desktop/mobile jobs were successful, but the overall run exposed a real macOS defect. Direct Actions run retrieval returned 404 in this audit; results are attributed to source artifacts.
+
+### Owner scope decision (#320)
+
+#320 records the owner's explicit decision that the RAM-budget feature stays in PR #2. The previous reviewer HOLD is lifted. The implementation is instructed to finish the remaining inventoried call sites with a regression test for each, keep the inventory current, and not split or revert the accepted work. This is a scope decision only; it changes no source code or PR state.
+
+### T3 custom-cache path exclusions (#321)
+
+#321 extends cache-location validation beyond persistent-data overlap. datadir.DefaultCachePath computes the canonical OS-default cache path without creating it. cachePathIsWithin uses filepath.Rel and filepath.IsLocal to detect equal/descendant relationships without false positives from sibling names sharing a string prefix. Cache selection rejects a selected base inside the default cache tree.
+
+When selecting a custom cache while a TDrive mount is active, the app snapshots the controller's current mount location (and Windows drive root) and rejects a selected base or its TDrive child inside that path. Linux's connector resolves the actual GVFS FUSE directory from an exact DAV host/port GMountSpec under $XDG_RUNTIME_DIR/gvfs, with ~/.gvfs as a legacy fallback. The filesystem path remains internal: mountView maps an absolute Linux location back to the friendly label before crossing the WebView boundary.
+
+Tests cover default-cache nesting, active mount root/descendants, component-aware comparison, exact Linux host/port matching, runtime/legacy GVFS paths, ambiguous/symlinked entries and the mount-view privacy boundary. The commit is [skip ci]; the source log says tests are authored but not run locally and calls for real-device checks on Windows, Linux and macOS.
+
+Two residual concerns are visible from the code:
+1. If Linux GVFS discovery finds ambiguous or symlinked entries, linuxGVFSMountPath returns an empty string, the connector falls back to a friendly non-path label, and cache validation skips non-absolute labels. When an actual selectable GVFS directory exists but cannot be uniquely resolved, active-mount exclusion can therefore be bypassed; this should fail closed or resolve an authoritative path.
+2. SelectCacheLocation takes a controller status snapshot but does not hold the mount lifecycle gate across validation and preference save. A concurrent mount transition is not covered by the new tests and could make the snapshot stale.
+
+These are audit risks, not confirmed exploit demonstrations. Also note the logged limitation: if the Linux GVFS FUSE path is genuinely absent, there is no ordinary POSIX directory for the native folder picker to select, and the friendly label is retained.
+
+### gotd multipart upload working-set admission (#322)
+
+After the owner approves keeping RAM-budget work in this PR, #322 adds an upload-side reservation. sendFileWithThumbnail reserves before starting gotd's uploader and holds the charge through the source and optional thumbnail upload. The estimate is based on the pinned gotd v0.145.1 dependency and the maximum part size: three parts for a small upload (part buffer, ResetN scratch and serialized RPC payload), or (3*UploadThreads + 2) parts for large/unknown-size files or large thumbnails (producer/queue/worker buffers plus scratch and per-RPC serialized payloads). All concurrent sends contend on ProcessBudget. The existing uploadPartSlots semaphore remains a distinct cap on simultaneous RPCs.
+
+Four isolated-Budget tests cover estimate arithmetic, refusal before the uploader starts, cancellation while waiting and idempotent release. The source log says no local tests/gofmt ran because Go 1.23.2 is below the required Go 1.26.11. The commit is [skip ci]. The estimate covers Go/gotd-managed buffers, not Telegram transport internals, kernel buffers or process RSS.
+
+### macOS ImageIO sampled-decode defect and correction (#323–324)
+
+Reviewer note #323 records the first real darwin/arm64 execution of TestOpenImageSamples50MegapixelJPEG. The 6144×8192 grayscale JPEG should produce a 1200×1600 preview, but OpenImage returned no preview because the Go admission gate reserved the full 50 MP RGBA source (201,326,592 bytes). ImageIO can decode-time downsample JPEG/HEIC/HEIF; Linux and Windows builds cannot run this darwin+cgo-specific integration test. Reviewer rerun recorded iOS success, macOS failure on job 147775804687, WebKit cancelled and Windows Store sideload skipped. The source reviewer artifact is the evidence; direct Actions retrieval returned 404.
+
+#324 changes the Apple metadata bridge to return whether a source format supports ImageIO decode-time sampling. JPEG, HEIC and HEIF are marked sampled; Android and portable implementations return false and retain the conservative full-source reservation. For sampled formats, reserveLocalPixelSurface charges three output-sized RGBA surfaces plus 16 MiB of native-encoder/Go-copy working allowance. For 6144×8192 at max edge 1600, that is 39,817,216 bytes. Other formats retain full-source pixel reservation and the 200 MP native source limit.
+
+The code adds an isolated-Budget formula/release test and an Apple-only test for the sampled metadata flag. The existing 50 MP integration test is left unchanged. The commit deliberately triggers CI, but this audit found zero commit-associated workflow runs, zero check runs and zero status entries; GitHub status remained pending. The local Go version also cannot execute the repository's Go 1.26.11 tests.
+
+A remaining estimate limitation is visible in local_apple.c: TDRIVE_MAX_ENCODED is checked only after CGImageDestinationFinalize completes. The mutable CFData may therefore grow beyond 8 MiB before the function rejects the result. The 16 MiB encode/copy allowance assumes a bounded CFData output but does not enforce that upper bound during encoding. Native decoder/allocator internals are estimates, not an RSS hard cap.
+
+### Combined assessment after commit 324
+
+**F4:** root identity, Unicode/concurrent root access and Drain-before-Close behavior are now covered by tests and the #319 Go/race CI record. Windows rename tests skip by design; actual removable-volume/device checks remain important.
+
+**T3:** default-cache and active-mount path exclusions are implemented. Linux GVFS ambiguity/symlink fallback and the unguarded mount-status snapshot are potential fail-open/concurrency gaps to resolve or explicitly accept before treating active-mount exclusion as complete.
+
+**R2:** the owner elected to keep this work in PR #2. #322 adds gotd upload part admission with tests. #324 narrows ImageIO sampled-format reservations to match decode-time thumbnail dimensions, but its Mac CI gate is still pending in the available status data and the output-size check is not an allocation-time hard cap.
+
+**CI:** run 48142270317 on #319 records the named Go/race/Linux/Windows/Android/static/browser/bindings jobs passing; iOS passed on reviewer rerun, the Darwin ImageIO integration failed, WebKit was cancelled and Windows Store sideload skipped. #324's intended validation has no visible run/check attached in this audit.
+
+The next exact source commit is #325, 0a9574837946841f8b8dd71fc92855b70558aef4. At the end of #324, 198 of the 522 PR #2 commits remain unaudited.
+
+
