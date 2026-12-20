@@ -1093,5 +1093,40 @@ The new helper test initially omitted `path/filepath`; #329 adds that import. #3
 
 The next exact source commit is #333, 91154abea0757e8a14b99b4bfdf52aea4bb05330. At the end of #332, 190 of the 522 PR #2 commits remain unaudited.
 
+### Linux GVFS mount-view compatibility closure (#333–337)
+
+#333 closes the status of run 48161838268, which tested #331: the run ended cancelled after the branch advanced to #332. Generated bindings succeeded; all test, race, static-analysis, Linux Wails, Browser, Windows, Android, Darwin, iOS and WebKit legs were cancelled or not run. Thus the earlier path-display change had no test verification from that run.
+
+#334 corrects the #328 helper's hard-coded runtime root. isLinuxGVFSMountPath now checks configured absolute $XDG_RUNTIME_DIR/gvfs and legacy $HOME/.gvfs using filepath.Rel component boundaries. #335 explicitly covers legacy fallback when XDG_RUNTIME_DIR is unset or relative. #336 restores canonical /run/user/<numeric-uid>/gvfs recognition as an additional compatibility case while retaining the custom root. #337 tests the real mountView projection: a custom GVFS path becomes the friendly label, while an ordinary gvfs-other path remains visible.
+
+The prior #332 custom-runtime display gap is therefore corrected in the inspected source. The classifier is lexical rather than a filesystem-identity check and intentionally recognizes the conventional canonical root even when a custom runtime root is also configured. This can redact a deliberately chosen ordinary path under that canonical directory; the behavior is a narrow display classification, not cache selection logic.
+
+No run is visible for #337 in this audit: commit workflow lookup returns no runs, check-runs are zero and combined status is pending. The #333 run cancellation does not test the code in #334–337.
+
+### Unavailable-volume cache reset (#338)
+
+#338 changes the Settings Storage view so Use default is visible if a saved cache base is present or a startup cache-location issue is present. This handles the case where getCacheLocation rejects because a selected removable volume disappeared and the UI cannot retrieve the base. The updated DOM test simulates that rejected lookup, confirms the issue warning and Unavailable path, clicks Use default, and checks that the API was called and the restart-needed message rendered. The path does not appear when the default cache is active and no issue exists. It still depends on a startup issue being supplied; a generic lookup failure with no issue is not covered.
+
+### Mount-write recovery ordering and cache cleanup journal (#339–340)
+
+#339 adds TestPendingMountStagingKeepsCacheCleanupRecordUntilRecovery. It creates an old selected cache with a staged mount write, schedules cleanup after selecting a new active cache, and checks that repeated startup cleanup attempts continue to return errPendingMountStaging while preserving the cleanup journal, keeping Attempts at zero, retaining the old staging root in PendingCacheStagingRoots, and leaving the staged file intact. After a simulated recovery removes the staged file and empty directories, the next cleanup removes the old cache and its journal.
+
+#340 adds the matching production rule to cleanupPendingCacheLocations: when preserveMountStaging is true and removePendingCacheTree returns errPendingMountStaging, preserve the journal record and do not increment the generic retry counter. This avoids dropping the cleanup record after five attempts while the mount-write recovery journal still needs the old staging path. The after-logout path remains distinct because it calls cleanup with preserveMountStaging=false once the durable recovery journal has been removed.
+
+**High-priority test-suite regression in #339:** the same commit that adds the recovery test makes a much larger unexplained deletion from backend/datadir/datadir_test.go. The GitHub diff reports 71 additions and 982 deletions. A direct parent/child comparison shows the file shrinks from 90,015 to 60,031 bytes and from 2,595 to 1,684 lines. Its Test* function inventory falls from 82 to 48: 35 pre-existing tests are absent and one new test is added, for a net loss of 34. The removed tests covered outside-cache path rejection, cache-temp creation/removal, volume-marker validation, symlink and replacement defenses, cache override semantics, unavailable-cache fail-closed behavior and cleanup resilience. The commit message does not discuss these deletions, and the inspected change does not explain or relocate them. This is an unexplained test-file truncation/coverage regression. It does not by itself prove that corresponding production functions were deleted, but it substantially reduces protection against regressions in the custom-cache security boundary. The full removed-function inventory is preserved in the #339 ledger entry.
+
+### Combined assessment after commit 340
+
+**GVFS privacy:** the custom XDG_RUNTIME_DIR gap identified at #332 is corrected through #334–337. Conventional and legacy roots remain recognised, and tests cover custom-root redaction at the MountView boundary. CI verification remains absent.
+
+**User recovery:** #338 fixes the case where the selected cache volume is unavailable and the Settings view hid the reset action. The UI test covers the failed lookup and successful reset request, but has not been executed here.
+
+**Mount staging cleanup:** #339–340 implement the ordering invariant: do not delete an old cache or discard its cleanup-journal record while mount-write staging still needs recovery. The new test exercises repeated deferral and eventual cleanup. However, the unrelated test deletion in #339 is a high-priority blocker for confidence in the change and must be explained or restored.
+
+**CI/toolchain:** run 48161838268 is cancelled and supplies only a generated-bindings success. #337 has no attached checks/status; #338–340 are skipped. No Go or frontend tests were run locally. The source requires Go 1.26.11 while the available toolchain is 1.23.2.
+
+The next exact source commit is #341, f845e81bc37a04dbeddae46918d1f77336a6871d. At the end of #340, 182 of the 522 PR #2 commits remain unaudited.
+
+
 
 
