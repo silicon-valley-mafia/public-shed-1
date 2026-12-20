@@ -17,7 +17,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | PR | Folder | Commit inventory | Diff audit | Documentation |
 |---:|---|---|---|---|
 | #1 | [PR-01/](PR-01/) | 35 | 35 | Complete |
-| #2 | [PR-02/](PR-02/) | 522 | 220 | In progress — commits 001–220 documented |
+| #2 | [PR-02/](PR-02/) | 522 | 236 | In progress — commits 001–236 documented |
 | #3 | [PR-03/](PR-03/) | Pending | Pending | Pending |
 | #4 | [PR-04/](PR-04/) | Pending | Pending | Pending |
 | #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
@@ -40,4 +40,4 @@ See [PROJECT-TRACKER.md](PROJECT-TRACKER.md) for the cross-session checkpoint an
 
 ## PR #2 audit update — 2026-12-20
 
-The detailed commit audit now covers **228 of 522 commits**. The reviewer has marked Phase A VERIFIED at the historical head recorded in PR-02/commits/COMMITS.md; Phase B localization and Phase C wrap-up remain to be audited. The source PR remains open and unmerged.
+The detailed commit audit now covers **236 of 522 commits**. Phase A was reviewer-VERIFIED at the historical head recorded in PR-02/commits/COMMITS.md, with nine successful job groups; iOS and WebKit were still queued and Windows Store sideload was skipped. Phase B localization and the active-locale correction are documented through commit 233. Phase C wrap-up remains to be audited. The source PR remains open and unmerged.
