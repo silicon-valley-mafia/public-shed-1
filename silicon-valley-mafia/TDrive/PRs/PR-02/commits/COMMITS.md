@@ -5700,7 +5700,7 @@ The earlier protocol did not fully specify how a change in reviewer priority sho
 
 - **Diffs reviewed:** 156 / 522.
 - **Last audited SHA:** 0fd443f39da12e73fcbe8dd4803b9dd2f023b19c.
-- **Next source commit:** retrieve from compare page 8; commit 156 is the 16th entry on that page.
+- **Next source commit:** d53eb21f3bd09dd4b265646b5efa36d328c4fa7a — F1: add Use default cache location [skip ci].
 - **Product-code finding:** commits 149–152 extend Windows junction identity handling to an external file symlink whose physical target lies beneath a cache root reached through an ancestor junction. The tests are Windows-specific and establish the selected cache path spelling and physical target mismatch.
 - **Review-process finding:** commits 153–156 introduce the initial .review finding register, six test tasks, an agent/reviewer/owner workflow, a four-code-commit CI budget, a Round 1 GO directive, and GO/STOP/WAIT authority rules. These are review metadata and not product feature fixes or CI results.
 - **Initial review snapshot:** at head c999a554 (152 commits), reviewer listed F1–F9 as OPEN and T1–T6 as OPEN. The directive then prioritized F1, F2, an explicit F3 decision, an F7 split proposal only, and T1/T3/T4. These statuses are historical and must not be projected onto the final PR without rechecking later rounds.
