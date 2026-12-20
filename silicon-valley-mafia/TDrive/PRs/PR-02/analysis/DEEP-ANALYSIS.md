@@ -291,3 +291,12 @@ The same sequence narrows stale video-thumbnail cleanup to the active data profi
 The updater install handoff is explicitly classified as install_target in commit 136. This reinforces the earlier architecture: the application copies and hashes payload bytes from a pinned updater-cache descriptor into a private temp beside the install target, rather than asking the installer to reopen the removable cache pathname. The diagnostic exception is explicit and tested, not an accidental classification as generic outside-cache data.
 
 One operational caution follows from the implementation: startup root/environment diagnostics are emitted even when TDRIVE_CACHE_TRACE is off, whereas successful write events are opt-in and failures are always logged. These records are written to a private application log, but absolute paths and environment values should still be treated as sensitive local diagnostic information.
+
+
+## Additional findings from commits 137–140
+
+The cleanup API is extended from temp files to named cache-child directories. RemoveCacheDir accepts only a single direct child of the TDrive cache root, verifies root and child identity, checks the selected-volume marker, and performs recursive deletion through the pinned os.Root. Full logout now uses this helper for the thumbnail and photo-backup staging subdirectories rather than calling RemoveAll on freshly assembled absolute paths. A mount-path-swap test checks that an unrelated replacement tree is preserved.
+
+The updater staging helper also receives two narrowly scoped corrections. A short declaration initially shadowed the named stagedInfo return value; the assignment is changed to update the intended value, and the function then returns the refreshed FileInfo obtained after the copy rather than the metadata snapshot taken when the temp file was empty. This matters because the returned metadata should describe the completed, verified install-target copy.
+
+The write telemetry is completed for destination-local downloads. LogStagingWrite now distinguishes destination_local from source_local and TDrive cache. It classifies the final download file, encrypted download scratch, download parts and folder-download workspaces. Successful logging helpers short-circuit before Stat/path classification when tracing is disabled; failed writes are still logged using path-safe error classes. The test asserts the destination-local category and byte count while verifying that filenames and payload contents do not appear in the trace.
