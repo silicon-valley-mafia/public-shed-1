@@ -7201,3 +7201,321 @@ The newly added Storage UI invokes Wails methods that return no value. The test 
 - **F8 harness fix:** void Wails methods in the E2E mock now return valid JSON null instead of an invalid body.
 - **Test execution:** no tests were run during this documentation audit. Source agent log's local Go/Vitest limitations remain explicit.
 - **No claim of PR completion:** commits 193–522 remain unaudited.
+
+
+---
+
+## 193 — b6b6c94d019b0d01a8b8c7fea0c3ad84aaaa2f66
+
+**Message:** docs: record browser harness fix and CI evidence [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:34:49 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+Appends evidence for the browser contract failure in CI run 258:
+- The browser E2E test failed after clicking Use default because the Wails mock returned an undefined result.
+- JSON.stringify(undefined) returns JavaScript undefined rather than a JSON payload, and the mock constructed a response with an empty body. The Wails runtime then raised Unexpected end of input, which surfaced as a Settings alert and removed the restart status expected by the test.
+- Identifies the correction from commit 192: normalize undefined mock method results to JSON null.
+- Records that the fix postdates run 258 and therefore is not validated by that run.
+- Records the completed job results: Tests/frontend build, generated bindings, static/vulnerability analysis, targeted race detector and Android build passed; Linux Wails native/cache/auth/media/daemon/mount/CLI steps passed but packaging was cancelled; Windows CLI checks passed but Windows Wails build did not complete; browser contracts failed on the mock issue; macOS/iOS/WebKit and Windows Store packaging jobs were cancelled by newer pushes.
+
+### Root cause / motivation
+The Settings E2E scenario invoked a void Wails method, but the mock did not encode the void result as valid JSON. This commit provides a precise diagnosis and separates completed job-level successes from incomplete/cancelled platform coverage.
+
+### Status
+**Agent log evidence added.** No code change in this commit. CI run 258 is not a fully green workflow; the browser failure was diagnosed, and the fix was committed after the run.
+
+### Classification
+**CI evidence / browser failure diagnosis / agent log.**
+
+### Pros
+- Identifies the actual mock serialization issue rather than attributing it to the production Settings action.
+- Preserves the fact that CI run 258 predates the mock fix.
+- Records which job stages succeeded and which were cancelled.
+
+### Cons / risks / edge cases
+- Job-level passes do not turn a cancelled overall workflow into a green CI result.
+- The new mock correction requires a later run to establish that the browser-contract job passes.
+- The evidence is from the source agent log and CI artifacts; this documentation audit did not run CI.
+
+---
+
+## 194 — 2276f0b74211ca8cc64c4f49ed069774551463ff
+
+**Message:** docs: record final CI 258 conclusions [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:35:22 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+Appends a second correction clarifying the overall workflow state:
+- Run 258 concluded cancelled on an older head after newer branch commits were pushed.
+- The browser frontend-contract failure was diagnosed and fixed after the run.
+- The successful job groups are listed: Tests/frontend build, Generated bindings, Static and vulnerability analysis, Targeted race detector and Android build.
+- Linux and Windows Wails packaging, macOS/iOS, standalone WebKit media contracts and Windows Store sideload packaging were cancelled/incomplete.
+- It explicitly says the void-response fix still awaits CI on a later permitted code batch.
+
+### Root cause / motivation
+The prior log entry contained both job-level green results and an overall cancelled conclusion. This correction makes the aggregate status unambiguous.
+
+### Status
+**CI status corrected to distinguish partial successes from overall cancellation.** No product code or test changes.
+
+### Classification
+**CI evidence correction / agent-log update.**
+
+### Pros
+- Prevents the cancelled run from being described as a complete pass.
+- Notes that the browser fix was committed after run 258 and remains unverified by CI.
+- Preserves the platform gaps.
+
+### Cons / risks / edge cases
+- The log describes a snapshot at a historical head; later runs must be checked independently.
+- No tests were run during this documentation audit.
+
+---
+
+## 195 — 4efc53ea5d5c8dc2719c081dabf81a058247ae2d
+
+**Message:** docs: ask reviewer for safe old-cache cleanup lifecycle [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:35:49 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+Appends an explicit F5 design question:
+- Full logout now deletes mandatory persistent account state first and makes disposable cache cleanup best-effort.
+- A regression test simulates a removed custom volume, calls full logout, and verifies persistent files are removed.
+- The old custom cache is not yet deleted when switching cache locations or logging out after a previous location was superseded.
+- Active services and mounted sessions retain the startup cache root until restart; recursive deletion from the Settings callback could remove data still in use.
+- Asks the reviewer to choose between a pending-old-cache journal consumed on next startup or synchronous shutdown/drain of cache services followed by cleanup.
+- States that no recursive deletion path will be added until lifecycle ownership is explicit and testable.
+
+### Root cause / motivation
+The original F5 requirement says to remove old cache data on location switch or full logout. However, the cache preference change takes effect after restart while active services retain their startup directory. Deleting the old directory immediately could disrupt live cache/mount operations.
+
+### Status
+**F5 lifecycle issue surfaced for reviewer direction.** This is a design question, not an implemented cleanup mechanism.
+
+### Classification
+**Design escalation / risk disclosure / reviewer request.**
+
+### Pros
+- Identifies a real lifecycle race rather than implementing unsafe live recursive deletion.
+- Distinguishes current-cache logout cleanup from previous-cache cleanup after a location switch.
+- Requests an explicit ownership/lifecycle decision before destructive changes.
+
+### Cons / risks / edge cases
+- F5 remains partial until previous-cache cleanup is implemented or the reviewer explicitly accepts stale data.
+- The log's test claims must be distinguished from actual test execution and CI evidence.
+- No tests were run during this documentation audit.
+
+---
+
+## 196 — 44abc70cf3a36ce3271bfc803e819828b251efc8
+
+**Message:** review: batch 08:19-08:35 checked (F4 path bug, F5 direction, rule breaks), directive 08:45 [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:39:13 UTC  
+**File:** .review/DIRECTIVE.md.
+
+### Code changes
+Replaces the previous directive after checking the 08:19–08:35 batch:
+- Blocks further code pushes until CI run 259 on head 3689da56 finishes.
+- Requires a ten-minute progress heartbeat while GO and accurate real UTC timestamps.
+- Adds F4-1: the mount writer joins an extra TDrive component to datadir.CacheDir, but CacheDir already returns the TDrive cache directory. This creates the erroneous path …/TDrive/TDrive/mount-staging/<drive-id>. The directive requires removing the extra component and adding an exact path test. It also asks whether mount staging is read across restarts and, if so, how old staging paths are migrated or drained.
+- Adds F5-T: the missing-cache logout test must restore the package-global datadir cache state with t.Cleanup.
+- Chooses the F5-2 direction: deferred cleanup at next startup using a persistent journal. Before the cache preference changes, record old cache base/marker/time. On startup before cache-backed services are built, validate the marker, skip the active root, delete only the previous TDrive child relative to an opened root, and leave unsafe targets for retry; full logout also attempts pending entries best-effort. The directive calls for tests of correct marker, mismatch, same-root, symlinked child and unavailable volume.
+- Adds a rule that the earlier F8-labelled Wails mock change must be relabelled F2a-3; the real F8 review item remains deferred.
+- Caps the phase at four code commits and requires the current CI run to finish before pushing.
+
+### Root cause / motivation
+The reviewer found the F4 implementation was rooted one directory too high, identified a test-global leakage risk in F5, and selected deferred cleanup as the safe lifecycle for old cache roots. The directive turns these into concrete work items.
+
+### Status
+**Work order revised with F4-1 and a concrete F5 deferred-cleanup design.** It also makes CI run 259 a stop condition. No product code changes.
+
+### Classification
+**Reviewer directive / filesystem-path defect / cleanup lifecycle design / CI control.**
+
+### Pros
+- Finds the extra TDrive path segment before treating F4 as complete.
+- Chooses deferred cleanup after the old process has stopped using its cache root.
+- Requires marker identity, same-root and symlink tests before deleting old cache directories.
+- Separates the F2a-3 mock correction from the true deferred F8 review finding.
+
+### Cons / risks / edge cases
+- The directive says retry after up to five attempts, but the first journal implementation in commit 199 must be checked for attempt accounting.
+- A persistent journal is security-sensitive: corrupt or stale entries must never broaden deletion beyond the exact old TDrive child.
+- The work order is reviewer process metadata; it does not itself fix F4 or implement F5-2.
+- No tests were run during this documentation audit.
+
+---
+
+## 197 — 69d776c41d91f5fef632672f1869e5eab4a25c8c
+
+**Message:** review: check 08:45 UTC, batch 7a961812..4efc53ea [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:39:35 UTC  
+**File:** .review/REVIEW.md.
+
+### Code changes
+Records the reviewer's assessment of the batch:
+- **F2a-1 FIXED:** the exact user-visible folder error is pinned by TestCacheLocationUnavailableErrorNamesSelectedFolder using filepath.Join, and the stale fixture is updated.
+- **F2a-2 FIXED:** the AppRoot DOM dismissal assertion now waits for the state update.
+- **F3 ACCEPTED (c):** keep the marker and require explicit reselection after RAM-disk recreation, because the empty mount point on the system disk could otherwise be mistaken for the RAM disk.
+- **F4-1 DEFECT:** mount writer currently joins an extra TDrive segment beneath datadir.CacheDir; requires correction and a path-pinning test. The broader storage path inventory is considered useful.
+- **F5 PARTIAL:** best-effort logout logic is directionally correct, but the test leaks the global selected cache state and must use t.Cleanup. Reviewer chooses deferred previous-cache cleanup at startup rather than live deletion.
+- **F8 mislabel:** commit 3689da56 is an E2E mock fix, not the deferred F8 item; relabel as F2a-3.
+- Records process violations: a second missed heartbeat (94-minute gap while GO) counts as a rule breach; the CI budget was exceeded by runs 255–259, with multiple runs cancelled by later pushes. The directive now blocks code pushes until run 259 completes.
+- Records that timestamps in the agent log appeared to be in the future relative to the latest commit; they must be appended using the actual time of writing.
+- Requires exact commit SHAs from source evidence and says the owner, not the code agent, applies PR-description changes.
+
+### Root cause / motivation
+The reviewer validates small fixes and design choices, but catches a serious F4 path mistake and F5 test-state leak. It also enforces the already documented progress/CI process after repeated violations.
+
+### Status
+**F2a-1/-2 fixed; F3 accepted; F4-1 and F5-T open; F5-2 direction chosen as deferred cleanup; F8 mislabel corrected.** Process status includes a heartbeat rule breach and CI budget overrun.
+
+### Classification
+**Reviewer findings / acceptance decisions / process enforcement.**
+
+### Pros
+- Separates fixed items from accepted design decisions and still-open defects.
+- Pinpoints the exact F4 duplicate directory component.
+- Explicitly recognizes the F5 global-state test leak.
+- Prevents the agent from pushing code before the current CI run has completed.
+
+### Cons / risks / edge cases
+- The CI budget violation is historical evidence of workflow inefficiency; subsequent CI claims need exact run URLs and job conclusions.
+- The deferred-cleanup direction still needs careful implementation and tests.
+- Reviewer findings are point-in-time and must be refreshed against later commits.
+
+---
+
+## 198 — 19de26cee1f39c33a4be0c369acdf542e861ec12
+
+**Message:** docs: record deferred cache cleanup lifecycle [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:40:34 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+Appends an F5 implementation design:
+- Records old cache roots in a private journal beneath persistent app data, including the marker identity for user-selected volumes.
+- Schedules the old process cache root before changing the stored cache-location preference.
+- Consumes journal entries at next startup after the old process has exited and before cache-backed services are initialized.
+- Skips entries that resolve to the current active root.
+- For custom volumes, requires the original marker to match before deleting the direct TDrive child.
+- Retains entries for later retry when the old volume or marker is unavailable.
+- Makes cleanup failures warnings rather than startup/logout blockers.
+- States that full logout also attempts pending entries best-effort.
+- Explicitly excludes persistent app data, user-selected folders, destination downloads and session-only OS-temp workspaces.
+
+### Root cause / motivation
+The reviewer chose deferred cleanup because active cache-backed services and mounts can still hold the previous process cache root. The old data should be deleted only after those owners have exited, not recursively removed by a live Settings callback.
+
+### Status
+**Design for deferred previous-cache cleanup documented; not yet implemented by this commit.** Commit 199 adds the first journal helper and commit 200 hooks it into startup.
+
+### Classification
+**Design decision / implementation plan / safety contract.**
+
+### Pros
+- Establishes a lifecycle boundary: consume old-cache cleanup during startup before new cache services exist.
+- Binds custom cleanup to the original marker identity.
+- Skips the active root and limits deletion to the TDrive-owned child.
+- Keeps cache cleanup non-blocking.
+
+### Cons / risks / edge cases
+- The directive's five-attempt limit and actual retry bookkeeping must be compared with the implementation that follows.
+- Journal operations themselves need bounded, regular-file and descriptor/path identity checks.
+- No product code or tests change in this commit.
+
+---
+
+## 199 — e6e902e1cf13d32c1122fbd157d425d0dfa80179
+
+**Message:** F5: journal previous cache roots for safe cleanup  
+**Git author/date:** Deepesh J — 2026-12-08 08:41:22 UTC  
+**File:** backend/datadir/cache_cleanup.go (new, 283 lines).
+
+### Code changes
+Adds a persistent cache-cleanup journal API:
+- Defines CacheCleanupTarget with the prior cache base, TDrive cache directory, optional marker and marker-required flag.
+- CurrentCacheCleanupTarget snapshots the process cache configuration, rejects unavailable/untrusted custom-cache state, resolves the effective cache directory and normalizes the exact target as the direct TDrive child.
+- ScheduleCurrentCacheCleanup snapshots the active process cache root; ScheduleCacheCleanup validates/normalizes the target, serializes JSON, writes a private mode-0600 temp file under the persistent data directory, syncs/closes it, then renames it to a .json journal entry. Each target gets a separate file so successive changes can be queued without overwriting earlier pending roots.
+- CleanupPendingCacheLocations resolves the persistent data directory and current active target, scans only files with the expected prefix and .json suffix, reads each through a bounded regular-file helper, and validates the JSON target.
+- If the journal path is the current active cache path, it removes only the journal entry and does not delete the active root.
+- Otherwise it calls removeScheduledCacheTree and removes the journal only after cleanup succeeds; malformed, unavailable or failed entries remain for a later startup. Errors are aggregated for warning logs.
+- normalizeCacheCleanupTarget requires non-empty absolute paths, requires Directory to equal Base/TDrive, and rejects a custom target with a missing required marker.
+- readCacheCleanupTarget bounds files to 4 KiB, verifies regular-file and SameFile identity before/after opening and reading, then unmarshals and normalizes.
+- removeScheduledCacheTree rejects any target overlapping persistent data, opens the previous base with os.OpenRoot, verifies its identity, validates the custom-volume marker through the opened root when required, and delegates deletion of only the direct TDrive child to removeCacheDirOnRoot.
+
+### Root cause / motivation
+The previous cache can remain live while the user changes the preference, so live deletion is unsafe. This journal defers removal until the following process startup and uses the old marker identity to distinguish the originally selected removable volume from an unrelated directory now exposed at the same mount-point path.
+
+### Status
+**Initial journal writer/reader and descriptor-rooted deletion helper implemented.** Integration with cache-preference changes and startup is a separate following commit; this commit alone does not yet prove any journal is written or consumed by the app.
+
+### Classification
+**New deferred-cleanup subsystem + filesystem-safety API + persistent journal.**
+
+### Pros
+- Preserves multiple pending cleanup targets instead of overwriting one preference-like journal.
+- Stores old custom-volume marker identity so an unmounted/replaced volume is not treated as the same target.
+- Bounds and identity-checks journal-file reads.
+- Deletes only the direct TDrive cache child using an opened base root and existing safe RemoveAll helper.
+- Refuses cleanup if the target overlaps persistent application data.
+- Leaves failed/mismatched targets journaled rather than falling back to an untrusted path.
+
+### Cons / risks / edge cases
+- The implementation shown has no retry-count/attempt metadata, despite the directive describing a five-attempt limit before giving up; later commits must be checked for this discrepancy.
+- ScheduleCacheCleanup uses CreateTemp and os.Rename through the persistent config directory path, rather than a pinned persistent-root handle; the journal is private, but parent replacement/race behavior is not hardened here to the same degree as the cache deletion.
+- CleanupPendingCacheLocations enumerates the persistent directory by absolute path. The journal is stored under durable app data rather than removable cache, but directory replacement and corrupt-entry handling deserve review.
+- CurrentCacheCleanupTarget must correctly resolve profile-specific default cache roots and custom roots; later tests should cover default, custom and multi-profile cases.
+- No tests are included in this commit and no tests were run during this documentation audit.
+
+---
+
+## 200 — 5122633a02ef392856f79dc22c3288032e05d219
+
+**Message:** F5: consume pending cache cleanup before backend startup  
+**Git author/date:** Deepesh J — 2026-12-08 08:41:46 UTC  
+**File:** backend/datadir/cache_location.go.
+
+### Code changes
+- Imports slog.
+- In LoadCustomCacheLocation, when no cache-location.json preference exists, calls CleanupPendingCacheLocations before returning to platform-default cache resolution.
+- After a valid custom cache preference has been loaded and its marker/volume has been validated, also calls CleanupPendingCacheLocations.
+- Logs any cleanup error as a warning and continues startup; old cleanup failures therefore do not prevent cache-backed services from initializing with the currently valid cache.
+- The cleanup call is placed inside the preference-loading operation, which the application is expected to run before constructing cache-backed services.
+
+### Root cause / motivation
+Commit 199 created the journal API but did not yet invoke it. The cleanup must run during startup after the current cache preference is known, but before cache-backed services are constructed, so the old process's resources have been released and the active root can be excluded.
+
+### Status
+**Startup integration added to both default-cache and valid-custom-cache preference paths.** Cleanup errors remain warnings. Later commits must confirm all startup paths (GUI, CLI daemon and relevant tests) invoke LoadCustomCacheLocation in the required order.
+
+### Classification
+**Lifecycle integration / startup safety / warning-only cleanup.**
+
+### Pros
+- Consumes old-cache records when the app is using the platform default as well as a valid custom root.
+- Validates the active custom volume before cleanup.
+- Prevents previous-cache cleanup failure from blocking startup.
+
+### Cons / risks / edge cases
+- The invalid/unavailable custom-preference branches return before the post-validation cleanup call; pending records may not be consumed in that startup until the current cache preference is restored or removed. This may be intentional fail-closed behavior but should be checked against recovery semantics.
+- Startup ordering depends on the GUI/daemon calling LoadCustomCacheLocation before any cache-backed service construction.
+- Commit 199's missing retry counter remains an open question at this point.
+- No tests are included in this commit and no tests were run during this documentation audit.
+
+---
+
+## Checkpoint after commit 200
+
+- **Diffs reviewed:** 200 / 522.
+- **Last audited SHA:** 5122633a02ef392856f79dc22c3288032e05d219.
+- **Next source commit:** retrieve from compare page 10/11 boundary; commit 200 is the final entry on compare page 10.
+- **F5 design:** reviewer chooses deferred previous-cache cleanup at next startup rather than live deletion during settings change. Commit 199 introduces a private per-target JSON journal under persistent data and descriptor-rooted deletion of only the prior TDrive child; commit 200 invokes cleanup when the current preference is absent or valid.
+- **Open F5 concerns:** journal attempt count is not present in the initial target schema despite the directive's five-attempt limit; setting/reset integration still needs to schedule old roots; the missing-volume logout test must reset global datadir state; startup order must be verified for GUI and CLI daemon.
+- **F4:** reviewer caught the duplicated TDrive path component in the first mount-writer change. The correction and path test are not in these commits yet.
+- **CI:** run 258 overall cancelled. The agent log reports several jobs completed successfully, but browser E2E failed due the void-method mock and the correction came after the run. Broader packaging remained cancelled; later CI required.
+- **No tests were run during this documentation audit.**
+- **No claim of PR completion:** commits 201–522 remain unaudited.
