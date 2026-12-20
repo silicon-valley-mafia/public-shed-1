@@ -358,3 +358,15 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Phase B localization, including the active-locale state correction, is documented through commit 233. Phase C and the remaining 286 commits are unaudited.
 - The previous-custom-cache mount staging resolver is introduced in 235 and corrected in 236 to use nested OpenRoot handles. Continue checking downstream adapter consumption of returned legacy path strings and the behavior when the pending cleanup journal cannot be read.
 - No tests were run during this documentation audit. Do not report source regression tests as passing on the basis of their presence alone.
+
+## PR #2 detailed-audit checkpoint — after commit 244
+
+- Audited commit count: 244 / 522.
+- Last audited source SHA: dab4ae474a77238a95835505f5f7b81699d81cea.
+- Next source commit: 66cada4ee44f31abf3b17271b22f5a2a0044eda1 (#245, feat(memory): persist validated memory limit preferences).
+- Source PR #2 remains open/unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- The commit ledger and deep analysis now cover 237–244. The tracker and README totals have been updated to 244/522; 278 PR #2 commits remain.
+- Commits 237–242 add the persistent-data overlap guard and recovery-root tests, but include an accidental 1,664-line test-file deletion in 237. Run 270 failed with an unexpected-EOF syntax error. Commit 241 restored the complete file and 242 re-added the intended tests. No green rerun is established in this batch.
+- Phase R is added to the reviewer/owner work queue at 240. Commit 243 records the memory inventory and proposed 70% reservation / 30% runtime reserve split, while explicitly raising GUI/daemon process coordination and native decoder memory as open architecture questions.
+- Commit 244 adds cross-platform RAM detection and a pure Auto/preset/Custom calculator. The shared reservation manager, persistence, debug.SetMemoryLimit wiring and consumer integration are not implemented yet in this commit.
+- No tests were run during this documentation audit. Do not report source regression tests as passing based solely on their presence.
