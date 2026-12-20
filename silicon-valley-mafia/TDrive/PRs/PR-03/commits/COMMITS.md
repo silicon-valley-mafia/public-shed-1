@@ -303,3 +303,124 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Uses the global app upload cancellation slot for active URL cancellation, so correctness depends on URL imports remaining serialized and owning that slot. The dedicated global state must be cleared in every exit/disposal path; later commits should be checked for stale run state, surface-generation early return, cancellation-race and notification behavior. The tests use mocked bridge responses; real backend cancellation behavior still depends on CI/integration coverage.
 - **Tests / validation:** Adds multiple DOM tests covering the specific scenarios; no test result after this commit is present in commits #1–32. The log records run #284 on #29: generated bindings, frontend tests/build, browser, static/vulnerability, race, Android, Linux and Windows passed; WebKit, Darwin and iOS were cancelled, and the overall workflow was failure due to those cancellations.
 - **Follow-up:** Verify #32 with the next CI-triggering code commit; inspect activeURLImportRun cleanup and lifecycle in later commits.
+
+
+## Commit #33 — CI #285 progress and browser-drop research
+
+- **SHA:** [a1c7c0fcd0aec444bde52a846dd93b1752fe9bb4](https://github.com/silicon-valley-mafia/TDrive/commit/a1c7c0fcd0aec444bde52a846dd93b1752fe9bb4)
+- **Message:** U1: record CI 285 and browser drop research [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 15:11:01 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records CI run 48088166739 (#285) on commit #32: generated bindings, frontend tests/build (including Go tests/vet and URL-cancel regressions), browser contracts, static/vulnerability, race, Android, Linux and Windows passed; Darwin, iOS and WebKit were still queued. Adds proposal research and source inspection of pinned Wails beta.22. Windows WebView2 non-file drops appear able to reach DOM handlers; macOS WKWebView's native overlay accepts filename pasteboard types only; Linux GTK3 may consume text/uri-list before WebKit DOM dispatch. Confirms U1/U2 still lack browser File/Blob, URL-only drop classification and clipboard-file intake at this point.
+- **Root cause / motivation:** Record the #32 validation snapshot and investigate cross-platform drop behavior using exact Wails source rather than assumptions.
+- **Status:** **Evidence/research only; no product code changed.** U1 per-item cancellation is supported by the completed tests. The overall #285 workflow remained incomplete at this progress snapshot.
+- **Classification:** CI evidence; platform research; documentation.
+- **Pros:** Separates typed-URL support from outstanding browser-originated payload support and gives concrete manual tests for all desktop platforms.
+- **Cons / risks:** Source inspection cannot prove actual browser payload delivery; macOS/Linux require real manual testing. Queued jobs are not passes.
+- **Tests / validation:** The final CI matrix is recorded by #34. No tests ran in this documentation session.
+- **Follow-up:** #34 records final results and U1/U2 gaps; U3 remains open.
+
+## Commit #34 — finalize CI #285 and identify remaining gaps
+
+- **SHA:** [a3ea238141d5ac5a7d5d5c02ee0446f234a618dc](https://github.com/silicon-valley-mafia/TDrive/commit/a3ea238141d5ac5a7d5d5c02ee0446f234a618dc)
+- **Message:** U1: record CI 285 and remaining bug-hunt findings [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 15:16:45 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records final run #285: generated bindings, frontend tests/build (typecheck, lint, Vitest, production build, Go tests/vet), browser, static/vulnerability, race, Android, Linux and Windows passed; Darwin, iOS and WebKit were cancelled; Windows Store package was conditionally skipped. Corrects the earlier #284/#285 counts to eight passed jobs, not nine/seven. Bug-hunt findings: there is no 1 GiB cache reserve; aggregate 8 GiB batch budget is absent (serial execution already keeps active concurrency low); no test proves a failed first URL does not block the next; error-summary interpolation uses literal interpolation text inside a single-quoted string, rather than named translation placeholders.
+- **Root cause / motivation:** Complete the CI snapshot and compare actual implementation to U1/U2 requirements.
+- **Status:** **Evidence and bug findings only; no source fix.** Overall run #285 was failure because three platform jobs were cancelled; Darwin/iOS/WebKit remain unverified.
+- **Classification:** CI evidence; bug-hunt documentation; UX defect discovery.
+- **Pros:** Corrects earlier status-count errors and identifies concrete storage-safety and partial-result issues.
+- **Cons / risks:** A per-file cap alone can still exhaust the cache; the notification's literal placeholders mislead users; batch continuation lacks targeted regression coverage.
+- **Tests / validation:** The CI outcomes are reported in the source log; no test files changed in this commit.
+- **Follow-up:** #36 adds reserve checks, operation mapping, partial-result copy and tests; #37 hardens the reserve against concurrent disk use.
+
+## Commit #35 — temporary CI push hold
+
+- **SHA:** [25fc17437ef90d755e525b3401e3034517f536b2](https://github.com/silicon-valley-mafia/TDrive/commit/25fc17437ef90d755e525b3401e3034517f536b2)
+- **Message:** review: F7 hold CI pushes until 17:45 UTC (shared macOS runners) [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-08 15:17:38 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Adds reviewer directive F7: until 17:45 UTC (23:15 IST), commit code and review changes with CI suppressed; no reruns/dispatches; afterward push the accumulated batch in one unsuppressed commit so it triggers a single CI run and settles F6's outstanding macOS/iOS checks.
+- **Root cause / motivation:** Shared macOS runner capacity and a release/handover dependency, not a TDrive product defect.
+- **Status:** **Process decision only; no product issue fixed.** The hold is lifted in #40.
+- **Classification:** Review/process; CI scheduling.
+- **Pros:** Coordinates scarce macOS runners and avoids multiple partial CI runs.
+- **Cons / risks:** Defers verification; a single batch can make failure isolation harder.
+- **Tests / validation:** No runtime changes; the commit explicitly suppresses CI.
+- **Follow-up:** #36–#39 are committed during the hold; #40 records its early lift.
+
+## Commit #36 — preserve 1 GiB cache headroom and fix partial-result UX
+
+- **SHA:** [2a352974503d5cbb161a25667d8f1cb1c9b3d966](https://github.com/silicon-valley-mafia/TDrive/commit/2a352974503d5cbb161a25667d8f1cb1c9b3d966)
+- **Message:** U1: preserve cache headroom and report partial imports [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 15:25:05 UTC
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go; new url_download_space_other.go, url_download_space_unix.go and url_download_space_windows.go; backend/services/file/url_download_test.go; frontend/src/modules/transfers.dom.test.ts; frontend/src/modules/transfers.ts; internal/app/operation.go and operation_test.go.
+- **Code changes:** Introduces a 1 GiB minimum-free-cache reserve. Unix-like systems query unix.Statfs; Windows uses GetDiskFreeSpaceEx; unsupported platforms fail closed. Downloader preflights free space before staging, rejects known Content-Length beyond the free-space budget and caps unknown-length streams based on initially available bytes. Adds injectable free-space lookup. Maps the insufficient-storage domain error to the stable insufficient_storage operation code. Fixes partial-import notification to use named {failed}/{total} translation parameters. Adds backend tests for known-size rejection, unknown-length cap/cleanup, allowed download with reserve, unavailable free-space API and operation-code mapping; adds UI test where the first URL fails, second continues and user sees “1 of 2”.
+- **Root cause / motivation:** #34 found the per-file 2 GB cap could exhaust the cache and the partial-failure summary showed literal placeholders.
+- **Status:** **Source fixes introduced; verification pending.** The initial one-time free-space sample has a race fixed by #37. CI was deliberately suppressed under F7.
+- **Classification:** Bug fix; storage safety; platform support; UX/localization fix; regression tests.
+- **Pros:** Preserves at least 1 GiB by policy, fails closed on unsupported platforms and reports partial batch outcomes correctly.
+- **Cons / risks:** A one-time free-space calculation can become stale if another process writes during download; no 8 GiB aggregate batch cap is introduced. Per-platform build validity still needs CI.
+- **Tests / validation:** Adds free-space and partial-result tests. Source log says Go 1.26.11 is required but local Go was 1.23.2 and dependencies/toolchain were unavailable; no local Go pass is claimed. F7 suppresses CI.
+- **Follow-up:** #37 refreshes free space before each write.
+
+## Commit #37 — recheck cache headroom during streaming
+
+- **SHA:** [220758b2acf434f33385149d205c6ba579a2c842](https://github.com/silicon-valley-mafia/TDrive/commit/220758b2acf434f33385149d205c6ba579a2c842)
+- **Message:** U1: recheck cache headroom while streaming [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 15:34:42 UTC
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go; backend/services/file/url_download_space_unix.go; backend/services/file/url_download_test.go.
+- **Code changes:** Removes reliance on the initial free-space-derived stream budget. Before each bounded 128 KiB write, re-queries free space and verifies the chunk leaves the 1 GiB reserve. Keeps the initial Content-Length preflight. Unix helper rejects non-positive statfs block size before unsigned conversion. Tests simulate disk capacity shrinking between writes, assert the stream stops before the original budget is consumed, and verify partial stage cleanup both when reserve is exceeded and when the free-space query fails midstream.
+- **Root cause / motivation:** #36's single initial statfs result could become stale if another process consumed disk space during a long download.
+- **Status:** **Race-hardening fix added; CI verification pending.**
+- **Classification:** Bug fix; resource/race hardening; test expansion.
+- **Pros:** Makes the free-space reserve a continuously checked constraint at each write boundary and verifies cleanup on midstream failure.
+- **Cons / risks:** Adds a statfs/API call per chunk. The check and subsequent write are not an atomic filesystem reservation, so a concurrent process can still allocate between them; actual write errors and deferred cleanup remain necessary.
+- **Tests / validation:** Deterministic free-space mock decreases available capacity over successive checks; new midstream error test verifies partial stage removal. No local Go tests due version mismatch/toolchain download limitation; F7 still active.
+- **Follow-up:** Validate Unix and Windows build tags/API in the next CI run after #40 lifts the hold.
+
+## Commit #38 — drain active transfers before logout/shutdown
+
+- **SHA:** [c964aaa54dc93ef45e4dd639f090293a4729dea3](https://github.com/silicon-valley-mafia/TDrive/commit/c964aaa54dc93ef45e4dd639f090293a4729dea3)
+- **Message:** U1: drain transfers before logout [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 15:52:51 UTC
+- **Files:** .review/AGENT-LOG.md; internal/app/app.go; internal/app/logout.go; internal/app/transfer_state.go; internal/app/transfer_state_test.go.
+- **Code changes:** Adds a bounded 55-second drain mechanism. Transfer state tracks every in-flight transfer generation (including cancelled predecessors still unwinding), a completion channel for each run, a stopping/admission gate and once-only finish. While stopping, ordinary starts return an already-canceled context and exclusive starts return errTransferStopping. stopAndWait closes admission, cancels every tracked generation and waits for completion. Logout drains transfers before account/cache cleanup, keeps the gate closed after success and reopens it if cleanup fails. ServiceShutdown drains before engine teardown. Upload/import entry points check context before side effects.
+- **Root cause / motivation:** Full logout removes cache temp directories, including URL-import staging, while an app-level URL fetch/upload could still be using the source. Engine shutdown could likewise race deferred staging/database cleanup. Waiting only for the active slot would miss a replaced transfer still unwinding.
+- **Status:** **Major lifecycle fix added, but concurrent-drain race remained.** A concurrent ServiceShutdown could call stopAndWait while Logout owned the gate; this version returned errTransferStopping immediately and ServiceShutdown ignored it, allowing engine close before the first drain finished. #39 repairs that.
+- **Classification:** Bug fix; lifecycle/concurrency hardening; tests.
+- **Pros:** Prevents logout cache cleanup from deleting an active upload source, drains all generations and rejects new work until cleanup finishes.
+- **Cons / risks:** Timeout/gate ownership is subtle. Concurrent callers are not yet correctly joined in this version; #39 is needed before considering it fixed.
+- **Tests / validation:** Adds tests for cancellation/draining of superseded and active transfers, gate rejection and timeout reopening. Source log explicitly says no local Go run: required Go 1.26.11 vs available 1.23.2; toolchain/modules could not be downloaded. CI hold still active.
+- **Follow-up:** #39 makes concurrent shutdown join the existing drain.
+
+## Commit #39 — join an already-running transfer drain
+
+- **SHA:** [64e1831d78d8a8c02c1ced4250211af306fa56c1](https://github.com/silicon-valley-mafia/TDrive/commit/64e1831d78d8a8c02c1ced4250211af306fa56c1)
+- **Message:** U1: join an existing transfer drain [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 15:57:03 UTC
+- **Files:** .review/AGENT-LOG.md; internal/app/transfer_state.go; internal/app/transfer_state_test.go.
+- **Code changes:** Changes stopAndWait to loop when another caller owns the stopping gate. The second caller snapshots/cancels tracked runs and waits for their completion, then rechecks the gate. If the first drain is still owner and no runs remain, it returns errTransferStopping only after waiting; if the first drain timed out and reopened admission, the second caller loops and takes ownership to drain any later starts. The original owner alone receives the resume callback. Adds TestStopAndWaitJoinsAnExistingDrain and extends the gate test to ensure resumeUpload is also rejected while stopping.
+- **Root cause / motivation:** #38's ServiceShutdown ignores errTransferStopping, but the first stopAndWait implementation returned it immediately to concurrent callers. Window close could race logout cleanup and Engine.Close.
+- **Status:** **Concurrency defect fixed in source; validation pending.**
+- **Classification:** Bug fix; lifecycle/concurrency; regression tests.
+- **Pros:** Ensures concurrent shutdown waits for the tracked transfers to finish and handles first-drain timeout/reopen races.
+- **Cons / risks:** Lock/gate loop is complex; requires race detector and shutdown-order tests. Only gate owner may resume admission.
+- **Tests / validation:** New concurrent-drain test checks the second caller does not return before the active run finishes; resumeUpload gate assertion added. No local Go run; F7 active.
+- **Follow-up:** #40 lifts the hold so the held batch can receive CI.
+
+## Commit #40 — lift F7 CI hold
+
+- **SHA:** [72b07a033a94930a451d8166da0b3d63c25aeaed](https://github.com/silicon-valley-mafia/TDrive/commit/72b07a033a94930a451d8166da0b3d63c25aeaed)
+- **Message:** review: F7 hold lifted [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-08 16:00:16 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Replaces the hold-until-17:45 directive with “hold lifted 16:10 UTC”, noting the github-mcp release merged. Instructs the owner to push the accumulated suppressed code batch as one unsuppressed commit, which should also settle F6's missing Darwin/iOS results. Thereafter code commits require CI and review-only bookkeeping may use [skip ci].
+- **Root cause / motivation:** Runner/release constraint ended earlier than planned.
+- **Status:** **Process gate lifted; no product code changed or validated by this commit.**
+- **Classification:** Review/process; CI coordination.
+- **Pros:** Restores normal CI cadence and identifies the next validation objective.
+- **Cons / risks:** The instruction is not a test result; the held implementation remains unverified until a subsequent workflow completes.
+- **Tests / validation:** No runtime change. Next unsuppressed code commit must verify the combined #36–#39 batch and pending platform jobs.
+- **Follow-up:** Continue from commit #41 and locate the first CI-triggering commit plus its exact results.
