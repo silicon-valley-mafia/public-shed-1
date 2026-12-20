@@ -2240,3 +2240,125 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Darwin/iOS/WebKit were not all completed in the snapshot; no physical device manual testing is implied. The review-before-import Settings behavior has not yet been implemented.
 - **Tests / validation:** Run 48288043876 on #159: Tests/frontend, race, static, generated bindings, browser, Android, Linux and Windows passed; Darwin in progress, iOS/WebKit queued; Store skipped.
 - **Follow-up:** #161 begins test-first coverage for the owner-ratified Settings review gate. V/X/T, integrated U1–U3 sweep and wrap-up remain outstanding.
+
+## Commit #161 — close D-U3-5/D-U3-6 and add D-U3-7 filename-control security defect
+
+- **SHA:** [fd5f34caab24307f2b3d9af4bebbd61e2cf4e043](https://github.com/silicon-valley-mafia/TDrive/commit/fd5f34caab24307f2b3d9af4bebbd61e2cf4e043)
+- **Message:** review: D-U3-5/6 closed, new DEFECT D-U3-7 (bidi/C1 controls in downloaded names) + directive 11:45 UTC [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 11:35:20 UTC
+- **Files:** .review/DIRECTIVE.md; .review/REVIEW.md.
+- **Code changes:** Closes D-U3-5 using test-first runs 48275889883/48277587253 as failing-parent evidence and run 48283898153 on the replacement-context fix. Closes D-U3-6 using run 48286314402 on the failing Windows-name tests and 48288043876 on the sanitizer fix. Adds D-U3-7: safeURLDownloadFilename removes C0/DEL and path punctuation but preserves Unicode bidi controls (e.g. U+202E RIGHT-TO-LEFT OVERRIDE), other C1 controls U+0080–U+009F, and uses a private DOS-device-name list that differs from mountpath.IsWindowsReservedComponent. Example Content-Disposition filename*=UTF-8''invoice%E2%80%AEgpj.exe retains U+202E. Reviewer asks for tests that prove bidi/C1 deletion, empty-after-cleaning fallback, shared Windows device-name coverage (including CLOCK$, CONIN$, CONOUT$) and single RFC 2231 decode; use unicode.IsControl and unicode.Bidi_Control, reuse mountpath's shared predicate, and remove redundant second PathUnescape. Adds R-U3-8 as a non-blocking double-percent-decode issue to fix in the same small change if trivial.
+- **Root cause / motivation:** A focused filename security review found that C0/DEL checks are not sufficient for untrusted filenames that can reorder or visually disguise text, and the URL-download sanitizer has diverged from the repository's shared portable-name policy.
+- **Status:** **D-U3-5 and D-U3-6 closed; D-U3-7 newly identified and not fixed in this commit.** R-U3-8 is an associated parser correctness risk.
+- **Classification:** Reviewer security finding; validation closure; new defect; directive update.
+- **Pros:** Closes two earlier defects with exact CI evidence, finds a practical file-list/display spoofing issue and directs the implementation to shared path policy rather than a third divergent list.
+- **Cons / risks:** Until fixed, malicious Content-Disposition/URL names can carry bidi/C1 characters into staged names and user-facing metadata. The double-decode issue can change literal percent sequences in filenames.
+- **Tests / validation:** Documentation-only; no code changed. Cites exact test-first and fix-head runs for D-U3-5/6; D7 tests are the next required action.
+- **Follow-up:** #162 adds failing-parent tests for D-U3-7 and R-U3-8; #164 implements the sanitizer; #165 adds R-U3-9 for other Unicode format/separator characters.
+
+## Commit #162 — add test-first bidi/C1, shared-device-name and RFC 2231 regressions
+
+- **SHA:** [b07e168c4794640127f787b1277c1e1442a3e090](https://github.com/silicon-valley-mafia/TDrive/commit/b07e168c4794640127f787b1277c1e1442a3e090)
+- **Message:** U3: test bidi and shared device-name rules
+- **Author/date:** Deepesh J — 2026-12-09 11:42:22 UTC
+- **Files:** .review/AGENT-LOG.md; backend/mountpath/path_test.go; backend/services/file/url_download_test.go; internal/app/browser_file_import_test.go.
+- **Code changes:** Adds URL sanitizer tests for RLO U+202E (invoice%E2%80%AEgpj.exe -> invoicegpj.exe), bidi isolate controls U+2066/U+2069, C1 U+0085, empty-after-cleaning fallback to the URL basename, shared Windows aliases CLOCK$, CONIN$ and CONOUT$, and RFC 2231 double decode (100%2525.txt must remain 100%25.txt). Adds tests proving safeURLImportDisplayName sanitizes browser/data-URI display names through the shared name boundary, including a direct browser-stage test. Extends mountpath.IsWindowsReservedComponent's test cases for CONIN$/CONOUT$ and case/extension variants.
+- **Root cause / motivation:** Test-first proof required for D-U3-7: current URL code retains bidi/C1 characters, the local reserved-name switch lacks CLOCK$, the shared path helper lacks CONIN$/CONOUT$, a cleaned empty value needs fallback, and mime.ParseMediaType already decodes RFC 2231 filename*.
+- **Status:** **Test-only regressions added; the source review log reports baseline failures on the current code.** #164 implements the fix.
+- **Classification:** Test-first security regression; filename sanitization; parser correctness; shared policy consistency.
+- **Pros:** Covers URL-path/Content-Disposition, browser File and data-URI naming boundaries; consolidates device-alias expectations and proves the double-decode case.
+- **Cons / risks:** These are unit/integration boundary tests; they do not themselves validate OS file creation for every bidi/C1 codepoint. The baseline run also contains an independent C-U3-7 frontend failure.
+- **Tests / validation:** Source log reports run 48294438513 on this test-only head: D7 tests failed in Linux, Windows and race jobs; Static, Generated bindings, Browser and Android passed; frontend coverage failed separately on the C-U3-7 modal baseline (2,517 passed, one failed); Darwin, iOS and WebKit were cancelled; Store sideload skipped. No local Go run claimed.
+- **Follow-up:** #163 captures the baseline; #164 updates the shared sanitizer and reserved-name helper.
+
+## Commit #163 — record D-U3-7 test-first baseline and session recovery
+
+- **SHA:** [09c107757901749889736a524315509eac7a7ce0](https://github.com/silicon-valley-mafia/TDrive/commit/09c107757901749889736a524315509eac7a7ce0)
+- **Message:** U3: record D-U3-7 recovery state [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 12:10:34 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the recovered branch head and work state, and preserves run 48294438513's distinction between D7 backend/race/Windows failures and the independent C-U3-7 frontend test-first failure. Logs that the proposed source patch is to update url_download.go and mountpath/path.go after the failing-parent evidence has been captured, with focused Go verification required.
+- **Root cause / motivation:** Make the active work recoverable across a session boundary and avoid misattributing the C-U3-7 frontend failure to the D7 sanitizer tests.
+- **Status:** **Documentation/session recovery only; no product fix.** D-U3-7 test-first baseline is now recorded.
+- **Classification:** CI evidence; session handover; bug triage.
+- **Pros:** Keeps exact parent head, test failure causes and next source action together; distinguishes unrelated failing requirements.
+- **Cons / risks:** The status is a point-in-time CI snapshot; queued/cancelled platform jobs are not passes.
+- **Tests / validation:** Source log reports D7 tests red in Linux/Windows/race; 2,517 frontend tests passed with one C-U3-7 failure. No local Go execution claimed.
+- **Follow-up:** #164 applies the D7/R-U3-8 fix; #165 reviews its diff and raises R-U3-9.
+
+## Commit #164 — sanitize bidi/C1 runes, reuse shared device list and avoid double decoding
+
+- **SHA:** [8d59872037a5bd37a0d0c58ebe6fb3e2c84110e5](https://github.com/silicon-valley-mafia/TDrive/commit/8d59872037a5bd37a0d0c58ebe6fb3e2c84110e5)
+- **Message:** U3: sanitize bidi and C1 characters in imported names
+- **Author/date:** Deepesh J — 2026-12-09 12:15:06 UTC
+- **Files:** .review/AGENT-LOG.md; backend/mountpath/path.go; backend/services/file/url_download.go.
+- **Code changes:** Adds unicode-aware filename cleaning: removes runes for which unicode.IsControl or unicode.Is(unicode.Bidi_Control, r) is true, while retaining underscore replacement for Windows-invalid punctuation. Extracts sanitizeURLDownloadFilename so direct URL Content-Disposition/path fallback and safeURLImportDisplayName use the same sanitizer. Reuses mountpath.IsWindowsReservedComponent instead of the URL service's private DOS-device list, and adds CONIN$/CONOUT$ to the shared predicate. If a server-provided Content-Disposition name sanitizes to empty, it falls back to the URL path basename and sanitizes that. Removes the extra url.PathUnescape: mime.ParseMediaType already RFC 2231-decodes filename*, and url.URL.Path is already decoded by url.Parse. This intentionally means plain filename="caf%C3%A9.mp4" and browser file name a%20b.txt remain literal percent strings; only filename* is RFC 2231 decoded once.
+- **Root cause / motivation:** Fixes D-U3-7 and R-U3-8 proven by the failing-parent tests in #162.
+- **Status:** **Source fixes implemented; reviewer later closed D-U3-7 using run 48299674446.** A new R-U3-9 remains for non-bidi Unicode format and separator characters.
+- **Classification:** Security fix; filename sanitization; shared policy refactor; RFC 2231 parsing correction.
+- **Pros:** Removes bidi/C1 spoofing/control runes; one shared device-alias rule for file paths and URL staging names; keeps names valid UTF-8 within existing length cap; prevents double percent-decoding; guarantees a usable URL-path fallback when the server name cleans empty.
+- **Cons / risks:** unicode.IsControl plus the Bidi_Control property does not cover all Unicode Cf format characters or Zl/Zp separators; reviewer flags this in #165. Literal percent in plain filename= and browser File names is a deliberate semantic change that must be documented, not later reverted.
+- **Tests / validation:** Run 48294438513 on #162 records failing-parent evidence for the new cases. Fix-head run 48299674446 on #164 reports targeted race, Linux and Windows Go tests, Static/vulnerability, generated bindings, Browser and Android passing; the main frontend suite still failed only the separate C-U3-7 modal baseline (2,517 passed, one failed). Darwin/iOS/separate WebKit remained queued/cancelled. No local Go/gofmt run claimed.
+- **Follow-up:** #165 closes D-U3-7 and adds R-U3-9 (Cf/Zl/Zp, preserving ZWNJ/ZWJ); #166 records closure and the new C-U3-7 next task.
+
+## Commit #165 — close D-U3-7 and identify remaining Unicode format/separator risk R-U3-9
+
+- **SHA:** [99378d805a0faea6d1d163b5a0f43c393db64abf](https://github.com/silicon-valley-mafia/TDrive/commit/99378d805a0faea6d1d163b5a0f43c393db64abf)
+- **Message:** review: D-U3-7 fix read (close on CI 48299674446), RISK R-U3-9 format characters [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 12:23:48 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Closes D-U3-7 based on #164 and run 48299674446. Records that plain filename= percent escapes and literal browser File names now remain literal rather than being path-unescaped twice. Adds R-U3-9: Unicode Cf format characters and Zl/Zp line/paragraph separators still pass because unicode.IsControl covers Cc and Bidi_Control covers only its defined set. Examples include ZERO WIDTH SPACE, BOM/ZWNBSP, SOFT HYPHEN, WORD JOINER, LINE SEPARATOR and PARAGRAPH SEPARATOR. Reviewer proposes dropping Cf/Zl/Zp except U+200C ZWNJ and U+200D ZWJ, because ZWJ is needed for emoji-family sequences and ZWNJ for Persian/Indic names. Requests tests proving invisible format characters are removed while emoji-family and Persian ZWNJ spellings remain intact. This becomes the first item in adversarial suite X, not a blocker to closing D-U3-7.
+- **Root cause / motivation:** The D7 patch closes bidi/C1 cases, but a wider Unicode category audit finds formatting and line/paragraph separators that can create visually indistinguishable or multiline filenames.
+- **Status:** **D-U3-7 closed by reviewer; R-U3-9 remains an open risk.**
+- **Classification:** Reviewer closure; Unicode filename risk; adversarial test planning.
+- **Pros:** Recognizes the security fix as complete for its stated cases without overstating full Unicode normalization; supplies a targeted exception rule for valid joined scripts/emoji.
+- **Cons / risks:** If the remaining Cf/Zl/Zp codepoints remain, filenames can look identical or split UI/log lines. Overbroad deletion would damage legitimate ZWNJ/ZWJ spellings.
+- **Tests / validation:** Reviewer cites run 48299674446: race/Linux/Windows and other code jobs passed; frontend coverage had one known C-U3-7 modal failure; Darwin/iOS/separate WebKit remained queued. No code changed.
+- **Follow-up:** #166 records D7 done and carries R-U3-9 into X; #161 owner decision for C-U3-7 review/immediate mode remains the next product task.
+
+## Commit #166 — record D-U3-7 closure and C-U3-7 implementation handover
+
+- **SHA:** [a86691599f71a72359daf14b1f06002fe6edd4a8](https://github.com/silicon-valley-mafia/TDrive/commit/a86691599f71a72359daf14b1f06002fe6edd4a8)
+- **Message:** U3: record D-U3-7 closure and C-U3-7 next step [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 12:26:33 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records D-U3-7 completion and the exact test-first/CI mapping: #162 parent tests failed in 48294438513; #164 fix-head 48299674446 had race/Linux/Windows/Static/bindings/Browser/Android green. The main Tests/frontend job failed only on the C-U3-7 URL-list drop modal baseline: 2,517 passed, one failed because openURLImportModal was not called. Logs that browser File and data-URI display names route through the shared safe name sanitizer; plain filename= percent escapes and browser literal percent names are preserved. Adds the next queue: implement the six test-first review/immediate Settings cases; then U3 stale drag-state confirmation; V spec verification; X starting with R-U3-9; T translations; integrated sweep and wrap-up.
+- **Root cause / motivation:** Close the D7 task in the cross-session log and ensure the known frontend failure is attributed to the next owner-directed feature, not the sanitizer.
+- **Status:** **D-U3-7 done in source log; C-U3-7 still unimplemented.**
+- **Classification:** CI evidence; bug-hunt closure; session handover.
+- **Pros:** Preserves exact fix-head evidence and the separate C-U3-7 failure; creates a clear next task.
+- **Cons / risks:** WebKit/macOS/iOS manual delivery remains unknown; R-U3-9 is still open and queued for adversarial review.
+- **Tests / validation:** Run 48299674446 on #164: race, Linux, Windows, Static, generated bindings, Browser and Android passed. Frontend coverage failure only at C-U3-7 modal baseline; 2,517 tests passed / 1 failed. Darwin/iOS/WebKit queued/cancelled; Store skipped.
+- **Follow-up:** #167 adds Phase F1–F10 and Phase Z final acceptance criteria; #168 corrects the CI workflow budget rule.
+
+## Commit #167 — add Phase F feature build-out and Phase Z rigorous final testing
+
+- **SHA:** [d10d5b1863c3492a19e7cd9828b5a8f3e21dc181](https://github.com/silicon-valley-mafia/TDrive/commit/d10d5b1863c3492a19e7cd9828b5a8f3e21dc181)
+- **Message:** review: Phase F (feature build-out F1-F10) + Phase Z (rigorous final testing) per owner 2026-12-09 18:05 IST
+- **Author/date:** silicon-valley-mafia — 2026-12-09 12:40:27 UTC
+- **Files:** .review/DIRECTIVE.md; .review/REVIEW.md; .review/SPEC-MATRIX.md.
+- **Code changes:** Expands the reviewer directive based on the owner's request to finish missing/partial user-facing features as well as rigorous tests. Adds ten feature workstreams F1–F10: (F1) backend URL preflight through the same pinned SSRF dialer, HEAD with Range GET fallback, per-URL validity/accessibility/size states and bounded parallelism; (F2) review modal destination/encryption details and deselect controls; (F3) stable crypto.randomUUID item identity across modal, queue, Activity and retry; (F4) distinct resolving/downloading/staged/uploading/done states and phase-specific failures; (F5) real URL acquisition+upload retry only when Telegram outcome is known not-unknown; (F6) pause remaining queue if active drive changes, then resume original drive or cancel; (F7) .part staging/atomic rename and startup/hourly 24h cleanup for owned abandoned stages; (F8) content sniffing plus warning on MIME/name mismatch, blocking HTML error pages, never rendering SVG inline; (F9) WHATWG Fetch bad-port rejection, no HTTPS-to-HTTP redirect, idle timeout policy instead of a fixed 30-minute total; (F10) Playwright E2E for URL list, selection, confirm, partial failure, duplicate names, queue saturation, drive switch, file drops, clipboard image paste and both C-U3-7 modes. All F rows begin M (missing).
+  Adds Phase Z with nine rigorous acceptance checks: Go fuzz targets for filename sanitizer/Content-Disposition/URL/IP policy; frontend seeded property tests for drop parser and stable IDs; mutation checks on ten critical safeguards with at least five proven on throwaway branches by the reviewer; three consecutive full CI runs green on one final head; race detector -count=3; manual OS test steps; and reviewer-run extended fuzz/live URL tests. All Z rows begin M.
+  The directive preserves C-U3-7, U3 finish, V (all matrix rows T or D), X adversarial audit, T translations, combined sweep and wrap-up. Defines reviewer defaults (RD) for policy points: bad ports, refuse HTTPS→HTTP, 60-second idle timeout, 24-hour scratch expiry, warn rather than block MIME mismatch, SVG stored as file only. They may be overridden by owner and must be listed in PR wrap-up under decisions to confirm.
+- **Root cause / motivation:** Owner clarified that PR #3 must deliver the missing user-facing functionality and undergo rigorous final verification, not merely close the first three U1–U3 defects and produce a summary.
+- **Status:** **Specification/acceptance scope expanded; no product code fixed.** F1–F10 and Z-01–Z-09 are additional mandatory work before PR readiness.
+- **Classification:** Specification expansion; feature roadmap; verification/quality gate.
+- **Pros:** Converts 33 non-T feature/behavior gaps into ten staged feature workstreams and a formal final test gate. Makes explicit that “all commits audited” is not equivalent to “PR satisfies spec.”
+- **Cons / risks:** Substantially increases scope and effort; feature IDs and underlying matrix rows must remain synchronized. Reviewer defaults are not owner decisions until confirmed. All F and Z statuses begin missing.
+- **Tests / validation:** Documentation-only. The commit itself omitted [skip ci] and triggered run 48304064489, which the reviewer later cancelled; #168 clarifies that only one workflow run is permitted per four code commits, so review-only commits must carry [skip ci].
+- **Follow-up:** #168 clarifies the owner CI budget; #161 test-first Settings review gate remains the next product implementation, followed by F1–F10, V/X/T, sweep and Z.
+
+## Commit #168 — re-confirm four-code-commit CI budget and push semantics
+
+- **SHA:** [7b1127f8a492b0b2897bdf08e7eb91c62f358ca9](https://github.com/silicon-valley-mafia/TDrive/commit/7b1127f8a492b0b2897bdf08e7eb91c62f358ca9)
+- **Message:** review: CI budget is owner rule 2 again - one workflow run per 4 code commits (owner 2026-12-09 18:11 IST) [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 12:45:13 UTC
+- **Files:** .review/DIRECTIVE.md; .review/REVIEW.md; .review/START-HERE.md.
+- **Code changes:** Re-establishes the owner rule: at most one workflow run per four code commits. Code commits 1–3 in a batch carry [skip ci]; the fourth triggers the run and must be the final commit on that push, because GitHub evaluates skip directives on the pushed HEAD. Reviewer-only .review changes always use [skip ci] and do not count. Heartbeat/rolling-state pushes should still occur about every ten minutes; test-first red evidence must be arranged within the four-code-commit batch rather than triggering an extra run. Phase Z's three full runs and mutation checks are the reviewer's own runner responsibility; the implementation agent should not push mutation branches or trigger extra CI.
+- **Root cause / motivation:** START-HERE still incorrectly said every code commit runs CI, conflicting with the older four-commit budget and owner intent. The owner explicitly reconfirmed that the budget is authoritative and corrected the precedence.
+- **Status:** **Process/CI governance correction; no product source change.**
+- **Classification:** Reviewer workflow; CI budget clarification; process safety.
+- **Pros:** Prevents accidental extra workflow consumption and clarifies the subtle rule that the CI-triggering commit must be the last commit in the pushed batch; reserves Phase Z independent runs to the reviewer.
+- **Cons / risks:** Requires tracking code commit count separately from documentation/reviewer-only commits. Pushing a [skip ci] documentation commit after the fourth code commit can suppress the intended workflow for the batch.
+- **Tests / validation:** Documentation-only and [skip ci]. Reviewer notes #167 inadvertently triggered run 48304064489 because its review commit lacked [skip ci]; it was cancelled after the budget was clarified.
+- **Follow-up:** New code and test commits must follow the four-code-commit cadence; continue from #169 and include a rolling handover entry on every push. No merging, approval, closing or ready action is permitted.
