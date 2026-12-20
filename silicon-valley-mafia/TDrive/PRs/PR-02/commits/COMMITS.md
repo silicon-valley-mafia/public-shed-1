@@ -7824,3 +7824,302 @@ The retry-journal implementation needed coverage for first use, append behavior,
 - **Remaining risks:** journal persistence still uses path-based config-directory operations; abandoning after five failed attempts can leave old data without further retries; the legacy mount-staging inventory and recovery path need broader end-to-end verification.
 - **No tests were run during this documentation audit.** Do not report source tests as passed unless supported by the recorded specific CI job.
 - **No claim of PR completion:** commits 209–522 remain unaudited.
+
+
+---
+
+## 209 — 315e60287a94c221bf131f8ada25286a1921985b
+
+**Message:** docs: record CI run 263 job results [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 09:04:53 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+Appends CI run 263 evidence for workflow 48022162727 on head 15995739:
+- Overall conclusion: failure.
+- Failed jobs: Android build, Tests/frontend build, Linux Wails build, targeted race detector, static/vulnerability analysis and Windows Wails build.
+- Browser frontend contracts and generated bindings succeeded.
+- WebKit, iOS and macOS jobs were cancelled; Windows Store was skipped.
+- The shared Go compile error was undefined runtime in backend/datadir/cache_cleanup.go at line 279, affecting Android, test, Linux, race, static-analysis and Windows jobs.
+- Android also reported a separate NDK header issue, missing android/log.h.
+- The log says a subsequent source replacement (commit 210) fixes the Go type/import issue and distinguishes the Android NDK environment problem for run 264.
+
+### Root cause / motivation
+The cleanup journal was in active development and the initial code did not compile on several targets. This entry records the failure evidence instead of treating the workflow as a test pass.
+
+### Status
+**Run 263 recorded as failed.** The compile defect is addressed in the following commit; the Android NDK header error remains a separate platform/environment issue to re-evaluate.
+
+### Classification
+**CI failure evidence / source-agent log.**
+
+### Pros
+- Names the compile error and affected jobs.
+- Separates the Android NDK header issue from the common Go compile defect.
+- Records the relevant run URL and source head.
+
+### Cons / risks / edge cases
+- The source log reports job conclusions but the audit did not execute or independently replay the builds.
+- The Go error must be rechecked in the corrected commit and subsequent CI.
+- No tests were run during this documentation audit.
+
+---
+
+## 210 — 05f06160e1593adbf0fce694cb6eb87ab67733fd
+
+**Message:** F5-2: pin previous cache root during staging scan [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 09:05:59 UTC  
+**File:** backend/datadir/cache_cleanup.go.
+
+### Code changes
+- Changes previous-cache mount-staging inspection so the nested TDrive cache root is itself opened with os.OpenRoot using its path beneath the configured previous base.
+- Stats the opened child root and compares its identity with the child metadata already obtained through the pinned base root.
+- Calls hasPendingMountStaging with the correctly typed *os.Root rather than *os.File.
+- Checks and returns the nested root Close error instead of discarding it.
+
+### Root cause / motivation
+CI run 263 reported a compile error because the first retryable cleanup implementation passed a *os.File to hasPendingMountStaging, which expects *os.Root. This commit corrects the type and also pins the nested TDrive cache child for the staging scan.
+
+### Status
+**Compile/type error corrected and previous-cache staging scan remains rooted.** The commit has [skip ci] and does not itself provide a new CI result; the later run 264 still targets the earlier head.
+
+### Classification
+**Build fix + descriptor-rooted cleanup scan.**
+
+### Pros
+- Supplies the expected root type to the staging inventory helper.
+- Verifies the nested cache root is the same directory object seen under the pinned base.
+- Checks the nested root close result.
+
+### Cons / risks / edge cases
+- The root path is opened by a separate absolute cacheRootPath before its identity is compared with the child under the parent root. The SameFile check is what binds it back to the selected base.
+- No tests were run during this documentation audit.
+
+---
+
+## 211 — 2035a8d319f04f0e2eae27db5d5ebd7eba204c96
+
+**Message:** F5-2: resolve profile-specific default cache root [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 09:08:22 UTC  
+**Files:** .review/AGENT-LOG.md, backend/datadir/cache_cleanup.go, backend/datadir/datadir_test.go.
+
+### Code changes
+- Changes CurrentCacheCleanupTarget for the default cache case to call cacheDirectoryPath("") and derive the base from the actual resolved TDrive cache directory, rather than assuming os.UserCacheDir().
+- This uses the same profile-aware resolver as CacheDir/OpenCacheFile, including Windows nonstandard APPDATA profiles whose cache directory may be LOCALAPPDATA/TDrive-profile-<id>.
+- Adds TestCurrentCacheCleanupTargetUsesResolvedDefaultCacheBase with nonstandard Windows APPDATA/LOCALAPPDATA values and checks that the recorded base is the parent of the resolved default cache directory.
+- Documents the test and resolver correction in the agent log.
+
+### Root cause / motivation
+Windows' nonstandard profile resolver can return a profile-specific TDrive cache sibling. Assuming os.UserCacheDir()/TDrive when journaling the default cache would use the wrong directory and fail to track the actual process cache root.
+
+### Status
+**The default cleanup target now derives its base from the same profile-aware cache resolver used by normal cache operations.** The commit improves scheduling identity, but the cleanup implementation still reconstructs the leaf as Base/TDrive; reviewer commit 216 identifies this remaining cross-profile deletion defect.
+
+### Classification
+**Default cache resolution fix + regression test.**
+
+### Pros
+- Keeps cleanup target discovery aligned with the active default cache path.
+- Adds a nonstandard APPDATA/LOCALAPPDATA regression fixture.
+- Covers profile-specific default cache roots.
+
+### Cons / risks / edge cases
+- The target schema still stores only Base and assumes the child name TDrive. For a TDrive-profile-<id> leaf, using the parent as Base is insufficient to identify the exact old directory for deletion.
+- This gap is not resolved by the added test, which only checks target base resolution, not cleanup deleting the exact profile-specific leaf.
+- No tests were run during this documentation audit.
+
+---
+
+## 212 — 31f41baf178336238a30482a7c448f8c64655b50
+
+**Message:** F5-2: deduplicate pending cache cleanup targets [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 09:10:23 UTC  
+**File:** backend/datadir/cache_cleanup.go, backend/datadir/datadir_test.go.
+
+### Code changes
+- Changes ScheduleCacheCleanup to scan pending records before appending.
+- If an existing record has the same normalized base path and marker, returns without adding another record.
+- Preserves the original timestamp and attempt count so repeated preference changes do not consume several retry attempts in one startup.
+- Adds TestScheduleCacheCleanupDoesNotDuplicateSameBaseAndMarker. It schedules the same target twice and verifies there is still one record and the original Timestamp/Attempts are unchanged.
+
+### Root cause / motivation
+The new preference-change helper can schedule the same current and previously persisted root, or a user can change/reselect the same cache repeatedly. Duplicate journal entries would make one unavailable root consume multiple attempts during a single cleanup pass.
+
+### Status
+**Duplicate base+marker journal entries are suppressed.** No new storage behavior beyond journal normalization and append control.
+
+### Classification
+**Journal correctness fix + regression test.**
+
+### Pros
+- Prevents duplicate records for the same cache base and marker.
+- Preserves the original retry metadata instead of resetting the cleanup budget.
+
+### Cons / risks / edge cases
+- Deduplication is keyed on base path and marker, not a separately persisted exact cache-directory leaf; that limitation becomes important for profile-specific default roots.
+- No tests were run during this documentation audit.
+
+---
+
+## 213 — bac5ac578432bd14b4ce3fa2c1bf7ec0c2dc23cd
+
+**Message:** F5-2: reject relative cleanup journal bases  
+**Git author/date:** Deepesh J — 2026-12-08 09:11:18 UTC  
+**Files:** .review/AGENT-LOG.md, backend/datadir/cache_cleanup.go, backend/datadir/datadir_test.go.
+
+### Code changes
+- Changes normalizeCacheCleanupTarget to reject a Base that is not an absolute path.
+- Adds TestScheduleCacheCleanupRejectsRelativeBase. It configures a persistent data directory, attempts to schedule a relative base, requires an error, and verifies no journal file was written.
+- Records the path-stability rationale in the agent log: GUI and CLI daemon processes may have different working directories, so a relative cleanup path could refer to different directories at cleanup time.
+
+### Root cause / motivation
+Cleanup journals persist across process restarts and may be consumed by either GUI or CLI daemon. A relative Base would be interpreted against a potentially different current working directory and could cause deletion of an unintended directory.
+
+### Status
+**Relative cleanup bases are rejected before journal creation.**
+
+### Classification
+**Journal path-validation hardening + regression test.**
+
+### Pros
+- Ensures journal entries remain tied to an absolute filesystem location.
+- Prevents working-directory changes from broadening or redirecting a cleanup target.
+- Tests that invalid requests do not create journal state.
+
+### Cons / risks / edge cases
+- Absolute paths still need identity, marker and overlap checks; absoluteness alone does not establish that a directory is safe.
+- No tests were run during this documentation audit.
+
+---
+
+## 214 — 94d2b12c87cc96a5c80c84c2bd6ede9a36e92314
+
+**Message:** docs: record CI run 264 outcomes and corrections [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 09:12:08 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+Records CI run 264 (workflow 48025463126) on the earlier head f2df4839:
+- Overall conclusion: cancelled after a later PR run.
+- Failed jobs: Android, Tests/frontend, Linux Wails, targeted race detector, static/vulnerability analysis and Windows Wails.
+- Generated bindings and browser frontend contracts passed; other platform jobs were cancelled.
+- The common Go compile error was a type mismatch: cacheRoot was *os.File but hasPendingMountStaging expected *os.Root.
+- Records commit 210 as the fix: open the nested previous TDrive cache root with os.OpenRoot, compare its identity with the entry under the pinned parent, and pass the *os.Root to the scan.
+- Records commit 211's profile-specific default-cache resolver fix, commit 212's journal deduplication and commit 213's absolute-base validation.
+- Records run 265 on the corrected head as queued at that time.
+
+### Root cause / motivation
+The agent updates the status after the type-mismatch correction and adjacent journal hardening, distinguishing old-head CI failures from code added after that run.
+
+### Status
+**Run 264 recorded as cancelled overall with compile failures on its tested head.** The compile mismatch is fixed after that head. This log does not claim that run 264 tested the correction.
+
+### Classification
+**CI evidence / correction log.**
+
+### Pros
+- Connects the exact compile error to the fix commit.
+- Preserves the fact that run 264 predates the correction.
+- Records the additional profile-resolution/dedup/path-validation follow-ups.
+
+### Cons / risks / edge cases
+- Job-level status is agent-reported; this audit did not replay CI.
+- Run 264 is not a green workflow.
+- No tests were run during this documentation audit.
+
+---
+
+## 215 — f1bfb3fea79f3b214149d09011373b74df4e129a
+
+**Message:** docs: record Phase A completion and CI run 265 [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 09:28:19 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+Appends CI run 265 evidence for workflow 48026848383 on head bac5ac57:
+- Run duration recorded as 09:11:26–09:26:31 UTC.
+- Overall conclusion: failure because platform jobs were cancelled; no job execution failure was reported.
+- Successful jobs: generated bindings, Windows Wails, Android, targeted race, browser contracts, static/vulnerability analysis, frontend tests/build, Linux Wails.
+- WebKit, iOS and macOS Wails jobs were cancelled; Windows Store was skipped.
+- Records Phase A as DONE in the agent log and lists the four-code-commit batch: F4-1, F5 test isolation, F5-2 journal implementation and F5-2 tests.
+- Describes the F4 legacy staging recovery model and the expected startup order for F5-2 cleanup relative to GUI/CLI cache preference loading and cache-backed services.
+- Says Phase B/C must not start until the reviewer provides a new directive.
+
+### Root cause / motivation
+This is the source agent's completion/evidence note after the corrected journal code and tests were pushed through CI run 265.
+
+### Status
+**Agent records Phase A complete; CI job-level test/build checks succeeded, but overall workflow conclusion is failure/cancelled due to platform jobs.** The reviewer subsequently disputes Phase A verification because of the cross-profile deletion flaw in commit 216.
+
+### Classification
+**Phase completion / CI evidence / design explanation.**
+
+### Pros
+- Records successful generated binding, frontend, browser, targeted race, Android, Windows and Linux job results.
+- Explains why the old mount-staging root remains read/remove-only.
+- Documents startup-before-cache-service ordering and retry behavior.
+- Keeps the localization phase on hold pending reviewer approval.
+
+### Cons / risks / edge cases
+- The commit's “Phase A DONE” is an agent status claim, not reviewer verification; commit 216 later says Phase A is not verified.
+- Three platform jobs were cancelled, leaving macOS/iOS/WebKit-related checks incomplete at this run.
+- The precise old-root deletion path remains defective for nonstandard Windows profiles until F5-2a.
+- No tests were run during this documentation audit.
+
+---
+
+## 216 — d22ba2e05fb323db74a1d7b6fed503776c641ef6
+
+**Message:** review: directive 09:45, Phase A not yet verified (F5-2a cross-profile delete) [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 09:35:57 UTC  
+**File:** .review/DIRECTIVE.md.
+
+### Code changes
+Supersedes the prior Phase A directive and records that Phase A is not reviewer-verified. It identifies F5-2a as a blocker:
+- CurrentCacheCleanupTarget records the parent of cacheDirectoryPath("") as Base.
+- removePendingCacheTree reconstructs the deletion target as Base/TDrive.
+- On Windows with nonstandard APPDATA, the actual cache can be LOCALAPPDATA/TDrive-profile-<id>; cleanup would instead delete LOCALAPPDATA/TDrive, risking another profile's cache while leaving the intended profile cache untouched.
+- Requires journaling the exact cache directory or parent+leaf name and deleting exactly that leaf while preserving all existing absolute-path, os.Root, marker, data-overlap and mount-staging checks.
+- Requires a Windows fixture with both the conventional TDrive and TDrive-profile-<id> directories, proving cleanup deletes the profile-specific directory and leaves the conventional TDrive directory intact.
+
+It also:
+- Adds F5-2b: quarantine malformed journals as pending-cache-cleanup.json.bad-<UTC>, keep at most one, log and continue rather than letting one bad record block cleanup forever.
+- Adds F5-2c: serialize read-modify-write journal updates or document why GUI/CLI cannot race.
+- Revokes the early-CI-trigger option after further heartbeat gaps; CI must now occur only on the fourth code commit in a batch.
+- Records reviewer-run follow-up of cancelled run 265 jobs, to be logged by the agent.
+- Explicitly says Phase B/C remain paused and the deferred F8/F9/T6 items remain out of scope.
+
+### Root cause / motivation
+The profile-aware default cache path was introduced earlier, but the cleanup journal still derived the deletion child as a fixed TDrive directory. This is a destructive cross-profile bug: cleanup can delete a different profile's conventional cache. The reviewer also requires robust malformed-journal handling and concurrency protection before accepting the lifecycle implementation.
+
+### Status
+**Phase A not verified. F5-2a is a blocker; F5-2b and F5-2c are assigned follow-ups.** This directive supersedes the agent's Phase A DONE note in commit 215.
+
+### Classification
+**Reviewer finding / cross-profile data-loss risk / work-order update.**
+
+### Pros
+- Identifies a concrete destructive cross-profile target mismatch.
+- Requires an exact-leaf regression test with both Windows cache directories present.
+- Adds malformed-journal quarantine and journal concurrency to the acceptance scope.
+- Revokes early CI and restores a strict four-code-commit checkpoint.
+
+### Cons / risks / edge cases
+- The issue is not only a stale-cache cleanup bug; it can delete another active profile's cache.
+- Quarantine itself must be done without following a symlink or overwriting multiple prior corrupt journals; the reviewer limits it to at most one bad file.
+- Journal locking must work across GUI and CLI daemon processes, not only goroutines in one process.
+- No tests were run during this documentation audit.
+
+---
+
+## Checkpoint after commit 216
+
+- **Diffs reviewed:** 216 / 522.
+- **Last audited SHA:** d22ba2e05fb323db74a1d7b6fed503776c641ef6.
+- **Next source commit:** retrieve from compare page 11; commit 216 is the 16th entry on that page.
+- **CI:** run 265 had eight successful jobs (generated bindings, Windows, Android, targeted race, browser, static/vulnerability, frontend tests/build, Linux Wails) but an overall failure/cancelled conclusion because WebKit, iOS and macOS Wails were cancelled. The reviewer says they re-ran those cancelled jobs separately; source results must be checked in subsequent log entries. Do not call run 265 a fully green workflow.
+- **F5-2a blocker:** old-cache cleanup must store and remove the exact leaf directory returned by profile-aware cacheDirectoryPath. Reconstructing Base/TDrive can delete a different Windows profile's cache.
+- **F5-2b:** invalid cleanup journals should be quarantined without blocking the entire cleanup queue.
+- **F5-2c:** journal read-modify-write needs serialization across GUI and CLI daemon or a justified no-concurrency proof.
+- **Phase A:** agent marked it done in #215, but the reviewer explicitly overrides that claim and says Phase A is not verified until F5-2a/b/c are resolved and CI coverage completes.
+- **No tests were run during this documentation audit.** Commits 217–522 remain unaudited.
