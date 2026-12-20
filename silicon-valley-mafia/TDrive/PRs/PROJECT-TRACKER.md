@@ -78,8 +78,19 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 
 - Audited commit count: 24 / 522.
 - Last audited source SHA: c718b5335d9c36b68f58ad2d8a781e90e220ed42.
-- Next source commit SHA from compare inventory: 798c7c9c3c9be1b330b27fd6.
+- Next source commit SHA from compare inventory: 798c3f8d2c4f7bb4b6af7e2d119e336f47ad5fd6.
 - Newly documented sequence includes post-write file identity validation and cleanup idempotency for photo-backup staging; opened-root thumbnail eviction/crash-temp cleanup/Clear and its path-replacement regression tests; and opened-root updater partial-download creation, cleanup and final publication.
 - Commit-level details, exact hashes and dates are in PR-02/commits/COMMITS.md. Deep analysis now includes the cross-commit patterns through commit 024.
 - Author-reported PR CI success on 4930f95 remains unverified through direct Actions API. No tests were run during this audit.
 - Commits 25–522 remain unaudited; do not mark PR #2 complete.
+
+
+## PR #2 detailed-audit checkpoint — after commit 032
+
+- Audited commit count: 32 / 522.
+- Last audited source SHA: 0905ae9a5f37b41d1f4dc4220d1282f4fbb80498.
+- Next source commit: ee1970a4039cc2827fb54246ea5432a2d58a0feb.
+- Commits 25–32 cover the rooted updater download import and replacement-path test, updater directory creation through pinned parents, custom cache child creation through an opened base, root-relative random temp creation, handle-based directory chmod, and an absolute Name() compatibility test.
+- A potential contract issue is recorded at commit 032: the new test expects an absolute os.File.Name(), but commit 030 visibly changes creation to root.OpenFile with a basename and contains no shown conversion. Later implementation commits must establish whether this is fixed or intentionally changed.
+- The earlier next-commit typo has been corrected to the actual compare-inventory SHA.
+- CI author-claims and lack of test execution are unchanged. Commits 33–522 remain unaudited.

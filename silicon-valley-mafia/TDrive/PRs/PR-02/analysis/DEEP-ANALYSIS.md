@@ -131,3 +131,12 @@ The photo-backup sequence moves from root-pinned directory and file creation (co
 The thumbnail cache then adopts opened-root operations for eviction, crash-temp deletion and whole-cache Clear (commit 020). Its tests simulate a renamed/recreated cache path during orphan removal, Clear and LRU eviction (commit 023). The documentation and import-only repair are separate commits and are not merged into the functional change record.
 
 Updater partial downloads receive a similar treatment in commit 024: the main download path retains an opened cache root across the transfer and uses root-relative creation, stale-part removal, error cleanup and final rename. The follow-up audit must still examine the later updater commits for verification, installation and read paths, and confirm that all call sites use the rooted helper rather than the compatibility wrapper.
+
+
+## Additional findings from commits 25–32
+
+The updater applies opened-root handling to more than pruning and streaming writes. Commit 027 pins the parent before creating the updates child; commit 028 changes the test to require failure when the configured public path has changed. Commit 029 extends the same approach to creation of TDrive's cache child under the selected base, and commit 030 uses unpredictable root-relative temp names rather than resolving the cache directory again.
+
+Commit 031 tightens a subtle permissions race: chmod is performed on an opened directory handle after checking its inode against the expected entry. This avoids chmodding an outside directory if a child path is replaced by a symlink between validation and the permission change.
+
+Commit 032 codifies that CreateCacheTemp must still return a file handle whose Name() is absolute. The immediately preceding helper uses root.OpenFile with a basename; the visible commit does not change production code. This is a potential compatibility regression until the later implementation is checked or the test contract is shown to pass. The outcome is therefore recorded as unverified rather than assumed fixed.
