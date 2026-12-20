@@ -1545,6 +1545,68 @@ Run 48376410392 was triggered by #459 and is recorded in reviewer commit #462. I
 The run on #459 is not a validation of #461/#464. Source reviewer/agent-log records report Linux and Windows Wails, main Tests and Race failing; Static, Android and generated bindings passing. Browser's final result and Darwin/iOS/WebKit outcomes are not established. Direct workflow-run lookup returned no records in this audit, so these statuses are attributed to the source reviewer/agent log. Since the corrective commits are [skip ci] and no post-#464 green run is recorded, W-18 is **partially resolved but unverified**. No local Go tests, compile, gofmt or frontend tests were run.
 
 
+## Update after commits 473–492 — Windows path audit, reservation semantics and Phase W expansion
+
+### Windows path expectation sweep and W-23 validation gap
+
+#473 records the wider reviewer-requested sweep after #471. The agent reports that internal/app uses a canonical test-path helper; updater preference checks use filesystem operations rather than mixed raw-base equality; photo-backup and service import tests derive paths from CacheDir; mountdav and video-thumbnail comparisons use the same CacheDir-derived spelling; and mountcontroller records and checks the same absolute/cleaned path. This is the source audit's result; it is not a CI proof for every platform.
+
+#475 accepts that sweep and #472's use of CacheBase(), but identifies a test-quality weakness: an expected path derived solely from the getter could agree with an incorrect default if SetCache ignored its argument. #476 adds an independent assertion in updater and services/file tests that the returned CacheBase equals filepath.EvalSymlinks(cacheBase), then continues to build the child expectation from CacheBase. This ties the selected path back to the input while remaining compatible with Windows 8.3 expansion.
+
+The important status distinction remains: run 48386144220 on #470 had Windows failures in the shared datadir tests, so the downstream updater/services tests were not reached. #472 fixes the earlier failures, #476 strengthens the input assertion, and #473 reports a broader source sweep, but no later Windows run in this 20-commit range confirms the two downstream tests and all swept consumers are green.
+
+### D-R4-4: reservation waiter semantics closed
+
+#474 records D-R4-4 as DONE. Reserve snapshots the admission limit at reservation start. A waiter admitted under the original limit stays queued if SetLimit subsequently reduces the cap; it is not retroactively converted into ErrReservationTooLarge. It can proceed after usage falls or exit on context cancellation. New Reserve calls after the reduction use the lower limit. Regressions cover waiter survival, cancellation and a limit reduction below current usage. Run 372 (48308381057) is logged with Tests/frontend, Static, targeted race, Windows, Linux, Android, generated bindings, Browser and iOS passing; Darwin/standalone WebKit were canceled and Windows Store skipped. RV-18's separate 32-bit issue remains.
+
+### Phase W workspace dispositions
+
+#474 also changes W-B1, W-B2 and W-B3 from pending to T based on prior runs:
+
+- W-B1 thumbnail frame and Unix mpv workspace: run 375 (48322935188) is logged with Tests, Static, race, Linux, Windows, Darwin, Android, Browser and bindings passing. iOS/WebKit were canceled and Windows Store skipped. The separate W-09 write inventory remains distinct.
+- W-B2 archive extraction workspace: run 380 (48326956520) passed Tests, Static, race, Windows, Darwin, Android, Browser, WebKit and bindings. Linux AppImage packaging alone hit an external Ubuntu dbus-package mirror 404; iOS was canceled and Windows Store skipped.
+- W-B3 mountdav resume workspace: Linux passed in run 385; Windows initially failed only a POSIX 0700-mode assertion, then passed after the platform guard in runs 388/389, with Tests/Static/Windows/Android/Browser/bindings and targeted race passing as recorded.
+
+W-B4 source-local encrypted multipart staging remains P. Existing core and Windows checks passed in runs 388/389, but Linux jobs were canceled before the source-local harness scenario was validated. #477 adds a measured test for three 64 KiB encrypted parts in source-local default mode and custom-cache override mode. It verifies the live staging location while the Telegram send is blocked, exact part bytes, event totals, one-part peak and cleanup. #478 accidentally leaves an unused local that prevents compilation; #479 removes it. No post-fix Linux run is recorded in this range, so W-B4 must remain pending.
+
+### W-07, W-08, W-09 and W-11 write-path coverage
+
+#476 completes the encrypted-file and folder-download cancellation branches of W-07. It tests default/custom cache and 0/50/99-percent cancellation. For encrypted downloads it checks cipher and final temp removal, no final publication, encryption-key zeroing and correct destination-local partial-byte events. Folder cancellation additionally checks that the final directory remains invisible, staging and nested file temps are removed, and both workspace and final-temp events are counted.
+
+#480 extends W-08 so PreviewFile covers both plaintext and encrypted PNG data. The encrypted fixture is generated in memory, the preview must decode to exact PNG bytes/MIME, the supplied key must be zeroed, and the overall preview/video-range scenarios continue to require zero disk writes. The repeated video range must be served from the shared in-memory cache without another Telegram read.
+
+#481 adds a negative-path W-09 test. Its generator writes a partial thumbnail frame then errors; the partial frame must disappear immediately, the workspace stays pinned under the selected cache until Close, Close removes the workspace, no thumbnail is published and the event parser/harness must see exactly the workspace and failed-frame events. The eventual red is in the harness's parsing of structured log fields, not a demonstrated thumbnail product leak.
+
+#482 adds a second WebDAV PUT that fails after stage/buffer creation and exercises remote hidden-upload receipt recovery and discard. It checks buffer/stage cleanup and exactly one recovery/discard. The first expected HTTP 500 is incorrect: the handler contract for ErrWriteUnavailable is HTTP 503 with Retry-After. #483 updates the test expectation to 503; it does not change the handler.
+
+### Run 415: assertion and parser defects
+
+Run 48400399597 on #482 produced four harness failures, recorded in #484: the encrypted download expected component and category to be identical; folder cancellation expected one event despite the separate workspace event; failed-thumbnail parsing folded trailing error attributes into cache_dir; and the WebDAV test expected 500 while the typed unavailable error correctly produced 503. #483 corrects those test contracts, adds QuotedPrefix parsing for quoted path values and updates the matrix. The source agent log characterizes these as harness assertion issues rather than new product cache-routing regressions.
+
+### W-12, W-13 and W-14
+
+#485 expands archive import measurements to plain/encrypted modes and default/custom cache. It matches asynchronous Telegram sends by filename, checks plaintext extraction bytes, TDE1 ciphertext sizes and cache-temp events, and measures both extraction peaks and ciphertext temp peaks. #486 supplies the test-scoped WriteCiphertextTemp required for encrypted RunImport preflight; it creates a datadir temp, encrypts with a cloned key that is cleared, logs the write and cleans on failure.
+
+#486 also adds W-13 cancellation during photo-backup source copying. Cancellation occurs after a first 1 MiB buffer has been written; the partial resource directory must be deleted, the telemetry must show the precise partial bytes in the selected cache, OS temp/default cache must remain untouched, and the original source must remain byte-identical.
+
+#487 adds W-14 malformed persisted cache preference coverage. The daemon loader must warn, retain an explicit fail-closed override, reject CacheDir access, avoid creating/falling back to the OS-default cache, leave isolated OS temp empty and preserve both persistent-data entry names and malformed preference bytes. It also makes encrypted archive temp peak sampling deterministic by serializing the archive upload fixture and sampling while the ciphertext temp exists.
+
+### Run 417: unquoted log-path parser correction
+
+Run 48405066064 on #487 then fails only the W-09 failed-thumbnail test in Linux and Windows native logs, according to #488/#489. Quoted cache_dir values were parsed, but an unquoted path followed by error_class/error_type was retained with the trailing fields as part of the path. #488 fixes the parser by taking the first whitespace-delimited field for unquoted values and retaining QuotedPrefix for quoted values. #490 corrects the review-note timestamp; #491 notes that #488 had already implemented the suggested fix before the reviewer follow-up and accepts the existing default/custom failure scenarios as regression coverage.
+
+At the recorded poll for run 48405066064, auth/thumbnail/media package tests and generated bindings passed; Tests/frontend, Static, race, Android and Browser were still active, while macOS/iOS/WebKit were queued. The Windows job stopped in the shared native step, so W-23 updater and services/file tests were not reached. #488 is marked [skip ci]; no later green run confirms the parser fix in this batch.
+
+### W-15 and W-16: exercise actual daemon loader
+
+#492 changes the simulated default-to-custom restart and custom-to-default tests to call loadDaemonCacheLocation, the exact preference loader invoked by daemon.Run, rather than calling datadir.LoadCustomCacheLocation directly. Both tests now assert that valid custom selection or preference removal produces no startup warning, while retaining old-root preservation and new-root placement checks. This is a test-path fidelity improvement, not a production code change.
+
+### Overall assessment at #492
+
+D-R4-4 is recorded complete. W-B1 through W-B3 have recorded test/CI evidence and are marked T in the spec matrix, with the platform-specific exceptions noted above. W-B4 remains pending Linux validation. W-07 through W-16 have substantially expanded failure-path and measurement tests, but the two recent CI runs were red on test-harness defects that were patched in subsequent [skip ci] commits; neither run establishes all tests green on the corrected head. W-23's downstream Windows updater/service assertions also remain unverified because the shared native step stopped before reaching them. No local Go tests, build, gofmt or frontend tests were run.
+
+
+
 ## Update after commits 465–472 — W-18 Windows expectation cleanup, W-21 logout, W-22 concurrency and W-23 long paths
 
 ### W-18 Windows path expectation follow-through

@@ -773,3 +773,25 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
 
 
+## PR #2 detailed-audit checkpoint — after commit 492 (2026-12-21)
+
+- **Audited:** 492 / 522 commits; 30 remain.
+- **Last audited source SHA:** ee12a73cbbc6fe6d34a0fd8e7e3f7e95432a78ce (#492).
+- **Next source SHA:** 96617a8f8d93af74e9ec6981744944f5031f6936 (#493, W-17 reject replacement cache volume identity at daemon startup).
+- **Batch:** 20 commits (#473–492); compare order, author/date metadata and individual diffs inspected.
+- **Windows path sweep:** #473 records a broader scan of internal/app, updater, photo-backup, services/file import, mountdav, video-thumbnail and mountcontroller tests; it reports no remaining mixed short/long path expectation. #475 accepts the scan but notes that using CacheBase() alone as expected value can be self-confirming. #476 adds CacheBase()==EvalSymlinks(cacheBase) input-retention assertions in updater and services/file. The downstream Windows tests still need a run that reaches and passes them.
+- **D-R4-4:** #474 marks the reservation waiter/limit-decrease behavior DONE with tests for waiter survival, cancellation and reduced-limit blocking. Run 372 is recorded passing Tests/frontend, Static, race, Windows/Linux, Android, bindings, Browser and iOS; Darwin/standalone WebKit canceled and Windows Store skipped.
+- **Workspace work:** #474 marks W-B1/B2/B3 T based on runs 375, 380, 385, 388 and 389, with Linux AppImage's external dbus mirror 404 and canceled platform jobs explicitly noted. W-B4 remains P: #477 adds encrypted multipart source-local staging coverage, #478/#479 repair its import/unused-local build failures, but Linux validation for the scenario has not been established.
+- **W-07:** #476 adds encrypted download and folder-download cancellation coverage, including key zeroing, no final publication, staging/temp cleanup and destination-local event-byte checks at cancellation points.
+- **W-08/W-09:** #480 adds encrypted PreviewFile coverage with in-memory TDE1 fixture/key zeroing and no disk writes. #481 adds failed video-thumbnail partial-frame cleanup and workspace removal tests.
+- **W-11:** #482 adds WebDAV remote failure/recovery/discard cleanup coverage. #483 changes the assertion to HTTP 503 for typed ErrWriteUnavailable, matching the handler contract.
+- **W-12/W-13:** #485/#486 extend archive import to encrypted/plain and default/custom cache, add a test-only ciphertext writer and deterministic peak accounting, and add photo-backup cancellation during a 1 MiB copy with partial-stage deletion and source preservation.
+- **W-14:** #487 tests malformed daemon preference handling as fail-closed: startup warning, no default-cache fallback or temp writes, and unchanged preference/persistent data.
+- **W-15/W-16:** #492 routes restart/default-selection tests through loadDaemonCacheLocation, the same helper invoked by daemon.Run, and asserts valid transitions produce no startup warning.
+- **CI:** Run 48397290508 on #478 failed Linux/Windows native compilation and Static due unused wantStorage; #479 removes it, but no post-fix result is recorded. Run 48400399597 on #482 showed four harness assertion/parser failures; #483 fixes the event category, workspace-event count, quoted-path parsing and 503 status. Run 48405066064 on #487 then failed only the W-09 unquoted cache_dir parser case on Linux/Windows; #488 fixes it, and #489–491 document reviewer acceptance. At the recorded poll, Tests/frontend, Static, race, Android and Browser were not all final. No complete post-fix all-platform green run is established. W-23 updater/services assertions were not reached in the failing Windows native step, so those tests remain unverified.
+- **Resolution:** D-R4-4 is DONE. W-B1–W-B3 are marked T based on prior run evidence. W-B4 remains pending Linux validation. W-07–W-16 test coverage has expanded, but corrected harness behavior and exact-head CI remain incomplete.
+- **Local verification:** No local Go tests, build, gofmt or frontend tests were run.
+- **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
+
+
+

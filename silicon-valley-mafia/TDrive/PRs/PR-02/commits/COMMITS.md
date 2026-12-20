@@ -14068,3 +14068,314 @@ Fixes the two confirmed Windows assertions from #471. Both tests now construct t
 - **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
 
 
+### 473 — 1a8cdff9a5656da5f74e16a5affb9587f782e0e8
+**Message:** review: record remaining Windows path expectation fix [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:55:43 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/1a8cdff9a5656da5f74e16a5affb9587f782e0e8  
+**Files:** .review/AGENT-LOG.md only.
+
+Records the reviewer response to the Windows 8.3 follow-up. The two failing assertions in updater and services/file are fixed by #472 using datadir.CacheBase() for the expected path. The requested wider sweep is recorded as complete: internal/app cache-location tests already use canonicalTestPath; updater preference tests perform filesystem checks without mixed raw-base equality; photo-backup and import tests derive paths through CacheDir; mountdav and video-thumbnail assertions compare paths derived from the same CacheDir resolution; and the mountcontroller previous-root assertion uses consistent absolute/cleaned spelling for both journal and expectation. This is an agent-log assertion/sweep report, not a source-code change.
+
+The log also records run 48386144220 on #470: Tests/frontend, Static/vulnerability, race, Linux, Android, Browser and generated bindings passed; Windows failed only the two stale expected-path assertions; macOS, iOS and WebKit were queued. #472 repairs the two Windows tests; exact-head Windows confirmation remains outstanding.
+
+**Classification:** Audit evidence and review handoff only.  
+**CI:** [skip ci].
+
+---
+
+### 474 — ecda37c015f7c5d1b9b903b0be3400194df5e9c8
+**Message:** review: close D-R4-4 and record W-B1 to W-B4 evidence [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:04:59 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/ecda37c015f7c5d1b9b903b0be3400194df5e9c8  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md.
+
+Records D-R4-4 as DONE. The budget contract snapshots the admission limit when Reserve begins: a request already waiting under its initial limit remains a waiter if SetLimit is subsequently lowered, and it can finish when usage drops or its context is canceled. New requests after the reduction are checked against the new limit. Three regressions cover the waiter surviving a limit decrease, cancellation after a decrease, and a decrease below current usage. Run 372 (48308381057) on code head 300b37e reports Tests/frontend, Static/vulnerability, targeted race, Windows, Linux, Android, generated bindings, Browser and iOS passing; Darwin and standalone WebKit were canceled, Windows Store skipped. RV-18 retains a separate 32-bit gap.
+
+The same commit updates Phase W workspace rows. W-B1 is marked T based on run 375 (48322935188): Tests, Static, race, Linux, Windows, Darwin, Android, Browser and bindings passed; iOS/WebKit canceled and Windows Store skipped. W-09 write-inventory remains a distinct check. W-B2 is marked T based on run 380 (48326956520): Tests, Static, race, Windows, Darwin, Android, Browser, WebKit and bindings passed; Linux AppImage packaging alone failed because an external Ubuntu mirror returned 404 for dbus packages; iOS canceled and Windows Store skipped. W-B3 is marked T based on Linux run 385 and subsequent Windows-focused runs 388/389 after the Windows-incompatible POSIX mode assertion was guarded. W-B4 remains P: its direct/core and Windows checks had passed in runs 388/389, but Linux jobs were canceled before the new source-local harness scenario was confirmed; the privileged-runner read-only-source-dir case is nondeterministic.
+
+**Classification:** Review/verification status update; no product code change.  
+**CI:** The run IDs and states above are recorded in the source agent log/spec matrix. This commit is [skip ci].
+
+---
+
+### 475 — 4004fc74ee46aef5913843dab0ff0596ef53ec3f
+**Message:** review: accept W-23 follow-up 3279522; non-blocking self-confirming assert note [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 20:05:43 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/4004fc74ee46aef5913843dab0ff0596ef53ec3f  
+**Files:** .review/REVIEW.md only.
+
+Accepts the two Windows expectation fixes in #472 and the broader sweep response in #473. Adds one non-blocking test-quality observation: deriving expected paths from datadir.CacheBase() alone could let a test pass if SetCache silently ignored its input and retained the default. The reviewer asks each test to assert that CacheBase equals filepath.EvalSymlinks(cacheBase) immediately after SetCache, while continuing to derive the final expected path from CacheBase. #476 applies these input-retention assertions. The reviewer also repeats that an exact-head CI run including #472 is needed to confirm the two Windows tests green.
+
+**Classification:** Reviewer acceptance plus non-blocking test-strengthening request.  
+**CI:** [skip ci]; no source behavior change.
+
+---
+
+### 476 — dcf29995050b886e380e82568c536ad5d51e8fc1
+**Message:** W-07: cover encrypted and folder download cancellation writes [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:15:11 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/dcf29995050b886e380e82568c536ad5d51e8fc1  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/datadir/writepaths_test.go, backend/services/file/service_cache_location_test.go, backend/updater/cache_test.go.
+
+Adds encrypted-file and folder-download cancellation scenarios to W-07, alongside the existing plain-file cancellation test. The encrypted case runs default/custom cache at 0/50/99 percent cancellation, checks that both ciphertext and final destination temp files are removed, the final destination is not published, the supplied key is zeroed, and destination-local write events report the expected partial byte counts. The folder case checks that the final tree remains hidden, the folder sibling staging directory and nested final temp are removed, and the event reports destination-local partial bytes. Fixture records and fake Telegram bodies are seeded before the measurement window.
+
+It also implements the #475 reviewer tightening: after SetCache(cacheBase), the updater and file-service tests assert datadir.CacheBase equals filepath.EvalSymlinks(cacheBase), then derive their expected directory from CacheBase. This prevents the expected value from simply following a default cache if the setter ignored its input.
+
+**Classification:** Test-only download cancellation and cache-path assertion coverage.  
+**CI:** [skip ci]. The new W-07 scenarios and tightened W-23 assertions await a later exact-head run.
+
+---
+
+### 477 — eded90404fe3cee0fa63c54d18f1721676c1e3e4
+**Message:** W-B4: measure source-local encrypted multipart staging [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:22:09 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/eded90404fe3cee0fa63c54d18f1721676c1e3e4  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/datadir/writepaths_test.go.
+
+Adds TestWritePathHarnessEncryptedMultipartSourceLocalStagingAndCacheOverride. On desktop, it uploads a 3-part encrypted file with a deliberately small 64 KiB part size in two modes: default cache, where source-local staging beside the source is expected, and an explicit custom cache override, where parts must be placed in the selected TDrive cache instead. Android and iOS skip because their documented behavior uses app-private cache rather than source-local staging.
+
+The test blocks the first Telegram send after the first complete staged part exists, samples the peak, verifies the live staged file has exactly one part, confirms the correct source-local versus cache placement, and then releases the upload. It checks three upload-part events, event byte totals against the actual ciphertext metadata size, a one-part peak, source preservation and no staging leftovers. It changes no production code.
+
+**Classification:** Test-only source-local staging measurement.  
+**CI:** [skip ci]. The new harness test remains unverified on Linux and Windows at this point.
+
+---
+
+### 478 — 4a51cc5eea4a2de5c6b8932649532f017a1a57c7
+**Message:** W-B4: fix staging test import and trigger batch validation  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:24:19 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/4a51cc5eea4a2de5c6b8932649532f017a1a57c7  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/datadir/writepaths_test.go.
+
+Repairs a malformed import fragment in writepaths_test.go introduced while adding the W-B4 test. The intended imports are one runtime and one runtime/debug entry; the patch removes the accidental concatenated/duplicate fragment. It also updates W-10's matrix note to attribute the earlier Fatalf vet mismatch to run 394 and its fix in 0e2cc24. The new W-B4 harness body remains unchanged.
+
+**Classification:** Test-file compile/import correction and review-log update; no product behavior change.  
+**CI:** This commit triggers run 48397290508. The subsequent log reports Linux and Windows native tests failed at compile because the new W-B4 test declared an unused wantStorage local at writepaths_test.go:895. That prevented W-B4, W-07 and W-10 runtime tests in those native jobs from executing. The unused local is removed by #479.
+
+---
+
+### 479 — 3b364b061b432c43f0b84e7547e06440f3af04e6
+**Message:** W-B4: remove unused staging test variable [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:27:53 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/3b364b061b432c43f0b84e7547e06440f3af04e6  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/datadir/writepaths_test.go.
+
+Removes the unused wantStorage variable and its assignment from the W-B4 callback. The test already calculates expectedStorage after the scenario and validates each emitted event against it, so this removes the compile error without reducing the intended storage assertions.
+
+The recorded run 48397290508 on parent #478 failed Linux and Windows native cache/auth/media compilation at the unused-variable error; Static also failed on the compile error. Generated bindings passed; Tests/frontend, race, Browser and Android were still in progress at the latest poll, and Darwin/iOS/WebKit were queued. The W-B4 test had not executed in the failing native jobs.
+
+**Classification:** Test-only compile fix.  
+**CI:** [skip ci]; the fix itself is not validated by a later run in this batch.
+
+---
+
+### 480 — ec977665768ed49859567d60ee3f75aa37357c34
+**Message:** W-08: cover encrypted image preview without disk writes [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:31:05 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/ec977665768ed49859567d60ee3f75aa37357c34  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/datadir/writepaths_test.go.
+
+Extends W-08's image preview/no-disk-write scenario with an encrypted PNG fixture. The TDE1 ciphertext is built in memory and inserted into the test projection/fake Telegram store; PreviewFile must obtain the encryption key, return the exact decoded PNG and image/png MIME, and zero the supplied key. Existing plaintext preview and repeated 1 MiB video-range reads remain, including the assertion that the second range read is served from the shared in-memory range cache without another Telegram read. The complete default/custom-cache scenario still requires zero disk deltas, removals or write events.
+
+**Classification:** Test-only encrypted-preview coverage; no production behavior change.  
+**CI:** [skip ci]. Exact-head validation is pending.
+
+---
+
+### 481 — 8a5033e6fe4ef4c95572ce66e2a61280f7bb37f7
+**Message:** W-09: verify failed thumbnail generation cleans its workspace [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:34:11 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/8a5033e6fe4ef4c95572ce66e2a61280f7bb37f7  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/datadir/writepaths_test.go.
+
+Adds TestWritePathHarnessFailedVideoThumbnailRemovesPartialFrameAndWorkspace for both default and custom cache. A deterministic video-thumbnail generator writes a partial frame then returns an injected error. The test expects the partial output to be removed immediately, no thumbnail to be published, the workspace to remain under the selected cache until the media service is closed, and Close to remove the now-empty workspace. It also checks the workspace and failed-frame telemetry events are both classified as selected-cache writes with zero committed bytes, with no remaining filesystem delta or unclassified path.
+
+**Classification:** Test-only failure-cleanup and workspace accounting coverage.  
+**CI:** [skip ci]. This test later exposes an event-parser problem in run 48400399597 / run 48405066064; no production defect is established by that parser mismatch.
+
+---
+
+### 482 — bcfa7ff17ec86159e8c0581776f36a01ff12334e
+**Message:** W-11: verify WebDAV failure recovery removes staging and buffer temps  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:40:31 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/bcfa7ff17ec86159e8c0581776f36a01ff12334e  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/datadir/writepaths_test.go.
+
+Extends the 64 MiB successful WebDAV PUT/mount-staging scenario with a second 2 MiB request that injects a remote hidden-upload failure after the staged bytes and PUT buffer are present. The fake remote computes and validates the failed payload digest, returns a valid recovered hidden-upload receipt, and checks that DiscardHidden receives the expected operation/receipt. The test expects one recovery, one discard and no second commit; the pinned mount stage and tdrive-mountdav-put buffer must be removed; the request must return a server error; and successful 64 MiB remote bytes/hash and peak accounting must remain valid.
+
+The first assertion expects HTTP 500, although the typed ErrWriteUnavailable contract maps to HTTP 503 with Retry-After. #483 corrects the test to the documented status. The test itself changes no production code.
+
+**Classification:** Test-only remote failure/recovery and cleanup coverage.  
+**CI:** This no-skip commit triggers run 48400399597 (run 415). Reviewer #484 records four write-path harness failures, addressed by #483; those failures must not be mistaken for four established product regressions.
+
+---
+
+### 483 — 346e97a31ac3fc7c06917e79034161f7c6fdb3dc
+**Message:** fix: align write-path tests with emitted event contracts [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:50:46 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/346e97a31ac3fc7c06917e79034161f7c6fdb3dc  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/datadir/writepaths_test.go.
+
+Corrects three categories of harness expectation/parser mismatch found in run 48400399597: encrypted download's download-ciphertext component maps to the download-cipher category, so W-07 now uses the component-to-category mapping; folder cancellation emits both a zero-byte folder-download-workspace event and the nested download-final partial-byte event, so the test asserts both; and the WebDAV remote-unavailable path is typed ErrWriteUnavailable, whose handler contract is HTTP 503 with Retry-After rather than HTTP 500.
+
+It also changes cache_dir parsing to isolate the quoted path prefix with strconv.QuotedPrefix and strconv.Unquote when the structured log contains a quoted path followed by additional fields. The unquoted path case remains incomplete and is corrected separately by #488.
+
+The source agent log characterizes run 48400399597 on #482 as harness assertion failures rather than product cache-routing regressions. Linux/Windows Wails, targeted race and macOS/arm64 native cache/media tests failed on these assertions; Android, Browser contracts and generated bindings were recorded passing; Tests/frontend and Static were still in progress, with iOS/WebKit queued at the last poll. The four corrections are test-only.
+
+**Classification:** Test harness/event-contract correction; no product code change.  
+**CI:** [skip ci]. No validation of these changes occurs in this commit.
+
+---
+
+### 484 — 58b810645084f89a6c25b2a3cf7dfa04c4f220aa
+**Message:** review: 4 harness reds on bcfa7ff (1 masked test bug); W-23 still unvalidated on Windows [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 20:50:47 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/58b810645084f89a6c25b2a3cf7dfa04c4f220aa  
+**Files:** .review/REVIEW.md only.
+
+Records the four run-415 failures and distinguishes their causes:
+1. W-07 encrypted download compared component name to event category, but the emitted category is download-cipher.
+2. W-07 folder cancellation saw both folder staging and nested final-temp events, not one event.
+3. W-09 failure event path parsing absorbed trailing error_class/error_type metadata into cache_dir.
+4. W-11 typed ErrWriteUnavailable correctly returned HTTP 503 while the new test expected 500.
+
+It also warns that W-23 had not been validated: Windows stopped in the shared native cache/auth/media test step because the harness tests failed, so the later updater and services/file checks did not execute. The reviewer asks for those tests to be explicitly observed passing in the next Windows run. The broader #471 path audit had been reported in #473, but the reviewer still requests a complete exact-head CI confirmation.
+
+**Classification:** Reviewer CI diagnosis and verification handoff only.  
+**CI:** Documents run 48400399597 on #482; partial job statuses only, with no all-platform completion claim.
+
+---
+
+### 485 — a59dbb587b77440793365ef6cd6c4364fd8b8720
+**Message:** W-12: measure encrypted archive extraction and upload staging [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:56:11 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/a59dbb587b77440793365ef6cd6c4364fd8b8720  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/datadir/writepaths_test.go.
+
+Expands W-12 archive import measurement across plaintext and encrypted modes under both default and custom cache. Extraction events are checked against uncompressed plaintext entry sizes; encrypted upload events and Telegram metadata are checked against TDE1 ciphertext sizes from tdcrypto.CiphertextSize. Assertions use uploaded filenames rather than asynchronous send order, preserve deterministic extracted-byte peak sampling, check the largest one-file ciphertext-temp peak, and require cleanup of archive workspace and temp files.
+
+This first encrypted branch does not yet supply Service.WriteCiphertextTemp, which encrypted RunImport requires at preflight. #486 adds a test-scoped implementation that uses datadir.CreateCacheTemp, EncryptStream, selected-cache write logging, key-copy clearing and removal on failure.
+
+**Classification:** Test-only encrypted archive import coverage; the fixture is completed in #486.  
+**CI:** [skip ci].
+
+---
+
+### 486 — df52b82ab3ca0017f5d1e2dd42dec5e75f8c05da
+**Message:** W-12/W-13: complete encrypted archive fixture and photo staging cancellation [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:01:31 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/df52b82ab3ca0017f5d1e2dd42dec5e75f8c05da  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/datadir/writepaths_test.go, internal/app/photo_backup_test.go.
+
+Completes the W-12 encrypted archive fixture with a test-scoped WriteCiphertextTemp. It creates a datadir cache temp, encrypts the stream with a cloned key that is cleared afterward, rewinds and logs the ciphertext temp, and removes it if encryption fails. This causes encrypted RunImport to exercise the cache temp path rather than failing preflight.
+
+Adds TestStagePhotoBackupFileCanceledDuringCopyRemovesPartialStage for default and custom cache. The test cancels during the first 1 MiB copy boundary, expects the partial photo-backup resource directory to be removed, checks the trace reports exactly the partial bytes under the selected cache, verifies there was no OS-temp/default-cache spill, and confirms the source photo remains byte-for-byte unchanged.
+
+**Classification:** Test-only archive-fixture completion and photo-backup cancellation coverage.  
+**CI:** [skip ci]. The four W-07/W-09/W-11 harness corrections from #483 have not yet been validated.
+
+---
+
+### 487 — 71712ada7890072136f92326d99d7aafc4e4aa3c
+**Message:** W-14: reject malformed daemon cache preference without fallback  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:05:11 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/71712ada7890072136f92326d99d7aafc4e4aa3c  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/daemon/cache_location_test.go, backend/datadir/writepaths_test.go.
+
+Makes W-12 ciphertext peak sampling deterministic by serializing uploads in the fixture and sampling while the ciphertext temp is still alive. Adds TestDaemonMalformedCacheLocationPreferenceFailsClosedWithoutWrites. A truncated persisted cache-location.json must cause the daemon loader to return an error and emit the expected startup warning, retain an explicit fail-closed custom-cache override, make CacheDir fail, and leave the OS-default cache uncreated, isolated OS temp empty, persistent-data entry names unchanged, and malformed preference bytes unchanged.
+
+The test is specifically intended to prove that malformed persisted configuration does not silently fall back to the default cache. It does not change daemon production code.
+
+**Classification:** Test-only W-12 measurement correction and W-14 malformed-preference fail-closed coverage.  
+**CI:** This no-skip commit triggers run 48405066064 (run 417). The reviewer later records a W-09 unquoted-cache_dir parser failure on Linux and Windows; those jobs stop before W-23's updater/service tests can be confirmed.
+
+---
+
+### 488 — f03184f566cbe2b94b3e45456b09e9723226820c
+**Message:** fix: parse unquoted cache paths in write-path event logs [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:09:15 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/f03184f566cbe2b94b3e45456b09e9723226820c  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/datadir/writepaths_test.go.
+
+Fixes the remaining W-09 parser case from run 48405066064. slog quotes cache_dir paths containing spaces, handled by QuotedPrefix/Unquote; for an unquoted path, the parser now takes the first whitespace-delimited field rather than the entire rest of the line, which can contain error_class and error_type metadata. The default/custom failed-thumbnail events exercise this parser case.
+
+The agent log records the run-417 Linux and Windows failures were isolated to the failed-thumbnail cache_dir parser assertion; auth, thumbnail and media package tests passed in both native test steps, and generated bindings passed. Tests/frontend, Static, race, Android and Browser were still in progress at the last poll; macOS/iOS/WebKit were queued. W-23's updater/service tests had not been reached and remained unvalidated.
+
+**Classification:** Test-harness log parser correction; no product code change.  
+**CI:** [skip ci]. No post-fix run is recorded in this batch.
+
+---
+
+### 489 — 5eae32f9ea272c913ff025f6eea0eaaec7e99db1
+**Message:** review: thumbnail harness red = cache_dir parser takes rest of line [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 21:10:21 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/5eae32f9ea272c913ff025f6eea0eaaec7e99db1  
+**Files:** .review/REVIEW.md only.
+
+Records run 48405066064 on #487: encrypted-download, folder-download and WebDAV harness tests no longer failed after #483, but the failed-video-thumbnail test remained red on Linux and Windows. The logged cache_dir value contained a real cache path followed by error_class/error_type fields; the parser treated the whole remainder as the path. The reviewer proposes taking the first unquoted whitespace-delimited field while retaining the quoted-path parser, and asks to confirm the W-23 updater/service tests execute and pass after the shared native step is fixed.
+
+**Classification:** Reviewer test-harness diagnosis only.  
+**CI:** Documents run 48405066064; W-23 later Windows test results are not in this review entry.
+
+---
+
+### 490 — 0fff7bbd832c43976a1355fc153a165a625f7102
+**Message:** review: fix note timestamp [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:10:44 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/0fff7bbd832c43976a1355fc153a165a625f7102  
+**Files:** .review/REVIEW.md only.
+
+Corrects the timestamp in the immediately preceding reviewer note from 21:15 UTC to 21:10 UTC. No technical finding, test or code behavior changes.
+
+**Classification:** Documentation metadata correction only.  
+**CI:** [skip ci].
+
+---
+
+### 491 — 8ec93f050d9cca353ef446501eb39ec9feb3753d
+**Message:** review: 21:10 note already answered by f03184f [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:11:35 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/8ec93f050d9cca353ef446501eb39ec9feb3753d  
+**Files:** .review/REVIEW.md only.
+
+Notes that the reviewer's proposed parser correction was already committed as #488 before the review note was posted: strings.Fields(raw)[0] is used for unquoted paths, while QuotedPrefix remains for quoted paths. The reviewer accepts the change and says the default/custom W-09 failure events are sufficient regression coverage; no additional parser test is requested. The note asks that W-23 be checked on Windows in the next triggered run.
+
+**Classification:** Reviewer acknowledgement; no source change.  
+**CI:** [skip ci].
+
+---
+
+### 492 — ee12a73cbbc6fe6d34a0fd8e7e3f7e95432a78ce
+**Message:** W-15/W-16: exercise daemon startup cache preference loader [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:13:15 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/ee12a73cbbc6fe6d34a0fd8e7e3f7e95432a78ce  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/daemon/cache_location_test.go.
+
+Changes the W-15 default-to-custom restart and W-16 custom-to-default tests to invoke loadDaemonCacheLocation, the same loader called by daemon.Run, rather than invoking the lower-level datadir preference loader directly. Both scenarios now capture the startup warning callback and require no warning when loading a valid custom preference or when reverting to default after the preference is removed. Existing assertions still verify new writes go to the newly selected root and old-root entries/bytes remain unchanged.
+
+**Classification:** Test-only daemon startup-path coverage; no product behavior change.  
+**CI:** [skip ci]. No run after #492 is recorded in this batch.
+
+---
+
+## Checkpoint after commit 492
+
+- **Audited:** 492 / 522 commits; 30 remain.
+- **Last audited source SHA:** ee12a73cbbc6fe6d34a0fd8e7e3f7e95432a78ce (#492).
+- **Next source SHA:** 96617a8f8d93af74e9ec6981744944f5031f6936 (#493, W-17 reject replacement cache volume identity at daemon startup).
+- **Batch:** 20 commits (#473–492); compare ordering, author/date metadata and individual diffs inspected.
+- **Windows path follow-through:** #473 records the wider exact-path sweep and says no other mixed short/long path expectation was found. #475 accepts the sweep but flags a self-confirming expected path risk in #472; #476 strengthens both tests by asserting CacheBase equals EvalSymlinks(cacheBase) before building the expected path from the getter. The two updater/service expected-path fixes still need an exact-head Windows run that executes beyond the shared native test step.
+- **D-R4-4:** #474 marks the reservation waiter/limit-decrease contract DONE, with the three regression names and run 372 evidence. A waiter admitted under the original limit is not retroactively rejected by a later limit decrease; new reservations use the new limit.
+- **Phase W workspace status:** #474 marks W-B1, W-B2 and W-B3 T using their recorded cross-platform test runs, with explicit packaging/cancellation exceptions. W-B4 remains P because Linux jobs were canceled before the source-local harness scenario was validated; #477 adds the harness test but #478/#479 reveal and repair its compile error, with no post-fix Linux run in this range.
+- **W-07:** #476 adds encrypted-download and folder-download cancellation coverage alongside plain cancellation. It checks key clearing, removal of ciphertext/final/staging temps, hidden final-tree behavior and destination-local byte accounting at 0/50/99 percent.
+- **W-08/W-09:** #480 adds encrypted image preview/no-disk-write checks and key zeroing. #481 adds failed video thumbnail partial-frame and workspace cleanup coverage for default/custom cache.
+- **W-11:** #482 adds remote-failure recovery/discard and staging/buffer cleanup after a 2 MiB WebDAV PUT fails. #483 corrects the test to expect the documented HTTP 503 ErrWriteUnavailable response.
+- **W-12/W-13:** #485 extends archive import measurement to plaintext/encrypted and default/custom modes; #486 supplies the test-scoped ciphertext writer required by encrypted RunImport and adds cancellation-during-copy coverage for photo-backup staging, checking partial cleanup, source preservation and no OS-temp/default-cache spill.
+- **W-14:** #487 adds malformed daemon cache preference coverage: startup warning, retained fail-closed override, no default-cache fallback or writes, and unchanged malformed preference bytes/persistent data.
+- **W-15/W-16:** #492 routes restart/default-switch tests through loadDaemonCacheLocation, the exact loader used by daemon.Run, and asserts no warning for valid custom/default selection.
+- **CI chronology:** Run 48397290508 on #478 failed Linux/Windows native compilation and Static due to the unused wantStorage variable, removed in #479; runtime tests did not execute in those native jobs. Run 48400399597 on #482 had four W-07/W-09/W-11 harness assertion failures described in #484; #483 corrected the category mapping, expected workspace event count, log parsing for quoted paths and HTTP 503 expectation. Run 48405066064 on #487 then failed the W-09 unquoted cache_dir parser case on Linux/Windows; #488 corrected it, and #489–#491 record/accept that fix. At the recorded polls for run 48405066064, tests/frontend, Static, race, Android and Browser were not all final; no complete cross-platform green result is evidenced. W-23 updater/service tests were not reached in the failing Windows native step, so their post-#472 success remains unverified.
+- **Local verification:** No local Go tests, builds, gofmt or frontend tests were run. CI evidence is attributed to source agent/reviewer logs because direct workflow-run retrieval returned no records.
+- **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
+
+
+

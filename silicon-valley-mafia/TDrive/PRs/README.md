@@ -17,7 +17,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | PR | Folder | Commit inventory | Diff audit | Documentation |
 |---:|---|---|---|---|
 | #1 | [PR-01/](PR-01/) | 35 | 35 | Complete |
-| #2 | [PR-02/](PR-02/) | 522 | 472 | In progress — commits 001–472 documented |
+| #2 | [PR-02/](PR-02/) | 522 | 492 | In progress — commits 001–492 documented |
 | #3 | [PR-03/](PR-03/) | Pending | Pending | Pending |
 | #4 | [PR-04/](PR-04/) | Pending | Pending | Pending |
 | #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
@@ -53,14 +53,18 @@ The next unreviewed commit is **#457**, SHA 554993ea67c1ea2b839b40a366dd2fddc40c
 The source PR remains open, not draft and not merged. Source TDrive remains read-only.
 
 
-## PR #2 audit update — commits 457–472 (2026-12-21)
 
-The detailed audit now covers **472 of 522 commits**. Commits #457–467 complete the main W-18 path canonicalization/test follow-through: selected bases are canonicalized without creating missing leaves, setter symlink spellings remain fail-closed, and Windows expected paths are adjusted to distinguish existing regular preference files from missing paths. The two incorrect expected-path adjustments for existing preference files were corrected in #467.
 
-The next test additions cover W-21 full logout preservation boundaries (#468), W-22 three concurrent encrypted uploads plus image preview (#469), and W-23 a Windows-only Unicode cache base exceeding 260 characters (#470). Run 48386144220 on #470, as recorded by reviewer #471, found two remaining Windows 8.3-vs-canonical-path expectation failures in updater and services/file tests. #472 fixes both by using datadir.CacheBase() to build expected paths. The reviewer also requested a wider sweep of other exact-path assertions; that sweep is not established by #472's two-file diff and remains open.
 
-No post-#472 CI run is recorded. Run 48386144220's other platform outcomes are not established by the reviewer note. No local Go tests, builds, gofmt or frontend tests were run. W-21/W-22/W-23 are implemented as tests but remain pending exact-head CI evidence.
+## PR #2 audit update — commits 473–492 (2026-12-21)
 
-The next unreviewed commit is **#473**, SHA 1a8cdff9a5656da5f74e16a5affb9587f782e0e8 (review: record remaining Windows path expectation fix). There are **50 commits remaining** in PR #2.
+The detailed audit now covers **492 of 522 commits**. This 20-commit batch records the broader Windows path expectation sweep (#473), closes D-R4-4 with its waiter/limit-decrease contract and prior CI evidence (#474), strengthens the two W-23 Windows assertions against self-confirming expectations (#475–476), and adds Phase W coverage for source-local multipart staging, download cancellation, encrypted preview, thumbnail failure cleanup, WebDAV remote-failure recovery, encrypted archive import, photo-backup cancellation, malformed daemon preferences and daemon startup-loader transitions (#477–492).
+
+The CI chronology is important. Run 48400399597 on #482 exposed four write-path harness expectation/parser defects, not four established product regressions; #483 corrected the component/category mapping, folder workspace event count, quoted cache-path parsing and HTTP 503 expectation. Run 48405066064 on #487 then exposed one remaining unquoted cache_dir parser defect on Linux/Windows; #488 fixed it and #489–491 record reviewer acceptance. Neither run gives a complete green result for the corrected head. In particular, W-23's updater/services tests were not reached in the failing Windows native step.
+
+D-R4-4 is marked DONE. W-B1–W-B3 are marked T based on recorded prior runs; W-B4 remains pending because the new source-local Linux scenario has not been validated. No local Go tests/build/gofmt/frontend tests were run.
+
+The next unreviewed commit is **#493**, SHA 96617a8f8d93af74e9ec6981744944f5031f6936 (W-17 reject replacement cache volume identity at daemon startup). There are **30 commits remaining** in PR #2.
+
 
 
