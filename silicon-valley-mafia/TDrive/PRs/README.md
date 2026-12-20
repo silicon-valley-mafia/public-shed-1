@@ -17,7 +17,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | PR | Folder | Commit inventory | Diff audit | Documentation |
 |---:|---|---|---|---|
 | #1 | [PR-01/](PR-01/) | 35 | 35 | Complete |
-| #2 | [PR-02/](PR-02/) | 522 | 252 | In progress — commits 001–252 documented |
+| #2 | [PR-02/](PR-02/) | 522 | 260 | In progress — commits 001–260 documented |
 | #3 | [PR-03/](PR-03/) | Pending | Pending | Pending |
 | #4 | [PR-04/](PR-04/) | Pending | Pending | Pending |
 | #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
@@ -40,4 +40,4 @@ See [PROJECT-TRACKER.md](PROJECT-TRACKER.md) for the cross-session checkpoint an
 
 ## PR #2 audit update — 2026-12-20
 
-The detailed commit audit now covers **252 of 522 commits**. Phase A was reviewer-VERIFIED at the historical head recorded in PR-02/commits/COMMITS.md, with nine successful job groups; iOS and WebKit were still queued and Windows Store sideload was skipped. Phase B localization is documented through commit 233. Phase R now includes a RAM-aware calculator, persisted preference, Settings controls and GUI-side Go soft-limit application. At commit 252, daemon startup and generated Wails bridge integration remain incomplete; the shared reservation manager and R2 consumer protections are still unaudited. Phase C and the remaining history remain to be audited. The source PR remains open and unmerged.
+The detailed commit audit now covers **260 of 522 commits**. Phase A was reviewer-VERIFIED at the historical head recorded in PR-02/commits/COMMITS.md, with nine successful job groups; iOS and WebKit were still queued and Windows Store sideload was skipped. Phase B localization is documented through commit 233. Phase R now includes RAM-aware calculation, persisted preferences, Settings controls, generated Wails bindings and GUI/daemon startup application. Run 272 was reviewer-RED due to three internal/app persistence-fixture failures; commit 258 corrected the fixtures and added startup-helper tests, but those corrections had not yet been validated by a later CI run. R2 consumer reservations remain outstanding. Phase C and the remaining history remain to be audited. The source PR remains open and unmerged.
