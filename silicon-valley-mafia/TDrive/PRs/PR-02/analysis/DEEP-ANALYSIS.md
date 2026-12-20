@@ -252,3 +252,16 @@ A more consequential shift occurs in commits 104–108: an unavailable preferenc
 Commit 109 introduces a separate predicate for any explicit cache override versus a marker-validated custom removable volume. This keeps platform-managed cache roots (including app-private roots) distinct from user-selected removable drives. Commit 110 extends workspace lifecycle safety to video-thumbnail scratch: opened directory identity is retained, cleanup checks SameFile before removing, and missing workspaces are recreated for subsequent operations. Commit 111 expands native CI coverage to these workspace tests, and commit 112 documents Windows profile/cache/data path conventions.
 
 The exact subjects and complete file inventories for commits 109–112 were not fully surfaced by the connector response at the time of writing and are flagged within their individual entries. Re-fetch this metadata before declaring PR #2's audit complete.
+
+
+## Additional findings from commits 113–120
+
+This batch extends the persistent-data boundary to the platform default cache. Before commit 115, the overlap guard was primarily attached to custom cache selection. The default resolver now rejects equal, nested, or overlapping cache and persistent roots, including roots configured through Windows APPDATA/LOCALAPPDATA or Linux XDG variables.
+
+Commit 115's first symlink check had a missing-final-component limitation: EvalSymlinks on the full cache path could fail when the cache child did not exist, even though an existing parent redirected into the persistent data tree. Commit 116 adds resolveExistingPath to canonicalize the longest existing prefix and append the missing suffix before checking overlap. Commit 117 corrects the regression-test fixture so its symlink points to the actual TDrive data directory rather than only the environment root. Commit 120 then adapts that test for macOS's HOME/Library/Caches convention instead of relying on XDG_CACHE_HOME.
+
+The application layers now honor the same error consistently. Commit 114 disables disk thumbnail caching when even the default cache root is unavailable, eliminating the shared system-temp fallback. Commit 119 prevents the updater constructor from selecting its own OS-cache fallback after datadir.CacheDir rejects the path. Commit 118 updates the auth test fixture and native CI command to use separate persistent/cache roots and include the auth package.
+
+A test-quality correction appears in commit 113: the video-thumbnail workspace recreation test no longer requires a deleted inode to remain unreused by the filesystem. It still asserts a usable workspace at a new path, but it no longer treats inode-number non-reuse as a portable guarantee.
+
+Overall, the storage invariant has strengthened: cache and persistent application data must be distinct even under default platform paths, environment overrides, and missing children below symlink/junction parents. When a safe cache cannot be resolved, thumbnail caching and automatic updates must disable their disk-backed behavior rather than independently inventing a fallback path.
