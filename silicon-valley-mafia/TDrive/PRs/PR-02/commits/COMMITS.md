@@ -12410,3 +12410,173 @@ The commit is a code change and does not carry `[skip ci]`. New tests are presen
 
 
 
+
+---
+
+## 349 — 06c2f347001179a9a61b2d4012f6a86db456cb90
+
+**Message:** review: START-HERE standing rules, copy-paste agent prompt, refreshed directive [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 07:27:41 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/06c2f347001179a9a61b2d4012f6a86db456cb90  
+**Files:** .review/DIRECTIVE.md; new .review/PROMPT.md; new .review/START-HERE.md.
+
+### Changes
+Introduces a reviewer-owned session entry point and reusable copy-paste prompt for external coding agents. START-HERE establishes an explicit precedence order for standing owner rules, the current directive and review workflow. It codifies a 10-minute progress heartbeat, CI on every code commit (never [skip ci] on code), at most one CI-triggering code push per 10-minute window, continued independent work while CI runs, real UTC timestamps and commit SHAs, defect-first prioritisation, append-only review/agent logs, branch isolation and owner-only PR actions. The new prompt carries the same instructions into a fresh agent session.
+
+The directive is refreshed to remove the older one-run-per-four-code-commits cadence and to make the current Phase R memory-budget work, whole-PR bug sweep and Phase C wrap-up explicit. The Phase R technical scope and prior reviewer rulings are retained.
+
+### Assessment
+**Process/documentation change only.** It does not change TDrive runtime behavior or add tests. The standing rules improve continuity and CI discipline, while also imposing a high-frequency log/commit cadence that can generate substantial review metadata. No product correctness claim follows from this commit.
+
+### Classification / tests
+Agent operating instructions / review workflow / session continuity. Documentation-only; [skip ci] is appropriate.
+
+---
+
+## 350 — 5750859816f124059c6dffc3cd2935fb72b5cbe3
+
+**Message:** R: record session start and run 333 [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 07:37:40 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/5750859816f124059c6dffc3cd2935fb72b5cbe3  
+**Files:** .review/AGENT-LOG.md (append-only session and validation record).
+
+### Session and CI record
+Records a fresh session start against head #349, including fetching/rebasing the feature branch and reading the current START-HERE, DIRECTIVE, README, newer review entries and recent agent-log tail. It records the then-current defect list as having no active unaddressed defect; the historical Linux mount-path and datadir truncation issues were considered repaired at that point.
+
+The commit adds the complete job ledger for run **48247400632** on #348 (c830f92): Tests/frontend, targeted race, static/vulnerability analysis, generated bindings, Browser contracts, WebKit, Linux and Windows Wails, Darwin/arm64, Android and iOS all PASS; Windows Store sideload is SKIPPED by workflow configuration. This is source agent-log evidence; the current audit's commit-specific Actions lookup did not independently retrieve a run.
+
+The R status note marks R1 and the listed R2 guards (aggregate range cache, direct image decode, fMP4, thumbnail decode, random-access decryptor, resumable downloads and mount staging) as implemented and green on #348. R3 is still partial pending the explicit concurrent stress test and a consolidated active-limit/mobile/unknown-RAM bug hunt.
+
+### Assessment / classification
+Session continuity, run ledger and memory-budget status report. No source code or test changes; [skip ci] is appropriate. The CI result belongs to #348, not to this log-only commit.
+
+---
+
+## 351 — 5400736b7cb44d1c1c78166051a89c7600a2eed1
+
+**Message:** R3: make transient budget stress deterministic  
+**Author/date:** Deepesh J — 2026-12-09 07:50:39 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/5400736b7cb44d1c1c78166051a89c7600a2eed1  
+**Files:** backend/memorylimit/budget_test.go.
+
+### Code/test change
+Replaces a scheduler-dependent microsecond sleep in TestBudgetStressReservationsNeverExceedLimit with a barrier-controlled stress case. Ninety-six workers each perform four 16-byte reservations against an isolated 256-byte NewBudget. The first 16 reservations are deliberately held together; the test waits for 16 admission notifications, asserts both current usage and observed peak equal 256 bytes, then releases the first wave. After all workers finish, the test asserts peak use never exceeded the budget and all reservations were released (final usage zero).
+
+The test uses a buffered error channel and a deferred sync.Once release to unblock the first wave on early failure. It does not change the production Budget implementation.
+
+### Defect exposed by CI
+Run **48255519885** (run 336) on this exact commit failed in TestBudgetStressReservationsNeverExceedLimit after the workflow's 10-minute Go-test timeout. Reviewer inspection in #354 identifies the specific test defect: after the initial 16 workers pass the barrier and are released, the remaining workers can subsequently make their first reservation and each also sends a notification at j == 0. The channel has capacity 16, but the coordinator consumes only the original 16 notifications. Later workers can therefore block sending while still holding their reservations; once the channel fills, no blocked worker can release its reservation, and the test deadlocks. This is a test-harness deadlock, not evidence of a defect in the production Budget admission algorithm.
+
+The same run also had one WebKit media-contract timeout at e2e/biometric.spec.ts:295 during page.reload(); this was separately tracked as potentially transient. The run's reviewer-reported ledger says race, static, bindings, Browser, Linux, Windows, Android, iOS and Darwin/arm64 passed; Windows Store sideload was skipped.
+
+### Classification / tests
+Deterministic concurrency regression test / test-harness deadlock. The CI failure is direct reviewer-log evidence. No local Go tests or gofmt were run in this audit.
+
+---
+
+## 352 — 2502de604de0253676680ed59c3ead9ecbeefcad
+
+**Message:** R3: record deterministic budget stress audit [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 07:54:18 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/2502de604de0253676680ed59c3ead9ecbeefcad  
+**Files:** .review/AGENT-LOG.md (append-only R3 design/test and caller-audit notes).
+
+### Review record
+Documents the deterministic stress-test design and records a ProcessBudget/synctest call-path audit. It checks the memorylimit tests, upload concurrency/control tests, mountDAV lock-upload tests, backup-rendition worker tests, auth-startup tests, random-access tests, resumable-download tests and mount staging. The log's conclusion is that the current synctest test paths either use isolated budgets created inside the bubble or fakes that do not reach the ProcessBudget-backed production paths; it finds no current test path signalling a process-wide budget from outside its synctest bubble.
+
+The note explicitly leaves R3 and the broader bug hunt incomplete pending CI plus active-limit/cancellation and architecture-boundary review.
+
+### Classification / tests
+Review-log-only caller inventory; no code change. The CI run was queued at the time of this entry. [skip ci] is appropriate.
+
+---
+
+## 353 — a09587b0fe35ce77f2aad62712fda4d6b548a374
+
+**Message:** review: rolling state handover (sessions end abruptly), AGENTS.md binding with re-read points [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 08:01:53 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/a09587b0fe35ce77f2aad62712fda4d6b548a374  
+**Files:** .review/PROMPT.md; .review/START-HERE.md.
+
+### Changes
+Strengthens the session protocol around abrupt agent termination. Every push, including a code push, must carry a compact rolling state/handover entry in AGENT-LOG: head SHA, current item/sub-step, done and remaining work, exact next step, open questions and last CI result. A new session must assume its predecessor stopped mid-item and reconcile the newest state entry with git history and CI.
+
+It also makes root AGENTS.md and CONTRIBUTING.md binding: read both at each session start; consult the task-specific architecture guide before a new item; re-check generated-file commands and verification instructions before every code push; and skim the guide roughly hourly. The prompt is updated to reflect this order and the in-every-push handover rule.
+
+### Assessment
+This improves resumability and explicitly places project-level coding, architecture, generated-file and verification rules above the reviewer directive for code/architecture questions. It is still process documentation only; no product code or tests change. One operational implication is that the state note must be included in the same pushed unit as each code change, rather than deferred to a later log commit.
+
+### Classification / tests
+Agent session safety / handover protocol / binding project instructions. Documentation-only; [skip ci] is appropriate.
+
+---
+
+## 354 — d8e52fb35f0fa98c06982f8866b193fe8888b88a
+
+**Message:** review: DEFECT D-R3-1, budget stress test deadlocks on a 16-slot admit channel [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 08:08:50 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/d8e52fb35f0fa98c06982f8866b193fe8888b88a  
+**Files:** .review/REVIEW.md (review finding).
+
+### Defect D-R3-1
+Records the run 48255519885 timeout and pinpoints the stress-test notification deadlock in #351. The test creates firstWaveAdmitted with a 16-entry buffer and consumes only the initial 16 notifications. However, every worker sends once at j == 0, including workers admitted after the first wave is released. Since sends happen before the worker releases its reservation, later notifications can fill the channel and block workers while they retain reserved bytes. The coordinator is no longer reading the channel, so the workers stop releasing capacity and wg.Wait() never finishes.
+
+The proposed remedy is either a notification buffer sized to all 96 workers or a nonblocking notification send. It also requests a bounded completion wait so a recurrence fails quickly rather than consuming the workflow's 10-minute package timeout. The reviewer separately flags the one WebKit biometric reload timeout for observation rather than immediate attribution to the memory change.
+
+### Status / classification
+**DEFECT D-R3-1: test-only deadlock; fix required before continuing.** Reviewer instruction, no product code change. The defect is explicitly prioritised ahead of the remaining Phase R queue.
+
+---
+
+## 355 — 4280b84b3c89311de53f5b69a1eb706636bd65c5
+
+**Message:** R3: record session recovery and run 336 ledger [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 08:55:54 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/4280b84b3c89311de53f5b69a1eb706636bd65c5  
+**Files:** .review/AGENT-LOG.md (append-only CI and session-recovery record).
+
+### Changes / CI ledger
+Adds the complete run 336 record for head #351. Tests/frontend failed because the stress test timed out after 600.108 seconds. The goroutine dump is recorded as showing the main test waiting at wg.Wait() and workers blocked sending to firstWaveAdmitted. Race detector, static/vulnerability analysis, generated bindings, Browser contracts, Linux and Windows Wails, Darwin/arm64 Wails, Android and iOS passed; WebKit had one unrelated biometric reload timeout (44 passed, 1 failed); Windows Store sideload was skipped by workflow configuration.
+
+The session-recovery entry says the branch was fetched/rebased to #354, the new DEFECT takes priority, and the exact next step is to repair the test-only channel-capacity problem and bound worker completion. It explicitly says local Go test/gofmt execution was unavailable.
+
+### Classification
+Session recovery / CI ledger / test-failure handover. Documentation-only; [skip ci] is appropriate. The run result is attributed to the source agent/reviewer log; direct Actions queries in this audit did not return workflow/check entries for the code SHA.
+
+---
+
+## 356 — 3eb12731145d9c99ffa16b684447e95a071d6308
+
+**Message:** D-R3-1: unblock budget stress test workers  
+**Author/date:** Deepesh J — 2026-12-09 08:57:09 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/3eb12731145d9c99ffa16b684447e95a071d6308  
+**Files:** backend/memorylimit/budget_test.go; .review/AGENT-LOG.md.
+
+### Fix
+Changes firstWaveAdmitted capacity from firstWave (16) to workers (96), matching the maximum one notification per worker because the send is guarded by j == 0. This permits all workers that later obtain their first reservation to report admission without blocking on an unread channel. The initial barrier still consumes 16 notifications and verifies the budget is exactly full before release.
+
+It also replaces the unbounded wg.Wait() with a completion channel and a 10-second timeout. The existing deferred sync.Once release remains to unblock the initial barrier on early exit. The only runtime source file changed is the test file; the production Budget implementation and call sites are untouched.
+
+### CI closeout evidence
+The next source reviewer record (#358) explicitly closes D-R3-1 on this commit and reports run **48265819750**: Tests/frontend PASS (the stress test no longer hangs), targeted race detector PASS, WebKit media contracts PASS (the earlier one-off biometric timeout did not repeat), plus Android, Windows, static analysis, generated bindings and Browser contracts PASS. At that reviewer-record timestamp, Linux was still running and iOS plus Darwin/arm64 were waiting for a Mac runner; do not describe this as a fully green platform matrix. The audit's own workflow/check API lookups for #356 returned zero run/check entries and pending combined status, so the successful jobs are attributed to the subsequent source reviewer note, not independently retrieved Actions payloads.
+
+The appended bug-hunt note checks that the notification is sent at most once per worker, the barrier still consumes the first 16 notifications, the release channel remains protected by sync.Once, and no production Budget path changed. It records no local go test -count=20 -race ./backend/memorylimit/ or gofmt execution.
+
+### Status / classification
+**D-R3-1 closed by test-only fix; reviewer-reported targeted CI verification passed.** This does not complete the remaining R1/R2 active-limit and cancellation audit or the wider Phase R bug hunt.
+
+---
+
+## Checkpoint after commit 356
+
+- **Diffs reviewed and documented:** 356 / 522.
+- **Last audited source SHA:** 3eb12731145d9c99ffa16b684447e95a071d6308 (#356).
+- **Next source SHA:** 641f426e9f0bf4ff3c87bb976d4759f03aa01810 (#357, record run 48265819750 and current Phase R audit state).
+- **Remaining PR #2 commits:** 166 (357–522).
+- **#349/#353 process rules:** START-HERE and PROMPT formalise a session-start checklist, a 10-minute heartbeat, CI on every code push, a maximum of one CI-triggering code push per 10 minutes, parallel work while CI runs, defect-first priority and an in-every-push state handover. #353 makes AGENTS.md/CONTRIBUTING.md mandatory reference material at session start and requires re-reading task-specific architecture and verification/generated-file instructions at the relevant checkpoints.
+- **#350/#355 session records:** #350 reports run 48247400632 on #348 as 11 executed jobs green (Windows Store sideload skipped), and marks R1/R2 broadly implemented while R3 and the caller/active-limit bug hunt remain partial. #355 records the full failure ledger for run 48255519885.
+- **#351/#354/#356 test regression and repair:** #351 replaces scheduler-dependent sleeping with a 96-worker, 256-byte, 16-byte-per-reservation barrier test. CI exposes a test-only deadlock: workers admitted after the first wave also send a notification, but the 16-slot channel is no longer drained; those workers block while holding reservations. #354 documents D-R3-1. #356 enlarges the channel to 96 entries and adds a 10-second completion timeout; no production memory-budget implementation changes.
+- **#352 caller audit:** the source log inspects current synctest paths across memorylimit, upload, mountDAV, backup rendition, auth startup, random-access decryptor, resumable downloads and staging. Its conclusion is that current synctest cases do not cross-signal the process-wide ProcessBudget from outside their bubble; future tests that add these production paths should repeat the audit.
+- **CI:** run 48255519885 on #351 failed Tests/frontend due to the Go test deadlock and had one WebKit biometric reload timeout; reviewer logs report other executed jobs green and Windows Store sideload skipped. Reviewer commit #358 later reports run 48265819750 on #356 passed Tests/frontend, targeted race and WebKit (the timeout did not repeat), plus Android, Windows, static, bindings and Browser. Linux was still running and iOS/Darwin waiting at that record. The direct Actions/check lookups in this audit returned zero run/check entries for #356; attribute the partial green evidence to the source reviewer record. No local Go test/gofmt was run.
+- **Phase R remains in progress:** the R3 stress-test defect is closed, but the active-limit/cancellation audit and remaining R1/R2 bug hunt are still queued. Do not infer Phase R completion from this batch.
+- **Source PR #2:** checked via GitHub API on 2026-12-21; open, not draft, not merged. Base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; head 192927422396f664a18aa0919a0d433321d1c8d7. Source repository remains read-only.
