@@ -17,7 +17,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | PR | Folder | Commit inventory | Diff audit | Documentation |
 |---:|---|---|---|---|
 | #1 | [PR-01/](PR-01/) | 35 | 35 | Complete |
-| #2 | [PR-02/](PR-02/) | 522 | 340 | In progress — commits 001–340 documented |
+| #2 | [PR-02/](PR-02/) | 522 | 348 | In progress — commits 001–348 documented |
 | #3 | [PR-03/](PR-03/) | Pending | Pending | Pending |
 | #4 | [PR-04/](PR-04/) | Pending | Pending | Pending |
 | #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
@@ -40,10 +40,12 @@ See [PROJECT-TRACKER.md](PROJECT-TRACKER.md) for the cross-session checkpoint an
 
 ## PR #2 audit update — 2026-12-21
 
-The detailed commit audit now covers **340 of 522 commits**. #333 records that run 48161838268 ended cancelled, with only generated bindings successful. #334–337 close the custom Linux GVFS display-path gap by honouring `XDG_RUNTIME_DIR`, preserving legacy and canonical roots, and adding MountView boundary tests. #338 restores the Settings **Use default** action when a selected cache volume is unavailable.
+The detailed commit audit now covers **348 of 522 commits**. #341 exposes the Settings **Use default** action for runtime cache-volume errors, even when the startup issue is empty; 11 malformed locale strings are replaced with English fallbacks. #342, #344 and #347 record owner workflow rules for commit cadence, CI batching and continuing independent work while CI runs.
 
-#339 adds a test for preserving old mount-staging cleanup records until recovery, and #340 implements the corresponding no-retry-increment retention rule. However, #339 also removes 982 lines from `backend/datadir/datadir_test.go`: 35 existing tests disappear and one new test is added, reducing the test inventory from 82 to 48. The deleted coverage includes cache temp safety, marker validation, symlink/replacement defenses, unavailable-cache behavior and cleanup resilience. This unexplained test-suite truncation is a high-priority finding and is documented in the commit ledger.
+#343 identifies the root cause of the #339 test-suite loss: the committed file contained a literal tool-output truncation marker and ended mid-Go statement. #345 restores the complete 90,015-byte, 82-test file, moves the new pending-mount-staging regression into its own `cache_cleanup_recovery_test.go`, and restores the complete agent log with later records in a companion file. #346 records reviewer-reported success for all 11 CI jobs on #345, including iOS, macOS and WebKit.
 
-No clean CI verification is available: #337 has zero check runs/statuses and pending status; #338–340 are skipped. No local Go tests ran because the source requires Go 1.26.11 and the available toolchain is 1.23.2.
+#348 extends process-budget reservations to random-access TDE1 reads, mount-write staging/hash buffers, resumable-download workers and desktop poster/local-image decode paths. New tests cover refusal-before-read, cancellation and release. A remaining API limitation is that staged-file hash verification waits on the budget with `context.Background()` because `Open` accepts no context.
 
-The next unreviewed commit is **#341**, SHA `f845e81bc37a04dbeddae46918d1f77336a6871d`. There are **182 commits remaining** in PR #2. The source PR was checked on 2026-12-21 and remains open, not draft and not merged. Source TDrive remains read-only.
+The #345 all-green result is supported by the source reviewer log; the Actions API query in this audit returned no run/check data for that SHA. #348 has zero check-runs and pending combined status. No local Go tests ran because the source requires Go 1.26.11 and the available toolchain is 1.23.2.
+
+The next unreviewed commit is **#349**, SHA `06c2f347001179a9a61b2d4012f6a86db456cb90`. There are **174 commits remaining** in PR #2. The source PR remains open, not draft and not merged. Source TDrive remains read-only.
