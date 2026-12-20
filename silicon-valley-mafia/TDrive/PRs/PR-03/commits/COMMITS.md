@@ -2119,3 +2119,64 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Source audit is not a substitute for a dedicated mixed-answer regression covering every resolver behavior. The renderer-reset test from #151 has no failing-parent CI proof in this record.
 - **Tests / validation:** Run 48275889883 on #150 fails the lock-contention test in main Go tests and targeted race; reviewer cancelled the remaining jobs. No local Go tests in this audit; no result for #151's renderer-reset case is recorded.
 - **Follow-up:** Implement D-U3-5 with both test-first cases (short mutex critical sections and renderer-start replacement/cleanup), then add the mixed public/private DNS regression for item X and proceed to D-U3-6 Windows filename tests.
+
+## Commit #153 — scope URL import quota and transfer lifetime to renderer batches
+
+- **SHA:** [5198077d31cb075fca43cc7125eb70032e6046c4](https://github.com/silicon-valley-mafia/TDrive/commit/5198077d31cb075fca43cc7125eb70032e6046c4)
+- **Message:** U3: scope URL import quota to renderer batches
+- **Author/date:** Deepesh J — 2026-12-09 10:18:44 UTC
+- **Files:** .review/AGENT-LOG.md; internal/app/app.go; browser_file_import_test.go; url_import_budget.go; url_import_budget_test.go.
+- **Code changes:** Replaces scalar budget state with a per-batch object containing opaque ID, context/cancel function, byte/item counters and, initially, in-flight accounting. Adds replace(parent) to create a new renderer batch, cancel the previous batch and return its previous ID for cleanup. Budget callbacks validate pointer identity and context liveness so an old callback cannot charge a replacement batch. acquire is refactored to release the mutex before network/filesystem work and return the batch context. App.BeginURLImportBatch uses replace and aborts incomplete browser stages from the previous ID. Direct URL downloads/uploads and browser-file staging/uploads are parented to that batch context. Tests cover replacement, context cancellation and stale callback rejection.
+- **Root cause / motivation:** D-U3-5 had two test-first failures: the quota mutex was retained across a full download/upload, blocking other budget methods; a renderer reload losing its batch ID could not start a new batch while the old token remained active.
+- **Status:** **Core design implemented, but the initial batch needed follow-up test/API cleanup.** CI 48279827742 on this head exposed stale test signatures and unused strict-begin/inFlight paths; #154/#155 address those.
+- **Classification:** Concurrency/lifecycle bug fix; resource-accounting refactor; tests.
+- **Pros:** Shortens critical sections; cancels renderer-owned work; prevents stale callbacks changing new quota state; ties browser-file and direct URL work to one cancelable context.
+- **Cons / risks:** The replacement operation must only be used at the renderer-start boundary. Every callback must retain pointer/context validation. Initial inFlight/release bookkeeping and strict begin semantics were unnecessary and were removed later.
+- **Tests / validation:** Adds/updates replacement and stale callback tests. The source log reports run 48279827742 failed Go/race/static compilation because of stale test call signatures and dead symbols; frontend, generated bindings, browser and Android passed in the snapshot. No local Go run claimed.
+- **Follow-up:** #154 removes dead paths and aligns tests; #155 fixes remaining return arities; #157 records the corrected CI outcome.
+
+## Commit #154 — align URL-batch tests and callers with renderer replacement
+
+- **SHA:** [db630359c1cb9c5c0b8f0049540215950d4d0f13](https://github.com/silicon-valley-mafia/TDrive/commit/db630359c1cb9c5c0b8f0049540215950d4d0f13)
+- **Message:** U3: align URL batch tests with replacement lifecycle
+- **Author/date:** Deepesh J — 2026-12-09 10:32:08 UTC
+- **Files:** .review/AGENT-LOG.md; internal/app/app.go; browser_file_import_test.go; url_import_budget.go; url_import_budget_test.go.
+- **Code changes:** Removes the obsolete strict begin() API and errURLImportBatchActive because App renderer start now always uses replace(). Removes the redundant inFlight counter and release callback; pointer identity and context liveness bind consume callbacks to their owning attempt. acquire now returns remaining bytes, a consume callback, batch context and error. App no longer defers a no-op release. Tests use replace() through a shared helper, test that ending an old ID cannot end a replacement and test that replacement completes promptly while the earlier attempt has a live context. Browser stage tests are migrated to the replacement API.
+- **Root cause / motivation:** CI 48279827742 exposed stale test signatures, an unused batch context and redundant strict-begin/inFlight paths after the architecture changed.
+- **Status:** **Refactor/test alignment implemented; compile errors remained in early return arities and one test call, fixed in #155.**
+- **Classification:** Refactor; compile/test integration; concurrency lifecycle simplification.
+- **Pros:** Removes unnecessary state and no-op cleanup; clarifies that batch identity/context protects every callback.
+- **Cons / risks:** Return arity changes touched multiple tests and early-return branches; missing one call site prevented compilation until #155.
+- **Tests / validation:** CI 48282144290 on this head reported Generated bindings and Browser pass; Static and Android failed because three acquire error returns and one browser test still used the old five-result shape. Main Go/race were in progress in the snapshot. No local run claimed.
+- **Follow-up:** #155 corrects the four-result call shape; #157 later records D-U3-5 validation.
+
+## Commit #155 — correct four-result acquire return arity
+
+- **SHA:** [0cea51f16ed9e16a2f2cc6447f8c900a0f9916f8](https://github.com/silicon-valley-mafia/TDrive/commit/0cea51f16ed9e16a2f2cc6447f8c900a0f9916f8)
+- **Message:** U3: correct URL batch acquire return arity
+- **Author/date:** Deepesh J — 2026-12-09 10:39:52 UTC
+- **Files:** .review/AGENT-LOG.md; internal/app/browser_file_import_test.go; url_import_budget.go.
+- **Code changes:** Changes acquire error branches to return four values, consistent with the new signature (remaining bytes, consume callback, batch context, error). Updates TestEndURLImportBatchAbortsOnlyItsBrowserFileStages to use the four-result form and updates the function comment after the release callback was removed.
+- **Root cause / motivation:** CI 48282144290 found three compile errors in acquire error paths and one stale test call after #154's signature change.
+- **Status:** **Compile correction implemented; later run 48283898153 validates the D-U3-5 implementation.**
+- **Classification:** Compile/build fix; test integration.
+- **Pros:** Minimal correction restores consistency across API return paths and tests.
+- **Cons / risks:** No new runtime behavior; correctness still depends on the batch context/pointer design.
+- **Tests / validation:** Run 48283898153 on this exact head later reports main Tests/frontend, race, static/vulnerability, generated bindings, Browser, Android, iOS, Linux, Darwin and Windows passed; WebKit remained queued and Windows Store skipped. No local Go run claimed.
+- **Follow-up:** #156 records the owner's C-U3-7 ruling; #157 records D-U3-5 completion.
+
+## Commit #156 — owner rules both import behaviours as a persisted Settings choice
+
+- **SHA:** [c7199f688e41ce9b7069d4150143e2ac64c15461](https://github.com/silicon-valley-mafia/TDrive/commit/c7199f688e41ce9b7069d4150143e2ac64c15461)
+- **Message:** review: owner ruling C-U3-7 (both behaviours, Settings choice, default = review) + directive 10:45 UTC
+- **Author/date:** silicon-valley-mafia — 2026-12-09 10:44:56 UTC
+- **Files:** .review/DIRECTIVE.md; .review/REVIEW.md.
+- **Code changes:** Records the owner's decision for spec contradiction C-U3-7. Adds a persisted Settings option “Dropped and pasted files” with “Review before importing” (default, matching spec) and “Import immediately” (preserves existing behavior). In review mode, browser byte drops, file drops, Ctrl/Cmd+V file pastes, URL drops and data URIs open the shared review modal; entries can be removed and one confirm starts acquisition. Cancel must delete staged bytes. A second drop while the modal is open must merge into the current review list. Pasted URL lists keep their review step in both modes. Directive asks for six test-first cases: default review/no acquisition before confirm; removing an item prevents acquisition; Cancel cleans stages; immediate mode starts acquisition without modal; setting persists across restart; second drop joins open list. C-U3-7 should become T only with those tests and CI evidence.
+- **Root cause / motivation:** The current drop/paste path starts acquisition immediately, while the workflow spec requires review/remove/confirm before transfer. The owner resolves the contradiction by preserving both behaviors and letting the user choose.
+- **Status:** **Owner decision recorded; no product implementation in this commit.** C-U3-7 is no longer an owner question, but remains an implementation task.
+- **Classification:** Product requirement decision; UX contract; review directive.
+- **Pros:** Satisfies the review-first spec while retaining immediate import for users who prefer it.
+- **Cons / risks:** Requires persisted setting, modal integration, item merging, cancellation cleanup and careful prevention of premature acquisition.
+- **Tests / validation:** Documentation/reviewer instruction only; no code/tests changed.
+- **Follow-up:** #157 records D-U3-5 closure and schedules C-U3-7 after D6; #161 begins its test-first implementation.
+
