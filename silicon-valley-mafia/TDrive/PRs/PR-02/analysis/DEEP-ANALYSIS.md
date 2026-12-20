@@ -1687,5 +1687,57 @@ W-17 has a daemon-startup replacement-volume regression; W-18 exercises POSIX re
 
 No local Go tests, builds, gofmt or frontend tests were run in this audit session.
 
+## Commits 513–522 — live scratch protection, CLI/update guards, portable mode and final dependencies
+
+### #513: test inventory documentation
+
+#513 adds the storage test inventory to docs/architecture/cache-storage.md. It records the backend datadir/thumbnail/app/CLI tests, DOM tests and browser journey, including default Wails mock plans for the new bindings. Documentation only. The earlier checkpoint after #512 misidentified the next SHA: compare order places this docs commit at #513; live-temp code starts at #514.
+
+### #514–516: process-local live-temp registry and lifecycle boundaries
+
+#514 adds backend/datadir/live_temps.go. It tracks cache temp files and workspaces in a process-local map until explicit removal/release. This addresses a concrete failure mode in #505: an encrypted upload can be written once, then read slowly for more than 24 hours without changing mtime, so age alone would incorrectly classify it as stale. #515 hooks registry insertion into CreateCacheTemp, CreateCacheDir and staging-temp creation. The temporary category now sweeps both the selected cache and the configured TDrive-temp staging folder, while live names cause the walker to skip the file/workspace subtree. Removal paths release entries; ReleaseCacheTemp supports callers that move a temp file elsewhere. #516 deliberately reverts the live checks in CleanupCacheTemps/cleanupStagingTemps, leaving startup and sign-out crash cleanup behavior unchanged. The live protection is for age-based scheduled/manual cleanup, not crash recovery.
+
+Two implementation details deserve follow-up scrutiny:
+- The registry comment calls 4096 a maximum, but markLiveCacheEntry only prunes missing paths and always inserts the new name afterward. If 4096 or more entries are all still present, pruning removes none and the map continues to grow. The current test verifies pruning forgotten/missing paths, not the all-live-over-cap case. This is a soft cleanup threshold, not a hard memory bound.
+- The registry is keyed by basename rather than full path. Created names use random tokens, so collisions across cache/staging roots should be extraordinarily unlikely, but the mapping does not encode path identity. This is not exercised by the tests.
+
+### #517: refuse unsafe concurrent clearing
+
+#517 closes the two missing protection paths from #505. The standalone CLI now checks the process lock before every supported clear (temporary, updates and thumbnails) and returns a conflict while a TDrive backend is active. The in-app updates clear also checks updater state and refuses during Downloading, Ready or Installing. This is the right distinction: an old verified payload may still be waiting for installation, and a CLI process cannot see the app's live scratch registry or updater state.
+
+The implementation is present, but dedicated tests for these exact guard branches were not added in this commit or in the new datadir rigor test file. The inspected cmd/tdrive/cache_test.go tests help, command manifest and invalid arguments; internal/app/cache_maintenance_test.go tests restart, thumbnail copy, formatting and diagnostics. The #518 suite is primarily datadir-level. Final CI indicates the packages pass, but does not by itself prove those guard branches have targeted behavioral regression tests.
+
+### #518: rigorous filesystem/race/leak suite
+
+#518 adds backend/datadir/cache_rigor_test.go. Coverage includes active scratch and workspace retention through backdated sweeps, eventual removal after release, stale cleanup of the separate staging folder, symlink/dangling-link safety, missing/replaced marker fail-closed behavior and recovery, a cache base replaced by a symlink, concurrent create/write/sweep/remove with 16 workers × 40 rounds, concurrent cache-selection flips with 8 workers × 60 rounds, concurrent preference saves, malformed/oversized/linked configuration, unsafe staging folders, vanished staging fallback and pruning of forgotten live names. #520 adds the portable-folder writability case.
+
+The final file contains 14 top-level Go Test functions (13 in #518 plus the portable test in #520); the final PR description says the suite has 16 tests. There are no t.Run subtests in the file, so the two-count difference should be treated as a reporting/counting discrepancy unless the author is counting individual cases from table/loop scenarios rather than test functions.
+
+### #519–520: portable-mode writability and diagnostics
+
+#519 makes portable mode probe both data and cache directories by creating, writing, closing and removing a temporary file before switching the process paths. If either location is not writable or the final component is not a real directory, the app stays on the profile paths and records an explanation. #520 adds coverage for writable, non-directory and read-only cases, then exposes the issue in the CLI path report and storage diagnostics. This corrects #505's silent fallback. The read-only permission case is not exercised on Windows or when tests run as root; the regular-file and successful write-probe paths remain covered.
+
+### #521–522: documentation and security dependencies
+
+#521 aligns docs/architecture/cache-storage.md with the hardened implementation and describes live scratch, temporary-folder cleaning, update-state refusal, portable writability and CLI process locking. It is documentation, not a behavior change. The owner first reports 8/8 jobs that obtained runners passing, then reports run 48895338455 on #521 fully green at 12/12, including macOS/arm64, iOS, WebKit and Windows Store.
+
+#522 updates go.mod/go.sum. x/net moves to v0.64.0, x/crypto to v0.60.0 and related x/sync, x/sys, x/term, x/text, x/mod and x/tools modules are refreshed. The commit title calls out GO-2026-7051 and GO-2026-7052. The final PR description says these versions are the output of go get plus go mod tidy and align with the security updates in PR #6.
+
+### Final verification and overall assessment
+
+The final PR description for head 192927422396f664a18aa0919a0d433321d1c8d7 reports run 48970070991 passing every listed job: tests, generated bindings, static/vulnerability analysis, race detector, Browser and WebKit contracts, plus Windows, Linux, macOS, Android and iOS builds. The historical Actions run object was not independently retrievable through the available Actions lookup, so this final all-green status is attributed to the PR's verification text. The owner separately confirms 12/12 on #521 in issue comments. The PR body also reports go vet and the relevant backend/app/CLI package tests passing; those were not run locally in this audit.
+
+### Final audit findings retained
+
+1. **Potential stale-clear foreign-directory data loss:** #496 verifies that CleanupCacheTemps preserves a foreign directory named like an owned file temp. However, the distinct age-based RemoveStaleCacheFiles walker categorizes any top-level tdrive-* entry as temporary, descends into directories, and removes old regular descendants. A foreign directory named tdrive-upload-foreign-directory with an old nested file can therefore be traversed by the manual/scheduled age cleaner. The rigor suite tests symlinks and genuine tdrive-import crash workspaces but does not appear to test this foreign-directory case through RemoveStaleCacheFiles. This should remain an explicit unresolved safety finding until a regression test or stricter directory-ownership rule is added.
+2. **Live-record size is not a hard bound:** maxLiveCacheEntries triggers pruning but does not prevent insertion when all existing paths still exist. If all entries are still live, the map grows beyond 4096; current tests cover pruning forgotten names, not hard-cap behavior.
+3. **Guard coverage gap:** the CLI process-lock and app updater-state checks in #517 lack dedicated behavioral tests in the inspected cache-specific test files. A targeted test should prove conflict for an active process lock across all three CLI categories, and rejection of update clear for Downloading, Ready and Installing, plus allowance in idle/terminal phases.
+4. **Rigor-suite count discrepancy:** final cache_rigor_test.go has 14 top-level Test functions (13 from #518 plus the portable test in #520); the PR body says 16 tests. This may count test cases differently, but it is not 16 top-level tests.
+
+The implementation substantially closes the active-scratch, CLI concurrency, updater-payload and portable-writability gaps introduced by #505. The three code/test findings above mean the storage subsystem should not be described as having no remaining risks. The PR's final CI is reported green, but CI success does not resolve the uncovered foreign-directory and test-coverage concerns.
+
+No local Go tests, builds, gofmt or frontend tests were run in this audit session.
+
+
 
 

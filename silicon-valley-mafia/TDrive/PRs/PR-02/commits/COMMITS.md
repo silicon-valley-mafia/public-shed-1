@@ -14644,6 +14644,143 @@ Adds default browser mocks for the new storage APIs and an E2E journey for categ
 **Classification:** Browser E2E coverage and mock setup.  
 **CI:** Owner comment on 2026-12-11 22:21:56 UTC reports Tests/frontend build, Generated bindings, Static/vulnerability analysis, Race detector, Browser frontend contracts, Wails Linux, Wails Windows and Android passing. macOS, iOS and WebKit were still waiting for a hosted macOS runner. This is 8/8 jobs that obtained a runner, not a 12/12 all-platform result.
 
+---
+
+### 513 — 819f7364c588ec517f3dcbb474275dbd44f7e3b5
+**Message:** Note browser-journey coverage for the Storage panel [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:21:45 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/819f7364c588ec517f3dcbb474275dbd44f7e3b5  
+**Files:** docs/architecture/cache-storage.md.
+
+Adds a short test inventory to the storage architecture document: datadir, thumbnail, app and CLI cache-maintenance tests, Settings DOM tests and the browser journey, with a note that the Wails browser mock supplies defaults for every new binding. This is documentation only. It is important to correct the previous checkpoint: #513 is this documentation commit; live-temp tracking begins at #514.
+
+**Classification:** Test documentation only.  
+**CI:** [skip ci].
+
+---
+
+### 514 — ac4dd3b39e453e1fdb0f333925c2b933943f4caa
+**Message:** cache: record live scratch files so age-based cleaning skips them [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:00:27 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/ac4dd3b39e453e1fdb0f333925c2b933943f4caa  
+**Files:** backend/datadir/live_temps.go.
+
+Introduces a process-local live scratch registry. It records scratch files/workspaces by generated basename and stores the original path for pruning. When the record reaches 4096 entries, it prunes names whose recorded paths no longer exist. ReleaseCacheTemp lets a caller release a record when it has moved a cache temp elsewhere without deleting it; normal RemoveTempFile/RemoveCacheTemp paths release records as part of removal. The stated rationale is that a large encrypted upload may be read for longer than the 24-hour stale threshold even though its modification time does not change.
+
+**Classification:** Production safety mechanism for active scratch tracking.  
+**CI:** [skip ci].
+
+---
+
+### 515 — e4788605bfcd9af473ef9926c25dc275f856ebc7
+**Message:** cache: age-based cleaning skips live scratch files, also cleans the temporary-files folder [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:00:52 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/e4788605bfcd9af473ef9926c25dc275f856ebc7  
+**Files:** backend/datadir/cache_maintenance.go, backend/datadir/datadir.go, backend/datadir/live_temps.go, backend/datadir/staging.go.
+
+Registers successful CreateCacheTemp, CreateCacheDir and staging-temp creations as live. Age-based RemoveStaleCacheFiles now skips a live top-level scratch file or workspace regardless of age. For the temporary category it also runs the stale cleaner against the active large-temporary-files root, so files left there no longer escape manual/scheduled cleanup. Removal paths release entries; ReleaseCacheTemp supports callers that move a temp file elsewhere. The basename helper uses filepath.Base.
+
+**Classification:** Production stale-cleanup protection and staging-folder cleanup coverage.  
+**CI:** [skip ci].
+
+**Review point:** The stale cleaner classifies a top-level path by its TDrive-looking name and then walks regular descendants. A foreign directory named like a file temp (for example, tdrive-upload-foreign-directory) can therefore be traversed by this age-clean path even though #496's separate CleanupCacheTemps path deliberately preserves such directories. The new suite does not appear to test that specific foreign-directory case through RemoveStaleCacheFiles; see the final audit findings.
+
+---
+
+### 516 — 01e6d18c2a19c8e189e5f4483184b0e63b5a9f4c
+**Message:** cache: keep crash/sign-out cleanup unchanged; only age-based cleaning consults live temps [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:01:19 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/01e6d18c2a19c8e189e5f4483184b0e63b5a9f4c  
+**Files:** backend/datadir/datadir.go, backend/datadir/live_temps.go, backend/datadir/staging.go.
+
+Reverts the live-record checks from CleanupCacheTemps and cleanupStagingTemps. The intended boundary is explicit: age-based scheduled/manual cleaning must preserve files still in use, while startup and sign-out crash cleanup keep their previous behavior because the process should not have active transfers at those lifecycle points. This narrows the new protection to age-based cleanup, rather than changing crash-recovery semantics.
+
+**Classification:** Cleanup lifecycle correction.  
+**CI:** [skip ci].
+
+---
+
+### 517 — 35c71705277f4e94b0adef2d23aee234169d7546
+**Message:** cache: CLI clear and in-app update clear never remove files a running TDrive still uses [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:01:36 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/35c71705277f4e94b0adef2d23aee234169d7546  
+**Files:** cmd/tdrive/cache.go, internal/app/cache_maintenance.go.
+
+Adds a shared refuseWhileRunning check before every CLI clear category: temporary, updates and thumbnails. If the process lock reports an active TDrive backend, the CLI returns a conflict and directs the user to Settings > Storage. Previously only thumbnail clear was guarded. The in-app ClearCache updates path now refuses when the updater phase is Downloading, Ready or Installing, protecting a verified payload waiting for installation even if it is older than the one-hour cleanup cutoff.
+
+**Classification:** Production concurrency/update-payload safety correction.  
+**CI:** [skip ci].
+
+**Test coverage caveat:** This commit changes the CLI and app guards but does not add tests in those files. The inspected CLI cache test file contains help/manifest/argument tests; the app cache-maintenance test file covers restart, thumbnail copying, formatting and diagnostics. The new datadir rigor suite does not itself exercise the process-lock refusal or the updater Downloading/Ready/Installing states. The final CI green result establishes suite completion, not dedicated behavioral coverage for these two new guards.
+
+---
+
+### 518 — e8ce50c412c243b5ae1373028386ffcac4e08392
+**Message:** cache: rigorous edge-case, concurrency and leak tests [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:05:09 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/e8ce50c412c243b5ae1373028386ffcac4e08392  
+**Files:** backend/datadir/cache_rigor_test.go.
+
+Adds a datadir suite covering live files and workspaces surviving backdated age sweeps; release followed by stale cleanup; stale cleanup in the separate staging folder; symlinks/dangling links never being followed; missing/replaced volume markers failing closed and recovering; a selected cache base replaced by a symlink being rejected; 16 workers × 40 scratch/workspace create-write-sweep-remove rounds with descriptor/goroutine/live-record leak checks; concurrent cache-selection flips during temp creation; concurrent preference saves; malformed/oversized/linked preferences; unsafe staging locations; staging disappearance fallback; and live-record pruning.
+
+**Classification:** Backend edge-case, race and leak regression coverage.  
+**CI:** [skip ci] on this commit. The owner later reports that the targeted race job including this file passed on #521.
+
+**Test inventory note:** At #518 the file contains 13 top-level Go Test functions. #520 adds one more portable-folder test, bringing the final file to 14 top-level Test functions. The final PR description says “16 tests”; that number may count individual cases differently, but the file itself does not contain 16 top-level Test functions or t.Run subtests.
+
+---
+
+### 519 — 9885eec3e5724a883d18754ffc5a84f910678407
+**Message:** portable: refuse read-only portable folders and report why [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:06:29 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/9885eec3e5724a883d18754ffc5a84f910678407  
+**Files:** backend/datadir/portable.go.
+
+Changes ApplyPortableMode from simply creating the data/cache directories to preparing each with preparePortableDir. The helper creates the directory, Lstat-checks that the final component is a real directory rather than a symlink, creates a temporary probe, writes to it, closes it and removes it. If either portable data or cache is not writable, portable mode is not activated; the app retains its profile paths and records a portableIssue explaining why. PortableRoot/PortableIssue are now protected by an RWMutex.
+
+**Classification:** Production portable-mode safety and failure reporting.  
+**CI:** [skip ci].
+
+---
+
+### 520 — d808f9e134585a539cb695bc0961927419b83915
+**Message:** portable: show an unusable portable folder in diagnostics and the CLI [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:06:49 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/d808f9e134585a539cb695bc0961927419b83915  
+**Files:** backend/datadir/cache_rigor_test.go, cmd/tdrive/cache.go, internal/app/cache_maintenance.go.
+
+Adds TestPortableFolderMustBeWritable for a writable directory, a regular-file path and a read-only POSIX directory (the permission case is skipped on Windows and when running as root). The CLI cache path output now prints a warning when portable mode was found but unusable. Storage diagnostics append the portable issue so the app's fallback to profile folders is visible to support/debugging. The test also verifies the successful writability probe leaves no probe file behind.
+
+**Classification:** Portable-mode regression test and diagnostics/CLI visibility.  
+**CI:** [skip ci].
+
+---
+
+### 521 — 4930f95873d9945c31353a7dd5d47b4c8e86421a
+**Message:** docs: live scratch protection, portable writability, CLI clear refusal, rigor tests  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:08:56 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/4930f95873d9945c31353a7dd5d47b4c8e86421a  
+**Files:** docs/architecture/cache-storage.md.
+
+Updates architecture documentation to reflect live scratch protection, cleanup of the separate temporary-files folder, update-clear phase refusal, portable writability checks/fallback diagnostics, and the process-lock guard for every CLI clear. It also documents the cache rigor suite and representative race, symlink, volume identity, staging and read-only portable scenarios. Documentation summarizes intended behavior; source changes are in #514–520.
+
+**Classification:** Architecture documentation.  
+**CI:** Owner comment at 2026-12-11 23:25:13 UTC reports 8/8 jobs that obtained runners passed, including the targeted race detector with cache_rigor_test.go. A later owner comment at 2026-12-12 00:09:21 UTC reports run 48895338455 on #521 fully green at 12/12, including macOS/arm64, iOS, WebKit and Windows Store.
+
+---
+
+### 522 — 192927422396f664a18aa0919a0d433321d1c8d7
+**Message:** deps: fix GO-2026-7051 and GO-2026-7052 (x/net v0.64.0)  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-12 11:42:38 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/192927422396f664a18aa0919a0d433321d1c8d7  
+**Files:** go.mod, go.sum.
+
+Updates the Go dependency set. Direct changes include golang.org/x/crypto v0.57.0 → v0.60.0, x/net v0.60.0 → v0.64.0, x/sync v0.23.0 → v0.25.0, x/sys v0.48.0 → v0.50.0, x/term v0.46.0 → v0.48.0 and x/text v0.42.0 → v0.44.0; indirect x/mod and x/tools also advance. The commit title identifies GO-2026-7051 and GO-2026-7052; the final PR description says the dependency changes match go get plus go mod tidy and the security analysis covers the reported Go advisories.
+
+**Classification:** Dependency/security update.  
+**CI:** The final PR description attributes run 48970070991 to the #522 head and reports every listed job passing: tests, generated bindings, static/vulnerability analysis, race detector, Browser/WebKit contracts and Windows, Linux, macOS, Android and iOS builds. The historical Actions run object was not independently retrievable in this audit; the pass status is attributed to the PR's final verification text.
+
+
 
 
 

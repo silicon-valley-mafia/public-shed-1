@@ -17,7 +17,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | PR | Folder | Commit inventory | Diff audit | Documentation |
 |---:|---|---|---|---|
 | #1 | [PR-01/](PR-01/) | 35 | 35 | Complete |
-| #2 | [PR-02/](PR-02/) | 522 | 512 | In progress — commits 001–512 documented |
+| #2 | [PR-02/](PR-02/) | 522 | 522 | Complete |
 | #3 | [PR-03/](PR-03/) | Pending | Pending | Pending |
 | #4 | [PR-04/](PR-04/) | Pending | Pending | Pending |
 | #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
@@ -79,7 +79,20 @@ For #512, the owner reported Tests/frontend build, Generated bindings, Static/vu
 
 The source PR remains open and unmerged. The source repository remains read-only in this audit.
 
-The next unreviewed commit is **#513**, SHA ac4dd3b39e453e1fdb0f333925c2b933943f4caa (record live scratch files so age-based cleaning skips them). There are **10 commits remaining** in PR #2.
+The next unreviewed commit is **#513**, SHA 819f7364c588ec517f3dcbb474275dbd44f7e3b5 (note browser-journey coverage for the Storage panel). #514 is ac4dd3b39e453e1fdb0f333925c2b933943f4caa (live scratch tracking). There are **10 commits remaining** in PR #2.
+
+## PR #2 final audit update — commits 513–522 (2026-12-21)
+
+The commit-by-commit audit is now complete: **522 / 522 commits**. The final ten commits correct a missing test-inventory note, add process-local live scratch tracking and staging-folder age cleanup, preserve the original startup/sign-out cleanup behavior, block CLI clearing while TDrive is running, protect update payloads in Downloading/Ready/Installing phases, add the cache rigor/race suite, make portable mode verify writability and expose fallback diagnostics, update the architecture documentation and refresh Go security dependencies.
+
+The final PR description reports run 48970070991 on the #522 head passing every listed job, including tests, generated bindings, vulnerability analysis, race detection, browser/WebKit contracts and Windows/Linux/macOS/Android/iOS builds. The owner also explicitly reported 12/12 green on #521 in a PR comment. The historical Actions run object for #522 was not independently retrievable; these pass claims are attributed to the repository's PR verification text.
+
+Three audit findings remain worth addressing despite the green CI: (1) the age-based cleaner appears able to recurse into a foreign directory whose name matches a TDrive temp prefix and remove old descendants; #496 only covers preservation in the separate startup/sign-out cleanup route; (2) the live-record 4096-entry setting is not a hard cap when all existing paths are still present; and (3) #517's process-lock and updater-state guard branches lack dedicated behavioral tests in the inspected cache-specific test files. The final cache-rigor file contains 14 top-level Test functions, while the PR body says 16 tests.
+
+The previous checkpoint named the live-temp commit as #513. Compare order shows that #513 is actually 819f7364 (the test-inventory documentation note); live-temp tracking is #514 (ac4dd3b3). The checkpoint is corrected in the tracker.
+
+**PR #2's commit audit is complete.** The source PR remains open and unmerged; no source-repository changes were made by this documentation audit.
+
 
 
 

@@ -797,7 +797,7 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 
 - **Audited:** 512 / 522 commits; 10 remain.
 - **Last audited source SHA:** 8da5b0a6b68cea67ca59dcc295d413b5afb0b564 (#512).
-- **Next source SHA:** ac4dd3b39e453e1fdb0f333925c2b933943f4caa (#513, record live scratch files so age-based cleaning skips them).
+- **Next source SHA:** 819f7364c588ec517f3dcbb474275dbd44f7e3b5 (#513, note browser-journey coverage for the Storage panel); #514 is ac4dd3b39e453e1fdb0f333925c2b933943f4caa (live scratch tracking).
 - **Batch:** 20 commits (#493–512); compare ordering, author/date metadata and individual diffs inspected.
 - **W-17:** #493 tests daemon startup when the selected mount path remains present but its saved volume-identity marker is replaced. The loader must warn/fail closed, reject CacheDir and leave default cache, OS temp, persistent data, preference and replacement marker untouched.
 - **W-18:** #494 uses a regular-file sentinel for Windows and a read-only base on POSIX. #495 asserts the Windows load error; #498 fixes its expected wording. This is a Windows non-directory-child test, not ACL read-only verification.
@@ -812,6 +812,29 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - **Resolution:** W-17/W-18/W-20 have specific regression coverage. #500 addresses transient Windows cleanup failures. #505 adds the storage feature, but its live-scratch, CLI concurrency and updater-state gaps require later hardening before the housekeeping implementation can be considered complete.
 - **Local verification:** No local Go tests, build, gofmt or frontend tests were run. The #512 CI status above is attributed to the owner's PR comment.
 - **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
+
+## PR #2 final detailed-audit checkpoint — after commit 522 (2026-12-21)
+
+- **Audited:** 522 / 522 commits; commit-by-commit audit complete.
+- **Last source SHA:** 192927422396f664a18aa0919a0d433321d1c8d7 (#522).
+- **Compare ordering correction:** The previous #512 checkpoint incorrectly named #514's live-temp SHA as #513. Actual #513 is 819f7364c588ec517f3dcbb474275dbd44f7e3b5 (test-inventory documentation); #514 is ac4dd3b39e453e1fdb0f333925c2b933943f4caa (live-temp registry).
+- **Batch:** 10 commits (#513–522), final compare page inspected; commit metadata and diffs checked.
+- **#513:** Documentation adds a cache-storage test inventory.
+- **#514–516:** Introduces the per-process live scratch registry, wires it to cache/workspace/staging temp creation and removal, includes TDrive-temp in age-based cleanup, and deliberately leaves startup/sign-out crash cleanup unchanged.
+- **#517:** CLI clear for temporary/updates/thumbnails now refuses while a TDrive process lock is active. In-app update clear refuses during updater phases Downloading, Ready and Installing.
+- **#518:** Adds cache_rigor_test.go for live scratch/workspace behavior, staging cleanup, symlink safety, marker disappearance/replacement, a base replaced by a link, concurrent scratch lifecycle/sweeps, volume selection flips, concurrent preferences, malformed/linked configuration, unsafe staging and live-record pruning.
+- **#519–520:** Portable setup now proves both data/cache folders writable with a probe; failures retain profile paths and are surfaced through PortableIssue in CLI and diagnostics. Adds portable-folder tests.
+- **#521:** Updates architecture documentation to match the hardened behavior.
+- **#522:** Updates Go dependency modules, notably x/net v0.64.0 and x/crypto v0.60.0, plus related x/* dependencies, addressing advisories named in the commit/PR description.
+- **Final CI:** Owner comment reports run 48895338455 on #521 fully green 12/12, including macOS, iOS, WebKit and Windows Store. Final PR description reports run 48970070991 on #522 with all listed checks/builds passing, including vulnerability analysis, race, Browser/WebKit and all platform builds. Historical run 48970070991 was not independently retrievable from Actions; report its result as PR-body evidence.
+- **Outstanding review findings:**
+  1. **Stale cleaner foreign-directory scope:** RemoveStaleCacheFiles classifies a top-level tdrive-* name as temporary and traverses regular descendants. The #496 preservation test exercises CleanupCacheTemps, not this age-based route. An old file inside a foreign directory with an owned-looking file-temp prefix may be removed. Needs a targeted regression and/or stricter workspace ownership validation.
+  2. **Live-record cap:** maxLiveCacheEntries=4096 only triggers pruning of missing paths, then always inserts. If all entries are still live, the map grows beyond 4096; current test covers pruning forgotten names, not hard-cap behavior.
+  3. **Guard test gap:** #517's CLI process-lock and updater-state checks have no dedicated behavioral tests in the inspected cache-specific test files. Add tests for each CLI clear category and updater Downloading/Ready/Installing/idle cases.
+  4. **Test-count reporting:** final cache_rigor_test.go has 14 top-level Test functions (13 from #518 plus the portable test in #520); the PR body says 16 tests. This may count test cases differently, but it is not 16 top-level tests.
+- **Local verification:** No local Go tests, go vet, build, gofmt, frontend or race tests were run in this documentation session. The final CI pass is attributed to repository-owner comment and PR-body evidence.
+- **PR status:** PR #2 remains open, not draft and not merged at the observed head. Source TDrive was not modified; only public-shed-1 documentation was updated.
+
 
 
 
