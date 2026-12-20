@@ -9389,3 +9389,163 @@ Symlink-rejection regression test / memory preference reader.
 - **Commit 267 hardens path handling for memory preference reads; commit 268 adds a direct symlink regression test. Neither is independently test-validated here.
 - **No tests were run during this documentation audit.** Source tests are recorded as authored, not independently passing.
 - **Commits 269–522 remain unaudited (254 commits).**
+
+## 269 — 201279bd5ddc1d00e9257046aae3e48662a6ba53
+
+**Message:** fix: write memory preference through a pinned data root  
+**Git author/date:** Deepesh J — 2026-12-08 15:41:28 UTC  
+**File:** internal/app/memory_limit.go.
+
+### Changes
+Attempts to pin preference writes to an os.OpenRoot handle: it opens the data directory, creates the temporary file with root.OpenFile and O_EXCL, applies mode 0600, writes and syncs the preference, and removes the temp entry relative to the opened root on cleanup. It also adds a random suffix helper.
+
+### Defects in this commit
+The patch inserts literal backslash-n sequences (\n) into the Go source in the middle of a declaration, rather than actual line breaks. It also references rand.Read and hex.EncodeToString without adding the crypto/rand and encoding/hex imports. As committed, the file is syntactically invalid; the intended helper cannot compile. A later commit repairs these source-format/import defects.
+
+### Classification
+Attempted directory-rooted write hardening / malformed Go source.
+
+---
+
+## 270 — e99c5c3ee69bce29c09ca90f8b58b0cc6d05b426
+
+**Message:** fix: format memory preference writer helper  
+**Git author/date:** Deepesh J — 2026-12-08 15:43:09 UTC.
+
+### Changes
+The Git commit response contains no changed files and reports zero additions and zero deletions. It therefore makes no source correction despite its formatting-oriented title.
+
+### Classification
+Empty/no-op commit; the malformed source from 269 remains until 271.
+
+---
+
+## 271 — a1da1cfc1d120c20cb4e6814f994f2c23d01fe2a
+
+**Message:** fix: correct memory preference writer syntax  
+**Git author/date:** Deepesh J — 2026-12-08 15:43:19 UTC  
+**File:** internal/app/memory_limit.go.
+
+### Changes
+Adds the missing crypto/rand and encoding/hex imports and converts the literal escaped sequences into valid Go declarations and statements. The intended random temp-file suffix helper and OpenRoot-based temporary-file creation now have syntactically valid source.
+
+### Status
+Repairs the immediately preceding source-formatting/import defect. The random helper falls back to the process ID if crypto/rand fails; O_EXCL prevents overwriting an existing file, but a stale same-name temp entry could cause the save to fail rather than retry. The helper is later removed when commit 273 reverts the OpenRoot temp-file approach.
+
+### Classification
+Syntax/import correction / repair of commit 269.
+
+---
+
+## 272 — afb897128598fc53745c4f33230ddbd4ebcbdb97
+
+**Message:** review: R1-CI-1 failure details from run 48097039728; CI pushes open again [skip ci]  
+**Git author/date:** silicon-valley-mafia — 2026-12-08 15:59:28 UTC  
+**File:** .review/REVIEW.md.
+
+### Reviewer CI findings
+Records run 48097039728 on head a1da1cfc with two separate failures:
+1. A frontend typecheck failure in desktop-copy.test.ts caused by indexing the locale catalog using a plain string (TS7053).
+2. Targeted-race and Windows Wails jobs both end with a bare FAIL TDrive/internal/app and no failed-test marker or panic. The reviewer directs the next worker to identify the last test without a PASS and investigate process exits or kills, including calls into the new preference writer/process-lock path.
+
+The agent's later correction record notes that the same output contained SQLite initialization failure text, “unable to open database file: out of memory (14)”, during the backend-construction failure scenario after the memory limit had been applied before core.New. It explicitly does not claim the CI output definitively identifies a failing test from that text alone.
+
+### CI gate
+The reviewer says the macOS MCP release is merged and lifts the temporary 17:45 UTC hold; CI-triggering pushes are permitted again under the normal cadence. Review-only commits should continue to use [skip ci].
+
+### Classification
+Reviewer CI failure diagnosis / CI hold lifted.
+
+---
+
+## 273 — 39235814c6f3d3a8f3b9a2aab43e6bebf8888ecd
+
+**Message:** fix: restore standard atomic temp-file creation for preference  
+**Git author/date:** Deepesh J — 2026-12-08 16:04:08 UTC  
+**File:** internal/app/memory_limit.go.
+
+### Changes
+Removes os.OpenRoot and root.OpenFile from the save path and returns to os.CreateTemp(dir, ".memory-limit-*.tmp"), path-based cleanup with os.Remove, and the existing replaceMemoryLimitPreferenceFile helper. The explicit chmod 0600, bounded JSON payload, write, sync, close and replace sequence remain.
+
+### Finding
+This reverts the directory-rooted temporary-file creation introduced in 269/271. At the resulting source state, preference reads are directory-rooted (commit 267), but preference writes are back to path-based temp creation/cleanup and path-based replacement. No alternate root-relative rename or write path appears in this commit. The reason for reverting the root approach is not explained in the commit diff; the final security/atomicity tradeoff should not be described as fully pinned on both read and write.
+
+### Classification
+Writer implementation rollback / restore path-based atomic temp-file flow.
+
+---
+
+## 274 — 0eb76fa594fe5f7a663f4b0612d7152d827d5449
+
+**Message:** fix: apply memory limits after backend initialization  
+**Git author/date:** Deepesh J — 2026-12-08 16:09:19 UTC  
+**Files:** backend/daemon/server.go; internal/app/app.go; internal/app/auth_startup_test.go; frontend/src/ui/i18n/desktop-copy.test.ts.
+
+### Changes
+- Moves GUI memorylimit.ApplyFromFile application from before core.New to after successful engine construction and assignment. The Go soft limit now governs backend work after initialization rather than constraining database/core bootstrap.
+- Moves the daemon ApplyFromFile call to the same post-core.New position, maintaining GUI/daemon parity.
+- Adds preserveGoMemoryLimit in startup tests to capture and restore the process-global debug.SetMemoryLimit value.
+- Successful backend startup asserts a positive Go memory limit is applied; failed core construction asserts the prior limit remains unchanged.
+- Changes the localization test to view the selected catalog as Readonly<Record<string, string>>, resolving the TS7053 plain-string index error.
+
+### Assessment
+This addresses the most plausible startup-order explanation for the non-zero internal/app exits and fixes the TypeScript index typing. The reviewer log correctly states that the bare Go package failure did not provide a definitive failing test marker, so the SQLite “out of memory” output is diagnostic evidence, not conclusive attribution. The new tests and code require the run triggered by this commit.
+
+### Classification
+R1 startup-order correction / global-runtime test isolation / TypeScript fix.
+
+---
+
+## 275 — 20262c6e797db3c26d8e09bcb839faf7600cd193
+
+**Message:** docs: record R1 CI correction progress [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 16:13:00 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Changes
+Adds a timestamped R1 correction handover. It records run 48102388719, triggered by 274, with frontend typecheck and lint reported successful. Frontend coverage, Go tests, targeted race, generated bindings, browser contracts, static analysis, Android and desktop builds were still running or queued; the author explicitly makes no PASS claim for them. Local Go/Vitest/gofmt execution remains blocked in that GitHub-API-only session.
+
+The new log section documents the GUI/daemon post-core startup order, preference fallback, runtime-state cleanup tests and cross-platform CI items still awaiting completion.
+
+### Audit-trail issue retained
+The file still contains the literal truncation marker ...[29398 more characters cut] immediately after a cut-off R2 memory-limit paragraph. This placeholder is not a substitute for the removed source history. Commit 275 adds a new handover but does not restore the 158 lines removed in 265 or reconstruct the content represented by that marker.
+
+### Verification
+The run's partial state is recorded by the source agent log. Attempts to retrieve run 48102388719 and its jobs through the GitHub Actions API returned 404 in this documentation audit; checks lookup also reported no checks. Therefore no completed CI verdict can be independently established here.
+
+### Classification
+R1 CI progress handover / incomplete CI evidence / source audit-log truncation remains.
+
+---
+
+## 276 — fd2cbf8b70d3f97af09777c7a6d4cabaec40abe9
+
+**Message:** fix: remove obsolete memory preference temp helper [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 16:15:15 UTC  
+**File:** internal/app/memory_limit.go.
+
+### Changes
+Removes randomMemoryPreferenceSuffix and its crypto/rand / encoding/hex imports. This is cleanup after commit 273 restored os.CreateTemp, making the helper introduced in 269/271 unused.
+
+### Resulting source state
+The writer uses standard os.CreateTemp with explicit 0600 mode, write/sync/close and replace. The directory-rooted read logic from 267 remains; the attempted directory-rooted write logic does not. GUI and daemon startup memory-limit application now occurs after core initialization as changed in 274.
+
+### Classification
+Dead-code cleanup after writer rollback.
+
+---
+
+## Checkpoint after commit 276
+
+- **Diffs reviewed:** 276 / 522.
+- **Last audited source SHA:** fd2cbf8b70d3f97af09777c7a6d4cabaec40abe9.
+- **Next source commit:** ec6214bbdc65f87e855b150acc1eefe6e8cc2c4f (#277, i18n: translate memory limit maximum in German and Dutch).
+- **Source PR:** #2 remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- **R1:** commit 274 fixes the startup ordering in both GUI and daemon and addresses the frontend TS7053 failure. Run 48102388719 is reported partially successful at commit 275 (typecheck/lint passed; main test/build matrix still pending); Actions retrieval returned 404, so R1 is still awaiting independently verified full CI.
+- **Preference file:** commit 267 hardens reads with os.OpenRoot. The write-side attempt in 269/271 is reverted in 273; final writer at 276 again uses path-based os.CreateTemp and replacement, with explicit 0600 mode and sync.
+- **CI source diagnostics:** run 48097039728 reports the TS7053 typecheck error and bare internal/app failures; source log points to SQLite “out of memory (14)” during a failing-startup test after the Go memory limit had been applied too early. Commit 274 moves application after core construction, but no completed green result is established.
+- **Agent-log integrity:** commit 265's 158-line deletion remains unresolved. Commit 275 appends CI notes but the literal truncation marker remains in the source log, so removed handover/audit content has not been restored.
+- **Phase B:** the 21/24 localization coverage and Ukrainian U+FFFD issue from commit 264 remain outstanding.
+- **R2:** aggregate memory reservations, cross-session range-cache LRU, image/thumbnail pixel reservations and bounded/charged/streamed fMP4 construction remain outstanding.
+- **No tests were run during this documentation audit.** Source test additions and partial CI states are not treated as passes.
+- **Commits 277–522 remain unaudited (246 commits).**
