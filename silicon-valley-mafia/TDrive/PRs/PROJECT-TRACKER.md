@@ -34,7 +34,7 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 | PR | Head | GitHub compare total commits | Audit status |
 |---:|---|---:|---|
 | #1 | `727859742a5fb217bc80ed8018e73d85521413ee` | 35 | Complete |
-| #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 128/522 diff-audited; in progress |
+| #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 140/522 diff-audited; in progress |
 | #3 | `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` | 423 | Not started; compare endpoint works, 5 pages |
 | #4 | `8dbfdfc0ff83200c75b799e7d4a85e1d219cce59` | 1078 | Not started; compare endpoint verified 11 pages |
 | #5 | `44fd5662d66da797778df3a58a6f1a14f37856a1` | 423 | Not started; scratch timing baseline for #3 |
