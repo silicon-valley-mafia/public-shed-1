@@ -113,3 +113,12 @@ The PR body claims Go vet and selected Go tests passed, browser tests passed, an
 - [PR #2 compare range](https://github.com/silicon-valley-mafia/TDrive/compare/master...192927422396f664a18aa0919a0d433321d1c8d7)
 - Individual commit diffs linked in ../commits/COMMITS.md
 - PR discussion comments, including CI statements on commits 8da5b0a and 4930f95
+
+
+## Additional findings from commits 9–16
+
+The first 16 commits show the fail-closed cleanup policy propagating from the initial datadir helper to every identified scratch-file owner. The WebDAV body buffer, upload and multipart paths, rendition preparation, and encryption all move to the shared RemoveCacheTemp helper. This broadens consistency but call sites generally discard cleanup errors, so safe refusal can leave temporary files behind.
+
+The next hardening stage is descriptor-rooted filesystem access. Commit 011 changes the temp-file removal helper to open the parent directory and delete relative to it. Commit 012 applies the same pattern to startup orphan cleanup. Commits 013–014 move updater pruning into a pinned root and add explicit stop-on-validator-failure propagation. Commit 016 does the same for photo-backup staging: opens cache and staging roots, creates per-resource directories and files relative to the pinned root, and removes them with root-relative recursive removal.
+
+The sequence demonstrates that checking a marker alone was not considered sufficient. The PR iteratively adds inode comparisons, opened directory roots, revalidation immediately before destructive operations, and tests for path replacement and marker changes. Remaining commits must be read to establish whether this approach is consistently applied and whether later edge cases/regressions were found.

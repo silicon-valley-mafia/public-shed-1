@@ -355,3 +355,340 @@ Commit 007 implemented mount-aware temporary-file cleanup locally in the file se
 - **Next commit SHA:** b35ab1821d8f6c972764efa7d230947bd56ba652 — fix: guard cache scratch cleanup across services.
 - **CI execution:** not run by this documentation task. PR comments report a final 12/12 run on 4930f95; direct Actions verification remains pending.
 - **No claim of PR completion:** commits 9–522 remain unaudited.
+
+
+---
+
+## 009 — b35ab1821d8f6c972764efa7d230947bd56ba652
+
+**Message:** fix: guard cache scratch cleanup across services  
+**Git author/date:** Deepesh J — 2026-12-01 02:41:13 UTC  
+**Files:** 3 — backend/mountdav/put_body_buffer.go, backend/services/file/rendition_prepare.go, backend/services/file/upload.go.
+
+### Code changes
+
+- In backend/mountdav/put_body_buffer.go, replaces duplicated close + absolute-path removal logic with datadir.RemoveCacheTemp for failures while buffering an unknown-length WebDAV PUT and when rewinding the temp file fails. The shared close/remove helper also delegates to the same datadir function.
+- In backend/services/file/rendition_prepare.go, replaces deferred direct close and os.Remove of the stored temporary rendition source with datadir.RemoveCacheTemp.
+- In backend/services/file/upload.go, replaces direct close/remove cleanup for the encrypted source temp and multipart staged part cleanup with the shared helper.
+- These call sites now use the selected-volume and file-identity checks introduced in commit 008 rather than bypassing them with ordinary pathname deletion.
+
+### Root cause / motivation
+
+The shared safe cleanup primitive had been introduced for encryption and the original upload-service paths, but other scratch-file owners still performed unconditional path-based deletion. The commit message and changed call sites establish the goal: apply the same mount-aware cleanup policy across remaining temporary-file lifecycles.
+
+### Status
+
+**Fixed for the cleanup call sites shown in this commit.** The three affected areas now delegate to RemoveCacheTemp. Callers ignore the returned cleanup error, so a file may intentionally remain when volume/path identity cannot be proven. Other scratch-file owners not included in this diff must be found and audited in later commits.
+
+### Classification
+
+**Bug fix + consistency refactor + filesystem-safety hardening.**
+
+### Pros
+
+- Extends the common safe cleanup behavior to WebDAV PUT buffering, rendition preparation, normal upload and multipart upload.
+- Removes duplicated close/remove logic and reduces the chance that a future caller uses unsafe pathname cleanup.
+- Keeps the “do not delete after a mount change” policy in a single package.
+
+### Cons / risks / edge cases
+
+- Cleanup errors are discarded at these call sites; the original operation error is preserved, but secondary cleanup failures are not necessarily visible to diagnostics.
+- A refused cleanup may leave temporary data behind until a later safe orphan-cleanup pass.
+- The commit only changes three identified areas; it does not prove every scratch-file producer in the repository uses the helper.
+
+---
+
+## 010 — 41b6077b3b12453bd1a57845fafbceb8f7d4cf01
+
+**Message:** test: protect replaced cache temp paths  
+**Git author/date:** Deepesh J — 2026-12-01 02:50:55 UTC  
+**Files:** 2 — backend/datadir/datadir_test.go and docs/architecture/cache-storage.md.
+
+### Code changes
+
+- Adds TestRemoveCacheTempDoesNotRemoveReplacedPath.
+- The test creates a cache temp file and writes original content, removes the pathname while the original file handle remains open, then creates an unrelated replacement file at the same path.
+- It calls RemoveCacheTemp and requires an error rather than accepting cleanup.
+- It then reads the replacement path and verifies the replacement contents remain intact.
+- The test skips Windows because the test's open-file replacement operation is not supported there.
+- Updates the cache-storage architecture document to state that upload, multipart staging, rendition preparation and unknown-length WebDAV PUT buffering share RemoveCacheTemp, and that abandoned files can be retried by startup cleanup.
+
+### Root cause / motivation
+
+The test targets the stale-path hazard in RemoveCacheTemp: the original file descriptor can remain open after its pathname is removed and replaced. A cleanup routine must not unlink the new file merely because it occupies the original name.
+
+### Status
+
+**Regression scenario covered by a test on supported non-Windows platforms.** This commit adds a test; it does not change the implementation. The test does not run in this documentation session.
+
+### Classification
+
+**Regression test + documentation.**
+
+### Pros
+
+- Exercises a concrete replacement-file case rather than only a changed-volume marker.
+- Verifies both the expected error and preservation of replacement contents.
+- Makes the cleanup ownership model explicit in architecture documentation.
+
+### Cons / risks / edge cases
+
+- The test is skipped on Windows, so this exact pathname-replacement behavior has no coverage there in this commit.
+- A test passing would prove the targeted scenario only; it would not prove all race windows are eliminated.
+- No implementation changes are included.
+
+---
+
+## 011 — 92f4897f75306a410427b245caeefe8f688b67db
+
+**Message:** fix: pin cache temp removal to its parent [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-01 02:53:08 UTC  
+**File:** backend/datadir/datadir.go.
+
+### Code changes
+
+- Changes RemoveCacheTemp so it opens the temporary file's parent directory with os.OpenRoot before validating the cache volume.
+- Uses the opened root's Lstat with only the basename to inspect the current entry, rather than Lstat on the full absolute path.
+- Retains the regular-file and os.SameFile checks against the opened file metadata.
+- Revalidates the selected cache volume before deletion.
+- Uses root.Remove on the basename instead of os.Remove on the original absolute path. The root handle pins the directory object so a later mount-point path change does not redirect the deletion to a different filesystem.
+
+### Root cause / motivation
+
+Commit 008 centralized cleanup and compared the path inode against the original open file, but it still used an absolute path for the final removal. The path could be resolved against a different directory if the selected mount disappeared or the path was swapped between validation and deletion. This commit pins the parent directory and makes the unlink relative to that opened directory object.
+
+### Status
+
+**Path-resolution race materially reduced for RemoveCacheTemp.** The final deletion is now relative to the parent directory handle that was opened before the final validation. This is a focused fix for the centralized helper; other cache cleanup routines must be audited independently.
+
+### Classification
+
+**Filesystem race-condition fix + descriptor-rooted hardening.**
+
+### Pros
+
+- Avoids re-resolving the full absolute pathname for the final unlink.
+- Keeps inode identity comparison and volume validation.
+- Limits the impact of mount-point replacement between path validation and removal.
+
+### Cons / risks / edge cases
+
+- The change does not itself convert every filesystem operation in TDrive to opened-root-relative access.
+- If opening the parent directory fails, cleanup fails safely and the temp can remain.
+- The helper still depends on the caller passing a temporary file whose parent is the intended cache/staging directory; broader parent ownership constraints are validated elsewhere.
+
+---
+
+## 012 — f458bfc7e9d523e5a41dbc2f64943b1d9671f069
+
+**Message:** fix: pin startup cache cleanup to its root [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-01 02:54:20 UTC  
+**Files:** 2 — backend/datadir/datadir.go and docs/architecture/cache-storage.md.
+
+### Code changes
+
+- Changes CleanupCacheTemps to validate the custom cache volume before opening the directory.
+- Opens the cache directory using os.OpenRoot and compares the opened root's metadata to os.Lstat of the configured path using os.SameFile.
+- Validates the volume again after opening the root.
+- Reads entries through a directory handle opened from the root, rather than os.ReadDir on the absolute cache path.
+- For each owned temp entry, checks the directory-entry metadata against root.Lstat of the same name. Missing or replaced entries are skipped.
+- Revalidates the custom volume before each deletion and removes the name with root.Remove, keeping the deletion relative to the pinned cache root.
+- Updates architecture documentation to describe descriptor-pinned startup orphan cleanup and the possibility that unsafe-to-remove files remain for a later pass.
+
+### Root cause / motivation
+
+Startup orphan cleanup previously enumerated and deleted cache temp files by absolute pathname. On removable storage, a mount can disappear between enumeration and removal, making the same path resolve into an underlying mount-point directory. The change applies the opened-root strategy to startup cleanup as well as per-file cleanup.
+
+### Status
+
+**Startup temp cleanup is hardened in the shown implementation.** Entries are checked against the opened root and removed relative to that root after repeated volume validation. Entries whose identity cannot be confirmed are left in place. No new test is included in this commit diff, so direct regression-test coverage for each race branch is not established by this commit alone.
+
+### Classification
+
+**Bug fix + filesystem-safety hardening + architecture documentation.**
+
+### Pros
+
+- Avoids using a newly resolved absolute path for each startup deletion.
+- Verifies the opened root matches the selected cache directory path.
+- Verifies each entry still matches the originally enumerated entry.
+- Stops if selected-volume validation fails and leaves ambiguous files alone.
+
+### Cons / risks / edge cases
+
+- A volume-validation failure aborts the cleanup pass, potentially leaving later owned temp files for a future startup.
+- Entry metadata errors and replaced entries are skipped, trading cleanup completeness for safety.
+- This patch changes startup orphan cleanup but does not yet establish that all other cache consumers use descriptor-relative operations.
+
+---
+
+## 013 — 3dbe5e11961236bb3eecef38c22094b22c78cdc5
+
+**Message:** fix: pin updater pruning to its cache root [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-01 02:55:35 UTC  
+**File:** backend/updater/cache.go.
+
+### Code changes
+
+- Adds openValidatedCacheRoot, which validates the selected cache volume, opens the update cache directory as an os.Root, compares the root handle with the current path using os.SameFile, and validates the volume again.
+- Adds cacheEntries, which reads the directory through a file opened relative to the root handle.
+- Adds removeCacheEntry, which checks the enumerated entry against root.Lstat, validates the selected cache volume, and removes the entry with root.Remove.
+- Changes pruneCacheWithValidator and pruneCacheExceptWithValidator to use the opened root and root-relative removal rather than os.ReadDir plus os.Remove on absolute paths.
+- The non-validator/default cache path continues to use the same helper with a nil validator, preserving normal updater cache behavior.
+
+### Root cause / motivation
+
+Updater pruning removes obsolete or partial release payloads. With a removable configured cache, path-based pruning could target the underlying mount-point filesystem if the volume disappeared after a path check. The commit moves updater pruning to a pinned directory root and identity-checked entries.
+
+### Status
+
+**Updater pruning gains descriptor-rooted deletion, but stop-on-volume-loss behavior was not complete in this commit.** The helper returns no signal when its validator fails, so the caller's loop does not have an explicit way to stop immediately. Commit 014 changes the helper contract and caller loops to stop on validation failure.
+
+### Classification
+
+**Bug fix + filesystem-safety hardening + refactor.**
+
+### Pros
+
+- Pins the updater cache directory and performs deletion relative to it.
+- Validates the directory path against the opened root's identity.
+- Checks enumerated entry identity before attempting deletion.
+- Preserves default-cache behavior when there is no custom validator.
+
+### Cons / risks / edge cases
+
+- The first version of removeCacheEntry returns no status; when volume validation fails, pruning silently skips that entry but the outer loop continues.
+- Errors from root.Remove are ignored by the helper in this version.
+- The implementation hardens pruning, not updater download writes or all updater file reads; those are separate code paths.
+
+---
+
+## 014 — 15017a435c1d69ca1f7751253cf3394026a52552
+
+**Message:** fix: stop updater pruning when cache volume changes  
+**Git author/date:** Deepesh J — 2026-12-01 02:56:13 UTC  
+**Files:** 3 — backend/updater/cache.go, backend/updater/cache_test.go, docs/architecture/cache-storage.md.
+
+### Code changes
+
+- Changes removeCacheEntry to return a boolean. It returns true when the selected-volume validator fails, giving the caller an explicit stop signal.
+- It returns false when the entry cannot be inspected or is not the same inode; those cases skip that entry without representing a volume-wide stop.
+- Both pruneCacheWithValidator and pruneCacheExceptWithValidator now stop iterating when removeCacheEntry reports the validator failure.
+- Adjusts TestPruneCacheRevalidatesBeforeEachDeletion so simulated volume loss occurs on the third validator call rather than the second, and asserts that old payloads and partial files are not deleted once the selected volume becomes unavailable.
+- Updates architecture documentation to describe updater pruning as root-relative and guarded by volume and entry identity checks.
+
+### Root cause / motivation
+
+Commit 013 introduced rooted updater pruning but did not propagate a volume-validation failure to the outer loop. This commit closes that control-flow gap so the operation stops as soon as the validator detects volume loss rather than continuing to inspect later entries.
+
+### Status
+
+**Control-flow gap addressed in the two pruning loops shown.** A focused regression test now exercises a volume change during the pass and checks that the later cleanup does not remove protected files. The test was inspected but not executed during this documentation audit.
+
+### Classification
+
+**Bug fix + regression test + documentation.**
+
+### Pros
+
+- Propagates cache-volume failure from the low-level helper to the outer pruning loop.
+- Distinguishes a validation failure (stop the pass) from a single entry inspection/identity failure (skip that entry).
+- Extends the test to assert preservation after the simulated volume loss.
+
+### Cons / risks / edge cases
+
+- The boolean's meaning is “stop because the validator failed,” not “the removal succeeded”; maintainers must preserve this distinction.
+- root.Remove errors remain ignored by this helper, so failed deletion does not stop pruning.
+- The test verifies selected files are not deleted after the simulated loss but does not itself validate every possible filesystem race.
+
+---
+
+## 015 — 1586492491aa8115fe7780e7cf19719fca31513e
+
+**Message:** fix: import datadir for upload temp cleanup  
+**Git author/date:** Deepesh J — 2026-12-01 02:57:01 UTC  
+**File:** backend/services/file/upload.go.
+
+### Code changes
+
+Adds the TDrive/backend/datadir import to upload.go. No executable statements are changed in this commit.
+
+### Root cause / motivation
+
+Commit 009 changed upload.go to call datadir.RemoveCacheTemp but the package import was not added in the same patch. This commit supplies the missing import needed for that new reference to compile.
+
+### Status
+
+**Fixed for the missing import in the affected file.** This is a build correction, not a change to upload semantics.
+
+### Classification
+
+**Build fix / import correction.**
+
+### Pros
+
+- Completes the dependency declaration required by commit 009.
+- Keeps the upload cleanup call sites on the shared safe-temp-removal API.
+
+### Cons / risks / edge cases
+
+- No behavioral code or tests are changed.
+- The commit diff alone does not establish that the full repository builds across all supported platforms.
+
+---
+
+## 016 — 9959e85aa2b5d1275f164c26dcdebbdaad9111d7
+
+**Message:** fix: pin photo backup staging cleanup to cache root [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-01 03:00:13 UTC  
+**Files:** 3 — docs/architecture/cache-storage.md, internal/app/photo_backup_staging.go, internal/app/photo_backup_test.go.
+
+### Code changes
+
+- Adds a named staging-root constant and a bounded number of attempts for creating per-resource stage directories.
+- Adds openPhotoBackupCacheRoot, which opens the TDrive cache directory with os.OpenRoot, compares its identity with the path using os.SameFile, and revalidates the custom volume.
+- Adds openPhotoBackupStagingRoot, which opens the photo-backup staging child relative to the cache root, verifies that it is a real directory and that the open root matches its directory entry, then revalidates the volume.
+- Changes ensurePhotoBackupCacheRoot to use root-relative Lstat and Mkdir and to verify that the resulting staging root remains the same directory object.
+- Replaces path-based recursive cleanup with opened-root-relative RemoveAll after checking that the target path is a direct owned child, is a real directory, and still matches the opened directory entry.
+- Changes root cleanup to remove the owned photo-backup staging directory through the pinned cache root.
+- Adds createPhotoBackupStageDirectory, which uses a random hexadecimal directory name and a bounded retry count to create the directory through the opened staging root.
+- Changes stagePhotoBackupFile to open the staging root, create the private resource directory through that root, and open the output file relative to the root. The returned cleanup callback uses the hardened cleanup helper.
+- Adds TestRemovePhotoBackupCacheRootPreservesDataWhenVolumeUnavailable, which changes the marker and verifies cleanup refuses to remove the staging payload.
+- Updates cache-storage architecture documentation to state that photo-backup staging creation and removal are relative to opened cache-root handles.
+
+### Root cause / motivation
+
+The earlier photo-backup staging implementation had volume validation around pathname-based directory creation and recursive removal. That left a risk that a selected volume could disappear or a path could be replaced between validation and a later absolute-path operation. The commit message explicitly targets pinning photo-backup staging cleanup to the cache root.
+
+### Status
+
+**Substantial descriptor-rooted hardening applied to photo-backup staging and cleanup.** Directory creation, output-file open and recursive deletion are now relative to opened roots in the changed code. A test covers preservation when the marker no longer matches. The implementation still has to be evaluated alongside later changes to the same file; this entry does not claim that all photo-backup races are solved permanently.
+
+### Classification
+
+**Filesystem-safety bug fix + refactor + regression test + architecture documentation.**
+
+### Pros
+
+- Removes the principal reliance on absolute-path RemoveAll for photo-backup cache cleanup.
+- Pins staging and cache directory operations to opened roots and checks directory identity.
+- Uses random directory names with bounded collision retries.
+- Preserves staging data when selected-volume validation fails.
+- Adds focused test coverage for volume-loss cleanup behavior.
+
+### Cons / risks / edge cases
+
+- If volume validation fails, cleanup is intentionally refused and scratch data can remain.
+- The per-resource directory creation can fail after the bounded attempts; this is safer than falling back to a predictable or shared path.
+- The path-to-open-root identity checks and volume validation are still interleaved with other operations; later commits must be examined for additional race closure.
+- The regression test exercises marker mismatch; it does not demonstrate every replacement/symlink/race condition.
+
+---
+
+## Checkpoint after commit 016
+
+- **Diffs reviewed:** 16 / 522.
+- **Last audited SHA:** 9959e85aa2b5d1275f164c26dcdebbdaad9111d7.
+- **Next commit SHA:** 9c9b2297e457fe2387b664391777aa59d8e76410 — fix: verify photo backup staging after writes.
+- **CI execution:** not run by this documentation task. PR comments report a final 12/12 run on 4930f95; direct Actions verification remains pending.
+- **No claim of PR completion:** commits 17–522 remain unaudited.
