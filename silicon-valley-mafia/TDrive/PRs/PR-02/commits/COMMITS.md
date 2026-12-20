@@ -9030,3 +9030,200 @@ Runtime memory-target application / safer preference persistence / settings disc
 - The CI-trigger instruction is followed by commit 252 (no [skip ci]); this audit has not established a successful workflow result for that SHA.
 - No tests were run during this documentation audit. Source tests are documented as added, not independently passing.
 - **Commits 253–522 remain unaudited (270 commits).**
+
+---
+
+## 253 — f834ffc21bb02224d8f8db054d39b2a36dfa0ca7
+
+**Message:** fix: resolve memory limit bindings dynamically [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 12:33:58 UTC  
+**Files:** frontend/src/api/memory-limit.ts, frontend/src/api/memory-limit.test.ts, frontend/src/ui/settings/settings-window.dom.test.ts, internal/app/memory_limit.go.
+
+### Code changes
+- Replaces direct named imports from the not-yet-generated Wails app bridge with a namespace import and a runtime-checked binding resolver for GetMemoryLimit and SetMemoryLimit. The Settings API can now build while the generated methods are pending.
+- Normalizes Wails snake_case JSON fields (custom_mib, physical_mib, effective_mib, max_mib, minimum_custom_mib, ram_known) into the frontend camelCase view model.
+- Converts frontend customMiB back into the backend custom_mib argument when saving.
+- Adds Vitest coverage for response normalization, input mapping and API calls; updates the Settings DOM expectation to say the current process has applied the setting.
+- Corrects the stale Go method comment: SetMemoryLimit persists and immediately applies the Go soft target in the current process.
+
+### Risks / limitations
+- Dynamic lookup makes the source compile against old generated bindings, but calling the methods still throws a clear runtime error until the generated functions are committed. It is a temporary compatibility bridge, not a replacement for generated bindings.
+- normalizeMode maps unknown values to Auto, and nonNegativeNumber sanitizes invalid numbers to zero. This is resilient for UI display, but it can mask unexpected backend response shape changes; backend validation must remain authoritative.
+
+### Status
+Addresses the immediate frontend import/build coupling while waiting for the CI-generated bridge. The actual bridge functions are added in commit 257. Tests were added but not run by this audit.
+
+### Classification
+Frontend API adapter / generated-bindings unblock / normalization tests.
+
+---
+
+## 254 — dbb36da54790ebf77466b444afcb2a91ec4bd49b
+
+**Message:** fix: apply the memory limit in daemon startup [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 12:37:08 UTC  
+**Files:** backend/daemon/server.go, backend/memorylimit/limit_test.go, internal/app/memory_limit_test.go.
+
+### Code changes
+- Adds a daemon helper that resolves memory-limit.json beneath the shared TDrive data directory and calls memorylimit.ApplyFromFile.
+- Calls that helper after the daemon successfully acquires the exclusive process lock and initializes logging, before constructing the shared core Engine.
+- Adds a malformed-preference fallback test for the GUI GetMemoryLimit API.
+- Fixes the mobile 8-GiB test to expect Max=512 MiB and adds/cleans up Go runtime Apply assertions.
+
+### Status
+Closes the missing daemon application path from commit 252. The daemon and GUI now both have startup application paths in source; the daemon helper is extracted for direct testing in commit 258. One detail to preserve: the daemon helper passes mobile=false, which assumes the headless CLI daemon is a desktop-only runtime. The mobile app path remains in GUI ServiceStartup and uses application.System.IsMobile().
+
+### Classification
+Daemon startup integration / memory preference fallback coverage.
+
+---
+
+## 255 — b0e8ea10c91f64752c57ce7953f75abe3647295b
+
+**Message:** test: harden memory preference parsing and RAM limits [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 12:38:31 UTC  
+**Files:** backend/memorylimit/limit.go, backend/memorylimit/limit_test.go, internal/app/memory_limit.go, internal/app/memory_limit_test.go.
+
+### Code changes
+- Formats the memory-limit structs/errors for readability.
+- Adds tests that ReadPreference defaults a missing file to Auto but rejects empty content, JSON null, arrays, trailing JSON values, malformed trailing bytes and directories.
+- Adds coverage for loading Custom MiB from custom_mib.
+- Keeps the 512 MiB mobile Max correction and tests the Go runtime Apply behavior.
+- Performs import/order cleanup in the app tests and persistence helper.
+
+### Status
+Test and formatting hardening only. The strict reader was introduced in commit 252. Tests were not independently run by this audit.
+
+### Classification
+Preference parsing tests / RAM calculator tests / Go formatting.
+
+---
+
+## 256 — 6e4210c0625ba94a55d5faa0fc2225cc95492cd5
+
+**Message:** fix: disable memory presets above the device limit  
+**Git author/date:** Deepesh J — 2026-12-08 12:40:39 UTC  
+**Files:** frontend/src/ui/settings/SettingsWindow.svelte, frontend/src/ui/settings/settings-window.dom.test.ts.
+
+### Code changes
+- Computes the preset target values from the platform: desktop Low/Balanced/High = 256/512/1,024 MiB; mobile = 96/192/384 MiB.
+- Disables a preset option when its nominal target exceeds the detected Max rather than silently allowing the user to choose a preset that gets clamped.
+- Adds DOM tests for a 1-GiB desktop device where all three presets exceed Max=153 MiB, and for mobile-specific preset targets.
+
+### Status
+A UI guard complementing backend clamping and the effective-limit display. This was the fourth code commit after run 270 and the next CI-trigger commit under the reviewer cadence.
+
+### Classification
+Settings validation / low-RAM UX / DOM regression tests.
+
+---
+
+## 257 — 3a1f4697c39daa8cf3cea7dab1eb0a13f58afa20
+
+**Message:** R1: apply generated bindings from CI run 48062138466  
+**Git author/date:** Deepesh J — 2026-12-08 12:45:58 UTC  
+**Files:** frontend/bindings/TDrive/backend/memorylimit/index.ts, frontend/bindings/TDrive/backend/memorylimit/models.ts, frontend/bindings/TDrive/internal/app/app.ts.
+
+### Code changes
+Applies the Wails-generated diff from CI run 48062138466 in a dedicated generated-bindings-only commit:
+- Adds generated memorylimit model exports and Mode enum.
+- Adds generated Effective and Preference TypeScript interfaces matching the backend JSON contract.
+- Adds GetMemoryLimit and SetMemoryLimit Wails bridge functions and imports the generated memorylimit models into the app binding module.
+
+### Provenance / governance
+The commit message includes the CI run URL and identifies the generated-binding source. The commit changes only three generated binding files, satisfying the reviewer instruction to apply the CI diff byte-for-byte in a separate commit. This is generator output, not a hand-authored binding patch.
+
+### Status
+Closes the missing generated bridge at this commit. The CI run which produced the bindings was still red for three internal/app persistence test failures; applying generated output is not equivalent to a green build.
+
+### Classification
+Generated Wails bindings / CI-derived generated code.
+
+---
+
+## 258 — bf8100b4090b8ddc9c09f9e24bb6cdf0d606e56d
+
+**Message:** fix: correct memory preference paths and startup coverage [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 12:54:46 UTC  
+**Files:** backend/daemon/memory_limit_test.go, backend/daemon/server.go, frontend/src/ui/i18n/catalogs/desktop/*.json (24 locale catalogs), frontend/src/ui/settings/SettingsWindow.svelte, frontend/src/ui/settings/settings-window.dom.test.ts, internal/app/memory_limit_test.go.
+
+### Code changes
+- Extracts daemon application into applyMemoryLimitPreference(dataDir) and adds a daemon unit test proving the helper applies the persisted Auto profile to debug.SetMemoryLimit.
+- Corrects three GUI preference tests (symlink rejection, private-mode/replacement-failure, malformed-file fallback) to construct the preference at datadir.Dir() rather than the raw datadir.Set base. This makes the fixtures exercise the same nested TDrive directory used by production.
+- Adds a GUI startup-helper test which saves a Custom 256 MiB preference and verifies that applying the GUI helper sets the Go soft limit to 256 MiB.
+- Adds the required Settings explanation: “This setting applies now. The background service uses it after restart.” The same new key is inserted into all 24 desktop catalogs.
+
+### Root cause / motivation
+Run 48062138466 failed three internal/app jobs because the affected tests wrote or inspected memory-limit.json one directory above the path used by the production reader/writer. The test fixtures did not exercise the actual production path; the implementation path was not changed by this correction.
+
+### Status
+Adds direct helper tests for both startup owners and fixes the incorrect test paths. The source agent log says these changes landed after run 272 had closed, so this corrected head still needed a subsequent workflow. The new localized key values are English fallbacks across the catalogs, not translated copy.
+
+### Classification
+Test-fixture correction / GUI-daemon startup tests / Settings ownership copy.
+
+---
+
+## 259 — 5f556cd5599cfe507516e3caed99f84d6384dea5
+
+**Message:** docs: record R1 CI results and corrected startup coverage [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 12:57:57 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+No production code changes. Records the CI and R1 follow-up evidence:
+- Run 272 / 48062138466 was triggered on commit 256. Linux tests/frontend, Windows Wails and targeted race failed because three internal/app memory preference tests used the raw datadir.Set base instead of datadir.Dir(). Linux Wails, browser contracts, Android and static analysis passed. Generated bindings job failed with the expected generated diff. iOS, Darwin and WebKit were cancelled/not run; Windows Store was skipped.
+- The exact test failure names were not captured in the final reviewer note; the agent record identifies the common fixture-path cause.
+- The generated binding diff was copied separately in commit 257.
+- The three fixtures were corrected in commit 258, and GUI/daemon helper tests were added. The record explicitly says these fixes landed after run 272, so they had not yet been validated by a later CI workflow.
+- Repeats the accepted runtime rules: one process lock owner receives 100%, GUI and daemon each apply on startup, Settings applies immediately to the GUI owner, and the daemon reads the same file on its next start.
+- Records R1 arithmetic, strict file parsing, 0600 temp write/atomic replacement, preset bounds, Custom floor, and the native-memory UI caveat.
+- Sets CI cadence: after run 272, commits 257 and 258 are the two code commits counted; the next code commit should carry [skip ci], and code commit four should trigger the next workflow.
+
+### Status
+Author-reported CI accounting and source-level checklist. The test fixes and startup helper tests are not independently proven by a later CI run in this commit.
+
+### Classification
+Agent handover / CI accounting / R1 completion checklist.
+
+---
+
+## 260 — d0108fae8da6dc267d56f4ff69f886c767d678e6
+
+**Message:** review: CI run 48062138466 on 6e4210c0  
+**Git author/date:** Deepesh J — 2026-12-08 12:58:26 UTC  
+**File:** .review/REVIEW.md.
+
+### Code changes
+No application code changes. Records the reviewer final job-by-job assessment of run 48062138466 (run 272), which was RED:
+- Generated bindings failed with the expected diff; commit 257 applies that diff.
+- Linux tests/frontend failed in internal/app.
+- Windows Wails also failed in internal/app.
+- Targeted race failed in internal/app.
+- Static/vulnerability analysis, Android, Linux Wails and Browser contracts succeeded.
+- iOS, Darwin and WebKit were cancelled; Windows Store was skipped.
+
+The reviewer says the common internal/app failure is not a flaky single-runner issue because it reproduced on three runners. The precise --- FAIL test line was unavailable in that review snapshot. The reviewer pauses further feature work and asks for the internal/app startup/settings tests to be reconciled with memory-limit startup and path behavior.
+
+### Status
+Run 272 is red. The generated bridge was supplied by the separate generated-only commit, and commit 258 records the subsequent fixture-path correction, but the reviewer note itself does not establish a green rerun of that correction.
+
+### Classification
+Reviewer CI verdict / multi-runner failure / work gate.
+
+---
+
+## Checkpoint after commit 260
+
+- **Diffs reviewed:** 260 / 522.
+- **Last audited source SHA:** d0108fae8da6dc267d56f4ff69f886c767d678e6.
+- **Next source commit:** 716001239deac30002fc9ed7f3c8b043f4174083 (#261, docs: preserve next-session TDrive workflow instructions).
+- **Source PR:** #2 remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- Commits 253–256 add a dynamic frontend adapter, daemon startup application, stricter parser/calculator tests and device-aware preset disabling.
+- Commit 257 applies the exact CI-generated Wails model and bridge diff in its own commit.
+- Commit 258 extracts/tests GUI and daemon startup helpers, corrects three fixture paths to use datadir.Dir(), and adds the required alternate-process restart explanation. These changes are after run 272 and do not yet have a green CI result in this checkpoint.
+- Run 272 (48062138466) is reviewer-RED: three internal/app jobs failed across Linux tests/frontend, Windows Wails and targeted race; Generated bindings failed with the expected diff. Linux Wails, browser contracts, Android and static analysis passed; iOS/Darwin/WebKit were cancelled and Windows Store skipped.
+- The single-owner 100% process-lock design remains controlling. The frontend shows that the active process applies now and the background service uses the preference after restart.
+- R1 startup/persistence is substantially wired in source by 258, but its fixture correction and startup-helper tests still need CI validation. R2 shared budget and media/image/remux/thumbnail protections remain not yet audited.
+- No tests were run during this documentation audit. Source tests are documented as authored, not independently passing.
+- **Commits 261–522 remain unaudited (262 commits).**
