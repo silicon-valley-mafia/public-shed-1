@@ -535,6 +535,21 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - No local Go tests or repository-wide gofmt were run. The source requires Go 1.26.11; the available local Go was 1.23.2. Only a limited helper-shape gofmt check is recorded in the source log.
 - Current PR API check on 2026-12-21: PR #2 is open, not draft and not merged. Base `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`; head `192927422396f664a18aa0919a0d433321d1c8d7`. No PR state or branch-topology action was performed.
 
+## PR #2 detailed-audit checkpoint — after commit 340 (2026-12-21)
+
+- Audited: 340 / 522 commits; 182 remain.
+- Last audited source SHA: e35dc556def5f8dc0de6b420c7732f4493c071ff (#340).
+- Next source SHA: f845e81bc37a04dbeddae46918d1f77336a6871d (#341, expose cache reset for unavailable runtime volume).
+- #333 records run 48161838268 as cancelled: generated bindings succeeded, but all tests/frontend, race, static, Linux Wails, Browser, Windows, Android and Mac/iOS/WebKit lanes were cancelled or not run.
+- #334 honours configured absolute XDG_RUNTIME_DIR/gvfs in Linux GVFS display redaction and retains legacy $HOME/.gvfs. #335 covers fallback when the runtime variable is unset/relative. #336 restores canonical /run/user/<uid>/gvfs recognition. #337 tests custom-path masking through mountView and ordinary gvfs-other path preservation. No checks/statuses are attached to #337; it remains pending.
+- #338 keeps the Settings Use default action visible when the selected cache volume is unavailable and tests the reset click.
+- #339 adds a pending-mount-staging cleanup-retention test; #340 keeps the old cache cleanup journal record and avoids incrementing the retry count while mount recovery still needs staging files.
+- **High-priority #339 regression:** the same test-only commit removes 982 lines from backend/datadir/datadir_test.go. Parent: 90,015 bytes, 2,595 lines, 82 tests. Child: 60,031 bytes, 1,684 lines, 48 tests. Thirty-five existing tests disappear and one new test is added (net loss 34). Removed coverage includes cache temp operations, marker and symlink validation, selected-volume identity, unavailable-cache handling and cleanup resilience. The commit message does not explain the deletion. Do not treat the test-suite change as a cleanly scoped addition.
+- CI: run 48161838268 was cancelled. #337 has zero checks/statuses and pending state; #338–340 are [skip ci]. No new test or CI pass is claimed. No local Go tests ran; Go 1.26.11 is required but only 1.23.2 is available.
+- Current PR API check on 2026-12-21: PR #2 remains open, not draft and not merged. Base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; head 192927422396f664a18aa0919a0d433321d1c8d7. Source repository remains read-only.
+
+
+
 
 ## PR #2 detailed-audit checkpoint — after commit 316 (2026-12-20)
 
