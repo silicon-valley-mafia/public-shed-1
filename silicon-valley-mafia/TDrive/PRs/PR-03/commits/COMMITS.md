@@ -1151,3 +1151,123 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** The raw cap formula allows up to about 96 MiB plus header before rejecting, which is expected for worst-case percent encoding of 32 MiB; browser/bridge still transiently carries that raw string. MIME subtype acceptance is restricted by earlier parser validation but not content-sniffed. The drag classifier only reports File[] as a payload; this commit still does not upload browser File objects.
 - **Tests / validation:** Adds a DOM test for `text/plain` data URI overlay and repairs existing payload test assertions. The Go data-URI tests include malformed/oversized base64 and partial-stage cleanup. No CI pass is recorded in this commit; next CI must validate Go test syntax, decoder edge cases, frontend tests and generated binding freshness.
 - **Follow-up:** Next commits must verify #82/#83 named-uploader change, #85–#88 U3 URL/data URI flows; explicitly track lack of actual `DataTransfer.files` byte upload and Linux/macOS drag delivery.
+
+## Commit #89 — make browser drops actionable and tighten data-URI parsing
+
+- **SHA:** [a2ce8a9d982cc8fcaf08f20886e384f0ea67c0e5](https://github.com/silicon-valley-mafia/TDrive/commit/a2ce8a9d982cc8fcaf08f20886e384f0ea67c0e5)
+- **Message:** U3: accept browser drops and bound data URI parsing [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 20:16:12 UTC
+- **Files:** backend/services/file/data_url_download.go; frontend/src/modules/drop-overlay.dom.test.ts; frontend/src/modules/drop-overlay.ts; internal/app/app.go.
+- **Code changes:** The Go data-URI parser checks the data: prefix case-insensitively without lowercasing/copying the entire input and caps the header at 512 characters. The app bridge and frontend failure-name path also use allocation-free, case-insensitive prefix tests. The drop handler now consumes unsupported payload drops rather than allowing browser default navigation/action; blob URLs get a “save first” warning, while other unsupported values get a supported-input warning. Dragover is prevented over the file-list for non-File payloads so the browser continues dispatching the eventual drop. Tests assert default prevention and an FTP/unsupported warning.
+- **Root cause / motivation:** The unsupported path could leave the browser to perform its default action, while data URI parsing had an unbounded header and unnecessary full-string lowercase copies.
+- **Status:** **Targeted UX and input hardening added; CI #311 later exposes adjacent test/import defects in the #87–#89 series.** This commit has skip-CI; no pass claim.
+- **Classification:** UX bug fix; resource/input hardening; allocation reduction; tests.
+- **Pros:** Prevents default navigation; bounds metadata parsing; avoids a second raw-size string allocation.
+- **Cons / risks:** preventDefault only helps if WebView dispatches the DOM event; it cannot bypass Linux GTK3 URI-list interception documented earlier. The header cap must stay aligned with frontend parsing. blob remains unsupported.
+- **Tests / validation:** Drop-overlay DOM tests changed; no CI run for this commit.
+- **Follow-up:** #90 records CI #311; #91/#92 add the browser File byte path; #94/#95 repair issues discovered in the next review.
+
+## Commit #90 — record CI #311 failures and remaining U3 requirements
+
+- **SHA:** [1ef159888c36c11d9c423907814d017816befd09](https://github.com/silicon-valley-mafia/TDrive/commit/1ef159888c36c11d9c423907814d017816befd09)
+- **Message:** D: record CI 311 and U3 follow-ups [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 20:21:14 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records CI run 48149952237 (#311), whose immutable checked-out head was #87 (6ad5e079), not #89. Frontend coverage failed before later Go checks because three malformed expectation expressions in drop-payload.test.ts did not parse. Race, Linux/Windows/Android builds and static/vulnerability checks failed due to unused imports in data_url_download.go. Generated bindings passed. Browser contracts, WebKit, iOS/macOS and Windows Store jobs were cancelled or had not completed. The note identifies #88 as the correction for test syntax/plain-text filtering and #89 as improvements to default prevention, header bounds and allocation behavior.
+- **Root cause / motivation:** Preserve the actual CI snapshot and identify the first failure causes without attributing those failures to code that was pushed after the tested SHA.
+- **Status:** **CI evidence only; no product behavior changed.** Run #311 did not validate #88/#89 because it ran on #87. Later #91/#92 introduce additional code requiring a separate CI result.
+- **Classification:** CI evidence; documentation; test failure diagnosis.
+- **Pros:** Distinguishes the checked-out SHA from later branch changes and makes clear that queued/cancelled jobs are not green.
+- **Cons / risks:** This is a time-specific matrix snapshot, not a final test result for #89 or later. Actual browser File intake did not exist at this checkpoint.
+- **Tests / validation:** Run #311: generated bindings passed; frontend coverage failed on malformed test expressions; race/static and Linux/Windows/Android failed on unused imports; browser/WebKit/iOS/macOS/Store jobs were cancelled or pending. No local tests run here.
+- **Follow-up:** #91 adds backend File staging; #92 adds frontend chunk transport; #93 records the next head’s blockers.
+
+## Commit #91 — add backend-owned private staging for browser File bytes
+
+- **SHA:** [d81d57b5a4f58aa82c6a33431e751fcfe7273faa](https://github.com/silicon-valley-mafia/TDrive/commit/d81d57b5a4f58aa82c6a33431e751fcfe7273faa)
+- **Message:** U3: stage browser File bytes in private cache [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 20:22:26 UTC
+- **Files:** backend/services/file/url_download.go; internal/app/app.go; new internal/app/browser_file_import.go and browser_file_import_test.go; internal/app/url_import_budget.go and url_import_budget_test.go.
+- **Code changes:** Exports SafeURLImportDisplayName and CheckURLImportStagingSpace for use by the App bridge. Adds an App-owned browserFileImportStore keyed by a cryptographically random 16-byte/32-hex token. Each file gets its own tdrive-url-import-* directory (0700) and generated payload-* file (0600), while the safe user-visible name is stored separately. Each stage records batch ID, pinned channel ID, declared byte size, current offset, context, file handle and once-only transfer-finish callback. Begin validates size (at most 2 GB; data URI separately at 32 MiB), context, destination and batch token. Chunk writes require the exact next offset, strict base64, non-empty decoded bytes, a maximum 128 KiB chunk and no overrun of the declared size; current free space is checked and the chunk is charged against the backend batch budget before writing. Completion removes the stage from the registry, requires all declared bytes, fsyncs and closes the file. Abort, batch end and context cancellation close/remove partial staging and finish the transfer exactly once. App bridge methods are added for BeginBrowserFileImport, WriteBrowserFileImportChunk, ImportBrowserFileToDriveFS and AbortBrowserFileImport. EndURLImportBatch also aborts incomplete browser stages. The budget adds a shared 20-item limit for URL and File imports. Tests cover opaque names, restrictive modes, ordered writes, offsets, bytes, quota charging, invalid chunks, incomplete files, abort/cancellation cleanup, data URI cap and item count.
+- **Root cause / motivation:** #85–#88 classified browser File payloads but there was no backend-controlled staging endpoint to receive the actual bytes. This commit creates a bounded bridge into the existing path-based uploader.
+- **Status:** **Backend staging capability introduced; frontend bridge and generated bindings are not connected yet in this commit.** #92 wires the frontend flow; #94 later adds generated bindings. Skip-CI commit; no pass claim.
+- **Classification:** New feature; backend bridge/API; security/resource enforcement; lifecycle; tests.
+- **Pros:** Transfers bytes in strict ordered chunks to app-owned private staging; prevents gaps/overruns; uses unguessable tokens; reuses free-space, per-file and 8 GiB quota controls; aborts partial files on lifecycle exit; separates physical path from display name.
+- **Cons / risks:** Base64 adds transport overhead. This is a multi-call transaction requiring frontend completion/abort. Failed attempts conservatively consume an item and already charged bytes for the rest of that batch. Correctness depends on the transfer-finish callback running exactly once on complete/error/abort/cancel. Declared browser size is untrusted and actual byte count must match.
+- **Tests / validation:** Adds Go tests for store ordering, offset rejection, mode bits, data integrity, charge count, malformed/oversized chunks, cancellation, incomplete stage and batch item limit. No test pass claimed.
+- **Follow-up:** #92 adds browser-side chunking and queue integration; #93/#94 expose missing generated bindings and mocks; #96 records no completed post-fix CI yet.
+
+## Commit #92 — wire browser File and data-URI imports through chunked frontend staging
+
+- **SHA:** [31373e8adbf3e5e35f6452cc8516f00535790540](https://github.com/silicon-valley-mafia/TDrive/commit/31373e8adbf3e5e35f6452cc8516f00535790540)
+- **Message:** U3: wire chunked browser file intake
+- **Author/date:** Deepesh J — 2026-12-08 20:56:32 UTC
+- **Files:** frontend/src/api/files.ts; new frontend/src/modules/browser-file-import.ts and browser-file-import.test.ts; frontend/src/modules/drop-overlay.ts and drop-overlay.dom.test.ts; new frontend/src/modules/native-file-drop-state.ts and native-file-drop-state.test.ts; frontend/src/modules/transfers.ts; internal/app/app.go; internal/app/browser_file_import.go and tests; internal/app/url_import_budget.go and tests; .review/AGENT-LOG.md.
+- **Code changes:** Adds a common browser-file chunk bridge. File.slice(offset,end).arrayBuffer() reads at most 128 KiB; each chunk is base64-encoded in bounded slices and sent with an opaque token and exact byte offset. The returned offset is checked, progress is reported, and after all bytes are staged the named uploader is called. Abort is always invoked in finally (it is harmless after successful stage consumption). Data URI parsing pre-inspects media type and decoded size; base64 chunks stay 4-character aligned, and percent-encoded content is emitted as bounded decoded byte chunks. Browser File imports are routed through a serial uploadBrowserBatch using the same queue, per-batch lease, destination/encryption capture, Activity rows, aggregate progress, cancellation, partial-failure handling and queue-full warning as URL imports. Up to 20 non-empty browser files, each at most 2 GB, are accepted; larger/extra entries are skipped with a warning; data URI imports retain the 32 MiB cap. The drop overlay now handles kind=files. For a native OS file drag it delays the browser-byte fallback by 250 ms so a matching Wails native path drop can take precedence. The native/browser duplicate matcher uses same-window coordinates within 24 px and a 1-second time window, consuming each native match once. Clipboard File payloads go directly to browser staging. Backend begin/write/import/abort lifecycle applies item count, cache headroom, byte charging, context and channel checks.
+- **Root cause / motivation:** Implements the original U3 behavior for actual browser File bytes. Earlier commits could recognize that DataTransfer.files existed but could not move those bytes to app-owned staging. It also preserves Wails' more efficient native path import when both event channels report the same OS drag.
+- **Status:** **End-to-end frontend/backend byte-intake path added in source, but integration and logic defects were found immediately afterwards.** Generated binding/mocks were missing and malformed base64 classification/HTML fallback required #93–#95 repairs. No passing CI result for #92.
+- **Classification:** New feature; frontend/backend integration; staged transport; UX; tests; lifecycle/resource hardening.
+- **Pros:** Implements real File byte intake, not only URL extraction; uses bounded 128 KiB chunks; preserves display name with opaque physical stage; reuses U2 queue/quotas; supports clipboard Files; prefers native path import when a matching event arrives.
+- **Cons / risks:** Base64 adds about one-third payload overhead and requires sequential bridge round-trips. The renderer transiently holds one decoded chunk plus its encoded representation. Native-drop de-duplication depends on event coordinate/time proximity (24 px/1 s); platform coordinate differences or delayed events may duplicate or suppress imports, so real WebView/OS testing is important. File metadata is untrusted and must be checked against bytes actually written. The frontend and backend data-URI parsers must remain consistent. The 2 GB per-file, 20-item, 8 GiB batch and 32 MiB data-URI limits are separate constraints.
+- **Tests / validation:** Adds Vitest bridge tests for 128 KiB chunks, offsets, progress, data URI streaming/validation and abort-on-write-error; native-drop precedence tests; drop overlay routing tests. The reviewer check in #93 reported missing generated exports/mocks, incorrect base64 error sentinel and broken no-DOM HTML src extraction. No successful post-fix run is recorded by #96.
+- **Follow-up:** #93 documents defects; #94 applies generated binding and mock updates plus decoder and HTML fallback repairs; #95 fixes fallback regex escapes; #96 confirms their CI run was queued.
+
+## Commit #93 — reviewer reports three blockers in browser import/drop integration
+
+- **SHA:** [49af9b97b14a969fbee404a23667d94cdf2c7e64](https://github.com/silicon-valley-mafia/TDrive/commit/49af9b97b14a969fbee404a23667d94cdf2c7e64)
+- **Message:** review: check 21:10 UTC [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-08 21:07:09 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Adds reviewer findings for run 48159580871 on #92 head 31373e8a. Three blockers: (1) four App methods (AbortBrowserFileImport, BeginBrowserFileImport, ImportBrowserFileToDriveFS and WriteBrowserFileImportChunk) are absent from generated app.ts and many test mocks; (2) malformed base64 produces a low-level decoder error rather than ErrURLDataURIInvalid, so errors.Is classification fails; (3) HTML media extraction returns unsupported/empty rather than image/video src candidates when DOMParser is unavailable. Reviewer notes static/vulnerability and Android passed before cancellation to prioritize PR #2 macOS runners; other results were incomplete.
+- **Root cause / motivation:** #91/#92 App API additions were not reflected in generated bindings and all strict Vitest mocks; decoder errors had inconsistent sentinel typing; the fallback HTML parser failed to extract media URLs.
+- **Status:** **Findings only; defects remained at this commit.** #94 patches the bindings, mocks, sentinel and fallback; #95 corrects the regex escaping in that fallback.
+- **Classification:** Review findings; CI diagnosis; build integration; functional regression report.
+- **Pros:** Isolates actionable defects and requires CI-enabled fixes; explicitly says not to weaken the base64 test to hide the error.
+- **Cons / risks:** The original CI run is cancelled/incomplete; it does not validate the rest of the new browser File path. Missing mock exports create broad test failures even if tests do not invoke the new methods.
+- **Tests / validation:** Run 48159580871: static/vulnerability and Android passed before reviewer cancellation; generated bindings/frontend coverage identified missing exports; Linux/Windows Go jobs failed base64 sentinel classification; frontend HTML extraction test failed. No matrix-wide pass.
+- **Follow-up:** #94 and #95 implement the three repairs; #96 records the follow-up CI state.
+
+## Commit #94 — repair generated bindings, mocks, base64 classification and HTML fallback
+
+- **SHA:** [e74e0c09d7c85bf1f4205ccc517df46d484b7bb7](https://github.com/silicon-valley-mafia/TDrive/commit/e74e0c09d7c85bf1f4205ccc517df46d484b7bb7)
+- **Message:** U3: repair browser import and drop handling
+- **Author/date:** Deepesh J — 2026-12-08 21:19:50 UTC
+- **Files:** backend/services/file/data_url_download.go; generated frontend/bindings/TDrive/internal/app/app.ts; frontend/src/modules/drop-payload.ts and drop-payload.test.ts; App-module mocks in api.media.test.ts, main.dom.test.ts, modals/delete.dom.test.ts, transfers.android-folder.dom.test.ts, transfers.dom.test.ts, transfers.download-destination.dom.test.ts, transfers.download.dom.test.ts and updates.dom.test.ts.
+- **Code changes:** Wraps streaming base64 decode errors in ErrURLDataURIInvalid (unless already typed), allowing callers/tests to classify malformed data URLs via errors.Is. Applies four Wails-generated methods with IDs copied from CI output: AbortBrowserFileImport (1987763953), BeginBrowserFileImport (4100068756), ImportBrowserFileToDriveFS (743951975) and WriteBrowserFileImportChunk (1479333715). Adds all four no-op exports to eight Vitest App mocks. Adds a bounded no-DOM HTML source fallback: markup <=64 KiB, up to 20 media sources, each src <=8192 characters; it extracts img/video and source elements only while inside video. Adds tests for quoted/unquoted media URLs and oversized HTML.
+- **Root cause / motivation:** Addresses the three #93 findings: generated bridge exports/mocks, malformed base64 sentinel classification, and HTML media source extraction without DOMParser.
+- **Status:** **Binding/mock and decoder corrections added, but HTML fallback remains broken in this exact commit.** The regex literals are double-escaped, so ordinary tags/attributes do not match; #95 corrects those patterns. The new generated/mocked exports and error wrapper also lack a completed passing CI result by #96.
+- **Classification:** Build/bridge integration; bug fix; bounded parser; test maintenance; generated code.
+- **Pros:** Restores frontend method visibility; aligns mock contracts; gives malformed base64 consistent typed failure; bounds HTML parsing effort and retained sources.
+- **Cons / risks:** The first regex fallback is defective due source escaping, despite its tests. No-op mocks validate only module shape, not runtime import behavior. Generator IDs must remain exact.
+- **Tests / validation:** Adds no-DOM fallback tests, quoted/unquoted src tests and a >64 KiB markup test. Run 48163967443 was created for #94 but was not the final corrected head; no completed pass is recorded by #96.
+- **Follow-up:** #95 corrects regex source escaping; #96 records that the #95 run remained queued.
+
+## Commit #95 — correct regex literal escaping in no-DOM HTML fallback
+
+- **SHA:** [bb18e902795f077482e41e1ff4691ae6b9e8e809](https://github.com/silicon-valley-mafia/TDrive/commit/bb18e902795f077482e41e1ff4691ae6b9e8e809)
+- **Message:** U3: correct media drop fallback patterns
+- **Author/date:** Deepesh J — 2026-12-08 21:20:27 UTC
+- **Files:** frontend/src/modules/drop-payload.ts only.
+- **Code changes:** Corrects the two regex literals introduced in #94. The tag matcher now uses actual word-boundary, slash and whitespace regex escapes rather than matching literal backslash characters; the src matcher likewise uses true whitespace/word-boundary escapes and retains quoted/unquoted src handling.
+- **Root cause / motivation:** #94 had doubled backslashes inside JavaScript regex literals, so the intended fallback failed to recognize normal HTML tags and src attributes.
+- **Status:** **Source-level fallback defect fixed; no completed CI validation available by #96.**
+- **Classification:** Bug fix; frontend parser correction.
+- **Pros:** Restores no-DOM HTML extraction for image and video source URLs while keeping the existing 64 KiB/20-source/8 KiB bounds.
+- **Cons / risks:** Regex fallback is deliberately limited, not a full HTML parser. DOMParser remains preferred; cross-platform runtime behavior still needs validation.
+- **Tests / validation:** No new tests; relies on #94's fallback tests. CI 48164098987 was created for this corrected head, but all 11 jobs were queued in the #96 checkpoint; no pass/fail result.
+- **Follow-up:** Later commit(s) must record the finished run; do not mark the fix validated based only on run creation.
+
+## Commit #96 — record browser-import CI repairs and queued post-fix run
+
+- **SHA:** [3dad38775954dbf803af32c86c1331c0a314b0fc](https://github.com/silicon-valley-mafia/TDrive/commit/3dad38775954dbf803af32c86c1331c0a314b0fc)
+- **Message:** U3: record browser import CI repairs [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 21:21:02 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a U3 CI repair note summarizing #93–#95. It records that run 48159580871 failed frontend coverage on missing Wails mock exports and HTML extraction; Linux/Windows jobs failed malformed-base64 sentinel classification; Android/static passed before cancellation. Records #94's four generated exports and eight mock updates, typed decoder error and 64 KiB/20-source/8 KiB HTML fallback; records #95's regex correction. Distinguishes run 48163967443 (for #94, not final head) from 48164098987 (for corrected #95). At 21:23 UTC all 11 jobs in the latter were queued, with no pass/fail results available.
+- **Root cause / motivation:** Preserve exact CI run/head mapping after the reviewer-required repairs and avoid interpreting queueing or run creation as success.
+- **Status:** **CI/documentation only; no source behavior changed.** #94/#95 are committed fixes but remain unverified by a completed follow-up CI matrix in this checkpoint.
+- **Classification:** CI evidence; review handover; documentation.
+- **Pros:** Identifies the SHA each workflow tested and preserves failed causes while avoiding false-green claims.
+- **Cons / risks:** Latest workflow had not started/completed at the recorded snapshot. Cross-platform File drop delivery remains unproven by this CI note.
+- **Tests / validation:** Run 48159580871 had frontend coverage and Linux/Windows base64 classification failures; Android/static passed before cancellation. Run 48164098987 for #95 had all 11 jobs queued; no results.
+- **Follow-up:** Next commit #97 is dc87ea8d0ffc4baab66f1e9d146177e16aa31e21, “U3: record corrected drop fallback and CI state [skip ci]”. Inspect whether it updates the status of run 48164098987, then continue #98.
