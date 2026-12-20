@@ -106,3 +106,14 @@ The detailed audit now covers **80 of 423 commits**. U1 has gained per-item canc
 The latest CI evidence is incomplete. CI #307 had one incorrect partial-failure assertion (2,452 passing tests, one failing assertion); #308/#309 were blocked at generated-binding freshness and frontend mock coverage after the budget API expansion. Those checks do not establish a failure of the quota implementation, but neither do they validate it. The generated binding and mock corrections are committed after #309 with no subsequent green run recorded by #80. Darwin, iOS and WebKit also remained queued in the #308/#309 snapshots. The next CI checkpoint must exercise the 8 GiB Go budget tests, URL queue overflow and progress tests, generated bindings and all affected mock factories.
 
 **Last audited commit:** #80, `57edbd7aaf362acb6f96d49e8bc9e4434f8d5255`. **Next:** #81, `04d61526eb9fe4d58f6bc53a8cbda383c28819d3`. **343 commits remain.** The source PR remains open and unmerged; source TDrive was not modified.
+
+
+## PR #3 audit update — commits 1–88 (2026-12-21)
+
+The audit covers **88 of 423 commits**. Recent changes introduce opaque physical staging names with separately preserved Telegram display names (#82), browser drag/paste classification and URL-list routing (#85–#86), and a bounded streaming importer for image/video data URIs (#87–#88). The earlier proposal deviation around remote names becoming physical staging filenames is now addressed.
+
+U3 is only partially implemented. HTTP(S) URI lists, Firefox URL drags, HTML image/video sources and inline image/video data URIs route through the existing queue. The classifier recognizes `DataTransfer.files`, but no handler in this range uploads those browser File bytes. `blob:` object URLs remain unsupported. Linux GTK3 can consume HTTPS URI-list before WebKit receives it, and macOS/Windows behavior still needs actual application testing.
+
+CI #310 on #82 failed Linux/Windows/Android compilation because the new named-upload validator omitted `fmt`; #83 adds the import but has no later green CI result by #88. #85–#88 also have no successful exact-head CI evidence in this range. The next run must validate the named upload path, Go data URI decoder, browser handlers, generated bindings and the U2 aggregate budget/queue/progress tests.
+
+**Last audited:** #88 `9343d04104f3c77fd7f95b19cf7b51abf24882be`. **Next:** #89 `a2ce8a9d982cc8fcaf08f20886e384f0ea67c0e5`. **335 commits remain.**
