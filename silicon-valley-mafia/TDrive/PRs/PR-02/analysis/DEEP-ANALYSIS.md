@@ -837,3 +837,53 @@ Commit #288's source agent log records run 48108843535 after #287. At the record
 - #292 adds a real segment bound and reservation-owning HLS path, but the combined source/output allocation and compatibility-wrapper lifetime issues remain.
 
 At the end of #292, R2 is substantially underway but not complete. Follow-up commits must be checked for whether they repair these exact gaps, broaden reservation coverage to other consumers, preserve the one-process ownership assumptions, and produce independently verifiable CI results. No source PR status or merge state was changed by this documentation work.
+
+
+
+## R2 continuation — fMP4 range validation, upload snapshots and download buffers (commits 293–300)
+
+The next eight commits repair the fMP4 admission boundary and extend the process budget into two high-volume file-transfer paths.
+
+### fMP4 validation and test repair (#293–295)
+
+#293 and #295 add missing standard-library errors imports to the fMP4 and stream test files. These are build/test repairs for errors.Is assertions introduced by #292 and #294; they do not alter runtime behavior.
+
+#294 adds a dedicated segmentRangeBytes validator before Stream.SegmentBudgeted reserves or reads the source cluster. It validates non-negative start, a strictly increasing half-open [Start, End) interval and a 64 MiB maximum length, then returns the interval length as uint64. Its new table test covers valid, empty, reversed, negative-start and over-cap ranges. This closes the source-range-boundary validation gap in this call path. It does not address the separate #292 peak-footprint accounting defect: source and encoded output buffers can still coexist while only the larger amount is charged.
+
+A notable historical detail: #294's new test uses errors.Is without importing errors; #295 supplies the missing import. The validation code itself is not modified by #295.
+
+### Immutable photo upload snapshots (#296–297)
+
+#296 adds tests for the intended reservePhotoSnapshot contract before the helper exists in the PR history. At that point the commit is not self-contained: the new tests refer to an undefined function until #297 adds it. The tests distinguish temporary contention (wait, then admit after Release) from a request that can never fit under the total limit (skip the optional snapshot without failing the upload). They initially assume zero process-budget usage; #298 changes them to preserve a pre-existing budget baseline.
+
+#297 integrates the helper into uploadSingleWithObserver. For image files at or below 30 MiB, the upload path calls ProcessBudget.Reserve before io.ReadAll. If the requested snapshot exceeds the entire budget, the optional copy is skipped and upload continues from the already-open source file. Temporary capacity pressure waits; cancellation and other errors propagate. If admitted, the method keeps the Reservation while using a snapshot-backed bytes.Reader, validates that the number of bytes copied still matches the initial file size, clears the snapshot on exit and uses those immutable bytes for the encrypted upload's optional derivative handoff. This prevents a later path replacement from making a derivative correspond to different pixels than the uploaded body.
+
+#297 itself omits the memorylimit package import needed by the new helper; #300 adds it. Thus #297 is not compile-complete in isolation, just as #296's test-first commit is not self-contained until the helper arrives. The outer backup pipeline also has a separate rendition-worker reservation/ownership mechanism for the retained derivative snapshot; the ProcessBudget reservation in this helper covers the uploadSingle snapshot copy's lifetime.
+
+### Telegram download buffers (#298–300)
+
+#298 adds process-budget admission in both documentDownload modes:
+- Parallel mode: each worker reserves one full downloadBlockBytes buffer before allocating it. The worker reuses that buffer for its assigned blocks and releases the reservation when the worker exits. A reservation error returns through errgroup and cancels sibling work.
+- Sequential streaming: the method reserves one full block buffer before allocation, keeps the reservation while reading and writing blocks in order, then releases on return.
+
+The test changes also make the photo-snapshot budget tests baseline-relative, which is necessary because ProcessBudget is a process-global singleton and other owners may already hold reservations. New stream tests assert that the read callback sees an active reservation, the bytes are preserved, release returns usage to baseline, and an impossible reservation fails before any read begins.
+
+The new download tests introduced references to io.Discard and memorylimit without the required imports. #299 changes the stream test's output from writerAtBuf (which implements WriterAt, not the stream method's io.Writer contract) to bytes.Buffer. #300 adds the missing io and memorylimit imports to the test file and the missing memorylimit import to upload_single.go. #300 is import-only; it does not change runtime behavior.
+
+### Status and remaining risks after commit 300
+
+**R2: partially implemented, with broader allocation coverage.** The budget now covers the photo upload snapshot, sequential Telegram download buffer, and per-worker buffers in parallel download, in addition to the earlier media cache, image/thumbnail and fMP4 paths.
+
+Verified limitations at this checkpoint:
+- The #298 tests directly exercise sequential streaming admission/refusal/release, not concurrent parallel workers, worker-count pressure or errgroup cancellation under memory starvation.
+- Parallel download reserves one maximum-sized buffer per worker even for a shorter final block. This is conservative; it may hold more admission capacity than the final read uses, but matches the allocated reusable buffer size.
+- When a photo snapshot can never fit, upload continues from the open file without an in-memory immutable derivative snapshot. This is explicitly optional behavior, not an upload failure.
+- Reserve can wait under temporary pressure, so the affected upload/download operation can be delayed until capacity is released or its context is cancelled.
+- The existing cache lease, external-session shared cache, thumbnail dual-surface and fMP4 source-plus-output accounting gaps from #287/#290/#292 remain open at this point.
+- #296–#300 show a short sequence of intermediate build-incomplete commits (test before helper, missing production/test imports, then writer fixture/import repairs). The final state after #300 appears source-level complete for the specific missing references described; it is not a substitute for a verified CI result.
+
+### Verification
+
+#298 is not marked [skip ci], unlike most surrounding commits. Nevertheless, the direct push-run, pull-request-run and combined commit-status queries in this audit returned no records for its SHA. No local Go tests were run. The tests added in #296/#298 and import repairs through #300 are therefore documented as source changes only; a green workflow is not asserted.
+
+At this point, the R2 plan has moved from media-only controls toward upload and download working sets, but still should not be described as a hard process-memory ceiling. Only explicitly integrated TDrive-managed allocations are reserved; untracked native, WebView, transport-internal and other unintegrated allocations remain outside this model.
