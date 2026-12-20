@@ -13054,3 +13054,262 @@ The proposed test-only adjustment uses t.Context for setup and starts a 30-secon
 - **CI provenance:** direct Actions run/job retrieval returned 404 for the source-log run IDs in this audit session. Results are attributed to source .review/AGENT-LOG.md entries and commit metadata, not independent Actions job payloads.
 - **Local verification:** no local Go tests, gofmt or frontend tests were run. The source requires Go 1.26.11; the available local Go toolchain is 1.23.2.
 - **Source boundary:** no TDrive source files or PR state were modified. Only audit documents in public-shed-1 are being updated.
+
+## PR #2 commit-by-commit audit — commits 393–412
+
+Twenty consecutive commits reviewed at exact source SHAs. Every available commit diff was fetched. Cache/memory implementation changes were cross-checked against surrounding source, tests and reviewer/agent logs. CI evidence is attributed to source logs: direct Actions run/job lookup returned empty/404 in this audit session.
+
+### 393 — 01b2aa1e2cd0a1ceb4ba69616a6a169bfe1ae1d0
+**Message:** D-R4-3: move Windows mountwrite deadline after setup  
+**Author/date:** source bot — 2026-12-09 12:23:50 UTC  
+**Files:** backend/mountwrite/coordinator_test.go.
+
+Test-only adjustment for the Windows failure from #390. The old 10-second context began before opening file-backed SQLite, ensuring the schema, creating disk staging and constructing the coordinator. That made filesystem setup part of the timeout intended to guard only the deliberate concurrency assertions. The test now uses t.Context() for fixture setup and creates a 30-second bounded hang guard after coordinator construction. The admission ceiling, two active operations, three queued operations, sixth-operation ErrBusy, five results and final idle-state assertions are unchanged. No product behaviour or generated bindings changed.
+
+**CI:** #394 records run 367, 48301164070, indexed on this exact SHA.  
+**Classification:** Test timing correction; product code unchanged.
+
+### 394 — 79fa792db9f16c5302e5de637a3ed2739b15195d
+**Message:** CI: record Windows mountwrite deadline fix head [skip ci]  
+**Author/date:** source bot — 2026-12-09 12:24:49 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records exact head #393 and run 367 as pending at the initial snapshot. It says the Windows test timeout now begins after setup, and keeps every admission/concurrency assertion. The log correctly requires Tests/frontend and Static/vulnerability on that exact head before another code change. Prior run 365 is recorded as passing core tests/static/race/browser/bindings/Android/Linux while the old Windows 10-second test failed. No result is claimed yet for #393 in this commit.
+
+**Classification:** CI handover only; [skip ci] is appropriate.
+
+### 395 — 66533a962dad9525745df263664bc1841d45b5f6
+**Message:** D-R4-3: record formatter gate pass and matrix evidence [skip ci]  
+**Author/date:** source bot — 2026-12-09 12:32:20 UTC  
+**Files:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md.
+
+Closes D-R4-3 / RV-31 based on run 367 (48301164070) on exact code head #393. The source log reports Tests/frontend and Static/vulnerability PASS; Tests includes TestReviewedGoFilesRemainGofmtClean; Static output had no formatter diagnostics. It also reports Windows daemon/mount test step 9 passing with the new timeout, plus Browser contracts, Android and generated bindings passing. Linux Wails and race were still in progress; Darwin, iOS and WebKit were queued. SPEC-MATRIX changes RV-31 from U to T for the five specific guarded files. This is not a global repository-wide gofmt gate.
+
+The commit records D-R4-4 as next: test-first for a waiter whose reservation fitted the original limit but becomes larger than a later reduced limit. It explicitly says the old Reserve loop rechecks bytes > b.limit after every wake and returns ErrReservationTooLarge.
+
+**Classification:** Formatter/test-gate closeout and reviewer matrix evidence. D-R4-3 is supported for the five named files only.
+
+### 396 — 113581c8cf5b068e19fe45a6c209ebb490654190
+**Message:** D-R4-4: add memory budget limit-decrease waiter regression  
+**Author/date:** source bot — 2026-12-09 12:37:32 UTC  
+**Files:** .review/AGENT-LOG.md; backend/memorylimit/budget_test.go.
+
+Adds TestBudgetWaiterSurvivesLimitDecreaseWithinStartingLimit using testing/synctest. It reserves 80 from a budget of 100, starts a blocking 60-byte waiter, lowers the limit to 50 and asserts the existing waiter remains queued. A new 51-byte request must still fail immediately with ErrReservationTooLarge. Raising the limit to 100 is not enough while the 80-byte reservation is held; after releasing that hold, the existing waiter must receive its 60-byte reservation and release it without leaving budget usage.
+
+The test is explicitly test-first: it is expected to fail on the old loop because SetLimit(50) broadcasts and the waiter rechecks its requested bytes against the new 50-byte ceiling. budget.go is unchanged in this commit. The first CI attempt on this test-only head did not provide a red result: #398 later records runs 368/369 as cancelled before Go tests and Static completed.
+
+**Classification:** Test-only regression; expected red, but no completed red CI evidence was obtained.
+
+### 397 — e45aef9a5daa63952d3adfa0c229f471c4419ff8
+**Message:** review: Phase W (cache write identification) + Phase Z (rigorous final testing) per owner 2026-12-09 18:05 IST; D-R4-3 closed  
+**Author/date:** silicon-valley-mafia — 2026-12-09 12:39:07 UTC  
+**Files:** .review/DIRECTIVE.md; .review/REVIEW.md; .review/SPEC-MATRIX.md.
+
+Adds two substantial owner requirements to the review plan.
+
+**Phase W — cache write identification:** every temporary/cache write must be inventoried by category, location and bytes under default and custom cache configurations. It adds W-00..W-24 scenarios spanning uploads, downloads, encryption, previews, thumbnails, rendition, mount copy, archive/photo backup, daemon startup, cache switching, missing/read-only/full volumes, crash recovery, logout, concurrency and long Windows paths. It adds W-B1..W-B6 known bypasses: video-thumbnail decrypted workspaces, archive extraction, mountdav resume scratch, source-local staging, destination-adjacent download files, and small mpv IPC/daemon socket files. B1–B3 must be fixed or owner-decided; B4–B6 need documented decisions/tests. The directive also asks for docs/architecture/cache-writes.md, with category, writer, location, maximum size, lifetime and cleanup owner, plus a drift-check test.
+
+**Phase Z — rigorous final verification:** fuzz targets for cache-base validation, cleanup journal decoding and Custom memory-limit parsing; mutation-test mappings for eight critical lines (reviewer performs mutation branches); three consecutive full CI runs on the final unchanged head; race testing across five subsystems with -count=3; manual T1–T5 per OS; and final matrix completion. Readiness now requires no U/P/M/C rows and Z-3 recorded. Phase R gaps, V, X, Phase A and Phase C remain in the queue.
+
+The reviewer grep records the motivation for W-B1 through W-B3: these plaintext/workspace paths were still using os.TempDir() and therefore did not follow the user-selected cache base. The directive also records the owner's requirement to identify where every cache write lands and how many bytes it occupies.
+
+**CI side effect:** this reviewer commit did not carry [skip ci]; #398 says it superseded/cancelled run 369. The later owner rule is clarified in #399.
+
+**Classification:** Review process/scope expansion; adds substantial Phase W/Z requirements, not product code.
+
+### 398 — 0f6a0d9b73124e0707b75b9e01f71e53dfd169d2
+**Message:** CI: record D-R4-4 test run cancellations [skip ci]  
+**Author/date:** source bot — 2026-12-09 12:44:37 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records runs 368 (48303540066) and 369 (48303828901) as cancelled by subsequent reviewer commits. Run 369 had just started go test while downloading golang.org/x/term; Static had begun staticcheck. Neither run produced a completed test result or compile gate, so the log explicitly does not claim red or green. It records the cancellation test as the next D-R4-4 regression and states Phase W remains next after D-R4-4.
+
+**Classification:** CI cancellation handover only.
+
+### 399 — 357809c99301feec761c6a7a3fe5704840fae086
+**Message:** review: CI budget is owner rule 2 again - one workflow run per 4 code commits (owner 2026-12-09 18:11 IST) [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 12:45:13 UTC  
+**Files:** .review/DIRECTIVE.md; .review/REVIEW.md; .review/START-HERE.md.
+
+Corrects an important process conflict. The owner re-confirms a maximum of one workflow run per four code commits: code commits 1–3 of a batch end [skip ci]; the fourth is the CI-triggering final commit in the push. Review-only commits always use [skip ci]. The commit that triggers the run must be the last commit of the push because GitHub inspects the push HEAD; a [skip ci] log commit after it suppresses the workflow. Reviewer-runner owns Phase Z consecutive full runs and mutation tests; the agent must not create mutation branches or extra CI runs.
+
+START-HERE precedence is updated so this four-code-commit budget is explicitly OWNER RULE 2. The evidence rule is also narrowed to Static/vulnerability for the CI-running push (the fourth code commit of the batch), rather than a workflow run after every code commit. The reviewer note says #397 had started a workflow because it lacked [skip ci]; run 369 was cancelled.
+
+**Classification:** Process/CI policy correction; no application code.
+
+### 400 — 3d7994bd6ba76dc9327557f1e3bdab12dfbe5e4d
+**Message:** D-R4-4: cover cancellation of a waiter after limit decrease [skip ci]  
+**Author/date:** source bot — 2026-12-09 12:52:51 UTC  
+**Files:** .review/AGENT-LOG.md; backend/memorylimit/budget_test.go.
+
+Adds TestBudgetWaiterCanBeCancelledAfterLimitDecrease. It holds 80 bytes in a 100-byte budget, starts a 60-byte waiter with a cancellable context, lowers the limit to 50, verifies the waiter remains pending, then cancels it. The expected outcome is context.Canceled, no returned reservation, and zero budget usage after release. This covers cancellation correctness after changing the validity rule for an existing waiter; it does not change budget.go.
+
+The log notes that the test-first red evidence is still absent because runs 368/369 were cancelled before Go tests and Static completed. It records the updated batch count and next boundary test for a new request after limit reduction.
+
+**Classification:** Test-only cancellation regression; no product code.
+
+### 401 — c6d16b818a4ddc40b150ce2af195ab3b3f85debe
+**Message:** D-R4-4: record CI budget update and batch state [skip ci]  
+**Author/date:** source bot — 2026-12-09 12:54:04 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Log-only batch handover. It restates that #396 and #400 are D-R4-4 test commits 1/4 and 2/4, that both prior workflow runs were cancelled before test/Static completion, and that the 4-commit CI budget is now owner-confirmed. It says the minimal Reserve admission fix will be code commit 3/4, and Phase W harness commit 4/4 will trigger one workflow run for the batch.
+
+**Classification:** CI/batch-state handover only.
+
+### 402 — 69293427352335c25e6b406df9aa026b51cbf526
+**Message:** D-R4-4: retain admitted waiters when the budget limit falls [skip ci]  
+**Author/date:** source bot — 2026-12-09 12:56:10 UTC  
+**Files:** .review/AGENT-LOG.md; backend/memorylimit/budget.go; docs/architecture/transfers-and-mounts.md.
+
+The production fix moves the ErrReservationTooLarge test to the admission point under b.mu. It first checks ctx.Err(), captures admissionLimit := b.limit, and rejects a request larger than that limit. The wait loop then checks cancellation and current capacity (b.used <= b.limit and bytes <= b.limit-b.used) but no longer rejects an already-admitted waiter merely because a later SetLimit reduced the limit.
+
+This preserves the distinction between:
+- a new request submitted after a limit decrease, which is checked against the new limit and still fails if individually too large; and
+- a request accepted while the old limit allowed it, which remains a waiter until current usage/limit permit it or its context is cancelled.
+
+The context.AfterFunc broadcast remains in place so cancellation wakes sync.Cond waiters. The architecture note documents the admission-time check and wait/cancel behaviour. The test-first regressions from #396/#400 were not observed red because runs 368/369 were cancelled; the fix was committed under the owner's [skip ci] budget. Later run 372 on #404 reports the waiter tests passing on the fixed head, but that is post-fix verification, not captured pre-fix failure evidence.
+
+**Classification:** Production semantics fix plus architecture note. No test-first red CI evidence; post-fix green evidence is recorded in #406.
+
+### 403 — 240337a508ac277a7ab88a34249018061f652176
+**Message:** D-R4-4: restore append-only agent log after handover correction [skip ci]  
+**Author/date:** source bot — 2026-12-09 12:56:58 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+The commit response exposes the AGENT-LOG patch as unavailable (patch: null), so the exact textual delta cannot be reconstructed from the diff payload alone. The next readable AGENT-LOG state says this is a log repair: the complete prior history from parent c6d16b8 was restored below the new 12:56 UTC state entry, maintaining the append-only requirement. It also records the #402 implementation summary and that the D-R4-4 regressions still await the batch CI run.
+
+**Classification:** Source log repair/handover only; patch detail unavailable in the retrieved commit response.
+
+### 404 — 300b37e1fb40cc9317bb811f2ffd43b451956626
+**Message:** test: add cache write-path inventory harness  
+**Author/date:** source bot — 2026-12-09 13:04:50 UTC  
+**Files:** .review/AGENT-LOG.md; backend/datadir/writepaths_test.go.
+
+Adds a reusable Phase W harness. It redirects HOME, XDG_CACHE_HOME, XDG_CONFIG_HOME, TMPDIR and Windows LOCALAPPDATA/APPDATA/TEMP/TMP/USERPROFILE to isolated temporary roots, creates separate default/custom cache and persistent-data roots, snapshots files before/after a scenario, captures datadir staging/cache telemetry, classifies file deltas, samples per-category aggregate bytes every 5 ms, parses write events and fails on unknown paths/categories. The smoke test uses datadir.CreateCacheTemp for one upload-ciphertext file under both default and custom cache selections; it checks the component/storage/bytes event and verifies no temporary file remains.
+
+This is explicitly only the harness foundation. It does not execute the 24 requested scenarios or produce the requested cache-writes architecture inventory. The helper is global-state-sensitive (datadir overrides and global slog handler) and tests are not parallelised. Its initial teardown uses t.Cleanup and restores datadir.Set(priorDataDir), even though Dir() returns the app-specific .../TDrive directory while Set() expects the parent base. #405 detects and repairs that.
+
+**Harness coverage limits visible in the implementation:** directory entries are skipped by snapshotWritePathTrees (entry.IsDir() returns without recording), so directory-only workspaces rely on telemetry to be observed. Peak sampling every 5 ms can miss short-lived peaks; the log event path stores an individual event's byte count while sampled snapshots provide aggregate sizes. This is useful instrumentation, but not yet proof of a complete, lossless write inventory. The smoke test covers only one small upload-class temporary file in default/custom modes.
+
+This is code commit 4/4 of the budgeted batch and intentionally triggers run 372.
+
+**CI:** #406 later reports run 372, 48308381057, on this exact SHA. Tests/frontend (Go tests + vet), Static/vulnerability, targeted race, Windows/Linux Wails, Android, Browser and generated bindings passed; iOS was also later reported passing. Darwin Wails and WebKit were cancelled; Windows Store sideload was skipped. The source log says no job failed, but the workflow concluded failure because of the two cancelled jobs. The Go suite on this fixed head includes the D-R4-4 waiter regressions and harness smoke test.
+
+**Classification:** Test harness and smoke test; incomplete Phase W scenario coverage.
+
+### 405 — 78483b4b23de3098ce8e8d7282ac7ddd16b1eda8
+**Message:** test: restore write-path harness datadir overrides [skip ci]  
+**Author/date:** source bot — 2026-12-09 13:17:51 UTC  
+**Files:** .review/AGENT-LOG.md; backend/datadir/writepaths_test.go.
+
+Corrects the harness teardown bug. It now restores the data override synchronously with defer before returning from runWritePathScenario, and passes filepath.Dir(priorDataDir) to datadir.Set, because the previously saved Dir() value already included the TDrive app child. The cache override is restored as before. Adds TestWritePathHarnessRestoresDatadirOverrides with distinct data/cache overrides and asserts the exact previous values after a scenario.
+
+The fix avoids leaking a doubled /TDrive/TDrive base into later tests and avoids delaying restoration until the test's cleanup phase. This commit comes after run 372 on #404, so that run does not verify this correction. Later run 375 on #410 contains this code in its history and reports Tests/frontend passing; that later test result provides post-fix evidence.
+
+**Classification:** Test-harness correctness fix and regression; no production code.
+
+### 406 — fefbeeb0f588f5beeae934d6e26a517b8321955b
+**Message:** W-B1: record session recovery and CI ledger [skip ci]  
+**Author/date:** source bot — 2026-12-09 13:54:54 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records run 372 final status on exact code head #404: 9 jobs passed (Tests/frontend, Static/vulnerability, targeted race, Windows Wails, Linux Wails, Android, generated bindings, Browser and iOS); Darwin Wails and WebKit were cancelled; Windows Store sideload was skipped. No job failed; overall workflow conclusion was failure because of cancelled jobs. Tests/frontend covers D-R4-4 and the initial write-path harness. It identifies #405 as the next code-batch commit and explicitly says the override-restoration fix is not covered by run 372.
+
+**Classification:** CI ledger and W-B1 recovery handover only. The CI status is from the source agent log, not independently retrieved Actions job data.
+
+### 407 — 89375c262040f3ee3dcd391389e5c8f4bbcedc9
+**Message:** W-B1: test selected cache workspace boundary [skip ci]  
+**Author/date:** source bot — 2026-12-09 14:00:38 UTC  
+**Files:** .review/AGENT-LOG.md; backend/media/video_thumbnails_test.go.
+
+Adds two W-B1 regressions. One requires videoThumbnailer.ensureDir() to create its workspace directly under the selected cache directory. The other installs a custom cache volume marker, mutates the marker to simulate replacement/unavailability, and expects workspace creation to fail rather than silently fall back to OS temp. The tests target the then-current os.MkdirTemp("", ...) implementation and its unvalidated fallback.
+
+No production change in this commit; the log states the expected failing behaviour but does not claim local execution. It notes the next implementation needs a pinned-root cache directory API, Unix mpv IPC integration, selected-cache stale sweeping, and documentation.
+
+**Classification:** Test-only W-B1 regression; no local test result.
+
+### 408 — 89c8d06de339d544e9cd93c4b43a84b91f5d73b1
+**Message:** W-B1: add pinned cache workspace directory API [skip ci]  
+**Author/date:** source bot — 2026-12-09 14:04:39 UTC  
+**Files:** .review/AGENT-LOG.md; backend/datadir/datadir.go; backend/datadir/datadir_test.go.
+
+Adds datadir.CreateCacheDir(pattern) and RemoveCacheDirIfSame(name, expected). Creation opens the selected cache root through OpenCacheDir, generates a random 128-bit child name, creates it root-relative with 0700 mode, checks that it is a real directory, revalidates the selected volume, re-resolves the configured cache location, and compares the opened root and selected path by filesystem identity. It returns the absolute workspace path plus os.FileInfo identity for cleanup. If validation shows the volume became unavailable after creation, it deliberately does not clean via the former path.
+
+RemoveCacheDirIfSame restricts the name to one direct child, opens the current cache root, confirms that the child is a directory and compares it with the expected FileInfo using os.SameFile, then calls the existing root-relative recursive removal helper. Tests cover selected cache placement, fail-closed custom-volume marker rejection, and preserving a replacement directory that was installed before the removal call.
+
+**Residual race consideration:** RemoveCacheDirIfSame checks expected before calling removeCacheDirOnRoot, but it does not pass the expected identity into that helper. The helper re-Lstats the child and verifies that the path matches the newly read child, then removes it. A replacement between the first identity check and the helper's later Lstat could therefore be removed even though it was not the original expected directory. The tests cover replacement before the function call, not a concurrent swap in that interval. The random 128-bit name and private cache root reduce exposure, but the advertised identity guarantee is not fully carried through the final removal step. Treat this as an untested TOCTOU edge, not as a confirmed exploitable path in ordinary use.
+
+This is code commit 3/4 in its batch and carries [skip ci]; the reviewer accepts the API design in #409 subject to a formatter nit.
+
+**Classification:** New pinned cache-workspace API and tests; CI pending.
+
+### 409 — 9dc9aa52cb0980205cdf676e5f8386dc1190be39
+**Message:** review: W-B1 step 2 note (gofmt double blank line) [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 14:08:31 UTC  
+**Files:** .review/REVIEW.md.
+
+Reviewer accepts the CreateCacheDir / RemoveCacheDirIfSame design as sound at the architectural level: random 128-bit names, 0700 mode, root-relative creation, post-create identity/volume/selection checks, fail-closed behaviour and identity-checked removal. It also checks that imports are present. NIT N-W-B1-1 identifies two blank lines between RemoveCacheDirIfSame and removeCacheDirOnRoot; Go 1.26 gofmt collapses this to one. The reviewer asks that the blank line be removed in the fourth code commit of the batch, without an extra commit or run.
+
+**Classification:** Reviewer nit only; no application code change.
+
+### 410 — af044595eee2169e24202d715a80270cb3890273
+**Message:** fix: keep video thumbnail workspaces in selected cache  
+**Author/date:** source bot — 2026-12-09 14:21:50 UTC  
+**Files:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/datadir.go; backend/media/mpv_thumbnail_session_unix.go; backend/media/mpv_thumbnail_session_unix_test.go; backend/media/video_thumbnails.go; backend/media/video_thumbnails_test.go; docs/architecture/cache-storage.md; docs/architecture/media-streaming.md.
+
+Completes the main W-B1 integration. videoThumbnailer.ensureDir now creates frame workspaces with datadir.CreateCacheDir, stores the directory FileInfo, and validates the selected cache root plus both root-relative and absolute-path directory identities before reusing a workspace. Close removes the workspace with RemoveCacheDirIfSame. The stale sweep no longer enumerates OS temp: it opens the selected cache root, scans direct children with the current data-profile prefix, checks age and directory type, and removes them through the identity-aware cache API.
+
+On Unix, the persistent mpv thumbnail session adds dirInfo, creates its IPC workspace under selected cache through CreateCacheDir, and removes it through RemoveCacheDirIfSame after start/dial failure or session close. Added tests cover Unix mpv workspace placement/removal and fail-closed behaviour after selected-volume marker replacement. The stale-sweep test now creates two profile-specific workspaces under a shared selected cache root and verifies profile B cleanup removes its stale directory but preserves profile A's. Cache-storage and media-streaming architecture docs are updated.
+
+The reviewer gofmt nit from #409 is folded into this commit by removing the extra blank line in datadir.go. SPEC-MATRIX moves W-B1 from M to P, not T, and explicitly leaves W-09 full inventory-harness work open.
+
+**Residual risk from #408:** the identity-checked remover has a narrow check/use interval as described above; current tests cover pre-call replacement, not a concurrent replacement in the interval before recursive removal. Also, stale sweeping is limited to the current data-profile prefix; other profile workspaces are deliberately preserved.
+
+**CI:** source agent log reports run 375 (48322935188) on this exact SHA. At the initial snapshot Static/vulnerability, generated bindings, Android, Windows native cache/media and Linux native cache/media passed. The later #412 log reports Tests/frontend (Go tests + vet), targeted race, Browser, Static, generated bindings, Android, Windows Wails/native tests and Linux native cache/media/AppImage passing; macOS/iOS/WebKit or platform packaging remained queued/in progress. No job failure was recorded at the last snapshot. Direct Actions retrieval returned empty/404, so results are attributed to the source agent log. W-B1 remains P in the matrix; the broad W-09 scenario inventory is not done.
+
+**Classification:** W-B1 production integration, tests and architecture docs; core CI reportedly green, full platform coverage incomplete.
+
+### 411 — 8acbbf29aafe73ad41a2b97b2d5168f82c0c7155
+**Message:** test: require archive imports to use the selected cache [skip ci]  
+**Author/date:** source bot — 2026-12-09 14:29:46 UTC  
+**Files:** .review/AGENT-LOG.md; backend/services/file/import_test.go.
+
+Adds two W-B2 tests. TestRunImportArchiveWorkspaceUsesSelectedCacheRoot enables cache-write tracing and imports a ZIP, then requires an archive-import-workspace event classified as tdrive_cache under the selected cache directory and asserts no tdrive-import-* workspace remains after successful import. TestRunImportArchiveFailsClosedWhenSelectedCacheVolumeIsUnavailable changes the custom-volume marker and expects RunImport to error without sending any archive entries to the fake Telegram client.
+
+The tests are expected to fail against the old os.MkdirTemp("", "tdrive-import-*") implementation: the trace reports OS temp and the unavailable selected-volume case still proceeds to extraction/upload. This commit is test-only and does not alter import production code. The test-first failure has not yet been observed in a completed run.
+
+**Classification:** Test-only W-B2 regressions; CI pending.
+
+### 412 — 4554ea6ab6c2ee9734cc25c1d23fc05ef05d9105
+**Message:** W-B2: move archive extraction workspace into selected cache [skip ci]  
+**Author/date:** source bot — 2026-12-09 14:34:34 UTC  
+**Files:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/services/file/import.go; docs/architecture/cache-storage.md; docs/architecture/transfers-and-mounts.md.
+
+Moves archive extraction from the outer OS-temp root plus nested arc-* directories to one randomized private workspace per archive under the selected TDrive cache. createArchiveImportWorkspace uses datadir.CreateCacheDir("tdrive-import-*") and captures the returned directory identity. runImport stores each workspace path/identity in a slice and defers cleanup with RemoveCacheDirIfSame. The workspaces remain alive while the archive's extracted files are queued for upload and through the shared tasks.flush() call, so upload tasks do not lose their source files prematurely. Cleanup runs on ordinary completion, extraction fallback, fatal errors and cancellation when the function returns; failures to remove are logged.
+
+extractArchiveToWorkspace validates that the path is still the expected real directory before extracting. It preserves archive scanning, zip-slip/symlink filtering, per-file and aggregate extraction limits, unique file naming and encryption accounting. If extraction fails for a non-fatal reason, the raw archive fallback remains available; if workspace creation fails because the selected cache is unavailable, import records a fatal error and skips tasks.flush, so no extracted entry is sent. The architecture notes document that extracted entries remain plaintext in the private selected-cache workspace until the upload pipeline consumes them, and that no OS-temp fallback is allowed when the selected cache is unavailable. SPEC-MATRIX marks W-B2 P pending tests/CI and bug-hunt completion.
+
+**Potential verification gaps:** the new workspace is identity-checked before extraction, but extracted file creation uses path-based os.MkdirAll and os.OpenFile, not an os.Root held for the extraction lifetime. The test suite added in #411 covers selected-cache placement and fail-closed behaviour when the marker is already changed before import; it does not yet test a volume/path replacement during extraction or cancellation cleanup. These are follow-up bug-hunt cases, not demonstrated defects here.
+
+**CI:** not yet run on #412. #412 is code commit 2/4 in the next owner-budgeted batch; #413 adds more test coverage and the fourth code commit will trigger the batch workflow. No local tests were run.
+
+**Classification:** W-B2 production change and docs; partial pending exact-head CI and focused bug hunt.
+
+---
+
+## Checkpoint after commit 412
+
+- **Audited:** 412 / 522 commits; 110 remain.
+- **Last audited source SHA:** 4554ea6ab6c2ee9734cc25c1d23fc05ef05d9105 (#412).
+- **Next source SHA:** 516d514fb616d0e4985179a6b123090a6abdc9a7 (#413, archive-workspace lifetime/fallback cleanup tests).
+- **D-R4-3:** #393 moves the Windows mountwrite test timeout after SQLite/staging setup. Run 367 (48301164070) on the exact #393 SHA is reported by #395 as Tests/frontend and Static/vulnerability passing; the Windows daemon/mount step also passed. RV-31 is T for the five guarded formatter files only.
+- **D-R4-4:** #396/#400 add wait-after-limit-decrease and cancellation regressions; #402 moves ErrReservationTooLarge to admission time under the budget mutex. Runs 368/369 were cancelled before the test/Static gate, so the expected test-first red was not observed. Run 372 (48308381057) on the later #404 head reports Tests/frontend passing, which includes the fixed waiter tests. This is post-fix green evidence, not red-first proof.
+- **Owner process rules:** #397 adds Phase W and Phase Z; #399 confirms at most one workflow per four code commits (first three [skip ci], fourth runs CI and must be last in the push). Phase Z's three full re-runs and mutation work are assigned to the reviewer.
+- **W-harness:** #404 adds a broad environment/snapshot/telemetry harness and a small default/custom upload-temp smoke test. #405 fixes a datadir.Set restore bug. Run 372 on #404 reports the smoke test passing, but the helper fix in #405 was not on that head; later run 375 on #410 includes #405 and reports Tests/frontend passing. The harness is not yet a full W-01..W-24 scenario suite. It does not snapshot directory-only additions, and 5 ms peak sampling can miss very short-lived peaks.
+- **W-B1:** #407 adds selected-cache and fail-closed media tests; #408 adds pinned-root CreateCacheDir/RemoveCacheDirIfSame; #410 moves video thumbnail frames, Unix mpv IPC workspaces and stale sweeping into the selected cache, with tests/docs. Run 375 (48322935188) on exact #410 is reported as passing Tests/frontend, Static, race, Browser, bindings, Android, Windows native and Linux native checks; Darwin/iOS/WebKit were incomplete at the last captured state. W-B1 remains P pending the wider W-09 inventory.
+- **W-B1 removal race:** RemoveCacheDirIfSame compares the expected FileInfo before calling removeCacheDirOnRoot, but does not propagate that expected identity into the later removal check. A concurrent child replacement in that interval is not covered by current tests and may be removed. This is a low-probability TOCTOU verification gap, not a demonstrated exploit.
+- **W-B2:** #411 adds selected-cache/fail-closed archive-import tests; #412 routes each archive into a private 0700 cache workspace retained through tasks.flush, then identity-removes it. W-B2 remains P because #412 has no CI result and cancellation/workspace replacement bug-hunt tests are not yet committed. The implementation still uses path-based extraction writes after a preflight identity check.
+- **CI provenance:** direct GitHub Actions run/job lookup returned empty/404 for the cited run IDs in this session. CI outcomes are attributed to source .review/AGENT-LOG.md entries and commit messages, not independently retrieved Actions job data.
+- **Local verification:** no local Go tests, gofmt or frontend tests were run. The source requires Go 1.26.11; the available local Go remains 1.23.2.
+- **Repository boundary:** no TDrive source files or PR state were modified. Audit documentation only is written to public-shed-1.
