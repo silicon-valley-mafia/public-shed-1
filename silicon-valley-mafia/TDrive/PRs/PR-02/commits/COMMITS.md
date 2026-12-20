@@ -4327,3 +4327,302 @@ The prior symlink-overlap regression used XDG_CACHE_HOME, but macOS's UserCacheD
 - **Cross-commit finding:** the default OS cache is now subject to the same persistent-data separation principle as a user-selected cache. The longest-existing-prefix resolver handles a missing child under a symlink/junction parent; thumbnail disk caching and automatic updates fail closed when no safe default cache is available.
 - **CI execution:** no tests were run during this documentation audit. PR comments' 12/12 success report remains author-reported pending direct Actions API verification.
 - **No claim of PR completion:** commits 121–522 remain unaudited.
+
+
+---
+
+## 121 — 4393ff2a30af28b4dfa523ac40190beda10d9099
+
+**Message:** fix: scope native photo staging to iOS  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 01:15:39 UTC  
+**Files:** backend/auth/logout.go, backend/auth/logout_test.go, internal/app/photo_backup_staging.go, internal/app/photo_backup_test.go.
+
+### Code changes
+- Restricts cleanup of the native Photos bridge directory named TDrivePhotoBackup to iOS in backend/auth/logout.go. Desktop and Android logout still clear TDrive-owned cache/photo-backup staging, but no longer remove a same-named directory under the process OS cache.
+- Restricts the TDrivePhotoBackup system-cache root in validateNativePhotoBackupPath to iOS. Desktop and Android no longer treat the process default cache directory as an additional trusted native staging root.
+- Adds a desktop regression test that creates a same-named directory under the OS default cache and verifies that the desktop process rejects a path beneath it as a native photo-backup staging path.
+- Updates the logout test so on non-iOS platforms it places a sentinel file under the OS cache TDrivePhotoBackup directory and asserts full logout preserves it; on iOS, the native staging directory remains included in the set of roots that logout cleans.
+
+### Root cause / motivation
+TDrivePhotoBackup is owned by the native iOS Photos bridge under the iOS app's Library/Caches directory. The previous platform-agnostic code treated the same name under any OS cache root as trusted staging and deleted it during logout. On desktop this could remove an unrelated same-named directory under LOCALAPPDATA or another user cache.
+
+### Status
+**Native Photos staging trust and cleanup are now iOS-scoped in the changed code.** Desktop/Android processes retain only the app-owned cache roots as trusted staging roots.
+
+### Classification
+**Platform ownership/security fix + logout behavior correction + regression tests.**
+
+### Pros
+- Prevents desktop logout from deleting unrelated system-cache content.
+- Prevents desktop validation from trusting arbitrary files merely because they live under a TDrivePhotoBackup path in the default OS cache.
+- Keeps the special native Photos bridge behavior available on iOS.
+
+### Cons / risks / edge cases
+- Other native bridge platforms would need explicit treatment if they later create the same directory.
+- The regression test simulates a desktop path and does not execute the iOS native Photos bridge.
+- No tests were run during this documentation audit.
+
+---
+
+## 122 — 9fc5e746f7801b551099774ed3224c9469c72dea
+
+**Message:** test: cover Windows cache path casing aliases  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 01:17:07 UTC  
+**Files:** backend/auth/logout_test.go, backend/datadir/datadir_test.go, internal/app/updates_test.go.
+
+### Code changes
+- Changes Windows environment-variable setup in the auth logout, cache-overlap and updater-overlap tests to use the canonical APPDATA and LOCALAPPDATA names.
+- Adds TestDefaultCacheDirRejectsCaseInsensitiveWindowsOverlap. It sets APPDATA and LOCALAPPDATA to the same temporary directory using different letter casing, resolves the data root, and requires CacheDir to reject the overlap.
+- Updates other Windows tests to use uppercase APPDATA/LOCALAPPDATA consistently, including default-cache and custom-cache preference tests.
+
+### Root cause / motivation
+Windows environment-variable names and filesystem paths are case-insensitive in their normal usage. A test using differently cased variable spellings or directory strings must not accidentally bypass the overlap guard. The test also needs to exercise the same environment variables that Go's Windows UserConfigDir and UserCacheDir actually read.
+
+### Status
+**Windows environment/case test coverage corrected and extended.** The production overlap resolver is not changed; this commit makes the test setup accurately cover a case-insensitive overlap.
+
+### Classification
+**Windows regression-test and fixture correction.**
+
+### Pros
+- Adds an explicit Windows case-only overlap scenario.
+- Standardizes test setup on APPDATA and LOCALAPPDATA.
+- Reduces false confidence from tests that set a differently cased variable name than expected.
+
+### Cons / risks / edge cases
+- The new case-only test is Windows-specific and skips on other operating systems.
+- It covers environment/path casing but not junction identity; separate junction tests follow.
+- No tests were run during this documentation audit.
+
+---
+
+## 123 — 24587f74c5d80fa6c624ef14b7d63c2e968389ec
+
+**Message:** test: reject Windows cache junction aliases  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 01:18:48 UTC  
+**File:** backend/datadir/datadir_test.go.
+
+### Code changes
+Adds TestDefaultCacheDirRejectsMissingChildBelowWindowsJunctionIntoPersistentData:
+- Runs only on Windows.
+- Resolves the actual TDrive persistent data directory.
+- Uses cmd.exe with mklink /J to create a directory junction from a separate cache-looking path into that persistent directory.
+- Sets LOCALAPPDATA to a missing child below the junction.
+- Verifies that the would-be cache root does not exist before CacheDir is called, that CacheDir rejects the overlap, and that the path remains absent afterward.
+- Skips the test if junction creation is unavailable in the runner.
+
+### Root cause / motivation
+Windows redirected profiles commonly use directory junctions. A path can therefore look separate from persistent data while resolving into the same directory. A symlink-oriented Unix test is not sufficient to establish Windows behavior, especially when Go's path canonicalization may preserve a junction's written spelling.
+
+### Status
+**Windows-specific junction regression scenario added.** This commit changes tests only; the production junction-identity implementation follows in commit 125.
+
+### Classification
+**Platform-specific security regression test.**
+
+### Pros
+- Exercises a Windows junction rather than assuming a Unix symlink has equivalent resolution behavior.
+- Confirms the missing cache child is not created beneath persistent data.
+- Uses a real directory junction created through the native Windows command.
+
+### Cons / risks / edge cases
+- The test skips if mklink /J is unavailable or fails.
+- It covers a default-cache alias with a missing child; custom-cache junction cases are added in the next commit.
+- No tests were run during this documentation audit.
+
+---
+
+## 124 — 83b5c8287b3d5d4a886e92fccda1001d042ffa61
+
+**Message:** test: cover Windows cache junction overlaps  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 01:19:36 UTC  
+**File:** backend/datadir/datadir_test.go.
+
+### Code changes
+- Extracts createWindowsDirectoryJunction(t, link, target) so tests can create and clean up directory junctions consistently.
+- Changes the default-cache junction test to use the shared helper. Cleanup now reports a junction-removal error unless the path is already absent.
+- Adds TestLoadCustomCacheLocationRejectsWindowsJunctionBaseIntoPersistentData. It selects a cache base that is a junction into the persistent TDrive data directory, persists a matching marker, and verifies preference loading fails closed, CustomCacheConfigured remains true, CacheDir fails, and no TDrive cache child is created in persistent data.
+- Adds TestLoadCustomCacheLocationRejectsWindowsCacheChildJunctionIntoPersistentData. It creates a junction at the TDrive cache-child location under an otherwise valid base and verifies the custom preference is rejected and remains unavailable.
+
+### Root cause / motivation
+Commit 123 covers only the default cache root. Custom cache selection has two additional alias boundaries: the chosen base itself can be a junction into persistent data, or the TDrive child under the selected base can be a junction into persistent data. Both must fail closed, not just the default-root case.
+
+### Status
+**Windows custom-cache junction tests added for both the base and cache-child cases.** This commit is test/helper-only; the shared production overlap implementation follows in commit 125.
+
+### Classification
+**Platform-specific regression-test expansion.**
+
+### Pros
+- Reuses one junction helper and performs checked cleanup.
+- Covers both custom cache base and child-directory aliasing.
+- Asserts the cache remains disabled and no persistent-data cache child is created.
+
+### Cons / risks / edge cases
+- Tests skip if Windows junction creation fails.
+- The tests establish the intended behavior but do not implement it; production code is changed next.
+- No tests were run during this documentation audit.
+
+---
+
+## 125 — 5d9a37a8dc4a409f33e00fff23d2055479e39e00
+
+**Message:** fix: detect cache overlaps through Windows junctions  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 01:23:26 UTC  
+**Files:** backend/datadir/cache_location.go, internal/app/photo_backup_staging.go.
+
+### Code changes
+- Replaces the prior lexical-only cacheLocationPathsOverlap implementation with an exported datadir.PathsOverlap function.
+- PathsOverlap rejects empty? No: empty paths return false. For non-empty paths, it converts both to absolute cleaned paths; an absolute-path conversion error is treated conservatively as overlap.
+- Checks direct lexical containment first.
+- Adds existingPathIdentities, which walks each path upward through existing ancestors. For every existing directory prefix it records the os.FileInfo identity and the missing suffix below that prefix.
+- Compares recorded prefixes with os.SameFile. If two path spellings share an existing directory object, it then compares their missing suffixes lexically to determine whether either effective path contains the other.
+- Keeps cacheLocationPathsOverlap as a thin wrapper around PathsOverlap so existing datadir callers retain their internal name.
+- Changes photo-backup staging's local pathsOverlap helper to delegate to datadir.PathsOverlap, so persistent-data and staging-root validation use the same alias-aware logic.
+
+### Root cause / motivation
+The preceding Windows tests use directory junctions, but lexical filepath.Rel containment and EvalSymlinks may not reliably expose every junction's target spelling. A junction can make two distinct path strings refer to the same directory object, including when the final child under the junction is not yet present. The new helper compares filesystem identity for all existing prefixes and then evaluates their remaining suffixes.
+
+### Status
+**Shared filesystem-identity overlap detection implemented for cache-location and photo-backup path checks.** The helper now catches lexical nesting and paths that share an existing directory identity through symlink/junction/mount aliases. The commit also centralizes photo-backup path overlap validation on this helper.
+
+### Classification
+**Filesystem alias-detection fix + shared API/refactor.**
+
+### Pros
+- Uses filesystem identity rather than relying solely on string canonicalization.
+- Supports missing suffixes under an existing junction or symlink.
+- Makes the same overlap semantics available to the photo-backup validation path.
+- Treats absolute-path conversion errors conservatively as overlap, avoiding a permissive decision when normalization fails.
+
+### Cons / risks / edge cases
+- existingPathIdentities walks ancestor paths and may perform several stat calls for each input; this adds path-validation I/O.
+- PathsOverlap returns false for empty inputs, so callers must not treat an empty path as a valid safe directory.
+- The helper detects aliases only through existing directory prefixes; the suffix comparison is still lexical beneath the shared prefix.
+- The Windows junction tests added in commits 123–124 are the key regression cases and must be included in native Windows CI.
+- No tests were run during this documentation audit.
+
+---
+
+## 126 — a75b9abaaaf624ee9b5202009882ab8cb0af51aa
+
+**Message:** fix: isolate Windows caches across APPDATA profiles  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 01:46:22 UTC  
+**Files:** backend/datadir/datadir.go, backend/datadir/datadir_test.go, backend/updater/cache.go, backend/updater/cache_test.go, docs/architecture/cache-storage.md.
+
+### Code changes
+
+**Windows profile-aware cache path**
+- Adds dataDirectoryPath, which returns the effective persistent data path from the configured override or UserConfigDir without creating it.
+- Adds cacheDirectoryPath, which resolves a configured cache base directly, or computes the default path through defaultCachePath when using the OS default.
+- Adds defaultCachePath. It preserves the conventional Windows pair (APPDATA under AppData/Roaming and LOCALAPPDATA under AppData/Local) at the historical LOCALAPPDATA/TDrive path. For a nonstandard APPDATA profile that reuses LOCALAPPDATA, it generates a stable sibling directory named TDrive-profile-<profile-id>.
+- Derives the profile ID from the normalized absolute persistent-data path using a SHA-256 digest, taking a 128-bit prefix. The data path is lowercased before hashing so case-only spellings on Windows produce the same namespace. It does not hash a user name or account identifier.
+- Changes CacheDir and the cache-path ownership helper to use the same profile-aware cache path. OpenCacheFile also uses cacheDirectoryPath, keeping ownership checks consistent with the effective location.
+- Changes relativeToCacheDir so a default-root ownership check also resolves the persistent data path and rejects classifying files beneath an overlapping default cache as cache-owned.
+
+**Updater centralization**
+- Changes updater defaultCacheDir to call datadir.CacheDir and append the updates child. It no longer independently chooses os.UserCacheDir or creates an unrelated MkdirTemp fallback when that root cannot be resolved.
+- Replaces tests for the old private temporary fallback with tests that updater default cache is delegated to datadir and remains empty when datadir disables cache.
+
+**Tests and architecture**
+- Adds Windows tests for retaining the conventional profile path, separating two APPDATA profiles that share LOCALAPPDATA, and normalizing case-only differences in the profile hash.
+- Updates the default-cache test to compare against defaultCachePath.
+- Updates the cache-storage architecture document to describe the Windows profile-specific cache directory and the retained conventional layout.
+
+### Root cause / motivation
+Even when APPDATA and LOCALAPPDATA are separate, a launcher can point multiple TDrive instances at different APPDATA profiles while reusing the same LOCALAPPDATA root. Their persistent data directories are distinct, but a default cache rooted only at LOCALAPPDATA/TDrive would be shared. One profile's cleanup could then remove another profile's scratch data. The updater also had its own fallback logic that could diverge from the central path policy.
+
+### Status
+**Profile-specific Windows cache namespaces and centralized updater cache resolution implemented.** The conventional Windows profile keeps its historical cache path. Nonstandard APPDATA profiles receive deterministic profile-specific siblings under LOCALAPPDATA. Updater cache selection now uses datadir's central validation/resolution.
+
+### Classification
+**Cross-profile data-isolation fix + cache resolver refactor + updater integration + tests + documentation.**
+
+### Pros
+- Isolates cache and scratch data across distinct APPDATA profiles even when LOCALAPPDATA is shared.
+- Preserves the conventional Windows path for normal Roaming/Local profile pairs.
+- Uses a stable hash of the normalized persistent-data path instead of personal identity material.
+- Makes cache ownership checks and cache creation use the same effective profile namespace.
+- Removes an updater-specific temporary fallback, preventing the updater from bypassing the central cache safety checks.
+
+### Cons / risks / edge cases
+- Nonstandard Windows profiles move to a new profile-specific cache path; the previous shared LOCALAPPDATA/TDrive data is left behind and is not migrated or automatically deleted by this commit.
+- Correctness depends on the conventional profile-path comparison and case normalization; native Windows tests are important.
+- Profile hashing is a path namespace, not an authentication or access-control boundary. Filesystem permissions still provide actual access control.
+- Updater startup now fails closed if datadir cannot provide a safe cache, even where the old implementation could have allocated an independent temporary directory.
+- No tests were run during this documentation audit.
+
+---
+
+## 127 — bdd7cc95f749e16c35733e6532682b474a78848e
+
+**Message:** fix: honor profile cache path in cache ownership checks  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 01:47:06 UTC  
+**Files:** backend/datadir/datadir.go, backend/datadir/datadir_test.go.
+
+### Code changes
+- Removes the fallback in relativeToCacheDir that replaced an empty configured cache base with os.UserCacheDir.
+- Leaves an empty base for cacheDirectoryPath to interpret as the platform default, allowing the profile-aware defaultCachePath mapping introduced in commit 126 to be used consistently.
+- Extends TestWindowsDefaultCacheSeparatesDifferentAPPDATAProfiles to call relativeToCacheDir for each profile's temp file. It verifies profile B owns its own entry and does not claim profile A's cache file.
+
+### Root cause / motivation
+Commit 126 changed default cache creation and path resolution to use a profile-specific path for nonstandard APPDATA profiles. The ownership classifier still replaced an empty base with the raw UserCacheDir before calling the path helper, effectively skipping the profile mapping. That could cause cache files from a nonstandard profile to be misclassified or treated as belonging to a shared root.
+
+### Status
+**Profile-aware path mapping is now retained in the default cache ownership check.** The new test verifies that cleanup/classification in one Windows profile does not claim another profile's file.
+
+### Classification
+**Cross-profile correctness fix + regression test.**
+
+### Pros
+- Removes a duplicate/default-resolution path that bypassed profile namespace logic.
+- Tests both positive ownership for the current profile and negative ownership for a sibling profile.
+
+### Cons / risks / edge cases
+- relativeToCacheDir now depends on cacheDirectoryPath correctly interpreting an empty base as the platform default.
+- The regression test is Windows-specific.
+- No tests were run during this documentation audit.
+
+---
+
+## 128 — d435d74ff4756eda44d0017f240c82ff9324cf6b
+
+**Message:** test: resolve logout thumbnail cache through datadir  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 01:50:52 UTC  
+**File:** backend/auth/logout_test.go.
+
+### Code changes
+- Changes the auth logout test helper setupThumbnailCache to obtain the cache root from datadir.CacheDir instead of independently resolving os.UserCacheDir and appending TDrive.
+- Keeps the thumbnail child directory creation under the central cache root.
+- Updates the test helper comment to state that persistent data and cache roots are intentionally separate so production's overlap guard remains active.
+
+### Root cause / motivation
+The cache path is no longer always the conventional OS cache base plus TDrive. On Windows, a nonstandard APPDATA profile can map to a profile-specific cache sibling. Tests that independently reconstruct the old path would no longer target the directory production actually uses.
+
+### Status
+**Logout test fixture now uses the production cache resolver.** No production behavior changes.
+
+### Classification
+**Test fixture alignment / regression-test correction.**
+
+### Pros
+- Avoids duplicating cache path construction in tests.
+- Exercises logout against the same cache location the application resolves.
+- Preserves distinct data/cache test roots.
+
+### Cons / risks / edge cases
+- Tests relying on the helper now require datadir's cache-resolution state to be initialized properly.
+- No production code or behavior changes.
+- No tests were run during this documentation audit.
+
+---
+
+## Checkpoint after commit 128
+
+- **Diffs reviewed:** 128 / 522.
+- **Last audited SHA:** d435d74ff4756eda44d0017f240c82ff9324cf6b.
+- **Next source commit:** retrieve from compare page 7; the next inventory position is commit 129.
+- **Cross-commit finding:** native Photos staging under the system cache is iOS-only; Windows junction overlap checks now compare filesystem identities; nonstandard APPDATA profiles receive stable, isolated default cache roots under LOCALAPPDATA; updater cache resolution and cache ownership both use datadir's profile-aware resolver.
+- **Metadata:** exact subjects, dates and changed-file lists were captured from GitHub commit metadata for each entry 121–128.
+- **CI execution:** no tests were run during this documentation audit. PR discussion's 12/12 result remains author-reported pending direct Actions verification.
+- **No claim of PR completion:** commits 129–522 remain unaudited.
