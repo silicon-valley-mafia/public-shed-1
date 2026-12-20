@@ -4939,3 +4939,170 @@ Commit 129/130 introduced cache and staging trace categories, but the updater's 
 - **Updater handoff finding:** the verified payload is copied from the pinned cache descriptor into a private target-local temp, and commit 136 labels that as install_target rather than cache or source-local staging.
 - **CI execution:** no tests were run during this documentation audit. The PR discussion's 12/12 success report remains author-reported pending direct Actions verification.
 - **No claim of PR completion:** commits 137–522 remain unaudited.
+
+
+---
+
+## 137 — 15dd78eb0ba915db8b84f71c026d8fffaf2dc025
+
+**Message:** fix: pin cache cleanup to selected volume  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 05:54:09 UTC  
+**Files:** backend/auth/logout.go, backend/datadir/datadir.go, backend/datadir/datadir_test.go.
+
+### Code changes
+
+**New direct-child cleanup API**
+- Adds datadir.RemoveCacheDir(name), restricted to a single direct child name. It rejects empty names, dot/dot-dot, separators, absolute paths and multi-component paths.
+- Resolves the active cache directory, opens it with os.OpenRoot, and delegates to removeCacheDirOnRoot.
+- Adds removeCacheDirOnRoot, which checks the opened root's identity against the current public cache path, inspects the child relative to the opened root, requires a real directory, checks that the absolute child path still identifies the same directory, validates the selected cache volume, and performs RemoveAll relative to the still-open root.
+- If the child is absent, it still runs the volume validator before returning. An unavailable volume therefore does not become a false-success cleanup result.
+- The final destructive operation is root.RemoveAll(name), not os.RemoveAll on the original absolute path.
+
+**Logout integration**
+- Replaces absolute-path os.RemoveAll calls in full logout for the thumbnail cache, photo-backup staging and desktop photo-backup staging with datadir.RemoveCacheDir.
+- Keeps the account-scoped cleanup boundary: unrelated application caches and user-selected source directories are not removed.
+- Existing CleanupCacheTemps continues to perform owned-temp cleanup separately.
+
+**Regression tests**
+- Adds TestRemoveCacheDirRemovesOnlyDirectCacheChildren, checking valid deletion and rejecting traversal, nested names, separators and absolute path inputs.
+- Adds TestRemoveCacheDirStaysBoundToOpenedVolumeDuringMountPathSwap. It opens a cache root, moves it to simulate the selected volume becoming unavailable, creates a replacement tree at the old public path, and verifies removal acts on the opened root while preserving the replacement mount-point data.
+
+### Root cause / motivation
+Full logout previously obtained the cache directory path and called os.RemoveAll on several absolute subdirectory paths. If the selected removable volume disappeared after the path was resolved, the same pathname could resolve into the underlying mount-point filesystem. A logout cleanup could then recursively delete files on a different filesystem.
+
+### Status
+**Full-logout cleanup for the changed cache children is now pinned to the opened cache root.** The helper validates the selected volume and target identity before using root-relative RemoveAll.
+
+### Classification
+**Filesystem-safety bug fix + reusable API + logout integration + regression tests.**
+
+### Pros
+- Eliminates fresh absolute-path resolution for recursive deletion of the named cache children.
+- Restricts the API to a single direct child, preventing path traversal outside the cache root.
+- Checks both root and child identity and validates the selected volume before deletion.
+- Adds a mount-path-replacement test that preserves unrelated replacement data.
+
+### Cons / risks / edge cases
+- The helper removes an entire named direct-child directory, so callers must pass only TDrive-owned cache subtrees; it is intentionally not a general recursive-delete API.
+- If the custom volume is unavailable, logout may fail at this cleanup step and leave cache contents in place. This is safer than deleting an underlying mount-point directory, but the logout orchestration must handle the surfaced failure correctly.
+- The iOS-native TDrivePhotoBackup directory is outside the TDrive cache root and remains handled by its platform-specific path.
+- No tests were run during this documentation audit.
+
+---
+
+## 138 — 9298408c75115d5474287245864e9507c82bde65
+
+**Message:** fix: assign updater staged payload result  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 05:57:13 UTC  
+**File:** backend/updater/download.go.
+
+### Code changes
+Changes the post-copy staged-file inspection from a new short declaration to assignment into the named stagedInfo return variable: the result of os.Lstat(temporaryPath) is now retained in stagedInfo instead of shadowing it with a local variable.
+
+### Root cause / motivation
+stageVerifiedPayloadFromCache had recently been changed to use named return values so its deferred staging telemetry could report the final result. The declaration in the post-copy path shadowed the named stagedInfo variable, leaving the named return value unchanged.
+
+### Status
+**Named-return shadowing corrected for the inspected metadata path.** The post-copy Lstat result is now assigned to the value intended to be returned.
+
+### Classification
+**Build/logic correction for named return handling.**
+
+### Pros
+- Removes a local-variable shadow that would otherwise leave the named return metadata stale or nil.
+- Makes the post-copy file identity/metadata check use the same variable intended for the function result.
+
+### Cons / risks / edge cases
+- The patch only changes one assignment; it does not establish that the full stage-and-install path works on every platform.
+- Commit 139 immediately follows with a separate correction to return the refreshed metadata instead of the pre-copy FileInfo.
+- No tests were run during this documentation audit.
+
+---
+
+## 139 — 73c1049b4365f50d6431870b88012b1fea758bdf
+
+**Message:** fix: return refreshed staged updater metadata  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 10:07:08 UTC  
+**Files:** backend/updater/download.go, backend/updater/download_test.go.
+
+### Code changes
+- Changes stageVerifiedPayloadFromCache to return stagedInfo, the FileInfo obtained by Lstat after the bytes have been copied, closed and verified, rather than returning temporaryInfo captured before the copy.
+- Updates TestStageVerifiedPayloadLogsInstallTargetSeparatelyFromCache to set TDRIVE_CACHE_TRACE=1 before installing its capture logger, ensuring the successful staging event is emitted when the test checks it.
+
+### Root cause / motivation
+The function originally returned metadata captured immediately after creating the empty target-local temp file. That metadata predates the payload copy and can contain stale size information. The post-copy Lstat produces the refreshed metadata for the complete verified staged file. The test also needs to enable successful-write tracing explicitly because commit 140 makes successful events opt-in.
+
+### Status
+**Staged updater metadata now reflects the completed target-local copy.** The trace regression test explicitly enables the switch required for successful events.
+
+### Classification
+**Updater metadata correctness fix + test setup correction.**
+
+### Pros
+- Returns the actual size and metadata for the completed staged updater payload.
+- Preserves the prior SameFile/path identity check performed on the post-copy entry.
+- Makes the install-target trace test deterministic under opt-in logging.
+
+### Cons / risks / edge cases
+- FileInfo is a snapshot from the post-copy Lstat; callers must continue to treat it as metadata for that checked path, not as a permanently open handle.
+- The commit's test adjustment reflects a behavior change in telemetry gating rather than a production install behavior change.
+- No tests were run during this documentation audit.
+
+---
+
+## 140 — 1166102dc69f79823f9f91c2e2063040c58ec17e
+
+**Message:** feat: trace destination-local download staging  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 12:23:10 UTC  
+**Files:** backend/datadir/datadir.go, backend/datadir/datadir_test.go, backend/services/file/download_file.go, backend/services/file/download_staging.go.
+
+### Code changes
+
+**Telemetry cost and destination-local classification**
+- Changes LogTempFileWrite and LogStagingWrite to return immediately for successful writes when TDRIVE_CACHE_TRACE is disabled. Failure logging remains active. This avoids file Stat and path-classification work for successful staging operations when the user has not enabled tracing.
+- Extends LogStagingWrite with a destination_local category for the components download-final, download-ciphertext, download-part and folder-download-workspace.
+- Preserves the priority of more specific classifications such as tdrive_cache, source_local and updater install_target.
+
+**Downloaded-file staging instrumentation**
+- Changes downloadProjectedFileToPath to use a named result error so deferred telemetry can record the final result for the final temporary file.
+- Logs the final download temp's file size after verification and before close/publication. If close fails, logs that error as well.
+- Adds telemetry for encrypted ciphertext temp files and plaintext part temp files. The part-download helpers track the final operation error before cleanup so the trace distinguishes a failed part from a successful one.
+- Adds LogStagingWrite when a folder-download staging directory is created.
+
+**Tests**
+- Extends TestLogTempFileWriteDistinguishesCacheAndSourceLocalStaging with a destination-local temp file. It requires the trace to identify download-final as destination_local and to include the byte count.
+- The test also verifies that the trace contains neither the generated destination pathname nor the synthetic payload contents.
+
+### Root cause / motivation
+The diagnostics previously labelled destination-side downloads as generic outside-cache data, which obscured the distinction between an intentional user-selected destination and unrelated external staging. Also, the initial helpers performed successful file-stat/path classification work even when successful tracing was disabled. This commit makes successful tracing truly opt-in and adds a destination-local storage class.
+
+### Status
+**Destination-local download and folder-workspace telemetry added, with successful-event work skipped when tracing is disabled.** Failure events continue to be logged irrespective of the switch.
+
+### Classification
+**Observability feature + classification correction + performance optimization + regression test.**
+
+### Pros
+- Distinguishes writes to a user-selected download destination from TDrive cache and source-local upload staging.
+- Avoids unnecessary successful-write Stat/path classification when tracing is off.
+- Tracks final downloaded files, encrypted/partial download scratch and folder workspaces.
+- Adds assertions that the trace includes category/bytes but not destination paths or payload data.
+
+### Cons / risks / edge cases
+- Component names drive the destination_local classification. Future download paths must use the documented component names or update the classifier and tests.
+- Failure logging remains active even when successful tracing is disabled; errors are reduced to class/type rather than raw path-bearing strings.
+- The new download staging logs do not change the actual download or atomic-publication algorithm.
+- The import addition shown in download_staging.go should be checked against the project's gofmt/lint CI; no local formatting or tests were run during this audit.
+
+---
+
+## Checkpoint after commit 140
+
+- **Diffs reviewed:** 140 / 522.
+- **Last audited SHA:** 1166102dc69f79823f9f91c2e2063040c58ec17e.
+- **Next source commit:** retrieve from compare page 8; commit 140 is the final entry on compare page 7.
+- **Cleanup finding:** datadir.RemoveCacheDir now pins full-logout recursive cache-child removal to an opened cache root and rejects non-direct-child names. A test simulates a cache path swap and checks the replacement mount-point data survives.
+- **Updater metadata finding:** the staged installer file now returns FileInfo captured after the verified copy, not metadata from the empty file before copying.
+- **Observability finding:** successful staging events are now genuinely opt-in; failures remain logged with path-safe error classes. Download destination staging is distinguished from source-local upload and TDrive cache storage.
+- **CI execution:** no tests were run during this documentation audit. PR discussion's 12/12 success report remains author-reported pending direct Actions verification.
+- **No claim of PR completion:** commits 141–522 remain unaudited.
