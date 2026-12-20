@@ -2591,3 +2591,123 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** C-U3-7 suite remains unverified after the compile repair. Later code changes in the current batch must be included in the one allowed CI-triggering commit.
 - **Tests / validation:** Run 48321415193 on #180 failed typecheck; #182 addresses it. No post-fix CI result in this log entry; historical workflow fetch returned no run objects in this audit.
 - **Follow-up:** Continue with #184. Owner budget: code commits #178, #180 and #182 are first three of current batch; next code commit is fourth and should trigger CI. Review-only commits use [skip ci].
+
+## Commit #184 — add mounted mixed-review modal coverage
+
+- **SHA:** [d4a9914d16b5054989f5b7f826b32d0463df8644](https://github.com/silicon-valley-mafia/TDrive/commit/d4a9914d16b5054989f5b7f826b32d0463df8644)
+- **Message:** C-U3-7: test mixed URL import review modal [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:20:49 UTC
+- **Files:** new frontend/src/ui/modals/url-import-modal.dom.test.ts.
+- **Code changes:** Adds a mounted Svelte DOM test suite for UrlImportModal. The primary test opens the modal with a staged File item and URL item, verifies both appear and the count is two, appends a staged data-URI item through appendURLImportReviewItems, verifies the count becomes three, removes the URL row through its Remove URL accessible name, then confirms and asserts only the remaining File/data-URI entries are returned to onConfirm. A second test opens with a staged File and clicks Cancel, asserting onCancel is invoked and onConfirm is not.
+- **Root cause / motivation:** Previous C-U3-7 transfer tests used mocked modal functions and did not exercise the real mixed-items Svelte modal, append controller, row removal or confirm payload.
+- **Status:** **Mounted modal integration coverage added; production code was already present in #180.** This test is intended to expose defects in the actual component/controller integration.
+- **Classification:** Integration/regression tests; modal UX; review-session acceptance.
+- **Pros:** Verifies real render/count/append/remove/confirm behavior and not just mocked call routing; includes an explicit Cancel path.
+- **Cons / risks:** Does not itself test the transfer session's browser source map or backend stage cleanup. The test's direct call to appendURLImportReviewItems exercises the controller but not a real WebView second drop.
+- **Tests / validation:** [skip ci]. The prior exact-head run 48321415193 on #180 failed at typecheck; no CI result for this new mounted test is included here.
+- **Follow-up:** #185 records the mounted tests; #186 adds the 20-source map limit test; #188 is the fourth code commit in the batch and triggers CI.
+
+## Commit #185 — record mounted mixed-review coverage and batch count
+
+- **SHA:** [cd53df9e961a2b94e2a19967b0bbd796ce12e803](https://github.com/silicon-valley-mafia/TDrive/commit/cd53df9e961a2b94e2a19967b0bbd796ce12e803)
+- **Message:** U3: record mounted mixed review tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:21:14 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a rolling-state note that #184 introduced mounted Svelte modal tests for mixed File/URL/data-URI display, append, removal, confirm payload and Cancel callback. Records code commit 2/4 in the current CI batch (#182 progress fix and #184 modal test), identifies #186 as the next source-cap test, and reiterates the older #180 CI progress state.
+- **Root cause / motivation:** Required rolling handover after push and preservation of the next bounded action.
+- **Status:** **Documentation only; no product code changed.**
+- **Classification:** Session/CI handover; test progress record.
+- **Pros:** Keeps the four-code-commit cadence explicit and distinguishes mounted tests from transfer-layer tests.
+- **Cons / risks:** It does not report a new test result; run 48321415193 remains a prior-head failure.
+- **Tests / validation:** No code or tests changed; skip-CI appropriate.
+- **Follow-up:** #186 adds bounded source-map capacity coverage; #188 updates the generic limit message and triggers the batch run.
+
+## Commit #186 — test the maximum retained browser review-source count
+
+- **SHA:** [1b280eea24f245e3526ab443552cf5ba101ae390](https://github.com/silicon-valley-mafia/TDrive/commit/1b280eea24f245e3526ab443552cf5ba101ae390)
+- **Message:** C-U3-7: test browser review source limit [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:22:01 UTC
+- **Files:** frontend/src/modules/browser-file-import.test.ts only.
+- **Code changes:** Adds a test that retains 20 browser File references through stageBrowserFileForReview, asserts the 21st throws a limit error, then discards all 20 in a finally block and proves a new source can be staged and taken. This exercises the module's in-memory map bound and release behavior.
+- **Root cause / motivation:** The review modal caps the mixed list at 20, but the new source-reference map also needs an independent resource bound so callers cannot retain arbitrarily many large File objects before they are appended to the modal/session.
+- **Status:** **Test added; the expected cap exists in #180, but the new assertion expects a generic error string that the code still phrases as a 20-URL limit.** #188 corrects the wording.
+- **Classification:** Resource-bound test; memory/lifecycle regression.
+- **Pros:** Verifies the map cap and that discarding references releases capacity; uses cleanup in finally to avoid test pollution.
+- **Cons / risks:** The test only checks source count, not byte totals or stale sources after a forced modal teardown. It depends on the module-level map being clean between tests; each created source is discarded.
+- **Tests / validation:** [skip ci]. No local Vitest result claimed. The source agent log identifies the message mismatch and next correction.
+- **Follow-up:** #187 records the expected wording change; #188 makes the production error accurately describe review items rather than URLs.
+
+## Commit #187 — record browser review source-cap regression and wording correction
+
+- **SHA:** [fe5cb5ef7770fb1607c274ce1dfdc796db493c32](https://github.com/silicon-valley-mafia/TDrive/commit/fe5cb5ef7770fb1607c274ce1dfdc796db493c32)
+- **Message:** U3: record browser review source cap regression [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:22:24 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a state note for #186: the test expects “The review is limited to 20 items.” while current browser-file-import source code still reports “The import list is limited to 20 URLs.” The exact next change is a wording correction, and that string must be put in the localization backlog. Records that #186 is code commit 3/4 after run 48321415193; the fourth commit should trigger CI.
+- **Root cause / motivation:** The same 20-item ceiling applies to File/data-URI source references, not merely URL entries, so the old URL-only wording is inaccurate.
+- **Status:** **Documentation only; wording defect remains until #188.**
+- **Classification:** CI handover; UX copy correction; localization tracking.
+- **Pros:** Prevents URL-specific copy from leaking into mixed File review flows; keeps the upcoming CI trigger and exact correction clear.
+- **Cons / risks:** String change must be added to “Strings to localize”; no behavior is modified by this log.
+- **Tests / validation:** No source test execution claimed. The prior run 48321415193 still fails at the earlier progress event typecheck on #180.
+- **Follow-up:** #188 fixes the message and records it for localization; run the current four-code batch after that fourth code commit.
+
+## Commit #188 — correct browser review source-limit wording
+
+- **SHA:** [720406c5eae77842b4642cd0e5464ec30745b075](https://github.com/silicon-valley-mafia/TDrive/commit/720406c5eae77842b4642cd0e5464ec30745b075)
+- **Message:** C-U3-7: clarify browser review source limit
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:23:24 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/browser-file-import.ts.
+- **Code changes:** Changes the overflow error thrown by createBrowserFileReviewStage from “The import list is limited to 20 URLs.” to “The review is limited to 20 items.” The log adds the exact string to the localization queue. No limit value or source-map behavior changes.
+- **Root cause / motivation:** #186's regression accurately distinguishes the generic mixed-review source map from the URL-only parser list; previous message was misleading for File and data-URI items.
+- **Status:** **Targeted UX wording defect fixed in source.** This is the fourth code commit in the batch after #182/#184/#186 and is the CI-triggering head.
+- **Classification:** UX copy bug fix; localization backlog.
+- **Pros:** Error copy now describes the actual capped resource regardless of source type; the limit remains 20 and the source map release behavior is unchanged.
+- **Cons / risks:** New English copy still needs locale catalog translations; any consumers that match exact error strings should be reviewed, although the source primarily surfaces the message to users.
+- **Tests / validation:** Test from #186 expects this new wording. No CI result for the #188 head is included through #188 itself; the next reviewer/log commit should record the triggered workflow.
+- **Follow-up:** #189 starts the next test/code batch with dashboard teardown cancellation; inspect the CI triggered by #188 before claiming the source-cap and modal integration tests pass.
+
+## Commit #189 — test cancellation of a pending mixed review when the dashboard unmounts
+
+- **SHA:** [937d549de8493c6a5bddc0ed45162e0022dc2657](https://github.com/silicon-valley-mafia/TDrive/commit/937d549de8493c6a5bddc0ed45162e0022dc2657)
+- **Message:** C-U3-7: test review cancellation on dashboard teardown [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:26:33 UTC
+- **Files:** frontend/src/ui/modals/url-import-modal.dom.test.ts only.
+- **Code changes:** Makes the test component handle being explicitly unmounted within a test by changing the component variable to nullable and guarding the common afterEach unmount. Adds a mounted test that opens a pending URL review modal, unmounts its Svelte component to simulate dashboard teardown, and asserts the modal's onCancel callback is called once while onConfirm is never called.
+- **Root cause / motivation:** The review session owns in-memory browser File/data-URI references while the modal is open. A dashboard/transfer-surface teardown must cancel the pending review, otherwise its Promise can remain unresolved and retained sources can survive the view that owned them.
+- **Status:** **Test-first teardown regression added; production modal lifecycle fix follows in #190.**
+- **Classification:** Test-first lifecycle regression; modal teardown.
+- **Pros:** Tests component destruction rather than only the visible Cancel button, covering an important unmount path.
+- **Cons / risks:** The DOM test directly unmounts the component; the higher-level dashboard/drive transition still needs integration coverage to prove the real teardown order.
+- **Tests / validation:** [skip ci], code commit 1 in the next four-code-commit batch. No local Vitest run.
+- **Follow-up:** #190 binds onDestroy to the existing Cancel path; #191 tests runtime progress delivery through event flush.
+
+## Commit #190 — cancel pending URL review when the modal component is destroyed
+
+- **SHA:** [e9d61f52a57ab6c4b7c6e91067738b7aca7af45c](https://github.com/silicon-valley-mafia/TDrive/commit/e9d61f52a57ab6c4b7c6e91067738b7aca7af45c)
+- **Message:** C-U3-7: cancel review when modal is destroyed [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:26:58 UTC
+- **Files:** frontend/src/ui/modals/UrlImportModal.svelte only.
+- **Code changes:** Imports Svelte onDestroy and registers onDestroy(onCancel). When the modal component is destroyed, it now invokes the same cancellation callback as the explicit Cancel button, settling the pending modal Promise with null so the review-session finally path discards any still-owned browser sources.
+- **Root cause / motivation:** #189's test-first unmount case found a pending review could be destroyed by dashboard teardown without resolving the URL modal controller promise or releasing source references.
+- **Status:** **Lifecycle fix implemented in source; validation is pending in the current CI batch.**
+- **Classification:** Bug fix; component lifecycle; cancellation cleanup.
+- **Pros:** Reuses the existing Cancel semantics rather than creating a second teardown-only code path; allows the caller's finally cleanup to run.
+- **Cons / risks:** onDestroy may also run after an explicit Cancel has already settled the Promise; the modal controller's pending callback must be idempotent/cleared, which should be verified by tests. A higher-level teardown test remains useful.
+- **Tests / validation:** No test diff in this commit; it implements #189. [skip ci], code commit 2/4. No local test run.
+- **Follow-up:** #191 adds a URL progress event-flush regression; the fourth code commit in this batch should carry the CI run.
+
+## Commit #191 — test that URL progress survives Wails event flush
+
+- **SHA:** [340164604907e8b29e7161bde207610659d15af3](https://github.com/silicon-valley-mafia/TDrive/commit/340164604907e8b29e7161bde207610659d15af3)
+- **Message:** C-U3-7: test URL progress survives event flush [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:29:11 UTC
+- **Files:** frontend/src/modules/transfers.dom.test.ts only.
+- **Code changes:** Adds a test that imports one URL item through the review modal, mocks App.FlushEvents to emit a url_import_progress payload (50,100) and then the events_flushed signal for that token, waits for the Activity to complete and asserts updateTransferProgress received 50 bytes. This verifies that URL progress handler remains subscribed until Wails has flushed queued events, rather than being unsubscribed as soon as the bridge Promise resolves.
+- **Root cause / motivation:** The browser review adapter subscribes to url_import_progress around the ImportURLToDriveFS Promise. Because Wails event emission can be asynchronous/buffered until FlushEvents, cleanup timing may unsubscribe before the final progress event is delivered.
+- **Status:** **Test-only regression added; expected to establish whether the existing finally(offProgress) timing loses buffered events.** No production fix is in this commit.
+- **Classification:** Test-first event lifecycle regression; progress/observability.
+- **Pros:** Tests progress during the event-flush boundary rather than only while the backend call is pending; protects the progress UI for URL entries selected through the mixed browser review session.
+- **Cons / risks:** The test assumes FlushEvents delivers the event before the events_flushed notification. The existing event subscription helper's exact ordering and listener cleanup semantics need to be read before changing production behavior.
+- **Tests / validation:** [skip ci], code commit 3/4 in the current batch. No local Vitest execution claimed.
+- **Follow-up:** #192 should add the fourth code change, triggering CI under the owner budget; inspect source listener and FlushEvents ordering before applying any progress-subscription fix.
