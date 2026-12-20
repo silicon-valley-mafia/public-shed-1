@@ -11595,4 +11595,230 @@ Adds one general Budget arithmetic/release test and one Apple-only sampling-meta
 - **Verification limits:** no local Go/Vitest/gofmt tests ran. Source requires Go 1.26.11; available toolchain is Go 1.23.2. Run 48142270317 is sourced from reviewer/agent log because the Actions run object was not retrievable. Commit #324 has no visible checks/status in this audit.
 - **Source PR #2:** remains in progress; no PR state or branch-topology action was performed.
 
+---
+
+## 325 — 0a9574837946841f8b8dd71fc92855b70558aef4
+
+**Message:** fix: remove duplicate upload error declaration  
+**Author/date:** Deepesh J — 2026-12-08 20:54:14 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/0a9574837946841f8b8dd71fc92855b70558aef4  
+**Files:** backend/tgclient/gotd.go.
+
+### Code changes
+Removes the redundant `var err error` immediately before the upload call in `sendFileWithThumbnail`. The preceding reservation statement, `reservation, err := g.reserveUploadPartWorkingSet(...)`, already declares `err` in the function block. The upload, optional thumbnail upload and subsequent media-send path can reuse that variable.
+
+### Root cause / motivation
+#322 added upload-buffer admission and introduced the function-scoped `err` at the reservation call. The old declaration remained later in the same block, causing a Go redeclaration compile error.
+
+### Status
+**Compile error corrected in source.** This commit has no `[skip ci]`. The preceding run 48157775420, recorded against the parent head, reported the redeclaration on Windows, Android and the targeted-race build. The subsequent reviewer-reported run 48159078979 used head 0a957483 and did not report that compiler error, but the run was not green: Linux tests/frontend and targeted race failed on the separate mount-view regression recorded in #327.
+
+### Classification
+Minimal compile repair / follow-up to #322 upload working-set admission.
+
+### Tests / CI
+No new test. No local Go test was run. Commit-specific check-runs and status queries currently return zero checks and pending status; CI evidence for the later head is attributed to the source agent/reviewer log rather than an independently retrieved run object.
+
+---
+
+## 326 — 4201f6c36497f0d7b172ca1aef11292c5ad8f3be
+
+**Message:** docs: record upload compile fix [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 20:54:23 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/4201f6c36497f0d7b172ca1aef11292c5ad8f3be  
+**Files:** .review/AGENT-LOG.md (documentation only).
+
+### Documentation changes
+Adds a CI regression note for run 48157775420. It records the compiler diagnostic at `backend/tgclient/gotd.go:333`, explains that the reservation statement at line 303 already declared `err`, and identifies #325 as the one-line correction.
+
+The note correctly distinguishes the failed parent-head run from validation of the fix: the log confirms the defect existed, not that #325 passed. It also records the current CI cadence of one run per four code-changing commits, excluding review/Markdown-only commits.
+
+### Status
+**Documentation of a known compile failure and its source correction.** No production or test code changed.
+
+### Classification
+CI evidence / agent log / compile-fix traceability.
+
+### Tests / CI
+`[skip ci]` is appropriate for this documentation-only commit. Verification remains dependent on a later run at or after #325.
+
+---
+
+## 327 — bf23e4fd4715b7ccb601681b7a679ddd2b2d362b
+
+**Message:** review: check 21:05 UTC [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-08 21:02:33 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/bf23e4fd4715b7ccb601681b7a679ddd2b2d362b  
+**Files:** .review/REVIEW.md (documentation only).
+
+### Reviewer finding
+Records run 48159078979 at head 0a957483 (#325). The Linux test/frontend job and targeted race job both fail in `TestAppMountDrivePinsResolvedActiveDrive`: the returned `view.Location` is the display label `Tdrive personal`, while the test expects the ordinary absolute path `/safe/mount`.
+
+The reviewer traces this to #321's `mountView` rule, which replaced every absolute Linux location with `status.Label`. The rule hid the GVFS implementation path as intended, but also changed the established value for ordinary mount paths. The reviewer asks to narrow redaction to GVFS paths or to keep the raw path in a separate internal status field, while preserving both the ordinary-path and GVFS privacy tests.
+
+### CI context
+The source review records Android, Browser contracts, Windows Wails, generated bindings, static/vulnerability analysis and Linux Wails as successful on run 48159078979. Tests/frontend and targeted race fail on the mount-view regression. Darwin, iOS, WebKit and Windows Store sideload jobs were cancelled or skipped before completing. The run is therefore not a green result.
+
+### Status
+**New Linux regression confirmed by reviewer.** #328–331 implement and test a narrower display-path classifier. This commit itself changes no code.
+
+### Classification
+Reviewer defect / Linux path-display regression / CI failure record.
+
+### Tests / CI
+`[skip ci]` is appropriate for the review-note-only commit. Direct run retrieval was not available in this audit; results are attributed to the source review/agent artifacts.
+
+---
+
+## 328 — 18ea66c31bd146049c89e2959a6e39ae98207e8f
+
+**Message:** fix: preserve ordinary Linux mount paths [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 21:06:40 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/18ea66c31bd146049c89e2959a6e39ae98207e8f  
+**Files:** internal/app/mount.go; internal/app/mount_test.go.
+
+### Code changes
+Replaces the broad Linux `filepath.IsAbs(location)` redaction in `mountView` with `isLinuxGVFSMountPath(location)`. The new helper rejects non-absolute input, cleans the path before matching, recognises the conventional `/run/user/<numeric-uid>/gvfs` tree by path components, and recognises descendants of the legacy `$HOME/.gvfs` tree using `filepath.Rel` and a component-boundary check.
+
+Only a recognised GVFS path is replaced by `status.Label`. Ordinary absolute paths such as `/safe/mount` remain in `MountView.Location`. The cache validator continues to consume the raw controller status location; this change is a WebView/display-boundary correction, not a change to cache-path validation.
+
+Adds an initial table test for runtime GVFS root/descendant, legacy GVFS, ordinary absolute path, non-numeric user component, similarly named sibling directory and relative path. The existing GVFS path-hiding test remains in place.
+
+### Root cause / motivation
+#327 identifies that the #321 privacy fix over-matched all absolute Linux paths. #328 narrows the condition to the two standard GVFS FUSE layouts while restoring the established behavior for ordinary Linux mounts.
+
+### Status
+**Regression corrected for the standard and legacy layouts.** The helper does not yet recognise a custom `XDG_RUNTIME_DIR`: the Linux connector's `linuxGVFSMountPath` reads that environment variable and may return a GVFS path below a non-standard absolute runtime root. In that configuration, the new helper returns false and the internal GVFS path can cross into `MountView.Location` instead of being replaced by the friendly label. Cache validation remains based on the raw path and is not weakened by this display issue. This is an audit finding at #332, not a demonstrated credential leak.
+
+### Classification
+Linux mount-view privacy/display fix / path-component classification / regression tests.
+
+### Pros
+- Restores ordinary absolute mount paths expected by existing callers and tests.
+- Keeps conventional runtime and legacy GVFS paths out of the WebView-facing location field.
+- Uses cleaned paths and component-aware comparisons rather than broad string-prefix matching.
+- Leaves mount/cache validation on the controller's raw location.
+
+### Cons / risks
+- The runtime-root matcher is hard-coded to `/run/user/<uid>/gvfs`, unlike the connector which honours `$XDG_RUNTIME_DIR/gvfs`.
+- The initial tests do not vary `XDG_RUNTIME_DIR`, so this configuration gap is not detected here.
+- The helper uses lexical path matching; it does not resolve arbitrary symlink aliases for the legacy home path.
+
+### Tests / CI
+Tests were added but not run locally. The commit is `[skip ci]`; the later four-code-commit batch is intended to trigger validation.
+
+---
+
+## 329 — 6d47ea18d7396986fcfbf41c11c8628d27f492f7
+
+**Message:** fix: import path helper in mount tests [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 21:07:15 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/6d47ea18d7396986fcfbf41c11c8628d27f492f7  
+**Files:** internal/app/mount_test.go.
+
+### Code changes
+Adds the missing `path/filepath` import used by the new table test's `filepath.Join` calls and removes two redundant blank lines before the test declaration. No production logic changes.
+
+### Root cause / motivation
+The test introduced in #328 references `filepath.Join` for the legacy GVFS and sibling-directory cases but omitted the required import. Without this correction, the test file does not compile.
+
+### Status
+**Test compilation dependency corrected.** This is a test-only compile fix.
+
+### Classification
+Test build repair / import correction.
+
+### Tests / CI
+No test execution is recorded. `[skip ci]` was used; this is code/test source, so the later non-skipped commit is the first CI opportunity in this four-change batch.
+
+---
+
+## 330 — dd163ae49f4d85396f997739695693ec7d485cf2
+
+**Message:** style: normalize mount path formatting [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 21:08:20 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/dd163ae49f4d85396f997739695693ec7d485cf2  
+**Files:** internal/app/mount.go.
+
+### Code changes
+Removes one extra blank line before the `isLinuxGVFSMountPath` helper. No executable statements or behavior change.
+
+### Status
+**Formatting-only cleanup.** The helper's logic and test coverage are unchanged.
+
+### Classification
+Style / whitespace normalization.
+
+### Tests / CI
+No test execution. The commit is `[skip ci]`; it is still a code-file change in the source commit sequence, and the source agent log counts it as the third code-changing commit after run 48159078979.
+
+---
+
+## 331 — 56d6749b2703721e33d418634eb1580f23c165b9
+
+**Message:** test: cover Linux GVFS path boundaries  
+**Author/date:** Deepesh J — 2026-12-08 21:08:44 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/56d6749b2703721e33d418634eb1580f23c165b9  
+**Files:** internal/app/mount_test.go.
+
+### Code changes
+Extends `TestIsLinuxGVFSMountPathMatchesOnlyGVFSRoots` with cases for a deeply nested, long Unicode legacy-GVFS path; empty input; a runtime path outside GVFS; and a cleaned path that traverses out of the GVFS root. Together with #328's cases, the test now checks conventional runtime and legacy layouts, ordinary absolute paths, malformed UID components, sibling directories, relative paths and traversal boundaries.
+
+### Root cause / motivation
+The helper controls whether an internal Linux filesystem path is suppressed before it crosses the WebView boundary. Boundary-oriented cases reduce the chance that a similarly named or escaping path is incorrectly treated as GVFS, or that an ordinary path is hidden.
+
+### Status
+**Additional regression coverage added.** The test set still does not cover a custom `XDG_RUNTIME_DIR`, which is the remaining display-path gap identified in #328.
+
+### Classification
+Linux path boundary regression tests / Unicode path coverage.
+
+### Tests / CI
+This is the fourth source code/test change after run 48159078979 according to the source agent log and intentionally has no `[skip ci]`, creating run 48161838268. At the #332 log snapshot, Linux tests/frontend, targeted race, static analysis, Linux Wails, Browser contracts, bindings, Windows and Android were in progress; iOS, Darwin and WebKit were queued. Current GitHub check-runs/status queries for this SHA return zero checks and pending status; direct workflow-run retrieval returns 404. No final CI result is claimed. No local Go tests were run.
+
+---
+
+## 332 — ade2ae9059c35b194b7f07da7982a02e4c7fb0da
+
+**Message:** docs: record Linux mount-path regression fix [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 21:09:48 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/ade2ae9059c35b194b7f07da7982a02e4c7fb0da  
+**Files:** .review/AGENT-LOG.md (documentation only).
+
+### Documentation changes
+Records the resolution of the ordinary Linux path regression and the four-commit code batch (#328–331). The log states that the original ordinary-path and GVFS privacy tests remain unchanged, the new helper test covers runtime/legacy roots, long Unicode descendants, empty/ordinary/relative paths, sibling roots and traversal, and the new non-skipped fourth code commit created run 48161838268.
+
+The log also records the run 48159078979 outcome on #325: Android build, Browser contracts, Windows Wails, generated bindings, static/vulnerability analysis and Linux Wails succeeded; Tests/frontend and targeted race failed on the mount-view regression; Darwin, iOS, WebKit and Windows Store sideload were cancelled or skipped.
+
+### Audit note
+The source log's focused bug hunt concludes that no additional issue was found. This audit identifies one missed environment case: `linuxGVFSMountPath` uses the configured `XDG_RUNTIME_DIR`, whereas `isLinuxGVFSMountPath` only recognises the conventional `/run/user/<uid>/gvfs` form. A non-standard runtime root can therefore bypass the display redaction. The underlying cache-location validation still uses the unredacted controller path.
+
+### Status
+**Documentation-only CI/implementation closeout note.** The source log reports the later run as in progress/queued at its timestamp. The current API check/status query still has zero checks and pending status; the run object could not be retrieved. The helper's custom-runtime-root handling and the previous #321 cache-selection risks remain open at this checkpoint.
+
+### Classification
+Agent log / regression-fix closeout / CI cadence record.
+
+### Tests / CI
+`[skip ci]` is appropriate for this documentation-only commit. No local full tests or repository-wide gofmt were run. The source log says a limited Go 1.23.2 gofmt check of the helper shape produced no diff, but the repository requires Go 1.26.11.
+
+---
+
+## Checkpoint after commit 332
+
+- **Diffs reviewed and documented:** 332 / 522.
+- **Last audited source SHA:** ade2ae9059c35b194b7f07da7982a02e4c7fb0da (#332).
+- **Next source commit:** 91154abea0757e8a14b99b4bfdf52aea4bb05330 (#333, docs: record cancelled validation run).
+- **Remaining PR #2 commits:** 190 (333–522).
+- **Upload compile correction:** #325 removes the redundant `err` declaration left after #322 introduced the upload reservation. The parent-head run 48157775420 recorded the compile failure; the subsequent run on #325 no longer reported that compile error but was not green due the independent Linux mount-view regression.
+- **CI/reviewer communication:** #326 documents the compile failure and fix; #327 records the Linux regression on run 48159078979. The source reviewer log attributes successful Android, Browser, Windows Wails, generated bindings, static/vulnerability and Linux Wails jobs, with Linux Tests/frontend and targeted race failing on the ordinary-path expectation.
+- **Linux mount-view correction:** #328 narrows redaction from all absolute Linux paths to conventional `/run/user/<uid>/gvfs` and legacy `$HOME/.gvfs`; #329 fixes the test import; #330 is whitespace-only; #331 adds boundary and Unicode cases. #332 records the work and CI cadence.
+- **Remaining Linux display issue:** the connector uses configured `$XDG_RUNTIME_DIR/gvfs`, but the display helper recognises only the conventional `/run/user/<uid>/gvfs` root plus `$HOME/.gvfs`. A non-standard runtime root can cause the internal GVFS location to be exposed as `MountView.Location`. This is not a cache-validation bypass: cache validation uses raw controller status. The #321 ambiguous/symlink-GVFS fallback and unlocked mount-status snapshot risks also remain.
+- **CI:** run 48161838268 was created by #331. At the #332 source-log timestamp, the main Linux/Windows/Android and Browser/bindings jobs were in progress, with iOS/Darwin/WebKit queued. Current check-runs/status queries for #331 return zero checks and pending status; direct run retrieval returns 404. Do not call this run green.
+- **Toolchain/testing limits:** no local Go tests or repository-wide gofmt were run. The repository requires Go 1.26.11; the available local Go was 1.23.2. Only a limited helper-shape gofmt check is recorded in the source log.
+- **Source PR #2 status:** checked via GitHub API on 2026-12-21; state open, not draft, not merged. Base `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`; head `192927422396f664a18aa0919a0d433321d1c8d7`; latest API update timestamp 2026-12-12T12:38:24Z. No PR state or branch-topology action was performed.
+
+
+
+
 

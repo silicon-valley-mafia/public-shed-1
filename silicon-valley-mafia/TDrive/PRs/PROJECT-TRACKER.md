@@ -522,6 +522,20 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - PR #2 remains in progress; no PR state or branch-topology actions were performed.
 
 
+## PR #2 detailed-audit checkpoint — after commit 332 (2026-12-21)
+
+- Audited: 332 / 522 commits; 190 remain.
+- Last audited source SHA: `ade2ae9059c35b194b7f07da7982a02e4c7fb0da` (#332).
+- Next source SHA: `91154abea0757e8a14b99b4bfdf52aea4bb05330` (#333, record cancelled validation run).
+- #325 removes the duplicate `err` declaration in `sendFileWithThumbnail` left after #322 added the upload-memory reservation. Run 48157775420 documented the parent-head compile error; the subsequent #325-head run did not report it but failed separately on the Linux mount-view regression.
+- #326 documents the compile failure/fix; #327 records the failing `TestAppMountDrivePinsResolvedActiveDrive` on run 48159078979. The source reviewer log reports Android, Browser, Windows Wails, generated bindings, static/vulnerability analysis and Linux Wails successful; Linux Tests/frontend and targeted race failed.
+- #328 narrows Linux mount-view redaction to conventional `/run/user/<uid>/gvfs` and legacy `$HOME/.gvfs`, restoring ordinary absolute paths. #329 adds the missing test import; #330 is whitespace-only; #331 adds boundary/Unicode test cases. #332 records the regression correction and CI cadence.
+- **Remaining display/privacy issue:** the Linux connector honours `$XDG_RUNTIME_DIR/gvfs`, but `isLinuxGVFSMountPath` does not inspect the configured runtime root. A non-standard runtime path can be exposed in `MountView.Location`. Cache validation still uses raw controller status, so this is not itself an active-mount cache-exclusion bypass. The two earlier #321 risks (ambiguous/symlink GVFS fallback and mount-status snapshot without lifecycle locking) also remain.
+- Run 48161838268 was created by #331. At the #332 source-log timestamp, the main Linux/Windows/Android and Browser/bindings jobs were in progress, with iOS/Darwin/WebKit queued. Current check-runs/status queries for #331 return zero checks and pending status; direct run retrieval returns 404. Do not call this run green.
+- No local Go tests or repository-wide gofmt were run. The source requires Go 1.26.11; the available local Go was 1.23.2. Only a limited helper-shape gofmt check is recorded in the source log.
+- Current PR API check on 2026-12-21: PR #2 is open, not draft and not merged. Base `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`; head `192927422396f664a18aa0919a0d433321d1c8d7`. No PR state or branch-topology action was performed.
+
+
 ## PR #2 detailed-audit checkpoint — after commit 316 (2026-12-20)
 
 - Audited: 316 / 522 commits; 206 remain.

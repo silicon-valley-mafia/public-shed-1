@@ -1071,4 +1071,27 @@ A remaining estimate limitation is visible in local_apple.c: TDRIVE_MAX_ENCODED 
 
 The next exact source commit is #325, 0a9574837946841f8b8dd71fc92855b70558aef4. At the end of #324, 198 of the 522 PR #2 commits remain unaudited.
 
+### Upload compile correction (#325–326)
+
+#322 introduced `err` with `reservation, err := g.reserveUploadPartWorkingSet(...)` at the start of `sendFileWithThumbnail`, but retained a later `var err error` in the same function block. The resulting redeclaration made the package fail to compile. #325 removes only that redundant declaration; upload admission, reservation lifetime and the upload/thumbnail flow are otherwise unchanged. #326 adds the source CI note explaining the parent-head failure in run 48157775420 (Windows, Android and targeted race). The reviewer log later reports run 48159078979 at #325 without the same compiler error and with Android/Windows/Linux build lanes successful, but that run is not green because Linux tests/frontend and targeted race exposed the independent path-display defect in #327. The commit-specific check/status API currently has zero checks and pending status; no clean CI pass is claimed for the compile fix.
+
+### Linux mount-view regression and correction (#327–332)
+
+#327 records the failure of `TestAppMountDrivePinsResolvedActiveDrive`: the test expected `/safe/mount`, but `mountView` returned the user-facing label. The #321 redaction branch had treated every absolute Linux `Status.Location` as a GVFS implementation path. The fix in #328 adds `isLinuxGVFSMountPath` and changes the redaction predicate to recognise the conventional `/run/user/<uid>/gvfs` component tree or the legacy `$HOME/.gvfs` tree. It cleans absolute paths before checking components and uses `filepath.Rel` for the legacy-root boundary. Ordinary absolute mount paths remain intact. The raw controller status remains available to `SelectCacheLocation`; the change only governs what is copied into `MountView.Location`.
+
+The new helper test initially omitted `path/filepath`; #329 adds that import. #330 removes an extra blank line only. #331 adds long nested Unicode legacy paths, empty input, a runtime path outside GVFS and a normalized traversal-out case. The original ordinary-path and GVFS-redaction tests remain unchanged. #332 records that the four code/test commits (#328–331) constitute the next CI batch and that run 48161838268 was created by the fourth commit.
+
+**Independent edge-case finding at #332:** the Linux connector's `linuxGVFSMountPath` derives its root from `$XDG_RUNTIME_DIR/gvfs` when that environment variable is set, with `$HOME/.gvfs` as its legacy fallback. The new view helper does not read `XDG_RUNTIME_DIR`; it only recognises the conventional `/run/user/<uid>/gvfs` path and `$HOME/.gvfs`. A valid GVFS mount below a custom absolute runtime root therefore fails the predicate and may be exposed in `MountView.Location`. The path includes the GVFS mount-spec directory name and local mount layout; no authentication token exposure is established. The cache-location validator still consumes raw controller status, so this finding does not itself bypass the active-mount cache exclusion. The helper's tests do not exercise a custom runtime root. Treat the display/privacy fix as **partially resolved** until this environment case is handled.
+
+### Combined assessment after commit 332
+
+**Upload/R2:** the duplicate declaration introduced by the #322 reservation integration is removed. The source-reported #325 CI run proceeded past the affected builds, but its Linux test and race lanes failed on an unrelated mount-view expectation. No current commit check-run result establishes a clean validation.
+
+**T3 cache-selection/display:** #328–331 repair the over-broad hiding of ordinary Linux mount paths and add meaningful boundary coverage. The configured-`XDG_RUNTIME_DIR` redaction gap remains, along with the two #321 findings: ambiguous/symlink GVFS discovery can fall back to a non-path label that validation skips, and cache selection snapshots mount status without holding a lifecycle gate through validation/save. These are audit risks, not confirmed exploit reproductions.
+
+**CI:** run 48159078979 on #325 is described by the source reviewer log: Android, Browser contracts, Windows Wails, bindings, static/vulnerability analysis and Linux Wails succeeded; Tests/frontend and targeted race failed; Darwin/iOS/WebKit/Store legs were cancelled or skipped. Run 48161838268 was created on #331; the #332 source log snapshots the main Linux/Windows/Android lanes as in progress and iOS/Darwin/WebKit queued. The current GitHub API returns no check runs/statuses for #331 and pending status; direct retrieval of the run object returns 404. It remains unverified.
+
+The next exact source commit is #333, 91154abea0757e8a14b99b4bfdf52aea4bb05330. At the end of #332, 190 of the 522 PR #2 commits remain unaudited.
+
+
 
