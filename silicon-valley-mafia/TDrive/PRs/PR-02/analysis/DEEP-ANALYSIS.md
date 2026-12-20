@@ -572,3 +572,74 @@ Commit 252 is the first code commit without [skip ci], following the reviewer in
 - Non-English memory-setting strings are currently English fallback values, not verified translations.
 - No tests were run during this documentation audit. Source test additions are not independently marked passing.
 - Commits 253–522 remain unaudited (270 commits).
+
+---
+
+## Additional findings from commits 253–260
+
+### Frontend bridge adaptation and generated binding sequence
+
+Commit 253 changes the frontend adapter to use a namespace import and resolve GetMemoryLimit / SetMemoryLimit by name at call time. This lets the frontend source compile before the generated app bridge has the two methods, while returning a clear runtime error if either generated method is unavailable. It also explicitly maps backend snake_case fields and custom_mib to the frontend camelCase contract. Tests cover normalization and request payload mapping. This is a temporary bridge-unblock strategy, not a reason to leave generated Wails output missing.
+
+Commit 257 later applies the CI-generated output in a separate, three-file-only commit. It adds backend/memorylimit TypeScript exports/models and adds GetMemoryLimit / SetMemoryLimit to the generated internal/app app.ts bridge. Its message identifies run 48062138466 and includes the run URL, following the reviewer requirement for byte-for-byte CI-generated output.
+
+### Both process startup paths and lock ownership
+
+Commit 254 adds the daemon's memory-limit application after processlock acquisition and logging, before engine construction. It uses the same persistent memory-limit.json file as the GUI. This satisfies the source-level requirement that whichever process holds the exclusive data-directory lock applies the full configured value. The helper is extracted and tested in commit 258.
+
+One detail to verify in later platform work: the daemon calls ApplyFromFile with mobile=false, while the GUI passes application.System.IsMobile(). That is likely consistent with a headless desktop CLI daemon, but it is a platform assumption embedded in the call and should remain explicit.
+
+### Preference parser, tests and low-RAM selector
+
+Commit 255 adds parser coverage for missing-file Auto, empty content, JSON null/arrays, extra values, malformed trailing bytes and directory paths, along with deserialization of custom_mib. It also preserves the corrected 512 MiB mobile Max and Go Apply tests.
+
+Commit 256 compares each platform's preset targets to the calculated Max and disables any option that exceeds it. The accompanying DOM tests cover a 1-GiB desktop device where Max is only 153 MiB and exercise mobile preset targets. This prevents presenting a nominal preset as an available choice when the device Max would clamp it.
+
+### CI run 272 and the persistence-fixture failure
+
+Run 48062138466 (run 272), triggered by commit 256, was reviewer-RED:
+- Linux tests/frontend, Windows Wails and targeted race each failed in internal/app.
+- Generated bindings failed with the expected generated diff; commit 257 applied it.
+- Linux Wails, Browser contracts, Android and static/vulnerability analysis passed.
+- iOS, Darwin and WebKit were cancelled/not run; Windows Store was skipped.
+
+The agent/reviewer diagnosis is that three internal/app persistence tests wrote or inspected memory-limit.json at the raw datadir.Set base, but production uses datadir.Dir(), which appends the TDrive application directory. The test fixtures therefore were not exercising the same file path as production. The precise failing test names were unavailable in the final reviewer note, but the shared path discrepancy was recorded.
+
+Commit 258 corrects those fixtures to resolve datadir.Dir(), then adds dedicated GUI and daemon helper tests for applying the persisted value to debug.SetMemoryLimit. It also adds the required UI copy that says the setting takes effect immediately in the active process and the background service picks it up on its next start.
+
+These corrections landed after run 272 closed. They are not validated by that red workflow. Commit 259 records that the next scheduled CI run must validate the corrected fixtures and startup helper tests. Commit 260 reiterates that the three-runner internal/app failure is a blocking, reproducible CI failure, not a flaky single-runner issue.
+
+### Localization status
+
+Commit 252 had inserted memory setting strings into the 24 non-English catalogs as English fallbacks. Commit 258 similarly inserts the new alternate-process explanation as English fallback text in all 24 catalogs. The catalogs have keys and fallback values, but translations of this new memory-specific copy are not present in the reviewed diffs. Commit 264 and later must be checked for actual translated values; do not equate catalog-key parity with translation completion.
+
+### R1/R2 boundary after commit 260
+
+At this checkpoint the R1 code path is substantially wired in source:
+- persistent, validated preference file;
+- strict bounded regular-file parser and safe Auto fallback;
+- 0600 temp write, sync and atomic replacement;
+- platform RAM calculator and validated profiles;
+- GUI/daemon startup calls under the single-owner process lock;
+- immediate application in the active process;
+- generated Wails bridge;
+- Settings effective-value display, preset/Custom guards and non-Go-memory disclaimer.
+
+But run 272 is red, and commit 258's fixture correction plus GUI/daemon helper tests have not yet passed a later workflow in the recorded evidence. Treat R1 as implementation-complete in the source tree but awaiting clean CI confirmation, not as verified.
+
+R2 is still not implemented in commits 253–260: there is no shared reservation budget wired before upload/download/preview/staging allocations; no aggregate cross-session range-cache LRU; no width×height×4 reservation before direct image and thumbnail decode; and no bounded/charged/streamed fMP4 segment construction. The 70% reservation / 30% runtime reserve remains a design target, not a measured invariant. Native decoder, WebView and mpv memory remains explicitly outside debug.SetMemoryLimit.
+
+## PR #2 detailed-audit checkpoint — after commit 260
+
+- Audited commit count: 260 / 522.
+- Last audited source SHA: d0108fae8da6dc267d56f4ff69f886c767d678e6.
+- Next source commit: 716001239deac30002fc9ed7f3c8b043f4174083 (docs: preserve next-session TDrive workflow instructions).
+- Source PR #2 remains open/unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- Commits 253–257 close the missing bridge path: dynamic adapter first, daemon startup apply, strict parser/RAM test hardening, device-aware preset disabling and then exact generated Wails bindings in a separate commit.
+- Commit 258 fixes three persistence-test path fixtures using datadir.Dir(), adds direct GUI/daemon startup-helper tests and adds the UI statement about immediate active-process application versus daemon next-start behavior.
+- Run 272 / 48062138466 is reviewer-RED due to three internal/app failures across Linux, Windows and targeted race. The generated-binding job failed with the expected diff and was followed by commit 257; multiple other platform groups passed, while iOS/Darwin/WebKit were cancelled and Windows Store skipped.
+- The fixture corrections in commit 258 came after run 272; no passing workflow for that corrected head is established in this checkpoint.
+- R1 is substantially integrated, but clean CI confirmation remains outstanding. R2's reservation manager, aggregate range-cache cap/LRU, image and thumbnail pixel reservations, and fMP4 cap/streaming remain outstanding.
+- Memory-specific copy in the 24 non-English desktop catalogs is still English fallback copy through commit 258; later translation commits need review.
+- No tests were run during this documentation audit. Tests in source commits are described as added, not independently passed.
+- Commits 261–522 remain unaudited (262 commits).
