@@ -12717,3 +12717,124 @@ Classification: active cache-root overlap protection / cleanup journal safety / 
 - **Build failure:** #364 omits the strings import required by strings.EqualFold. Reviewer run 48273784230 reports compile failures in Tests/frontend, Static, Linux and Android; the new overlap tests were not run. #367 adds the import, to be audited next.
 - **Outstanding work:** D-R4-2, D-R4-3, D-R4-4 and the broader matrix/V/X work remain open. No local Go/Node/Vitest/gofmt tests ran; source requires Go 1.26.11, while available Go is 1.23.2.
 - **Source PR #2:** previously checked on 2026-12-21 as open, not draft and not merged. No PR-state or branch-topology action was performed.
+
+---
+
+## 365 — 896b8d727c21f8bd4bf6a7e5940b9b2cacd4c066
+
+**Message:** D-R4-1: record CI handover [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 09:44:37 UTC  
+**Files:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md.
+
+Records the #364 active-cache-overlap implementation and its pending run 48273784230. The agent explicitly leaves CL-10 as P until the nested-cache tests pass on a compiling CI head, and queues D-R4-2 offline-volume retry semantics next. Log/matrix-only handover; [skip ci] is appropriate.
+
+---
+
+## 366 — 3e91741d4b7c94869f15ffcc0e835e9fbac5a71e
+
+**Message:** review: DEFECT D-R4-5 (f8bddb4 does not compile: missing strings import), compile gate, RISK R-R4-6 [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 09:52:20 UTC  
+**Files:** .review/DIRECTIVE.md; .review/REVIEW.md.
+
+### Compile defect and strengthened gate
+Reviewer identifies that #364 calls strings.EqualFold at internal/app/cache_location.go:318 but omitted the strings import. Run **48273784230** on #364 is reported as failing Tests/frontend, Static and vulnerability analysis, Wails Linux and Android with undefined: strings. Neither new D-R4-1 test ran on this head. The directive moves D-R4-5 to the top: add the missing import, then require Tests/frontend and Static/vulnerability PASS on that exact code SHA before any further code push. The static job is the compile gate for every package.
+
+The reviewer considers the D-R4-1 overlap logic sound, but CL-10 remains P until its two regressions run on a compiling head. It also records R-R4-6: retained overlapping cache-cleanup records emit a warning on every startup without a user-visible notice. Accepted as a low risk for this PR, but the limitation must be mentioned in the final PR body.
+
+Review/process-only change; [skip ci] is appropriate.
+
+---
+
+## 367 — d5e00c0c656eb3cbd7bd0fa298f1fcb56f36ff11
+
+**Message:** D-R4-5: import strings for cache path comparison  
+**Author/date:** Deepesh J — 2026-12-09 09:55:45 UTC  
+**Files:** internal/app/cache_location.go.
+
+Adds the missing strings import required by strings.EqualFold in the Windows case-insensitive same-active-base comparison. This is a one-line compile correction; it does not change runtime behavior beyond making the already-reviewed branch compile. No generated bindings are changed.
+
+### CI
+Reviewer commit #369 reports run **48275836171** on this exact SHA: Tests/frontend and Static/vulnerability PASS. The Go test step reports both internal/app and backend/datadir packages successful, including TestValidateCacheBaseRejectsOverlapWithCurrentCustomCache and TestCleanupPendingCacheLocationsPreservesActiveNestedCache. Generated bindings and Android also pass. The separate macOS Wails job failed the external-image preview regression because its test used an 8 MiB process budget, below the ImageIO sampled decoder's fixed 16 MiB encoded-buffer reservation. That unrelated test-fixture failure is addressed in #371, not a recurrence of the missing-import issue. Other race/browser/platform jobs were still running or queued in the initial reviewer snapshot.
+
+Classification: compile fix for D-R4-1; missing-import defect closed, subject to later Windows alias refinement.
+
+---
+
+## 368 — bf83ea2304fa030fd9762d3c3c9635c2d4355a43
+
+**Message:** D-R4-5: record import fix and compile gate [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 09:56:09 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records #367's corrected code head and the requirement that the new code head pass Tests/frontend plus Static/vulnerability before proceeding. It retains the unrelated macOS ImageIO test-budget failure as a separate issue and says D-R4-2 must not start before the exact-head compile gate passes. Log-only handover; [skip ci] is appropriate.
+
+---
+
+## 369 — 63984c558723fca9557bc20329c2a56fd3bccc9e
+
+**Message:** review: D-R4-5 + D-R4-1 closed (run 48275836171) [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 10:03:38 UTC  
+**Files:** .review/REVIEW.md.
+
+Closes D-R4-5 and the initial D-R4-1 implementation based on run **48275836171** for code SHA d5e00c0. Tests/frontend and Static/vulnerability pass on that exact head; the reviewer notes that the Go test output includes successful internal/app and backend/datadir packages, covering both newly added D-R4-1 tests. CL-10 may now be T. The reviewer explicitly requires the same test-first / failing-run / fix / exact-head pass discipline for D-R4-2 through D-R4-4.
+
+This closes the missing-import compile issue and demonstrates the original parent/child overlap regressions pass. Subsequent Windows CI then identifies one additional path-identity case, handled by #371.
+
+---
+
+## 370 — 0c8cf548ff46e4fd38b1d923a4c31feb7a756b45
+
+**Message:** D-R4-5: record passing compile gates [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 10:03:48 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records the exact-head run 48275836171 result: Tests/frontend and Static/vulnerability PASS; frontend typecheck, lint, coverage, build, Go tests and Go vet passed; generated bindings and Android passed. It records the two D-R4-1 app/datadir tests as passing.
+
+It also separates the macOS failure: TestOpenExternalImageFallsBackToBoundedPreviewWhenOriginalExceedsPixelLimit used an 8 MiB budget, less than the native ImageIO decoder's fixed 16 MiB encoded-buffer reservation. That is a test fixture problem, not a production compile failure. The log schedules a test-only increase to 32 MiB and records that race, Browser, Linux, Windows, WebKit and iOS results were still running/queued at that point. No source code change; [skip ci] is appropriate.
+
+---
+
+## 371 — 471817014700a03b85076eba3b9094818234beb7
+
+**Message:** D-R4-1: compare active cache directory identity  
+**Author/date:** Deepesh J — 2026-12-09 10:20:12 UTC  
+**Files:** .review/AGENT-LOG.md; backend/media/external_access_test.go; internal/app/cache_location.go.
+
+### Windows active-root identity refinement
+Run 48275836171 exposed a Windows-only regression in the exact-active-cache test. EvalSymlinks can return an 8.3/short-name spelling while the persisted active cache preference retains the long path. The prior string equality and EqualFold check therefore did not recognise that both paths referred to the same directory.
+
+#371 keeps the string checks, then, when they do not match, stats active.Base and compares the opened selected-root handle's FileInfo with the active base's FileInfo using os.SameFile. If the filesystem identities match, reselecting the active root remains allowed; otherwise the parent/child overlap guard still applies. This avoids mistaking a Windows short-name alias for a distinct overlapping cache root.
+
+### macOS external-image test fixture
+The same commit raises the test's temporary process-budget limit from a fixed 8 MiB to previousUsed + 32 MiB. The macOS native ImageIO sampled decoder reserves a fixed 16 MiB encoded working buffer, so 8 MiB could never satisfy this test even though the preview path itself was bounded. This is a test-only headroom adjustment; production preview logic is unchanged.
+
+### CI / classification
+The subsequent #373 agent-log ledger reports run **48280084965** on this exact #371 SHA. Tests/frontend, Static/vulnerability, race, generated bindings, Browser, Android, Linux Wails, Windows Wails and macOS Wails all passed. It specifically records the Windows exact-active-cache regression passing and the adjusted macOS external-image preview test passing. WebKit and iOS were still queued; Windows Store sideload was skipped. Direct workflow-run/job retrieval in this audit returned no run (the GitHub Actions endpoints returned empty/404), so these outcomes are attributed to the source agent log and its #373 final ledger, not independently retrieved CI job objects.
+
+Classification: Windows canonical-path identity correction plus macOS test-fixture headroom; code and test changes.
+
+---
+
+## 372 — 46faee667246455fb524e1189942c42273b2fc6e
+
+**Message:** D-R4-2: record offline-volume regression preparation [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 10:30:30 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Hands over the run-349 state on #371 and starts preparing D-R4-2. The agent records that the offline-volume test-only patch is prepared locally but not yet pushed: run cleanup six times while the previous volume is missing, verify the pending record remains at zero attempts, then remount and recover the staged mount-write data. Permanent invalid-root failures must still expire after five attempts. The intended production cleanup fix and architecture/matrix update are deliberately separate and not yet pushed. Log-only handover; [skip ci] is appropriate.
+
+---
+
+## Checkpoint after commit 372
+
+- **Diffs reviewed and documented:** 372 / 522.
+- **Last audited source SHA:** 46faee667246455fb524e1189942c42273b2fc6e (#372).
+- **Next source SHA:** 05637594fade54eccbf59718ec6158923546a1f9 (#373, final run-349 platform ledger).
+- **Remaining PR #2 commits:** 150 (373–522).
+- **D-R4-5 / missing import:** #366 identified the omitted strings import; #367 fixed it. Reviewer run 48275836171 on d5e00c0 passed Tests/frontend and Static/vulnerability, including both D-R4-1 regression tests in internal/app and backend/datadir. D-R4-5 and the initial D-R4-1 acceptance were closed by #369.
+- **Windows active-root alias:** run 48275836171 later exposed a Windows short-name/long-name path spelling mismatch in the exact-active-root case. #371 uses os.SameFile on the opened selection and active base to recognise identical directory objects while retaining the overlap rejection for distinct roots.
+- **macOS image-preview test:** #370 documented that the test's 8 MiB limit was below ImageIO's 16 MiB encoded-buffer reservation. #371 changes the test to previousUsed + 32 MiB; production preview code is unchanged.
+- **Run 48280084965 on #371:** source agent log and #373 final ledger report Tests/frontend, Static/vulnerability, race, bindings, Browser, Android, Linux, Windows and macOS Wails PASS. WebKit and iOS remained queued; Windows Store sideload was skipped. Workflow-run/job retrieval returned empty/404 during this audit, so attribute results to the source log.
+- **D-R4-2 next:** #372 says a test-only change is prepared locally for six offline-volume cleanup attempts, preservation of a zero-attempt record and staged bytes, remount recovery, and retaining the five-attempt bound for permanently invalid roots. It is not yet pushed at #372.
+- **D-R4-3 and D-R4-4:** formatting and limit-decrease waiter defects remain outstanding in the reviewer queue. Broader V/X and Phase A/C matrix work also remains.
+- **No local Go/Node tests or gofmt were run.** Source requires Go 1.26.11; available local Go remains 1.23.2. No source PR state or branch actions were performed.
