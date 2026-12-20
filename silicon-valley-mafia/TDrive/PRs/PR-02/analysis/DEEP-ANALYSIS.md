@@ -231,3 +231,10 @@ Read correctness is tightened in two stages. Commit 090 rejects short reads by r
 Index construction gains a final volume validation after WalkDir and immediately before committing the in-memory index. This closes the small gap where the selected volume could disappear after the last walk callback but before the index became authoritative. The companion test initially injected the failure one validator call too late and is corrected in commit 094.
 
 The remaining commits in this range adjust the AppImage smoke builder's network setup. Apt metadata update now retries transient errors but rejects partial package indexes. Buildx uses a per-run docker-container builder, allows the host network entitlement, and attaches the builder container to host networking for package installation. The final smoke image is still executed with network disabled. This improves build reliability but reduces network isolation for the temporary builder phase.
+
+
+## Additional findings from commits 97–100
+
+Photo-backup staging failure cleanup is moved onto the opened staging root, so a removable-volume path replacement does not redirect that cleanup to an underlying mount-point directory. The obsolete thumbnail recency helper is removed after the identity-aware helper superseded it.
+
+The CI workflow briefly gains a native desktop test step for datadir and thumbnail packages, then commit 100 removes it while adding an absolute-path requirement to the persisted cache preference. The CI deletion is unexplained in that commit; commit 101 restores the native test step. The absolute-path rule is a correctness requirement because the GUI and standalone CLI daemon may run with different working directories.
