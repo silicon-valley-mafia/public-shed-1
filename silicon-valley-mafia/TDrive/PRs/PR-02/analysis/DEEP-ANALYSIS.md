@@ -122,3 +122,12 @@ The first 16 commits show the fail-closed cleanup policy propagating from the in
 The next hardening stage is descriptor-rooted filesystem access. Commit 011 changes the temp-file removal helper to open the parent directory and delete relative to it. Commit 012 applies the same pattern to startup orphan cleanup. Commits 013–014 move updater pruning into a pinned root and add explicit stop-on-validator-failure propagation. Commit 016 does the same for photo-backup staging: opens cache and staging roots, creates per-resource directories and files relative to the pinned root, and removes them with root-relative recursive removal.
 
 The sequence demonstrates that checking a marker alone was not considered sufficient. The PR iteratively adds inode comparisons, opened directory roots, revalidation immediately before destructive operations, and tests for path replacement and marker changes. Remaining commits must be read to establish whether this approach is consistently applied and whether later edge cases/regressions were found.
+
+
+## Additional findings from commits 17–24
+
+The photo-backup sequence moves from root-pinned directory and file creation (commit 016) to verifying the completed staged file after copying (commit 017), with tests for absent-root idempotency and successful cleanup (commits 018–019). This separates three conditions: missing staging state should be harmless during cleanup; successfully staged files must be removed by the callback; and completed output must still match the open file descriptor before being handed onward.
+
+The thumbnail cache then adopts opened-root operations for eviction, crash-temp deletion and whole-cache Clear (commit 020). Its tests simulate a renamed/recreated cache path during orphan removal, Clear and LRU eviction (commit 023). The documentation and import-only repair are separate commits and are not merged into the functional change record.
+
+Updater partial downloads receive a similar treatment in commit 024: the main download path retains an opened cache root across the transfer and uses root-relative creation, stale-part removal, error cleanup and final rename. The follow-up audit must still examine the later updater commits for verification, installation and read paths, and confirm that all call sites use the rooted helper rather than the compatibility wrapper.

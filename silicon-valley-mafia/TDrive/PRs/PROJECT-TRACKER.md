@@ -9,8 +9,8 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 - Destination: `silicon-valley-mafia/public-shed-1`, `main`, under `silicon-valley-mafia/TDrive/PRs/`.
 - Source: `silicon-valley-mafia/TDrive`, `master`; read-only.
 - Completed: PR #1 (35/35) and PR #6 (7/7).
-- Outstanding: PR #2 (514 commits remain), PR #3–#5 and PR #7–#18.
-- PR #2 is in progress: commits 1–16/522 diff-reviewed and documented; next commit 9c9b2297e457fe2387b664391777aa59d8e76410.
+- Outstanding: PR #2 (498 commits remain), PR #3–#5 and PR #7–#18.
+- PR #2 is in progress: commits 1–24/522 diff-reviewed and documented; next commit 798c7c9c3c9be1b330b27fd6.
 - For large histories, `GET /compare/{base}...{head}` paginates the complete compare commit series; the `pulls/{n}/commits` endpoint was capped at 250 records in tool responses. Prefer compare endpoint and verify returned sum equals `total_commits`.
 
 ## Completed PRs
@@ -34,7 +34,7 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 | PR | Head | GitHub compare total commits | Audit status |
 |---:|---|---:|---|
 | #1 | `727859742a5fb217bc80ed8018e73d85521413ee` | 35 | Complete |
-| #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 16/522 diff-audited; in progress |
+| #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 24/522 diff-audited; in progress |
 | #3 | `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` | 423 | Not started; compare endpoint works, 5 pages |
 | #4 | `8dbfdfc0ff83200c75b799e7d4a85e1d219cce59` | 1078 | Not started; compare endpoint verified 11 pages |
 | #5 | `44fd5662d66da797778df3a58a6f1a14f37856a1` | 423 | Not started; scratch timing baseline for #3 |
@@ -64,17 +64,6 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 
 At session end, update completed totals, last audited SHA, next SHA, gaps and destination commit IDs; refresh README and this tracker; update durable memory. At session start, reread both and verify destination branch head. Never call a PR complete until every compare commit and diff is documented.
 
-## PR #2 detailed-audit checkpoint — 2026-12-20
-
-- PR metadata rechecked: open, not merged; base master at d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; head feature/configurable-cache-location at 192927422396f664a18aa0919a0d433321d1c8d7; 522 commits, 223 changed files.
-- Compare endpoint rechecked: total_commits=522; first 20 commits re-read in compare order.
-- Diffs reviewed and documented: 8/522. Last audited: b5d2abf4a18ef42d40feff79ffad7e965372a2fc.
-- Next commit: b35ab1821d8f6c972764efa7d230947bd56ba652 (fix: guard cache scratch cleanup across services).
-- Documentation: PR-02/analysis/DEEP-ANALYSIS.md and PR-02/commits/COMMITS.md.
-- PR discussion includes author-reported CI on 4930f95 as fully green (12/12). Direct Actions API verification remains pending. No tests were run during this audit.
-- The initial implementation's unbounded volume-marker read was identified and the follow-up bound in commit 005 documented. The upload/encryption temporary-file cleanup path was progressively centralized in commits 007–008. Keep later security hardening as separate entries; do not collapse it into the initial feature commit.
-
-
 ## PR #2 detailed-audit checkpoint — after commit 016
 
 - Audited commit count: 16 / 522.
@@ -83,3 +72,14 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Commit docs now cover the propagation of safe temp cleanup to WebDAV, upload, rendition and encryption paths; descriptor-rooted deletion for temp cleanup and startup cleanup; opened-root updater pruning and stop-on-volume-loss; and photo-backup staging rooted directory operations.
 - The new root-relative helpers reduce pathname re-resolution risks but must not be treated as proof that all later code paths are hardened; keep auditing follow-up diffs and regression tests.
 - CI comments still provide author-reported 12/12 success on 4930f95; direct Actions verification remains outstanding. No tests run in this documentation session.
+
+
+## PR #2 detailed-audit checkpoint — after commit 024
+
+- Audited commit count: 24 / 522.
+- Last audited source SHA: c718b5335d9c36b68f58ad2d8a781e90e220ed42.
+- Next source commit SHA from compare inventory: 798c7c9c3c9be1b330b27fd6.
+- Newly documented sequence includes post-write file identity validation and cleanup idempotency for photo-backup staging; opened-root thumbnail eviction/crash-temp cleanup/Clear and its path-replacement regression tests; and opened-root updater partial-download creation, cleanup and final publication.
+- Commit-level details, exact hashes and dates are in PR-02/commits/COMMITS.md. Deep analysis now includes the cross-commit patterns through commit 024.
+- Author-reported PR CI success on 4930f95 remains unverified through direct Actions API. No tests were run during this audit.
+- Commits 25–522 remain unaudited; do not mark PR #2 complete.
