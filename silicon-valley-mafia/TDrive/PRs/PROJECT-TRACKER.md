@@ -185,3 +185,15 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - The AppImage builder uses temporary host networking to install packages; do not describe the final smoke runtime as network-enabled. It still runs with --network none.
 - No tests were run during this documentation audit. Author-reported PR CI remains pending independent Actions verification.
 - Commits 97–522 remain unaudited.
+
+
+## PR #2 detailed-audit checkpoint — after commit 112
+
+- Audited commit count: 112 / 522.
+- Last audited source SHA: 469c74a8498a7e499457d486038eb8f2fd216e7a.
+- Next source commit: retrieve from compare page 7; do not infer from an incomplete page response.
+- Commits 101–112 cover restoring native cache tests; Windows metadata and opened-root identity tests; explicit ErrCacheUnavailable state; propagation of unavailable-cache semantics through thumbnails, uploads, cache-source classification and temp cleanup; distinction between any explicit override and a custom marker-validated removable volume; video-thumbnail workspace cleanup/recreation; native CI coverage; and Windows path architecture documentation.
+- Exact subject/file metadata for commits 109–112 remains flagged in COMMITS.md for re-verification before final PR sign-off.
+- The unavailable-cache state is deliberately different from an absent preference: absent preference may use platform default; an unavailable/unsafe preference must not fall back.
+- No tests were run during this documentation audit. Author-reported 12/12 PR CI remains unverified through Actions.
+- Commits 113–522 remain unaudited.
