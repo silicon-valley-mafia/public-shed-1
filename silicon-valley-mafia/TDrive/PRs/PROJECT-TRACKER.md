@@ -105,3 +105,14 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Commit 040 also removes explicit thumbnail temp-file Sync. Its motivation is not stated in the commit message; durability/performance impact is called out, not inferred.
 - No tests were run in this documentation audit. PR comment CI report remains author-provided and not independently verified by Actions.
 - Commits 41–522 remain unaudited.
+
+
+## PR #2 detailed-audit checkpoint — after commit 048
+
+- Audited commit count: 48 / 522.
+- Last audited source SHA: 652aab63a0d1e2dc9943412a3eb4927b7a809e78.
+- Next source commit from compare page 3: a7ace013e15e6aaf0dfc2a5393e721b0438e474d.
+- Commits 41–48 cover thumbnail parent-chain validation; datadir.OpenCacheFile and cache-owned upload descriptors; import-only repairs; explicit source ownership tracking; disabling path-reopening resumable uploads for cache-owned sources; symlink-direction tests; and updater payload verification through pinned roots.
+- The installer still ultimately receives a path after verification in the code reviewed so far. Keep the installer handoff race as an open audit question until later commits resolve or explicitly accept it.
+- No tests were run in this audit. Author-reported PR CI remains unverified through the Actions API.
+- Commits 49–522 remain unaudited.

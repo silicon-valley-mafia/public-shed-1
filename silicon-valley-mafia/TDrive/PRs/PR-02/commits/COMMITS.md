@@ -342,3 +342,282 @@ The same diff also removes the explicit Sync call from thumbnail cache temp writ
 - **Next commit SHA:** 2a9c2d7bf1a5e2f7a9160ab18cd4c660a3c6cf0d (verify against compare page 3 before fetching).
 - **CI execution:** not run by this documentation task. PR discussion reports author-stated 12/12 success on 4930f95; direct Actions verification remains pending.
 - **No claim of PR completion:** commits 41–522 remain unaudited.
+
+
+---
+
+## 041 — 04427ecaa02c537cb912af17f77187240000cfb0
+
+**Message:** fix: validate thumbnail shard parents before access [skip ci]  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:29:18 UTC  
+**File:** backend/thumbnail/cache.go.
+
+### Code changes
+- Changes Cache.chmodDirectory so non-root-relative directory names are passed through checkEntryParentOnRoot before chmodDirectoryOnRoot.
+- In Put, validates the shard path's parent chain immediately after opening the cache root and before inspecting/opening the shard.
+- Also validates the parent shard path before attempting best-effort chmod on an intermediate directory.
+
+### Root cause / motivation
+Commit 040 added explicit parent-chain checks for timestamp and deletion operations, but directory chmod and the Put path could still be given a nested path whose intermediate component had changed into a symlink. This commit applies the same path-component validation to those remaining operations.
+
+### Status
+**Targeted shard-parent validation added.** The changed chmod and Put paths now validate each intermediate component before accessing the directory. No new tests are included in this commit.
+
+### Classification
+**Filesystem-safety hardening / bug fix.**
+
+### Pros
+- Makes parent-component validation more consistent across thumbnail mutations.
+- Closes the identified gap between path-safe deletion/timestamp updates and directory chmod/setup.
+
+### Cons / risks / edge cases
+- No focused regression test is added here.
+- It does not prove every thumbnail access path validates parents; later code and tests must be reviewed.
+
+---
+
+## 042 — c62ff5c9ab3e96946c147a3f13023fd1f732a70e
+
+**Message:** fix: pin uploads to opened cache source files [skip ci]  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:32:06 UTC  
+**Files:** backend/datadir/datadir.go, backend/datadir/datadir_test.go, backend/services/file/service_cache_location_test.go, backend/services/file/upload_backup.go, backend/services/file/upload_single.go, docs/architecture/cache-storage.md.
+
+### Code changes
+
+**New datadir API**
+- Adds ErrPathOutsideCache to distinguish a path that is not owned by the TDrive cache from a path that is inside the cache but invalid/unavailable.
+- Adds OpenCacheFile(path). It determines the cache root from the configured cache base or the platform cache directory, canonicalizes the supplied source path, and computes its relative path beneath the TDrive cache directory.
+- When the lexical path is outside the cache, it resolves symlinks and retries the containment test. This allows an external symlink that resolves into the cache to be classified as cache-owned.
+- Resolves CacheDir, opens the cache root with os.OpenRoot, verifies that the public path still matches the opened root, and validates the selected custom volume.
+- Checks every parent component under the root is a real directory; checks the file entry is regular; opens it relative to the root; verifies descriptor/path identity with os.SameFile; and revalidates the selected volume before returning the opened descriptor.
+- Adds tests for reading the original descriptor after the selected cache directory is renamed and replaced, and for returning ErrPathOutsideCache for an unrelated external file.
+
+**Upload integration**
+- Adds openUploadSource in upload_single.go. It attempts datadir.OpenCacheFile; only ErrPathOutsideCache falls back to ordinary os.Open. Errors for a path that is supposed to be cache-owned are returned rather than silently opening a replacement path.
+- Changes normal single-file upload to use openUploadSource instead of os.Open directly.
+- Changes photo-backup upload preflight in upload_backup.go to obtain file size from an opened source descriptor, rather than os.Stat on the path.
+- Adds tests that upload sources in the cache remain bound to the original file after the path is replaced, while ordinary external paths continue to work.
+- Documents descriptor-pinned cache-owned uploads in cache-storage.md.
+
+### Root cause / motivation
+Cache-owned staged files are later consumed by upload code. Even if staging created a file safely, a later os.Open(path) could resolve the same absolute name against a replacement mount-point directory. The upload could then read an unrelated file. The new API distinguishes cache-owned sources and returns an open descriptor rooted in the selected cache.
+
+### Status
+**Descriptor-pinned upload source opening implemented for the changed single-file and backup preflight paths.** External files still use ordinary os.Open. Cache-path validation failures do not fall back to opening an arbitrary replacement. Later commits refine the ownership flag and interaction with resumable upload.
+
+### Classification
+**New internal API + filesystem-safety bug fix + upload integration + regression tests + documentation.**
+
+### Pros
+- Ensures cache-owned uploads read the file that was opened beneath the selected cache root.
+- Allows external symlinks resolving into the cache to use the pinned cache path.
+- Rejects cache symlinks that resolve outside the cache root through rooted path checks.
+- Preserves normal support for external file uploads.
+
+### Cons / risks / edge cases
+- Correct classification depends on canonicalizing source paths and validating all components; symlink races and platform path semantics require continued scrutiny.
+- ErrPathOutsideCache is deliberately different from other errors. Callers must not treat every OpenCacheFile error as permission to fall back to os.Open.
+- This commit opens sources by descriptor, but the resumable-upload subsystem can still reopen the path; commit 045 addresses that separate path-reopen issue.
+- Windows-specific symlink and directory-replacement coverage is skipped in the added tests.
+
+---
+
+## 043 — ff42bb0abedac13fb1209e43254e9f758aadcdb2
+
+**Message:** fix: format cache source imports and remove unused os  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:32:55 UTC  
+**Files:** backend/datadir/datadir.go, backend/services/file/upload_backup.go.
+
+### Code changes
+- Moves errors into conventional standard-library import order in datadir.go.
+- Removes the os import from upload_backup.go because the previous patch replaced the os.Stat use with an opened-file descriptor and no remaining os reference exists in that file.
+
+### Root cause / motivation
+The preceding implementation introduced errors and removed the final use of os in upload_backup.go. This follow-up aligns imports and removes an unused import.
+
+### Status
+**Import/build hygiene correction.** No executable behavior changes.
+
+### Classification
+**Style/build fix.**
+
+### Pros
+- Restores conventional import formatting.
+- Removes an import no longer needed after switching to descriptor-based stat.
+
+### Cons / risks / edge cases
+- No functional code or tests are changed.
+- Does not itself verify the previous upload-source implementation builds.
+
+---
+
+## 044 — fed50e885128bc077f6011de29ab8fe3757beeda
+
+**Message:** fix: import io in cache file tests  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:35:15 UTC  
+**File:** backend/datadir/datadir_test.go.
+
+### Code changes
+Adds the io import to datadir_test.go. The preceding OpenCacheFile test uses io.ReadAll to verify that a file descriptor continues to read the original selected-volume contents after the cache path is replaced.
+
+### Root cause / motivation
+The new test introduced an io.ReadAll reference without declaring the io package import.
+
+### Status
+**Build/test import correction applied.** No runtime logic changes.
+
+### Classification
+**Build/test fix / import-only correction.**
+
+### Pros
+- Completes the import list required by the new descriptor-stability test.
+
+### Cons / risks / edge cases
+- No product behavior or additional test assertions are changed.
+- Does not prove the test itself passes.
+
+---
+
+## 045 — eba7ec4354821c725b9e1bce81c0b7393da4b489
+
+**Message:** fix: keep cache-owned uploads on pinned descriptors [skip ci]  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:36:56 UTC  
+**Files:** backend/services/file/service_cache_location_test.go, backend/services/file/upload_backup.go, backend/services/file/upload_single.go.
+
+### Code changes
+- Changes openUploadSource to return three values: the opened file, a boolean indicating whether it is cache-owned, and an error.
+- An external path that returns ErrPathOutsideCache is opened with os.Open and marked non-cache-owned. A successfully opened cache file is marked cache-owned.
+- In uploadSingleWithObserver, passes the cache-owned flag into the upload path and disables resumable mode when the source is cache-owned.
+- Updates photo-backup upload preflight to accept the new three-value return and ignore the ownership flag where only file metadata is required.
+- Extends tests to assert cache-owned sources are marked true and external sources false.
+
+### Root cause / motivation
+The cache-owned file descriptor is pinned to the selected root, but resumable upload reopens its source by pathname. That would discard the safety guarantee and potentially upload bytes from a replacement path. Cache-owned sources therefore need to avoid the path-reopen optimization.
+
+### Status
+**Cache-owned source classification and resumable bypass implemented.** External sources retain normal resumable eligibility. A dedicated eligibility function and test are added by commit 046.
+
+### Classification
+**Filesystem-safety bug fix + upload behavior change + regression tests.**
+
+### Pros
+- Prevents the resumable path from reopening a cache-owned source through an untrusted absolute path.
+- Retains resumable upload for ordinary external sources.
+- Makes ownership explicit in the caller contract.
+
+### Cons / risks / edge cases
+- Cache-owned files lose resumable-upload behavior and use the regular streaming/multipart route, which may have different performance and recovery characteristics.
+- The boolean must be propagated correctly through future upload entry points; otherwise a path-based reopen could reintroduce the problem.
+- The test changes verify classification but do not themselves exercise a complete upload after a path replacement.
+
+---
+
+## 046 — c12909e4d570e7102bd3f0e93d5dd0e3c243716a
+
+**Message:** test: keep cache-owned uploads off resumable reopen path [skip ci]  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:37:43 UTC  
+**Files:** backend/services/file/service_cache_location_test.go, backend/services/file/upload_single.go.
+
+### Code changes
+- Extracts resumableUploadEligible(requested, cacheOwnedSource), returning true only when resumable was requested and the source is not cache-owned.
+- Changes the upload caller to use this helper rather than embedding the boolean expression.
+- Adds TestResumableUploadEligibilityRejectsCacheOwnedSources, covering three cases: external requested resumable → true; cache-owned requested resumable → false; resumable not requested → false.
+
+### Root cause / motivation
+Commit 045 added the ownership-sensitive condition inline. This commit isolates it in a named helper and adds direct unit coverage, making the policy easier to test and less likely to be accidentally inverted.
+
+### Status
+**Policy helper and targeted test added.** It does not change the intended eligibility result from commit 045.
+
+### Classification
+**Testability/refactor improvement + regression test.**
+
+### Pros
+- Gives the resumable-upload restriction an explicit, independently testable contract.
+- Covers both positive and negative cases.
+
+### Cons / risks / edge cases
+- The helper tests the boolean policy only, not the complete streaming upload behavior or descriptor lifetime.
+- The commit has [skip ci], so it supplies no CI result.
+
+---
+
+## 047 — c5d9e28367d66161ccf7f4e744bc94573aeb05ac
+
+**Message:** test: verify cache upload symlink classification [skip ci]  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:39:44 UTC  
+**File:** backend/services/file/service_cache_location_test.go.
+
+### Code changes
+Adds two symlink-classification tests:
+- TestOpenUploadSourceTreatsExternalSymlinkToCacheAsCacheOwned creates a real cache-owned file and an external symlink pointing to it. It requires openUploadSource to open the source and classify it as cache-owned.
+- TestOpenUploadSourceRejectsCacheSymlinkToOutside creates an outside file and a symlink under the cache root pointing to it. It requires the open to fail, requires no returned file, and verifies the source is not marked cache-owned.
+- Both tests skip Windows where symlink creation may require elevated privileges.
+
+### Root cause / motivation
+OpenCacheFile classifies source ownership through canonical paths. Symlink direction matters: a symlink whose target is inside the cache should be treated as cache-owned, while a symlink located inside the cache that escapes to an outside target must not be accepted as a cache file. These tests encode both sides of that boundary.
+
+### Status
+**Classification regression tests added.** No production logic changes. The tests were inspected but not executed during this documentation audit.
+
+### Classification
+**Security regression tests.**
+
+### Pros
+- Covers both external-link-to-cache and cache-link-to-external cases.
+- Prevents the upload fallback path from inadvertently treating an escaping cache symlink as an ordinary external file.
+- Makes cache ownership semantics explicit for symlinked paths.
+
+### Cons / risks / edge cases
+- Both tests depend on symlink support and skip Windows in this setup.
+- They cover representative symlink direction cases, not all symlink-chain or concurrent-swap races.
+- The commit adds no implementation changes.
+
+---
+
+## 048 — 652aab63a0d1e2dc9943412a3eb4927b7a809e78
+
+**Message:** fix: verify updater payloads through pinned cache roots  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:43:09 UTC  
+**Files:** backend/updater/download.go, backend/updater/download_test.go, backend/updater/service.go.
+
+### Code changes
+- Keeps verifyFile as a compatibility wrapper but delegates to new verifyFileWithValidator(dir, name, size, hash, validate).
+- Rejects invalid payload names that are empty, dot, dot-dot, or not a single basename.
+- Opens the update cache using openValidatedCacheRoot, checks the payload with root.Lstat, requires a regular file, opens it relative to the root, and checks the descriptor and root-relative entry identify the same file.
+- Revalidates the selected volume after opening and while/after reading the payload.
+- Rechecks the payload entry identity after reading and before accepting the computed SHA-256.
+- Changes updater release resolution and both installation verification points to call verifyFileWithValidator with the configured cache directory and validator.
+- Adds TestVerifyFileWithValidatorReadsOpenedRootAfterPathReplacement. It replaces the public updater directory during validation, creates different bytes at the original pathname, and verifies the pinned original payload can still be read/verified without altering the replacement.
+
+### Root cause / motivation
+Cached updater payloads were still verified by opening an absolute path. Even with safe pruning, download and deletion, path replacement could cause the verifier to read a different file at the former location. The change binds verification to the opened updater-cache root and the specific file descriptor.
+
+### Status
+**Pinned-root verification implemented for release resolution and both pre-install verification stages.** The new test covers a replaced public path while preserving the opened-root payload. Installer handoff still ultimately uses a filesystem path; this patch protects verification but does not by itself prove that every platform installer consumes the exact same opened file descriptor.
+
+### Classification
+**Filesystem-safety bug fix + refactor + regression test.**
+
+### Pros
+- Verifies the file beneath an opened cache root, not a newly resolved absolute path.
+- Checks basename-only payload identity and rejects symlinks/non-regular files.
+- Validates the selected volume around the read.
+- Rechecks the directory entry identity after reading.
+- Moves release resolution and install verification onto the validator-aware helper.
+
+### Cons / risks / edge cases
+- The platform installer handoff remains path-based; there is a potential time-of-check/time-of-use boundary after final verification unless the installer opens the same path before a replacement can occur or later changes add stronger handoff semantics.
+- The new regression test skips Windows.
+- A validation failure prevents verification and should leave the cache path untouched; call-site error handling must continue to distinguish cache unavailability from checksum mismatch.
+- Tests were inspected but not executed during this documentation audit.
+
+---
+
+## Checkpoint after commit 048
+
+- **Diffs reviewed:** 48 / 522.
+- **Last audited SHA:** 652aab63a0d1e2dc9943412a3eb4927b7a809e78.
+- **Next commit SHA:** a7ace013e15e6aaf0dfc2a5393e721b0438e474d — canonicalize cache root for symlinked sources.
+- **CI execution:** not run by this documentation task. PR discussion reports author-stated 12/12 success on 4930f95; direct Actions verification remains pending.
+- **No claim of PR completion:** commits 49–522 remain unaudited.

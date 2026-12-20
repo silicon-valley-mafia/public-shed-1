@@ -154,3 +154,12 @@ The thumbnail cache then receives a major rewrite. The opened-root model now cov
 - Intermediate symlinked shard parents are explicitly rejected for timestamp and cleanup operations.
 
 Commit 040 also removes thumbnail temp-file Sync. The diff shows this behavior change, but the commit message does not explain it. Since thumbnail data is disposable, the trade-off may be deliberate, but it is recorded as an unverified rationale and a reduction in explicit write durability.
+
+
+## Additional findings from commits 41–48
+
+The thumbnail changes now validate intermediate shard components before chmod, opening, timestamp updates and removal. The larger architectural addition is datadir.OpenCacheFile: it distinguishes external files from cache-owned files, opens cache-owned regular files relative to a pinned cache root, checks parent components and file identity, and revalidates the selected volume. This allows upload code to retain a descriptor even if the cache path is replaced later.
+
+The upload integration exposes a second important invariant: a cache-owned source must not enter a resumable-upload path that reopens by absolute pathname. Commits 045–046 propagate an ownership flag and force cache-owned files through the descriptor-retaining streaming path, while external files keep normal resumable eligibility. Commit 047 tests the two symlink directions to prevent an escaping cache symlink from being classified as an ordinary external source.
+
+Updater payload verification receives the same opened-root treatment in commit 048: name confinement, regular-file checks, descriptor/path identity, selected-volume validation around the read, and a final entry recheck. The remaining audit question is the time-of-check/time-of-use gap between final verification and the platform installer opening the payload by path; do not mark installer handoff fully protected until later commits or platform APIs establish that.
