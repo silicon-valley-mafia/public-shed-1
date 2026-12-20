@@ -5394,3 +5394,315 @@ The identity-based Windows junction handling and untrusted-preference behavior w
 - **Potential edge case:** canonicalExistingDirectory retains an existing directory's absolute spelling when EvalSymlinks fails; this is needed for Windows junctions but is broader than checking a junction-specific failure reason. The opened-root identity/volume checks remain critical.
 - **CI execution:** no tests were run during this documentation audit. PR discussion's 12/12 result remains author-reported pending direct Actions verification.
 - **No claim of PR completion:** commits 149–522 remain unaudited.
+
+
+---
+
+## 149 — 784f76cd32ebc1afc3b3fc6d26dffa99b293e615
+
+**Message:** fix: classify file symlinks through cache junctions  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 22:06:09 UTC  
+**File:** backend/datadir/datadir.go.
+
+### Code changes
+- In OpenCacheFile, after resolving the original candidate path through filepath.EvalSymlinks, first tries ordinary containment against the canonical cache root.
+- If the resolved target is not lexically beneath that spelling, it now runs relativePathByIdentity(cacheDir, resolved). This covers an external file symlink whose physical target is underneath a cache directory reached through a Windows junction.
+- Retains the existing fallback that checks the original candidate spelling by identity, covering a candidate path that itself uses a directory junction.
+- Changes relativeToCacheDir to apply the same identity comparison to the resolved target path before falling back to the original input path.
+
+### Root cause / motivation
+Commit 146 recognized a candidate whose original pathname itself used a Windows junction. It did not yet cover the reverse composition: an ordinary file symlink outside the cache whose resolved physical target lies beneath a cache root addressed through a junction. EvalSymlinks can return the physical target spelling, which does not lexically match the configured junction spelling.
+
+### Status
+**Resolved-target identity classification added for the file-symlink plus cache-junction case.** The ownership helper and OpenCacheFile now use the resolved target's existing-directory identity as well as the original path's identity.
+
+### Classification
+**Filesystem alias-classification bug fix.**
+
+### Pros
+- Handles an additional composition of file symlink and directory junction aliases.
+- Keeps OpenCacheFile and relativeToCacheDir on the same ownership classification path.
+- Prevents a valid cache-owned file from being misclassified as external solely because the symlink target uses the physical directory spelling.
+
+### Cons / risks / edge cases
+- The helper must continue to distinguish a target genuinely inside the selected cache from a symlink that escapes it.
+- This commit changes the classifier but relies on the Windows-specific regression tests added in subsequent commits.
+- No tests were run during this documentation audit.
+
+---
+
+## 150 — 75e57c5dc799e7c205c7f5e9bfc1ea504251ab20
+
+**Message:** test: exercise physical target behind cache junction  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 22:06:36 UTC  
+**File:** backend/datadir/datadir_test.go.
+
+### Code changes
+Changes TestOpenCacheFileTreatsWindowsFileSymlinkToJunctionBackedCacheAsCacheOwned so that the external file symlink targets the physical path under the real cache base rather than a path assembled from the configured junction spelling. The test comment explains that EvalSymlinks can return the physical target spelling while the configured cache root retains the junction spelling.
+
+### Root cause / motivation
+The earlier version of the test created a file symlink to a path expressed through the cache junction itself. That did not force the exact mismatch the new identity-based resolved-target check in commit 149 was intended to handle. The test now uses a physical path target to exercise the distinction.
+
+### Status
+**Regression fixture corrected to test the physical-target spelling case.** No production logic changes.
+
+### Classification
+**Windows regression-test fixture correction.**
+
+### Pros
+- Directly tests the junction-spelling versus physical-target-spelling mismatch.
+- Keeps the assertion that the external file symlink is still classified as cache-owned and opened through the cache root.
+
+### Cons / risks / edge cases
+- The test depends on Windows file-symlink support and skips if the symlink cannot be created.
+- It does not itself test every symlink-chain or junction nesting combination.
+- No tests were run during this documentation audit.
+
+---
+
+## 151 — d20b86f9c50e4846cd10c9a095526cd2638a8ee3
+
+**Message:** test: assert junction-backed cache path spelling  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 22:06:59 UTC  
+**File:** backend/datadir/datadir_test.go.
+
+### Code changes
+Adds an assertion in the Windows file-symlink/junction test that CacheDir returns the configured junction-backed path spelling: junction + TDrive. This makes the test explicitly verify that the active cache root preserves the selected path spelling rather than silently substituting the physical target path.
+
+### Root cause / motivation
+The test is meant to establish that the custom cache can remain configured through a junction alias. Without checking the returned cache path, a test might pass after the resolver had canonicalized the cache root to a physical path and therefore fail to exercise the intended junction-spelling scenario.
+
+### Status
+**Path-spelling precondition added to the regression test.** No production code changes.
+
+### Classification
+**Regression-test assertion improvement.**
+
+### Pros
+- Proves the tested cache root retains the selected junction spelling.
+- Ensures the symlink target's physical path is genuinely different in spelling from the configured cache path.
+
+### Cons / risks / edge cases
+- This assertion is Windows-specific and skipped elsewhere.
+- It validates the fixture's path spelling; the actual file ownership behavior remains the responsibility of the OpenCacheFile assertions.
+- No tests were run during this documentation audit.
+
+---
+
+## 152 — c999a5546c64d4b2407ae662e3bf408b34179d13
+
+**Message:** test: cover cache paths beneath Windows junction parents  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 22:09:05 UTC  
+**File:** backend/datadir/datadir_test.go.
+
+### Code changes
+- Changes the Windows symlink/junction fixture to create a physical parent directory containing cache-base.
+- Creates a directory junction to that physical parent, then configures the selected cache base as a child beneath the junction rather than placing the junction directly at the selected cache base.
+- Keeps the physical target file path under the real physical parent and verifies CacheDir preserves the junction-parent spelling.
+- Removes an extra blank line in the test file.
+
+### Root cause / motivation
+The preceding test used a junction exactly at the selected cache base. Real redirected profile layouts can place the junction higher in the path, with the cache directory below it. The test should cover an existing junction parent plus a normal child component.
+
+### Status
+**Windows regression fixture expanded to cover a junction in an ancestor component of the selected cache base.** No production logic changes.
+
+### Classification
+**Windows regression-test expansion.**
+
+### Pros
+- Covers the case where the cache base is nested below a junction, not simply equal to the junction target.
+- Keeps the configured spelling and physical target spelling distinct for the file-symlink test.
+- Exercises the identity-based path classifier with a missing/junction ancestor pattern closer to redirected profile paths.
+
+### Cons / risks / edge cases
+- The test requires directory-junction and file-symlink support on the Windows runner.
+- It is a fixture expansion; it does not add another production guard.
+- No tests were run during this documentation audit.
+
+---
+
+## 153 — 7f69b9cf6ae18804b9c8f29dd0e337535466ae5a
+
+**Message:** review: round 1 findings and review protocol [skip ci]  
+**Git author/date:** silicon-valley-mafia — 2026-12-08 04:00:48 UTC  
+**Files:** .review/AGENT-LOG.md, .review/README.md, .review/REVIEW.md.
+
+### Code changes
+Creates the first reviewer-owned review workspace on the PR branch:
+- .review/AGENT-LOG.md contains an append-only round log template requiring the resulting head SHA, finding result, evidence (commit/test/CI URL), notes, and disagreements/questions.
+- .review/README.md defines the reviewer, code-agent and owner roles; says the review folder is not product code and must be deleted in one final pre-merge commit; describes the iterative review/fix/verify loop; requires evidence for FIXED claims; says only the repository owner may approve or merge; and prohibits side branches/force-pushes.
+- .review/REVIEW.md records Round 1 findings at source head c999a5546c64d4b2407ae662e3bf408b34179d13, which is the reviewed 152-commit point in the history.
+
+### Round 1 findings recorded by the reviewer
+
+All nine findings are initially OPEN in this review file:
+
+| ID | Severity | Finding summary |
+|---|---|---|
+| F1 | blocker | No UI/function to return to the default cache location. |
+| F2 | blocker | Missing cache volume causes upload failures without visible explanation or recovery actions. |
+| F3 | blocker | A RAM disk or freshly formatted removable volume loses its marker on reboot and remains unusable. |
+| F4 | major | Mount write staging still uses the system cache rather than the selected cache. |
+| F5 | major | Old-cache privacy residue and incomplete logout when the selected volume is missing. |
+| F6 | major | Storage menu does not show the current location; toast copy reuses unrelated download/resumable strings. |
+| F7 | major | PR scope is considered too large and dominated by same-user filesystem race hardening; reviewer asks for a split proposal before code movement. |
+| F8 | minor | CI coverage gaps/cancellation and a reported Windows mountfs test failure, with macOS/iOS/WebKit work not completed at that reviewed point. |
+| F9 | minor | Nonstandard Windows APPDATA profiles receive a changed default cache path; reviewer says this is out of scope for the feature. |
+
+The file also opens six test tasks, T1–T6:
+- T1: select a custom location, remove its marker or make it unavailable, restart, check UI/upload and ability to restore default.
+- T2: simulate a RAM disk disappearing and returning empty after reboot.
+- T3: reject cache locations that overlap the TDrive mount or are nested in the default cache.
+- T4: full logout with the selected volume missing and inspect old/current cache residue.
+- T5: copy a large file into the mounted drive while measuring system-disk space and locating staging.
+- T6: compare a repeated Windows mountfs test on master and PR to classify the reported failure.
+
+The review calls out exact code areas for the first findings, suggests recovery/UI behavior, and proposes splitting F7 only after the reviewer answers the proposal. The task statuses are OPEN in the newly created review document; they are not test results.
+
+### Root cause / motivation
+This commit establishes a formal review loop after the PR had grown to a large implementation/hardening series. It creates a durable place for reviewer findings, agent evidence and round-by-round control, rather than relying on unstructured PR comments.
+
+### Status
+**Review process and initial finding register created.** This commit does not change product code, resolve findings or demonstrate tests. The listed issues are reviewer findings at the specific historical head, not necessarily the current status after later commits.
+
+### Classification
+**Review governance / work-tracking / scope-control documentation.**
+
+### Pros
+- Records the reviewer's initial blocker/major/minor assessment and test tasks in the source history.
+- Requires evidence for claims of fixes and test outcomes.
+- Explicitly reserves approval and merge authority to the repository owner.
+- Keeps review traffic versioned with the PR and defines a final cleanup requirement for the .review folder.
+
+### Cons / risks / edge cases
+- The findings are snapshots from the 152-commit head c999a554; later commits may address, supersede or dispute some of them.
+- The .review files are process metadata, not product documentation; the PR's final integration must account for the stated requirement to remove the review folder before merge.
+- Review task status OPEN must not be mistaken for a failing test or an independently reproduced defect.
+- No tests were run during this documentation audit.
+
+---
+
+## 154 — 3ac01519049917f56ce552c3df0077bb7e2a1dc5
+
+**Message:** review: add CI budget rule (1 workflow run per 4 code commits) [skip ci]  
+**Git author/date:** silicon-valley-mafia — 2026-12-08 04:04:35 UTC  
+**File:** .review/README.md.
+
+### Code changes
+Adds a CI-budget section to the review protocol:
+- At most one PR workflow run per four code commits.
+- Each code commit should carry [skip ci], except the fourth code commit in the batch, which runs CI.
+- Review-only commits touching .review always carry [skip ci] and do not count toward the four-code-commit budget.
+- If a round ends with fewer than four code commits, its final code commit may run CI.
+- No manual reruns, workflow_dispatch, empty commits or extra branches to obtain more CI; a flaky job consumes budget and should be reported rather than repeatedly rerun.
+- Requires local tests before CI and requires the agent log to list commits that triggered CI with their run URLs.
+
+### Root cause / motivation
+The reviewer/owner is imposing an explicit CI usage limit for the ongoing PR fix loop. The goal is to reduce repeated expensive PR workflows while still requiring evidence for each batch.
+
+### Status
+**Review protocol updated with a four-code-commit CI budget.** No workflow file or product code changes.
+
+### Classification
+**Review governance / CI process control.**
+
+### Pros
+- Makes the CI run budget auditable.
+- Separates review-only commits from product-code commits for budget counting.
+- Requires run URLs in the agent log and local test execution before using CI.
+
+### Cons / risks / edge cases
+- The instruction is process policy stored in the PR branch; it is not enforcement in GitHub Actions itself.
+- The rule says a flaky job consumes the budget, so the code agent must report rather than manually rerun.
+- No CI was run by this documentation audit.
+
+---
+
+## 155 — 8c9415b9581581fb05294489774298bd03f0bc7e
+
+**Message:** review: add DIRECTIVE.md (round 1 work order, State: GO) [skip ci]  
+**Git author/date:** silicon-valley-mafia — 2026-12-08 04:07:59 UTC  
+**File:** .review/DIRECTIVE.md.
+
+### Code changes
+Adds the first explicit reviewer-owned directive with State: GO and a Round 1 work order, in this order:
+1. F1: add a Use default location action that removes the preference atomically, asks for restart, and has a test.
+2. F2: show a startup notice when the custom cache is unavailable with Choose again and Use default actions; make upload errors name the cache folder.
+3. F3: decide among the reviewer's three RAM-disk/marker options, document the reason in AGENT-LOG.md, then implement that decision.
+4. F7: write a split proposal only in AGENT-LOG.md; do not move or delete code yet.
+5. Run T1, T3 and T4 on the result of F1–F3, reporting PASS/FAIL/BLOCKED and steps.
+- Explicitly defers F4, F5 code, F6, F8, F9, T2, T5 and T6 for this round.
+- Caps this round at two workflow runs under the CI budget.
+- Requires a final Round 1 DONE entry in AGENT-LOG.md, then stop for the reviewer's next directive.
+
+### Root cause / motivation
+The reviewer is converting the broad finding list into a bounded, ordered work order so the code agent fixes blockers first and does not make broad unrelated changes before the reviewer reassesses scope.
+
+### Status
+**Round 1 work order created with State GO.** It is a directive at this historical point in the branch; later reviewer directives may overwrite it. No product code or tests are changed by this commit.
+
+### Classification
+**Reviewer directive / task prioritization.**
+
+### Pros
+- Turns open findings into a specific ordered execution plan.
+- Forces an explicit documented decision on F3 before implementation.
+- Keeps the F7 scope split as proposal-only pending reviewer response.
+- Restricts tests to T1, T3 and T4 in the first round and caps workflow runs.
+
+### Cons / risks / edge cases
+- The directive is a historical snapshot, not proof that these tasks were completed.
+- Deferred findings remain open unless subsequent review rounds explicitly address them.
+- No tests were run during this documentation audit.
+
+---
+
+## 156 — 0fd443f39da12e73fcbe8dd4803b9dd2f023b19c
+
+**Message:** review: reviewer directs the loop; STOP protocol; CI budget is agent-only [skip ci]  
+**Git author/date:** silicon-valley-mafia — 2026-12-08 04:08:11 UTC  
+**File:** .review/README.md.
+
+### Code changes
+Adds a reviewer-authority and stop/wait protocol:
+- Declares that the reviewer runs the loop on the owner's behalf and the agent works only on items in the current directive, in the order assigned.
+- Defines directive states: GO means work on listed items only; STOP means do not finish/push further work, write current activity to AGENT-LOG.md and wait; WAIT means the round is done and the agent waits for the next directive.
+- Requires the agent to fetch the branch and reread .review/DIRECTIVE.md before every push. If state is not GO or the current item has been removed, the agent must not push that work.
+- Allows the reviewer to revert an agent commit with a normal revert commit, never a force-push.
+- Explicitly rejects out-of-scope refactors, extra hardening, CI/workflow edits or unassigned features; they can only be proposed in AGENT-LOG.md pending approval.
+- Clarifies that the four-code-commit CI budget applies to the agent only, not the reviewer.
+
+### Root cause / motivation
+The earlier protocol did not fully specify how a change in reviewer priority should stop work already in progress. This commit makes the current directive authoritative and adds explicit GO/STOP/WAIT states, pre-push checks and a policy against unrequested work.
+
+### Status
+**Reviewer control and stop protocol formalized.** No product code, tests or workflow changes.
+
+### Classification
+**Review governance / agent safety / scope control.**
+
+### Pros
+- Makes the latest reviewer directive the source of truth before every push.
+- Provides explicit STOP and WAIT semantics.
+- Prevents unassigned work from being committed.
+- Clarifies who is subject to the CI budget.
+- Preserves normal Git revert history and disallows force-pushes.
+
+### Cons / risks / edge cases
+- This file describes the historical review process; the current directive must be reread from the PR head before acting as the code agent.
+- Reviewer process documentation does not establish that any individual F/T finding is resolved or verified.
+- No tests were run during this documentation audit.
+
+---
+
+## Checkpoint after commit 156
+
+- **Diffs reviewed:** 156 / 522.
+- **Last audited SHA:** 0fd443f39da12e73fcbe8dd4803b9dd2f023b19c.
+- **Next source commit:** retrieve from compare page 8; commit 156 is the 16th entry on that page.
+- **Product-code finding:** commits 149–152 extend Windows junction identity handling to an external file symlink whose physical target lies beneath a cache root reached through an ancestor junction. The tests are Windows-specific and establish the selected cache path spelling and physical target mismatch.
+- **Review-process finding:** commits 153–156 introduce the initial .review finding register, six test tasks, an agent/reviewer/owner workflow, a four-code-commit CI budget, a Round 1 GO directive, and GO/STOP/WAIT authority rules. These are review metadata and not product feature fixes or CI results.
+- **Initial review snapshot:** at head c999a554 (152 commits), reviewer listed F1–F9 as OPEN and T1–T6 as OPEN. The directive then prioritized F1, F2, an explicit F3 decision, an F7 split proposal only, and T1/T3/T4. These statuses are historical and must not be projected onto the final PR without rechecking later rounds.
+- **CI execution:** no tests were run during this documentation audit. PR discussion's 12/12 success report remains author-reported pending direct Actions verification.
+- **No claim of PR completion:** commits 157–522 remain unaudited.
