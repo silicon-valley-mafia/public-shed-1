@@ -3071,3 +3071,108 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** In-progress/queued jobs are not results. Native non-file drag delivery on WKWebView/WebKitGTK still requires manual verification even if CI passes.
 - **Tests / validation:** Workflow 48334391111 created on #214; first-poll states as listed. A direct commit-to-workflow lookup in this session returned an empty list; therefore this result is attributed to the source agent log rather than independently verified. No local tests run here.
 - **Follow-up:** Poll run 48334391111, then continue at #216. Do not claim R-U3-3 resolved until stale URI/Mozilla/HTML tests pass on exact code head and native platform manual evidence is recorded.
+
+## Commit #216 — reiterate the four-code-commit CI budget and cancel superseded workflows
+
+- **SHA:** [4fb64ba8443db65264ddac27bbe83d7ab6f45bb2](https://github.com/silicon-valley-mafia/TDrive/commit/4fb64ba8443db65264ddac27bbe83d7ab6f45bb2)
+- **Message:** REVIEW: CI budget reminder (max 4 code commits per CI run) [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 15:38:56 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Reiterates the owner rule: no more than one CI workflow per four code commits, and the fourth code commit must be the HEAD of its push without [skip ci]. Records that workflows 48325978725, 48326924551, 48329554935 and 48330400975 were superseded/cancelled, retaining 48334391111 on exact head 8843b96. It also flags the opposite failure: seven code commits (#203, #205, #207, #208, #210, #211, #212) were pushed with [skip ci] before #214 finally triggered CI, exceeding the four-code-commit cap. Requires waiting for run 48334391111 before the next code commit.
+- **Root cause / motivation:** Repeated process mistakes caused both too many queued workflows and a long unvalidated code sequence. GitHub's skip directive on the pushed HEAD determines whether a workflow triggers.
+- **Status:** **Process/CI governance only; no product behavior changed.**
+- **Classification:** Reviewer directive; CI process correction.
+- **Pros:** Identifies superseded run IDs, the retained exact-head run and the seven-commit overrun; makes the next allowed push timing unambiguous.
+- **Cons / risks:** CI capacity was consumed by redundant workflows and fixes across several suppressed commits remain unvalidated until an allowed run covers them.
+- **Tests / validation:** Documentation-only and [skip ci]. The reviewer says run 48334391111 is retained on #214; #223 later records eight green jobs and three Apple/WebKit jobs queued.
+- **Follow-up:** #217 audits native File dragover under stale state; continue only after reconciling the #214 run as recorded by the review log.
+
+## Commit #217 — record native File dragover gap under stale internal drag state
+
+- **SHA:** [6dc54e7d020f720435d0e130615a7c5934909617](https://github.com/silicon-valley-mafia/TDrive/commit/6dc54e7d020f720435d0e130615a7c5934909617)
+- **Message:** U3: record stale Files drag audit [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:45:14 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a follow-up audit of the stale-drag exception. The shared external set contains Files for normal overlay classification, but hasBrowserURLDragPayload only accepts URI-list, Mozilla URL and HTML. Thus while state.dragState is stale, a native/browser Files dragover is still rejected even though File drop fallback is part of U3. The log asks for a separate Files dragover test and a consistent external-payload predicate; it also says the explicit tdrive-move sentinel must remain protected at the drop handler.
+- **Root cause / motivation:** #214 unified URI/HTML drag MIME checks but the stale-state exception did not include Files, leaving the native browser File fallback path inconsistent.
+- **Status:** **Defect identified; no production fix in this commit.** #218 adds the test; #220 changes the external set.
+- **Classification:** Bug-hunt documentation; browser event routing.
+- **Pros:** Finds a distinct remaining case rather than declaring stale drag handling complete after URI tests pass.
+- **Cons / risks:** If unaddressed, native File payloads can fail at dragover and the browser may not deliver the subsequent drop/fallback bytes while a stale row drag state remains.
+- **Tests / validation:** No test changes. The note cites the #214 run as retained; #223 later records eight completed jobs green and iOS/Darwin/WebKit queued.
+- **Follow-up:** #218 adds a stale Files dragover/drop test, #220 includes Files in the shared external type set, #222 extends native-path duplicate suppression.
+
+## Commit #218 — add a stale-state browser File drop regression
+
+- **SHA:** [2b3150b0d6c672e35add00968d3ff101cb25abca](https://github.com/silicon-valley-mafia/TDrive/commit/2b3150b0d6c672e35add00968d3ff101cb25abca)
+- **Message:** U3: cover File drop with stale drag state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:46:10 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds a mounted DOM test with state.dragState set to a synthetic internal row-drag record. A File is placed in DataTransfer.files. The test dispatches dragover and requires defaultPrevented, dispatches drop and requires it be prevented, expects the native/browser fallback capture to be scheduled once, advances the 250 ms timer, and asserts importBrowserFilesForCurrentFolder receives the File without invoking URL import.
+- **Root cause / motivation:** #217 found that stale-state exception covers URL formats but not Files, despite File drop being a supported fallback route.
+- **Status:** **Test-first regression added; production helper remains incomplete until #220.**
+- **Classification:** Test; browser File dragover/drop regression.
+- **Pros:** Covers the full dragover → drop → delayed byte fallback sequence for Files under stale internal drag state.
+- **Cons / risks:** It exercises synthetic DOM event dispatch and the fallback timer, not real OS/WebView native-path delivery; that remains a separate dedup/manual platform concern.
+- **Tests / validation:** [skip ci], code/test commit 1 in the batch after #214. No local Vitest run claimed.
+- **Follow-up:** #219 records the regression and next fix; #220 changes the shared external payload type set.
+
+## Commit #219 — record stale File drag regression and batch state
+
+- **SHA:** [f173816e1b3e384d3b24a172d0bd5e84c2bb497c](https://github.com/silicon-valley-mafia/TDrive/commit/f173816e1b3e384d3b24a172d0bd5e84c2bb497c)
+- **Message:** U3: record stale File regression [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:47:40 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #218's stale-state File drag regression and describes the expected red result on the current code: isSupportedDrag knows Files, but hasExternal/hasBrowserURLDragPayload used for stale-state bypass does not. It confirms the four-commit CI budget starts at #214 and identifies #220 as the next implementation change. The state entry preserves that #214's run 48334391111 had eight jobs green, with iOS/Darwin/WebKit queued at the last source-log poll.
+- **Root cause / motivation:** Rolling-state handover and exact issue triage before the production correction.
+- **Status:** **Documentation only; defect remains until #220.**
+- **Classification:** CI/session handover; defect diagnosis.
+- **Pros:** Keeps the expected failure and allowed batch sequence explicit.
+- **Cons / risks:** No CI run yet validates #218; stale Files import can still be suppressed at dragover.
+- **Tests / validation:** No test run in this commit; #214 run status is transcribed from the source log.
+- **Follow-up:** #220 includes Files in the external payload set; #222 adds native-path precedence with stale state; next batch CI follows the four-code-commit rule.
+
+## Commit #220 — allow native/browser File dragovers while row-drag state is stale
+
+- **SHA:** [6be9a8c434f38cbda3d71900ec606721208a4ab5](https://github.com/silicon-valley-mafia/TDrive/commit/6be9a8c434f38cbda3d71900ec606721208a4ab5)
+- **Message:** U3: allow File drops through stale drag state
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:48:55 UTC
+- **Files:** frontend/src/modules/drop-overlay.ts.
+- **Code changes:** Renames BROWSER_URL_DRAG_TYPES to EXTERNAL_DROP_TYPES and expands the set to include Files along with text/uri-list, text/x-moz-url and text/html. Renames hasBrowserURLDragPayload to hasExternalDropPayload and uses the broader set in the stale-state exception and isSupportedDrag. The row-move protocol remains text/plain = tdrive-move and is still excluded from the external set; the drop handler continues to suppress that sentinel explicitly.
+- **Root cause / motivation:** Fixes #217/#218: stale internal row state previously allowed URL/HTML payloads but still rejected Files dragover.
+- **Status:** **Source fix implemented; exact batch validation scheduled for the fourth code commit after #214.**
+- **Classification:** Bug fix; browser/native File drop routing; helper refactor.
+- **Pros:** Uses one set of external formats across normal support detection and stale-state exception; restores File fallback while preserving internal text sentinel.
+- **Cons / risks:** The external MIME set is now a policy boundary. Adding text/plain broadly would risk capturing TDrive's own move payload. Native path/browser byte precedence still requires an event ordering test.
+- **Tests / validation:** #218 adds the failing-parent regression; #220 is code commit 2 after #214. No CI triggered at this commit.
+- **Follow-up:** #221 records the implementation; #222 extends existing native path suppression coverage; #224 adds target boundary coverage and serves as the fourth code commit/CI trigger.
+
+## Commit #221 — record external File drag fix and remaining native precedence test
+
+- **SHA:** [cd5c8817b31011e9398abef8145445548f67e70f](https://github.com/silicon-valley-mafia/TDrive/commit/cd5c8817b31011e9398abef8145445548f67e70f)
+- **Message:** U3: record external File drag fix [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:49:26 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the EXTERNAL_DROP_TYPES change and the stale Files drag regression. Calls out the remaining requirement to extend native Wails path precedence coverage: a native path notification arriving while stale drag state is active must still suppress the delayed browser-byte fallback, preventing duplicate upload.
+- **Root cause / motivation:** Rolling handover; the external File exception is implemented but native/browser dual-path dedup must also work in this state.
+- **Status:** **Documentation only; no product change.** Native path precedence regression is added by #222.
+- **Classification:** Session/CI handover; regression planning.
+- **Pros:** Keeps native-vs-browser duplicate prevention in scope rather than equating dragover acceptance with end-to-end File drop correctness.
+- **Cons / risks:** Without the paired test, accepting Files might enable the browser fallback without proving native path notification still cancels it.
+- **Tests / validation:** No tests changed. No CI run on this batch yet.
+- **Follow-up:** #222 extends the native path test to stale state; #224 adds nested target, no-drive and virtual-view boundaries before the fourth code commit.
+
+## Commit #222 — test native path precedence when a File drag starts under stale row state
+
+- **SHA:** [0a6abae2e0652dc8dac2535b4575fc418ca4f3b3](https://github.com/silicon-valley-mafia/TDrive/commit/0a6abae2e0652dc8dac2535b4575fc418ca4f3b3)
+- **Message:** U3: guard native File precedence with stale drag state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:50:17 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Extends the existing matching-native-path suppression test by setting state.dragState, dispatching a Files dragover and asserting it is defaultPrevented before dispatching the File drop. The remainder of the test verifies the matching native Wails path notification suppresses the 250 ms browser byte fallback, so the same OS file is not imported through both channels.
+- **Root cause / motivation:** File dragover is now accepted even with stale internal drag state; native/browser dedup must remain intact under that newly allowed path.
+- **Status:** **Test extension added; exact CI validation pending.**
+- **Classification:** Regression test; native/browser event precedence; duplicate-upload prevention.
+- **Pros:** Covers accepted dragover plus native path arrival suppressing browser-byte fallback in a single scenario.
+- **Cons / risks:** Test simulates the Wails path notification through application state rather than using an actual OS drag/WebView; manual platform coverage is still needed.
+- **Tests / validation:** [skip ci], code commit 3 of the new batch after #214. Source log #223 records eight CI jobs green on #214, with iOS/Darwin/WebKit queued.
+- **Follow-up:** #223 records this case; #224 is the fourth code commit and adds target boundary coverage to trigger the next CI workflow.
