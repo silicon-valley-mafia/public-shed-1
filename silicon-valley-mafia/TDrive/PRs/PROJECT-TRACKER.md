@@ -9,8 +9,8 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 - Destination: `silicon-valley-mafia/public-shed-1`, `main`, under `silicon-valley-mafia/TDrive/PRs/`.
 - Source: `silicon-valley-mafia/TDrive`, `master`; read-only.
 - Completed: PR #1 (35/35) and PR #6 (7/7).
-- Outstanding: PR #2 (222 commits remain), PR #3–#5 and PR #7–#18.
-- PR #2 is in progress: commits 1–300/522 diff-reviewed and documented; next commit 0d0b824c9f0fedbe3338f692518670d465c660e8 (#301).
+- Outstanding: PR #2 (214 commits remain), PR #3–#5 and PR #7–#18.
+- PR #2 is in progress: commits 1–308/522 diff-reviewed and documented; next commit b22ab22739da264521a31727773c7faa3af94886 (#309).
 - For large histories, `GET /compare/{base}...{head}` paginates the complete compare commit series; the `pulls/{n}/commits` endpoint was capped at 250 records in tool responses. Prefer compare endpoint and verify returned sum equals `total_commits`.
 
 ## Completed PRs
@@ -34,7 +34,7 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 | PR | Head | GitHub compare total commits | Audit status |
 |---:|---|---:|---|
 | #1 | `727859742a5fb217bc80ed8018e73d85521413ee` | 35 | Complete |
-| #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 300/522 diff-audited; in progress |
+| #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 308/522 diff-audited; in progress |
 | #3 | `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` | 423 | Not started; compare endpoint works, 5 pages |
 | #4 | `8dbfdfc0ff83200c75b799e7d4a85e1d219cce59` | 1078 | Not started; compare endpoint verified 11 pages |
 | #5 | `44fd5662d66da797778df3a58a6f1a14f37856a1` | 423 | Not started; scratch timing baseline for #3 |
