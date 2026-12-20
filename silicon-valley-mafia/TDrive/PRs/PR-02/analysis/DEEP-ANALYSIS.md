@@ -238,3 +238,17 @@ The remaining commits in this range adjust the AppImage smoke builder's network 
 Photo-backup staging failure cleanup is moved onto the opened staging root, so a removable-volume path replacement does not redirect that cleanup to an underlying mount-point directory. The obsolete thumbnail recency helper is removed after the identity-aware helper superseded it.
 
 The CI workflow briefly gains a native desktop test step for datadir and thumbnail packages, then commit 100 removes it while adding an absolute-path requirement to the persisted cache preference. The CI deletion is unexplained in that commit; commit 101 restores the native test step. The absolute-path rule is a correctness requirement because the GUI and standalone CLI daemon may run with different working directories.
+
+
+## Additional findings from commits 101–112
+
+The Windows-specific test sequence adds native coverage for metadata and opened-root identity assumptions. It follows the earlier change that requires absolute cache preference paths, and native datadir/thumbnail tests are restored after a one-commit removal.
+
+A more consequential shift occurs in commits 104–108: an unavailable preference root becomes an explicit process state represented by ErrCacheUnavailable. CacheDir and volume validation fail while that state is active; thumbnails, upload staging, cache-source opening and temp cleanup are updated not to fall back to the OS-default cache. This distinction is important:
+- An absent preference still means the user has not selected a custom cache, so platform defaults are valid.
+- A present but inaccessible/untrusted preference means TDrive cannot safely determine the intended cache root, so silently selecting a different root is prohibited.
+- Upload source-local staging is also disabled in the unavailable-cache case; it remains allowed only when no cache override was selected.
+
+Commit 109 introduces a separate predicate for any explicit cache override versus a marker-validated custom removable volume. This keeps platform-managed cache roots (including app-private roots) distinct from user-selected removable drives. Commit 110 extends workspace lifecycle safety to video-thumbnail scratch: opened directory identity is retained, cleanup checks SameFile before removing, and missing workspaces are recreated for subsequent operations. Commit 111 expands native CI coverage to these workspace tests, and commit 112 documents Windows profile/cache/data path conventions.
+
+The exact subjects and complete file inventories for commits 109–112 were not fully surfaced by the connector response at the time of writing and are flagged within their individual entries. Re-fetch this metadata before declaring PR #2's audit complete.
