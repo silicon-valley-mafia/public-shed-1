@@ -1186,3 +1186,40 @@ The next exact source commit is #349, 06c2f347001179a9a61b2d4012f6a86db456cb90. 
 
 
 
+
+
+### Agent-session operating rules and rolling handover (#349, #353)
+
+#349 introduces reviewer-owned START-HERE and PROMPT files and refreshes DIRECTIVE. The standing rules replace the older one-CI-run-per-four-code-commits policy: every code commit must trigger CI, code must never carry [skip ci], CI-triggering code pushes are limited to one per 10-minute interval, and independent work should continue while CI runs. START-HERE also makes defect findings highest priority, uses real UTC timestamps and SHAs, prohibits force-push and PR-state operations by the agent, and keeps work on the designated PR #2 branch.
+
+#353 tightens the process for abrupt session termination. Every push must include a short rolling AGENT-LOG state entry; the next session reconstructs what was done from that entry, git history and CI rather than assuming a clean stop. It makes AGENTS.md and CONTRIBUTING.md binding: read them at session start, revisit the task-specific architecture guide before each new item, check generated-file and verification instructions before every code push, and re-read the guide periodically. These are process safeguards, not product behavior or proof that the memory-budget work is complete.
+
+### R1/R2 status report and run 333 (#350)
+
+#350 records run 48247400632 on #348 as 11 executed jobs green, with Windows Store sideload skipped by workflow configuration. It reports R1 and the major R2 surfaces (aggregate range cache, direct image decode, fMP4, thumbnail decode, random-access decryptor, resumable downloads and mount staging) implemented and green on that head. R3 remains partial at this point: the explicit parallel stress test and consolidated active-limit/mobile/unknown-RAM bug hunt are still outstanding. The run ledger is in the source AGENT-LOG; this audit's direct commit-specific Actions lookup did not retrieve the run, so the CI result remains attributed to that log.
+
+### Deterministic reservation stress test and its own deadlock (#351, #354–356)
+
+#351 replaces a scheduler-timing sleep with a deterministic barrier in TestBudgetStressReservationsNeverExceedLimit. It starts 96 workers, each reserving 16 bytes from an isolated 256-byte budget four times. The first 16 reservations are held simultaneously, so the test can assert that current and peak usage equal the full 256-byte limit before releasing the barrier. It then expects every worker to finish, peak usage to stay within the limit and final usage to return to zero.
+
+The first implementation has a test-harness defect, not a demonstrated production-budget defect. Each worker sends one first-reservation notification at j == 0. The coordinator consumes exactly the first 16 notifications before releasing the barrier and never reads the channel again. Once the first wave is released, later workers obtain reservations and send their own first-reservation notifications. Because the channel buffer has only 16 slots, it eventually fills. A blocked sender still holds its 16-byte reservation, so it cannot release capacity; enough blocked senders can prevent the remaining reservations from progressing and leave the WaitGroup blocked indefinitely. Run 48255519885 on #351 reproduced the resulting 600.108-second Go-test timeout. The source reviewer records the goroutine dump at the send and WaitGroup lines.
+
+#354 correctly classifies this as D-R3-1 and puts it ahead of the Phase R queue. #356 fixes the test by sizing the notification channel to all 96 workers (one send per worker at most) and placing the post-release WaitGroup wait behind a 10-second timeout. The coordinator still consumes the initial 16 notices and asserts the exact full-budget state before closing the release channel. The deferred sync.Once release remains in place for early exits. Inspection of the exact #356 test and budget implementation shows that the production Budget code is unchanged; reservations are still admitted under the Budget mutex only when they fit the remaining capacity.
+
+The follow-up reviewer record (#358) closes D-R3-1 and reports run 48265819750 passed Tests/frontend, targeted race and WebKit media contracts; the earlier WebKit biometric reload timeout did not recur. Android, Windows, static, bindings and Browser contracts were also reported passing. Linux was still running and iOS/Darwin/arm64 were waiting for a Mac runner at that record. Direct Actions/check lookups for #356 in this audit returned no run/check entries and pending combined status, so the partial CI success is attributed to #358's reviewer record, not represented as independently fetched Actions evidence. No local Go tests or gofmt were run.
+
+### ProcessBudget synctest caller inventory (#352)
+
+#352 records a focused call-path audit across memorylimit, upload concurrency/control, mountDAV lock-upload fakes, backup rendition, auth startup, random-access decryptor, resumable downloads and mount staging. The source log concludes that current synctest test cases either create isolated NewBudget instances inside the bubble or use fakes that do not enter the production ProcessBudget-backed paths. It found no current case where a synctest bubble calls into the process-wide budget or signals it from an external goroutine. This is a scoped observation about the tests inspected at that point, not a guarantee for future tests; new synctest coverage that exercises staging, media, gotd or other ProcessBudget call sites should repeat the ownership audit.
+
+### Combined assessment after commit 356
+
+**Session/process controls:** #349 and #353 improve session recovery and make project architecture and verification guidance binding. They do not change the runtime memory-control implementation.
+
+**R3 stress test:** #351 supplies the intended deterministic concurrent reservation test but its notification channel deadlocks after the initial wave. #354 identifies the defect, and #356 fixes the capacity and adds a bounded wait. The reviewer later records the specific Go, race and WebKit jobs green on #356. This is a repaired test-harness defect, not a production memory-budget defect evidenced by this batch.
+
+**Phase R status:** #350 reports R1 and the major R2 guard surfaces implemented and green at #348. The explicit R3 stress test is now repaired, and the current synctest caller audit found no process-budget cross-bubble signalling. However, the active-limit/cancellation audit and the broader Phase R bug hunt remain incomplete in the source log. Do not mark Phase R complete based on #349–356.
+
+**CI/testing:** run 48255519885 failed Tests/frontend due to the #351 deadlock and had one WebKit biometric reload timeout; the rest of the completed jobs in the reviewer ledger passed and Windows Store sideload was skipped. Run 48265819750 is reviewer-reported as passing Tests/frontend, race and WebKit after #356, plus several other jobs, but was not a complete platform matrix at the time of the note. The workflow/check API queries in this audit did not independently retrieve the #356 run. No local Go tests or gofmt were run.
+
+The next exact source commit is #357, 641f426e9f0bf4ff3c87bb976d4759f03aa01810. At the end of #356, 166 of the 522 PR #2 commits remain unaudited.
