@@ -319,3 +319,17 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Agent's Phase A DONE note in commit 215 is explicitly superseded by reviewer commit 216: Phase A is not verified until these F5-2a/b/c issues and required platform checks are resolved.
 - Deep analysis records the cross-profile deletion risk and CI evidence distinctions.
 - No tests were run during this documentation audit. Commits 217–522 remain unaudited.
+
+
+## PR #2 detailed-audit checkpoint — after commit 220
+
+- Audited commit count: 220 / 522.
+- Last audited source SHA: 924c229d08cd9a3be597f2897b3736462b781a48.
+- Next source commit: d19920799446f6fce06ebe97d61ab3e34494e7b0 (docs: record F5-2 follow-up and CI accounting).
+- Source PR remains open/unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; compare inventory remains 522 commits.
+- Commits 217–220 record the reviewer blocker and implementation of exact-leaf deletion for profile-specific Windows cache roots; malformed journal quarantine; and in-process serialization of journal schedule/cleanup.
+- F5-2a: cleanup now stores Base and exact Directory leaf, accepts only TDrive or TDrive-profile-<32 lowercase hex>, and tests that removing one profile cache preserves a sibling conventional TDrive cache.
+- F5-2b: malformed journals are moved to a timestamped .bad quarantine file and startup continues; only one prior bad file is retained. Quarantine still uses path-based operations in persistent data and quarantines the whole journal.
+- F5-2c: a package-level mutex protects read-modify-write across goroutines within one process; cross-process safety relies on the application invariant that GUI and CLI daemon cannot own the same data directory simultaneously.
+- The reviewer’s F5-2a/b/c findings are not marked verified merely because the agent commits landed; further review and CI evidence are required.
+- No tests were run during this documentation audit. Commits 221–522 remain unaudited.
