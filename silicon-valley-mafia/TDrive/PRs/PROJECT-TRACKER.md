@@ -411,7 +411,7 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Source PR #2 remains open/unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
 - Commit 261 records the four-code-commit CI cadence, generated-binding rule, read-live-directive requirement and append-only agent-log rule. Its run 48065158223 handover reports a Windows mountfs failure and several other jobs still in progress; direct Actions retrieval returned 404, so no clean R1 result is established.
 - Commit 262 adds the GetMemoryLimit mock to the Storage E2E test. Commit 263 calls for CI; commit 266 later places a temporary hold on CI-triggering pushes until 17:45 UTC.
-- Commit 264 updates 21 of 24 desktop locale catalogs. Vietnamese, Simplified Chinese and Traditional Chinese remain untouched, and the Ukrainian “Opening image…” key now contains U+FFFD. Phase B is incomplete with a confirmed translation regression.
+- **Phase B correction:** exact blob checks show all 24 desktop catalogs contain translated memory-setting values at commit 264; the earlier claim that Vietnamese and Chinese catalogs were omitted was incorrect. German and Dutch Maximum labels were the only remaining English fallbacks and are corrected in commit 277. The Ukrainian “Opening image…” U+FFFD regression remains.
 - Commit 265 removes 158 lines from .review/AGENT-LOG.md, reducing it from 651 lines to 495 and violating the append-only rule introduced in commit 261.
 - Commit 267 pins preference reads to an opened parent directory with os.OpenRoot and identity checks. Commit 268 adds a direct symlink rejection test. These are source-level improvements but were not independently run here.
 - R1 remains substantially implemented but awaiting clean CI confirmation. R2 shared reservations, aggregate range-cache LRU, image/thumbnail pixel admission and fMP4 segment bounds/streaming remain outstanding.
@@ -430,7 +430,7 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Commit 274 moves memory-limit application after successful core.New in both GUI and daemon, adds tests to restore process-global runtime state and verifies that failed core startup leaves the old limit intact. It also fixes the TS7053 catalog typing.
 - Commit 275 reports run 48102388719: frontend typecheck and lint passed; most other jobs were pending/queued. Actions API retrieval returned 404, so no completed green CI result is established.
 - Commit 265's source agent-log deletion remains unresolved; at commit 275/276 the source log still contains the literal ...[29398 more characters cut] marker and missing historical content.
-- Phase B remains incomplete: 21/24 locale catalogs updated by 264; vi/zh-CN/zh-TW omitted; Ukrainian “Opening image…” includes U+FFFD.
+- Phase B memory-setting translations are present in all 24 desktop locale catalogs; commit 277 fixes the German and Dutch Maximum fallbacks. The Ukrainian “Opening image…” U+FFFD regression remains.
 - R1 startup ordering has been corrected in source but remains awaiting full independently verified CI. R2 reservations, media LRU, image/thumbnail pixel admission and fMP4 segment caps/streaming remain outstanding.
 - No tests were run during this documentation audit. Source test additions and partial CI results are not treated as passing.
 - Commits 277–522 remain unaudited (246 commits).
