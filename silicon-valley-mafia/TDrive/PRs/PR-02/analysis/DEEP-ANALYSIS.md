@@ -451,3 +451,67 @@ Commit 235 contains a handle/API mistake: it calls Root.Open for nested director
 - Commits 234–236 add previous-custom-cache staging-root discovery, a marker-mismatch test and the OpenRoot correction. Continue examining how the mount adapter consumes the returned legacy path strings.
 - No tests were run during this documentation audit. Regression tests added in source commits are not independently marked passing here.
 - Commits 237–522 remain unaudited (286 commits).
+
+---
+
+## Additional findings from commits 237–244
+
+### Previous-cache recovery must never overlap durable application data
+
+Commit 237 adds a negative test for a pending cleanup target whose staging directory is under the persistent application-data tree. However, the commit also deletes 1,664 lines from backend/datadir/datadir_test.go and leaves an incomplete expression at EOF. This is not a harmless test refactor: it makes the Go test package fail to compile. The agent log later records run 270 failing at backend/datadir/datadir_test.go:855:15 with an unexpected EOF.
+
+Commit 238 adds the corresponding production guard: before resolving a pending previous-cache staging path, compare the target cache directory with the persistent configuration directory and skip overlapping paths. Commit 239 adds active-cache exclusion and a zero-drive-ID rejection case, but the test file remains truncated at that point. Commit 241 restores the missing cache-location, trace, cleanup, Windows-profile and symlink tests; the review log records the restored file as 86,282 bytes. Commit 242 then re-adds the two staging-root tests beside the related cleanup tests rather than leaving duplicate copies at the end of the file.
+
+This sequence is a clear process lesson: a narrowly intended test addition can be accompanied by a destructive generated/file-editing failure. The first test commit must be evaluated by its complete diff and CI outcome, not its title. Run 270 is a real compile failure, and the restoration commit is not proof of a green rerun.
+
+### Phase R: memory inventory and design boundaries
+
+Commit 240 adds the owner-directed Phase R requirement: inventory first (R0), calculator and persisted setting (R1), reservation manager and runtime soft limit (R2), then backend/frontend stress and validation tests (R3). It also requires this work before the whole-PR cache/logout/mount-staging bug-hunt sweep.
+
+Commit 243 records a broad R0 inventory. The largest identified multiplication risks are:
+- Photo upload snapshots can reach 30 MiB per qualifying upload; at eight concurrent uploads the snapshot term alone can reach about 240 MiB, before decode/encode and concurrent work.
+- Direct image preview admission permits up to 256 MiB stored bytes and 32 megapixels; a 32 MP RGBA surface alone is roughly 128 MiB, with native decoder/WebView allocations potentially outside the Go heap.
+- Video/audio random-access cache is 64 MiB per session, with 8 MiB read-ahead per session; no aggregate cap across simultaneous sessions was found.
+- fMP4 remux builds complete segments in bytes.Buffer without an identified aggregate segment-byte cap.
+- Directory snapshot caches are count-bounded (per-mount directory and entry counts) but not weighted by actual bytes.
+- Several other consumers are bounded individually—64 KiB crypto chunks, 1 MiB Telegram download blocks with a global slot limit, 10 MiB previews, 4 MiB renditions, 30 MiB thumbnail inputs and 64 MiB Matroska blocks—but overlapping work and retained copies still require admission accounting.
+
+The R0 proposal allocates 70% of the effective value to reservations and leaves 30% for Go/runtime metadata, fragmentation and uncharged work. It correctly distinguishes debug.SetMemoryLimit as a soft Go heap target from an OS process-RSS cap. WebView, mpv, native decoders, kernel cache and other processes cannot be assumed covered.
+
+Two architecture questions remain open at this point:
+1. The Wails GUI and tdrived daemon are separate processes with independent Go heaps and runtime limits. A single in-process budget cannot enforce a device-wide total; the log asks whether to add cross-process coordination or split the physical-RAM-derived allowance.
+2. Native image decoding, WebView and mpv can allocate outside the Go heap. The proposal suggests reducing admission/pixel/segment limits and documenting the boundary, while asking whether OS-level RSS enforcement is in scope.
+
+### Initial Phase R code: physical RAM detection and calculation only
+
+Commit 244 introduces platform-specific physical RAM detection: sysctl hw.memsize on Darwin/iOS, unix.Sysinfo on Linux/Android, GlobalMemoryStatusEx on Windows and an explicit unsupported-platform error elsewhere. It adds a pure Calculate function that resolves Auto, Low, Balanced, High and Custom choices against detected RAM.
+
+The implemented arithmetic matches the R0 design:
+- Desktop Auto 10%, mobile Auto 5%.
+- Desktop Max min(15%, 2,048 MiB); mobile Max min(8%, 512 MiB).
+- Desktop presets 256/512/1,024 MiB; mobile presets 96/192/384 MiB.
+- Custom floors are 128 MiB desktop and 64 MiB mobile; Custom is rejected over Max and unavailable when Max is below the floor.
+- Unknown RAM falls back to 128 MiB desktop or 64 MiB mobile and reports that the physical-memory query was unavailable.
+
+Unit tests are added for 8 GiB and 1 GiB calculations, preset clamping, exact custom floor/ceiling boundaries, invalid modes and unknown-RAM fallback. No tests or cross-platform builds were run by this documentation audit.
+
+**Important scope limit:** commit 244 is only a pure calculator and platform detector. It does not persist the preference, apply debug.SetMemoryLimit, reserve/release memory, gate upload/download/preview/staging consumers, cap media cache residency, bound fMP4 segments, or coordinate GUI and daemon processes. The substantial R0 inventory is therefore a map of risks to address, not evidence that the application is protected against memory pressure yet.
+
+### CI and repair chronology for this interval
+
+- Run 268: nine successful groups, with iOS and WebKit cancelled/not run and Windows Store skipped.
+- Run 269: failed after commit 235 because nested directory roots were opened as *os.File rather than *os.Root, and the Svelte derived expression attempted an invalid store subscription. Commit 236 addresses both source issues.
+- Run 270: failed because commit 237 truncated backend/datadir/datadir_test.go. Commit 241 restored the file and commit 242 reintroduced the intended tests. The source log says no rerun had been triggered at the time of commit 243; do not call this repaired batch CI-green.
+- All source tests discussed here were inspected as diffs only; no test command was executed by this audit.
+
+## PR #2 detailed-audit checkpoint — after commit 244
+
+- Audited commit count: 244 / 522.
+- Last audited source SHA: dab4ae474a77238a95835505f5f7b81699d81cea.
+- Next source commit: 66cada4ee44f31abf3b17271b22f5a2a0044eda1 (feat(memory): persist validated memory limit preferences).
+- The source PR remains open/unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base remains d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory remains 522 commits / 223 changed files.
+- Commits 237–242 add the persistent-data overlap guard and staging-root tests, but also contain a test-file truncation regression and its restoration/repositioning sequence. Run 270 records the compile failure; no later green rerun is established by this batch.
+- Phase R starts at commit 240. Commit 243 inventories high-memory consumers and records important unresolved boundaries: per-session caches, fMP4 segment assembly, byte-weighted snapshot memory, native decoder memory and separate GUI/daemon heaps.
+- Commit 244 adds platform RAM detection and a deterministic Auto/preset/Custom calculator. It does not yet enforce a shared budget or Go runtime limit.
+- No tests were run during this documentation audit. Commit-added tests and source-log checks must not be presented as independently passing.
+- Commits 245–522 remain unaudited (278 commits).
