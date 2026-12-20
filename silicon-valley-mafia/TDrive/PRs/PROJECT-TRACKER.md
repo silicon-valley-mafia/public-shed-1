@@ -346,3 +346,15 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - The exact subjects and changed-file metadata for review/log-only commits 221, 222, 224 and 225 remain explicitly flagged for re-fetch before final PR sign-off.
 - F5-2c uses a process-local mutex and relies on GUI/CLI single-owner semantics; this is not a cross-process file lock.
 - No tests were run during this documentation audit. Commits 229–522 remain unaudited.
+
+## PR #2 detailed-audit checkpoint — after commit 236
+
+- Audited commit count: 236 / 522.
+- Last audited source SHA: 7af36d85eda0eef270cf1e20e0bad41b7dfa3446.
+- Next source commit: ed6dfb0ee5bb7097b922990f223531865378f0fb (#237, test: reject staged cleanup paths inside app data).
+- Source PR #2 remains open/unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- The commit ledger now covers 221–236. This repairs the prior ledger/tracker mismatch: the deep-analysis file had already recorded the checkpoint at 228 while COMMITS.md and the tracker stopped at 220. Metadata for commits 221, 222, 224 and 225 was re-fetched and is no longer pending.
+- Phase A was reviewer-VERIFIED at commit 228 based on nine successful job groups; iOS and WebKit were still queued and Windows Store sideload was skipped in that snapshot.
+- Phase B localization, including the active-locale state correction, is documented through commit 233. Phase C and the remaining 286 commits are unaudited.
+- The previous-custom-cache mount staging resolver is introduced in 235 and corrected in 236 to use nested OpenRoot handles. Continue checking downstream adapter consumption of returned legacy path strings and the behavior when the pending cleanup journal cannot be read.
+- No tests were run during this documentation audit. Do not report source regression tests as passing on the basis of their presence alone.
