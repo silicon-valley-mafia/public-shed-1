@@ -643,3 +643,38 @@ R2 is still not implemented in commits 253–260: there is no shared reservation
 - Memory-specific copy in the 24 non-English desktop catalogs is still English fallback copy through commit 258; later translation commits need review.
 - No tests were run during this documentation audit. Tests in source commits are described as added, not independently passed.
 - Commits 261–522 remain unaudited (262 commits).
+
+## Commits 261–268: workflow handover, localization and preference-read hardening
+
+### Handover and CI status
+
+Commit 261 adds mandatory next-session instructions: reread the live review directive, preserve owner-only PR decisions, use exact-head compare-and-swap writes, respect the four-code-commit CI cadence, never hand-edit Wails bindings, maintain a 10-minute heartbeat, and keep AGENT-LOG/REVIEW append-only. It also reports corrected-head CI run 48065158223 as mixed at handover time: Generated bindings, static/vulnerability analysis and Android were marked PASS; Windows Wails was marked FAIL in the unrelated mountfs timeout/admission-cancellation test; Tests/frontend, targeted race and Linux Wails were still running. The final result was not captured in that handover. The Actions API lookup for the run returned 404 in this documentation audit, so the partial status remains source-log-reported and not independently verified. R1 must remain **awaiting clean CI confirmation**.
+
+Commit 262 extends the Storage E2E mock with the GetMemoryLimit response and asserts the memory selector appears and the API is called. Commit 263 says this test commit was skipped by CI and requests a run. Commit 266 later imposes a temporary shared-macOS-runner hold until 2026-12-08 17:45 UTC, allowing [skip ci] on code commits during the hold and prohibiting manual reruns/dispatch. That later instruction supersedes the immediate trigger request for the hold window.
+
+### Phase B localization findings
+
+Commit 264 translates the memory-setting UI in 21 of 24 desktop locale JSON files and adds a Hindi AppRoot assertion for “Open Settings”. The locale directory contains 24 UI locale JSON files; vi.json, zh-CN.json and zh-TW.json are not modified, and the inspected memory-limit keys are absent from those files. It is therefore not a complete translation pass.
+
+More importantly, the Ukrainian catalog changes the unrelated “Opening image…” value to `Початкове зоб��аження…`, introducing U+FFFD. This is a concrete source regression and violates commit 261's explicit no-replacement-character instruction. The original localized string is corrupted even though the memory-setting translation itself is the purpose of the commit. A follow-up should restore the existing Ukrainian string and complete the three missing locale files, then validate JSON and search the entire frontend source for U+FFFD.
+
+### Source audit-log integrity
+
+Commit 265 changes .review/AGENT-LOG.md by 2 additions and 158 deletions. The file goes from 651 lines / 84,082 bytes to 495 lines / 60,083 bytes. The deleted material includes prior R1 audit findings, process ownership/tooling rationale, CI 272's job ledger and fixture correction, the current workflow budget/queue, and the durable handover that expressly required append-only logs. The diff also indicates no newline at EOF.
+
+This is a source-side audit-trail defect, not just harmless cleanup: the prior instructions and technical history were deliberately recorded for continuity, and the next documentation commit removes a large portion of them. Any future handover should restore a durable append-only log or explicitly preserve the removed history elsewhere; do not silently treat the deletion as resolved.
+
+### Memory preference read path
+
+Commit 267 improves ReadPreference by opening the parent directory once with os.OpenRoot and performing the entry Lstat/Open/Stat/Lstat through that root. It keeps the 4 KiB read cap, rejects symlinks/non-regular files and compares file identity before and after opening. The module's go directive is 1.26.11. Commit 268 adds a direct test that the exported ReadPreference API rejects a symlink, skipping only when symlink creation is unavailable.
+
+These changes materially harden the read path against parent-path and entry replacement races. No definite functional defect was found in the inspected code. The test is added but has not been run by this documentation audit; successful Linux/Windows/macOS CI is still the evidence needed.
+
+### State after commit 268
+
+- R1 code path is substantially wired, but the corrected-head CI status is not established as green from accessible evidence.
+- Phase B memory-setting localization is incomplete (21/24 catalogs) and contains a confirmed U+FFFD regression.
+- The source agent log has a confirmed append-only violation at commit 265.
+- The preference read path gains directory-rooted hardening and direct symlink test coverage.
+- R2 remains outstanding: no aggregate shared memory-reservation manager across uploads/downloads/previews/staging, no cross-session range-cache LRU cap, no pre-decode image/thumbnail pixel reservations, and no bounded/charged/streamed fMP4 segment construction.
+- No tests were executed during this documentation audit.
