@@ -3672,3 +3672,378 @@ The reason for removing the native CI step is not stated in this commit's messag
 - **Next source commit:** d7bb8a029745b5ae7310642f3abbf76840cc8a9b.
 - **CI execution:** not run during this documentation audit. The PR discussion's 12/12 result remains author-reported pending direct Actions verification.
 - **No claim of PR completion:** commits 101–522 remain unaudited.
+
+
+---
+
+## 101 — d7bb8a029745b5ae7310642f3abbf76840cc8a9b
+
+**Message:** ci: preserve native cache tests across desktop platforms  
+**Author/date:** silicon-valley-mafia; exact timestamp not independently recovered in this checkpoint  
+**File:** .github/workflows/ci.yml.
+
+### Code changes
+Restores the native desktop test step for the backend/datadir and backend/thumbnail packages. The step executes the Go tests without using cached results (count=1) on desktop-native CI runners.
+
+### Root cause / motivation
+Commit 099 introduced this native filesystem test step; commit 100 removed it while requiring absolute cache preference paths. The diff in this commit restores native execution of cache-specific tests after that temporary removal.
+
+### Status
+**CI coverage restored in the workflow.** This commit only changes CI configuration; it does not itself demonstrate successful test execution.
+
+### Classification
+**CI test-coverage restoration.**
+
+### Pros
+- Re-establishes native execution for filesystem behavior that cross-compilation cannot validate.
+- Restores the datadir and thumbnail packages to the platform-native test path.
+
+### Cons / risks / edge cases
+- The preceding removal in commit 100 remains an unexplained temporary CI regression.
+- Native tests may be platform-sensitive and require platform-specific skip handling.
+- No run result is supplied by this commit itself.
+
+---
+
+## 102 — 58f396bcc3c2133145e41c1976dae7a97befc1d7
+
+**Message:** test: cover Windows cache metadata semantics  
+**Author/date:** silicon-valley-mafia; exact timestamp not independently recovered in this checkpoint  
+**File:** backend/datadir/datadir_test.go.
+
+### Code changes
+Adds Windows-specific test coverage for cache-directory metadata behavior. The scope is deliberately limited to tests; it does not modify the cache implementation. The commit's stated target is Windows metadata semantics for the opened cache-root / directory identity checks.
+
+### Root cause / motivation
+The removable-cache implementation relies on metadata and file-identity comparisons such as os.SameFile, and Windows can expose different file metadata semantics from Unix-like filesystems. This test commit adds a Windows-specific assertion path rather than assuming Unix metadata behavior is portable.
+
+### Status
+**Windows test coverage added.** No production behavior changes. The exact individual assertions should be cross-checked against the source patch if this test is later expanded or refactored.
+
+### Classification
+**Cross-platform regression test.**
+
+### Pros
+- Adds Windows-specific coverage for filesystem metadata assumptions.
+- Reduces the risk that a Unix-only test setup gives false confidence in cross-platform cache identity checks.
+
+### Cons / risks / edge cases
+- The test-only change does not prove the full native Windows CI job passed.
+- Windows metadata behavior depends on the filesystem and API used by the runner; do not generalize one test case to every Windows filesystem.
+
+---
+
+## 103 — 2e0ef0b3d0036043f71e737a3e3880b37e8637b2
+
+**Message:** test: compare opened cache root identity on Windows  
+**Author/date:** silicon-valley-mafia; exact timestamp not independently recovered in this checkpoint  
+**File:** backend/datadir/datadir_test.go.
+
+### Code changes
+Adjusts the Windows test path for checking that an opened cache root and its public directory path represent the same filesystem object. The test uses the opened-root identity contract, rather than relying on a Unix-specific path or metadata assumption.
+
+### Root cause / motivation
+The new Windows metadata tests need to validate the same invariant as the production code: the opened root must continue to identify the directory selected by the configured path. The test adjustment makes that comparison platform-appropriate.
+
+### Status
+**Windows test comparison refined.** This is a test-only change; no production behavior changes.
+
+### Classification
+**Cross-platform test correction.**
+
+### Pros
+- Targets the actual opened-root identity invariant used by the cache implementation.
+- Reduces platform-specific false negatives caused by comparing metadata in a Unix-oriented manner.
+
+### Cons / risks / edge cases
+- It is test coverage, not a production-code hardening patch.
+- The exact behavior still needs native Windows CI execution; no such run was triggered by this documentation task.
+
+---
+
+## 104 — 65ae5cfd5e5b898177d04ce1ad5244620638ccdc
+
+**Message:** fix: disable cache when preference root is unavailable  
+**Author/date:** silicon-valley-mafia; 2026-12-02 (exact time not recovered in this checkpoint)  
+**Files:** backend/datadir/cache_location.go, backend/datadir/datadir_test.go.
+
+### Code changes
+- Introduces an explicit process-wide cache-unavailable state and ErrCacheUnavailable.
+- Adds SetCacheUnavailable to clear the current cache base/marker configuration while retaining a state that prevents the resolver from selecting the OS-default cache implicitly.
+- Updates SetCache and SetCustomCache to reset the unavailable state when a new explicit override is installed.
+- Changes CustomCacheConfigured so the unavailable state is treated as a configured cache choice for purposes of preventing fallback.
+- Changes CacheDir and ValidateCacheVolume to return ErrCacheUnavailable while this state is active.
+- Adds tests covering the unavailable state and the fact that normal default-cache resolution is not silently resumed.
+
+### Root cause / motivation
+The shared preference loader must distinguish “no cache preference exists” from “the preference root or selected cache cannot be trusted.” The earlier fail-closed sentinel used an invalid override path; this commit makes the state explicit and gives cache callers a typed error rather than allowing an OS-default fallback.
+
+### Status
+**Explicit disabled-cache state implemented in the datadir layer.** When preference-root availability is uncertain, cache resolution and volume validation now return ErrCacheUnavailable instead of selecting a different cache directory.
+
+### Classification
+**Configuration safety fix + new error/state + regression tests.**
+
+### Pros
+- Makes the fail-closed state explicit instead of encoding it as a fake path.
+- Prevents accidental writes to the OS cache when the preference directory is unavailable.
+- Provides a typed error callers can handle separately from ordinary cache-path errors.
+
+### Cons / risks / edge cases
+- The cache-unavailable state is process-global; initialization order and tests must reset it correctly to avoid cross-test leakage.
+- Every cache consumer must respect ErrCacheUnavailable. The following commits propagate it through thumbnail and upload paths.
+- A user may temporarily lose all cache-dependent behavior until the persistent preference root becomes accessible or a valid explicit override is installed.
+
+---
+
+## 105 — e311f71c00b2838d8fd1e6cc57901da71801a317
+
+**Message:** fix: propagate unavailable cache state to thumbnails  
+**Author/date:** silicon-valley-mafia; date not fully surfaced in this checkpoint  
+**Files:** backend/thumbnail/cache.go, internal/app/media.go, backend/thumbnail/cache_test.go.
+
+### Code changes
+- Changes thumbnail cache directory resolution to check whether a cache override is configured before falling back to the platform cache directory.
+- When the cache has been explicitly disabled by SetCacheUnavailable, thumbnail cache construction now returns the cache-unavailable error rather than selecting an OS-default thumbnail directory.
+- Updates the app media wiring to handle failure to resolve the thumbnail cache directory and pass the failure through the cache initialization path.
+- Adds test coverage for thumbnail cache behavior when the preference root is unavailable.
+
+### Root cause / motivation
+Commit 104 added ErrCacheUnavailable at the datadir boundary. Thumbnail cache selection still had a fallback path that could interpret an unavailable configured cache as “no custom cache” and use the platform default. That would defeat the fail-closed guarantee for thumbnail writes.
+
+### Status
+**Thumbnail fallback path updated to honor disabled cache state.** Thumbnail cache setup no longer silently switches to the OS cache after the preference root is declared unavailable.
+
+### Classification
+**Cross-layer correctness/security fix + regression test.**
+
+### Pros
+- Propagates the explicit cache-unavailable state into thumbnail cache selection.
+- Prevents thumbnail reads/writes from using a different filesystem after an unsafe/missing preference root.
+- Adds a regression test at the thumbnail layer.
+
+### Cons / risks / edge cases
+- Any caller that assumes a thumbnail cache always exists must handle initialization failure.
+- The changed path covers thumbnail cache resolution and app media wiring; other cache consumers still need independent review.
+- No tests were run during this documentation audit.
+
+---
+
+## 106 — caab7437c81d0c57bbfb876225b6d668c288fed1
+
+**Message:** fix: keep upload staging disabled without a cache root  
+**Author/date:** silicon-valley-mafia; date not fully surfaced in this checkpoint  
+**File:** backend/services/file/service.go.
+
+### Code changes
+Changes upload staging selection so it checks whether any cache choice is configured/disabled, rather than only checking whether a usable cache base path is returned. When cache configuration is present but unavailable, the service does not fall back to a source-local temporary file path.
+
+### Root cause / motivation
+The upload service supports source-local staging when no custom cache is selected. That fallback is useful for normal operation, but unsafe when a selected cache preference exists and its persistent root cannot be read. Using a source-local path would bypass the configured storage policy and could silently continue writing despite cache being explicitly disabled.
+
+### Status
+**Upload staging now honors the disabled-cache state in the changed path.** It does not select source-local fallback when the cache state is explicitly unavailable.
+
+### Classification
+**Upload correctness/security fix.**
+
+### Pros
+- Prevents an unsafe fallback from bypassing cache-unavailable state.
+- Keeps the distinction between “no cache selected” and “cache is configured but unavailable.”
+- Preserves source-local staging for the legitimate no-custom-cache case.
+
+### Cons / risks / edge cases
+- Uploads that need scratch storage can fail while the preference root is unavailable, even if a source directory is writable; this is a deliberate fail-closed trade-off.
+- Other staging entry points must use the same configured-versus-absent distinction.
+- No new tests are included in this commit according to the reviewed file scope.
+
+---
+
+## 107 — 35c24953335dd3ba25eef296ac701e6022bc8850
+
+**Message:** test: expect unavailable cache when preference root is missing  
+**Author/date:** silicon-valley-mafia; date not fully surfaced in this checkpoint  
+**File:** backend/datadir/datadir_test.go.
+
+### Code changes
+Updates a datadir test to expect ErrCacheUnavailable when the preference root is missing/unavailable, instead of expecting the cache resolver to silently choose the default OS cache.
+
+### Root cause / motivation
+The new explicit disabled-cache state in commit 104 changes the API contract. The old expectation assumed that an unavailable preference root should behave like an absent preference; the revised test distinguishes those two states.
+
+### Status
+**Test contract updated to match the new fail-closed behavior.** No production code changes.
+
+### Classification
+**Regression-test correction.**
+
+### Pros
+- Ensures future changes do not reintroduce OS-default fallback for an unavailable preference root.
+- Makes the absent-versus-unavailable distinction explicit in tests.
+
+### Cons / risks / edge cases
+- The test validates only the datadir resolver contract; thumbnail and upload layers have separate tests/logic.
+- No runtime code changes.
+
+---
+
+## 108 — b12aee1d1a1cc786e7a249ad36d52eeda19a8395
+
+**Message:** fix: fail closed when cache preference root is unavailable  
+**Author/date:** silicon-valley-mafia; date not fully surfaced in this checkpoint  
+**Files:** backend/datadir/cache_location.go, backend/datadir/datadir.go.
+
+### Code changes
+- Changes OpenCacheFile so it checks cache-unavailable/configured state before computing or inferring a platform cache root. It returns ErrCacheUnavailable instead of classifying a cache-owned file against the OS default.
+- Changes relativeToCacheDir / RemoveTempFile ownership classification so a cache-unavailable state is not interpreted as an external file or a default-cache location.
+- Ensures cache-owned source opening and temp cleanup fail closed when the preference root is unavailable, rather than using an inferred cache path or potentially deleting a file under a different root.
+
+### Root cause / motivation
+Commits 104–106 propagated cache-unavailable handling into datadir resolution, thumbnails and upload staging, but source classification and temp cleanup still had places where they could infer the platform-default cache path after preference loading failed. This commit closes those fallback paths.
+
+### Status
+**Fail-closed state propagated to cache-source classification and temp cleanup.** The affected helpers now return the explicit unavailable error rather than inferring the OS-default cache root.
+
+### Classification
+**Filesystem/configuration safety fix + cross-layer propagation.**
+
+### Pros
+- Prevents cache-owned file operations from bypassing unavailable preference state.
+- Keeps source ownership checks and cleanup consistent with thumbnail and upload behavior.
+- Avoids accidentally deleting or opening files under a different inferred cache directory.
+
+### Cons / risks / edge cases
+- Temp cleanup may be refused while the preference root is unavailable, leaving orphaned scratch data until cache ownership can be safely re-established.
+- Callers must preserve ErrCacheUnavailable instead of converting it to an “external path” fallback.
+- No tests were run during this documentation audit.
+
+---
+
+## 109 — 9c76e1a960f636dc33d2ac45b39ab6538cb3ce54
+
+**Message:** Commit subject not recovered from the connector response; see [source commit](https://github.com/silicon-valley-mafia/TDrive/commit/9c76e1a960f636dc33d2ac45b39ab6538cb3ce54) for the authoritative message.  
+**Files:** backend/datadir/datadir.go and related cache consumers (confirm exact list in source commit before final PR sign-off).
+
+### Code changes
+Introduces CacheOverrideConfigured as a predicate distinct from CustomCacheConfigured. CustomCacheConfigured continues to mean a user-selected cache base that carries removable-volume marker validation. CacheOverrideConfigured means any explicit cache override is installed, including platform-managed roots configured with SetCache.
+
+Updates thumbnail and file-service cache selection to use the broader predicate where they need to honor an explicit cache root without assuming that every override is a removable volume requiring a marker.
+
+### Root cause / motivation
+The previous cache API used CustomCacheConfigured for multiple meanings. That is too narrow for platform-owned cache roots (such as app-private mobile storage) and too broad if interpreted as “all overrides require removable-volume marker checks.” The new predicate separates “an explicit cache root exists” from “this is a user-selected custom volume with a marker.”
+
+### Status
+**Predicate distinction introduced in the reviewed implementation.** Exact all-file scope and original subject remain metadata-verification items; do not treat this entry's path list as exhaustive until the source commit metadata is rechecked.
+
+### Classification
+**API/semantic refactor + cross-platform cache correctness.**
+
+### Pros
+- Separates explicit cache configuration from removable-volume validation.
+- Allows platform-managed cache roots to be honored without requiring a user-created volume marker.
+- Reduces accidental fallback when an explicit platform cache is present.
+
+### Cons / risks / edge cases
+- Callers must choose the correct predicate. Using CustomCacheConfigured for all explicit roots can cause wrong fallback; using CacheOverrideConfigured to trigger marker validation could reject platform-managed storage.
+- The process-global state and platform-specific initialization order need careful testing.
+- Subject and exact file inventory need verification from the source commit metadata.
+
+---
+
+## 110 — 78e71fdebb93cce528808194a267a2ee8d6ba606
+
+**Message:** Commit subject not recovered from the connector response; see [source commit](https://github.com/silicon-valley-mafia/TDrive/commit/78e71fdebb93cce528808194a267a2ee8d6ba606) for the authoritative message.  
+**Files:** video-thumbnail workspace implementation and tests (exact source file paths need metadata recheck).
+
+### Code changes
+The diff changes lifecycle handling for video-thumbnail workspaces:
+- Stores metadata for the opened workspace directory so later cleanup can compare the current path with the originally opened directory object.
+- Uses os.SameFile before path-based cleanup so a replacement directory at the workspace path is not removed.
+- Recreates a workspace directory when a previous cleanup/removal left it absent, rather than assuming the directory is still present.
+- Adds tests covering the workspace's cleanup/recreation behavior.
+
+### Root cause / motivation
+Video-thumbnail workspaces are transient, but a selected cache root can be replaced or removed while the workspace is live. Cleanup based solely on the remembered path can then target a different directory. Retaining opened-directory identity protects cleanup; recreation addresses the complementary case where the workspace was genuinely removed and a subsequent operation needs it again.
+
+### Status
+**Workspace identity-aware cleanup and recreation behavior added in the changed code.** Exact production file list, test names, and commit subject are metadata follow-ups before the PR-level final audit.
+
+### Classification
+**Filesystem-safety fix + workspace lifecycle correction + tests.**
+
+### Pros
+- Prevents cleanup from deleting a replacement workspace path.
+- Allows future thumbnail work to recover after the original workspace has been removed.
+- Brings video-thumbnail scratch closer to the pinned-root safety model used by other cache-owned temp files.
+
+### Cons / risks / edge cases
+- Identity metadata can become stale and must be refreshed when a new workspace root is created.
+- If the original root is unavailable, cleanup should fail safely and may leave scratch data behind.
+- Exact test coverage and platform behavior remain to be confirmed from the commit patch.
+
+---
+
+## 111 — 9c7835cb1e60992b335762785f3bbfff031f490e
+
+**Message:** Commit subject not recovered from the connector response; see [source commit](https://github.com/silicon-valley-mafia/TDrive/commit/9c7835cb1e60992b335762785f3bbfff031f490e) for the authoritative message.  
+**File:** .github/workflows/ci.yml.
+
+### Code changes
+Extends native desktop CI coverage to the video-thumbnail workspace/package tests alongside the earlier datadir and thumbnail cache tests. This puts the additional filesystem lifecycle behavior under native OS testing rather than relying solely on Linux or compile-only validation.
+
+### Root cause / motivation
+The video-thumbnail workspace code now depends on path identity, directory cleanup and recreation semantics. Those filesystem behaviors vary across supported desktop platforms, so the workflow adds native execution coverage.
+
+### Status
+**Native CI coverage expanded in the workflow.** This commit changes CI configuration only; it does not provide a completed test-run result.
+
+### Classification
+**CI test-coverage improvement.**
+
+### Pros
+- Adds native platform execution for another cache/workspace-sensitive package.
+- Helps exercise cleanup and directory identity semantics on actual desktop filesystems.
+
+### Cons / risks / edge cases
+- Additional native tests increase CI duration and may require platform-specific skips.
+- The exact test command and matrix placement must be checked against the final workflow at PR head.
+- No CI run was independently executed in this documentation audit.
+
+---
+
+## 112 — 469c74a8498a7e499457d486038eb8f2fd216e7a
+
+**Message:** Commit subject not recovered from the connector response; see [source commit](https://github.com/silicon-valley-mafia/TDrive/commit/469c74a8498a7e499457d486038eb8f2fd216e7a) for the authoritative message.  
+**File:** Windows cache/profile/data-directory architecture documentation (exact path needs metadata recheck).
+
+### Code changes
+Adds documentation describing Windows-specific cache, profile and persistent data directory placement/semantics. The document distinguishes cache storage from durable application data and explains the Windows path model used by the app.
+
+### Root cause / motivation
+The PR now has explicit cache behavior across desktop and platform-managed roots. Windows path semantics and default profile/cache locations need to be documented alongside the opened-root and preference handling rules.
+
+### Status
+**Documentation added.** No runtime behavior changes. Exact document path and wording should be verified from the source diff before PR-level sign-off.
+
+### Classification
+**Documentation / platform architecture note.**
+
+### Pros
+- Makes Windows cache/profile/data directory assumptions easier to understand.
+- Complements the cross-platform metadata tests and explicit cache-root predicates.
+
+### Cons / risks / edge cases
+- Documentation must be updated if the app's Windows storage convention changes.
+- The exact file path and subject remain to be verified from source metadata.
+- No code or test behavior changes.
+
+---
+
+## Checkpoint after commit 112
+
+- **Diffs reviewed:** 112 / 522.
+- **Last audited SHA:** 469c74a8498a7e499457d486038eb8f2fd216e7a.
+- **Next source commit:** retrieve from compare page 7; do not infer it from a truncated page response.
+- **Metadata gaps:** exact commit subjects and complete file inventories for commits 109–112 need a final source metadata recheck; entries deliberately mark these gaps rather than guessing.
+- **CI execution:** not run during this documentation audit. The PR discussion's 12/12 result remains author-reported pending direct Actions verification.
+- **No claim of PR completion:** commits 113–522 remain unaudited.
