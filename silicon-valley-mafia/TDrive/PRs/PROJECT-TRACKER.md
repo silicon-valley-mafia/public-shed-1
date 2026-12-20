@@ -174,3 +174,14 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - The cache scan now treats only a missing cache root as an empty cache; missing descendants leave the index dirty and write admission blocked.
 - No tests were run during this documentation audit. Author-reported PR CI remains pending independent Actions verification.
 - Commits 89–522 remain unaudited.
+
+
+## PR #2 detailed-audit checkpoint — after commit 096
+
+- Audited commit count: 96 / 522.
+- Last audited source SHA: 9a1aee1aa6d1af71e1b6ea3b8862cd62fd60197b.
+- Next source commit from compare page 5: 0bfb31d496e2460a50095fdf0893ab8345fe155e.
+- Commits 89–96 cover retaining thumbnail indexes after unsafe shard errors, rejecting incomplete file reads, making apt setup resilient, binding thumbnail hits and LRU touch to the indexed inode/generation, validating the cache volume after index traversal, correcting the post-walk test injection point, and configuring AppImage Buildx host networking while retaining network-isolated runtime testing.
+- The AppImage builder uses temporary host networking to install packages; do not describe the final smoke runtime as network-enabled. It still runs with --network none.
+- No tests were run during this documentation audit. Author-reported PR CI remains pending independent Actions verification.
+- Commits 97–522 remain unaudited.
