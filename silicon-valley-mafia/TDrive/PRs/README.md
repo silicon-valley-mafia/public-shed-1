@@ -17,7 +17,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | PR | Folder | Commit inventory | Diff audit | Documentation |
 |---:|---|---|---|---|
 | #1 | [PR-01/](PR-01/) | 35 | 35 | Complete |
-| #2 | [PR-02/](PR-02/) | 522 | 260 | In progress — commits 001–260 documented |
+| #2 | [PR-02/](PR-02/) | 522 | 268 | In progress — commits 001–268 documented |
 | #3 | [PR-03/](PR-03/) | Pending | Pending | Pending |
 | #4 | [PR-04/](PR-04/) | Pending | Pending | Pending |
 | #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
@@ -40,4 +40,4 @@ See [PROJECT-TRACKER.md](PROJECT-TRACKER.md) for the cross-session checkpoint an
 
 ## PR #2 audit update — 2026-12-20
 
-The detailed commit audit now covers **260 of 522 commits**. Phase A was reviewer-VERIFIED at the historical head recorded in PR-02/commits/COMMITS.md, with nine successful job groups; iOS and WebKit were still queued and Windows Store sideload was skipped. Phase B localization is documented through commit 233. Phase R now includes RAM-aware calculation, persisted preferences, Settings controls, generated Wails bindings and GUI/daemon startup application. Run 272 was reviewer-RED due to three internal/app persistence-fixture failures; commit 258 corrected the fixtures and added startup-helper tests, but those corrections had not yet been validated by a later CI run. R2 consumer reservations remain outstanding. Phase C and the remaining history remain to be audited. The source PR remains open and unmerged.
+The detailed commit audit now covers **268 of 522 commits**. Phase A was reviewer-VERIFIED at the historical head recorded in PR-02/commits/COMMITS.md, with nine successful job groups; iOS and WebKit were still queued and Windows Store sideload was skipped. Phase B's memory-setting translations were updated in commit 264 for 21 of 24 desktop locale catalogs, but three catalogs remain untouched and the Ukrainian catalog gained an unrelated U+FFFD replacement character; localization is not complete. Commit 265 also removes 158 lines from the source agent log despite its append-only rule. Phase R includes RAM-aware calculation, persisted preferences, Settings controls, generated Wails bindings, GUI/daemon startup application and directory-rooted preference reads. Run 272 was reviewer-RED; the fixture corrections and startup-helper tests landed later. A subsequent handover reports mixed/in-progress results for run 48065158223, but the final run could not be independently retrieved in this audit. Treat R1 as awaiting clean CI confirmation. R2 consumer reservations remain outstanding. Phase C and the remaining history remain to be audited. The source PR remains open and unmerged.
