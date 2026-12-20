@@ -9288,15 +9288,15 @@ Reviewer CI requirement / test-validation gate.
 **Files:** frontend/src/ui/app/AppRoot.dom.test.ts and 21 desktop locale JSON catalogs.
 
 ### Changes
-Adds a DOM assertion that the AppRoot “Open Settings” action uses the Hindi translation. Translates the memory-limit strings in 21 of the 24 desktop locale JSON catalogs (Arabic, Bengali, German, Spanish, Persian, French, Hebrew, Hindi, Indonesian, Italian, Japanese, Korean, Dutch, Polish, Brazilian Portuguese, European Portuguese, Russian, Thai, Turkish, Ukrainian and Urdu).
+Adds a DOM assertion that the AppRoot “Open Settings” action uses the Hindi translation. Translates memory-limit strings across the 24 desktop locale catalogs. A subsequent exact-blob check at this commit confirms that Vietnamese, Simplified Chinese and Traditional Chinese also contain translated values in the resulting tree; the initial audit misread an abbreviated changed-file listing. German and Dutch still retain the English fallback for the Maximum label; commit 277 corrects those two values.
 
 ### Findings
-- The desktop catalog directory contains 24 locale JSON files. The Vietnamese, Simplified Chinese and Traditional Chinese catalogs are not changed by this commit; the inspected memory-limit keys are absent from those three files. The translation pass is therefore incomplete.
+- Correction from exact source-blob verification: vi.json, zh-CN.json and zh-TW.json already contain translated memory-limit values at commit 264. The earlier conclusion that those three catalogs were omitted was based on an abbreviated changed-file listing and was incorrect. The only English memory-limit fallback values identified by the full 24-catalog scan were the German and Dutch Maximum strings, corrected in commit 277.
 - The Ukrainian catalog also changes the unrelated “Opening image…” value from valid text to `Початкове зоб��аження…`, which contains U+FFFD. This contradicts the no-replacement-character rule recorded in commit 261 and regresses an existing translation.
-- The change reports 917 total line additions/deletions across the test and catalog files. This documentation audit did not run JSON validation or frontend tests.
+- The initial GitHub changed-file listing returned 22 visible entries and did not expose all translated catalog blobs; direct source-blob comparison against the parent establishes the translated vi/zh-CN/zh-TW values in the commit-264 tree. The Ukrainian U+FFFD regression remains. This documentation audit did not run JSON validation or frontend tests.
 
 ### Status
-Partial localization with one definite UTF-8/replacement-character regression and three omitted locale catalogs.
+All 24 locale catalogs contain translated memory-setting values in the commit-264 tree; two English fallback strings remained (German and Dutch Maximum) and are fixed by commit 277. The Ukrainian replacement-character regression remains.
 
 ### Classification
 Phase B localization / i18n regression.
@@ -9383,7 +9383,7 @@ Symlink-rejection regression test / memory preference reader.
 - **Next source commit:** 201279bd5ddc1d00e9257046aae3e48662a6ba53 (#269, fix: write memory preference through a pinned data root).
 - **Source PR:** #2 remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
 - **R1:** substantially wired in source, but clean CI confirmation remains outstanding. The handover reports run 48065158223 with mixed/in-progress jobs; its final status was not independently retrievable in this audit.
-- **Phase B:** commit 264 translates the memory settings in 21/24 desktop locale catalogs but leaves vi/zh-CN/zh-TW untouched and introduces U+FFFD in the Ukrainian “Opening image…” string. Localization is incomplete and has a definite regression.
+- **Phase B:** exact source-blob checks show translated memory-setting values in all 24 desktop locale catalogs at commit 264; German and Dutch Maximum labels are corrected in commit 277. The Ukrainian “Opening image…” U+FFFD regression remains.
 - **Audit trail:** commit 265 removes 158 lines from .review/AGENT-LOG.md, violating the append-only rule added in commit 261. Treat this as an unresolved process/documentation defect.
 - **R2:** shared reservation budget, aggregate cross-session media range-cache LRU, image/thumbnail pixel reservations and bounded/charged/streamed fMP4 construction remain outstanding.
 - **Commit 267 hardens path handling for memory preference reads; commit 268 adds a direct symlink regression test. Neither is independently test-validated here.
