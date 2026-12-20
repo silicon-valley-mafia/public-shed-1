@@ -265,3 +265,16 @@ The application layers now honor the same error consistently. Commit 114 disable
 A test-quality correction appears in commit 113: the video-thumbnail workspace recreation test no longer requires a deleted inode to remain unreused by the filesystem. It still asserts a usable workspace at a new path, but it no longer treats inode-number non-reuse as a portable guarantee.
 
 Overall, the storage invariant has strengthened: cache and persistent application data must be distinct even under default platform paths, environment overrides, and missing children below symlink/junction parents. When a safe cache cannot be resolved, thumbnail caching and automatic updates must disable their disk-backed behavior rather than independently inventing a fallback path.
+
+
+## Additional findings from commits 121–128
+
+This batch tightens platform ownership boundaries and Windows profile isolation.
+
+First, the native Photos bridge path is now explicitly iOS-only. Desktop and Android no longer trust or delete a TDrivePhotoBackup directory simply because it appears beneath the process's default OS cache. The updated tests place a sentinel in that desktop cache directory and require full logout to preserve it.
+
+Second, the cache overlap guard becomes filesystem-identity aware for Windows junctions. The earlier default-cache overlap logic was not enough to establish that differently spelled paths were distinct on Windows. Commit 125 introduces datadir.PathsOverlap, which checks lexical containment and compares existing ancestor directory identities with os.SameFile, then evaluates missing suffixes beneath shared identities. The photo-backup staging path validator reuses this same helper. Commits 123–124 provide the Windows junction regression cases, including both the default cache and selected custom-cache base/child paths.
+
+Third, Windows default cache paths become profile-aware. The conventional APPDATA/LOCALAPPDATA Roaming/Local pair retains LOCALAPPDATA/TDrive. When APPDATA identifies a nonstandard persistent profile while LOCALAPPDATA is reused, the cache is placed in a stable TDrive-profile namespace under LOCALAPPDATA. A SHA-256-derived 128-bit path identifier is based on the normalized persistent data directory, not on a username or account secret. The old shared TDrive cache directory is not migrated or deleted by this change. Commit 127 then removes an ownership-classification fallback that would have bypassed that profile-aware mapping.
+
+Finally, the updater and tests are brought under the central datadir path contract. The updater no longer has an independent temporary-directory fallback when the central resolver fails, and logout tests use datadir.CacheDir rather than reconstructing the old OS-cache path manually.
