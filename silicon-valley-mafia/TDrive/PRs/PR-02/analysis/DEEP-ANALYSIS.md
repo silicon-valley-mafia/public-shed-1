@@ -300,3 +300,18 @@ The cleanup API is extended from temp files to named cache-child directories. Re
 The updater staging helper also receives two narrowly scoped corrections. A short declaration initially shadowed the named stagedInfo return value; the assignment is changed to update the intended value, and the function then returns the refreshed FileInfo obtained after the copy rather than the metadata snapshot taken when the temp file was empty. This matters because the returned metadata should describe the completed, verified install-target copy.
 
 The write telemetry is completed for destination-local downloads. LogStagingWrite now distinguishes destination_local from source_local and TDrive cache. It classifies the final download file, encrypted download scratch, download parts and folder-download workspaces. Successful logging helpers short-circuit before Stat/path classification when tracing is disabled; failed writes are still logged using path-safe error classes. The test asserts the destination-local category and byte count while verifying that filenames and payload contents do not appear in the trace.
+
+
+## Additional findings from commits 141–148
+
+The upload boundary now has two deliberately different outcomes:
+- ErrPathOutsideCache means the cache location is trusted and the requested file is genuinely outside it. The upload adapter may use its ordinary external-file open path.
+- ErrCacheUnavailable means the persisted preference or required volume identity cannot be trusted. The upload adapter must not fall back to os.Open, because the candidate path may be a stale mount-point spelling for a cache-owned source.
+
+Commits 142–143 enforce the unavailable/untrusted distinction before path classification. Commit 145 corrects the tests so a genuinely external path under a trusted configuration still returns ErrPathOutsideCache, while a path under an untrusted preference returns ErrCacheUnavailable. This is a fail-closed availability trade-off: ordinary external uploads are also blocked while the cache preference cannot be trusted, but the system avoids silently reopening a potentially unrelated file through a replaced cache path.
+
+Windows junction support is then extended from overlap detection to cache ownership classification. relativePathByIdentity compares existing ancestor directory identities and their suffixes, allowing an external junction alias to a cache file to be recognized as cache-owned. canonicalExistingDirectory permits an existing cache root to remain usable when EvalSymlinks does not resolve its Windows junction spelling, while later opened-root identity and volume checks still enforce the boundary.
+
+Commit 144 is an empty Git commit: GitHub reports zero file changes and the same tree SHA as its parent. It is preserved in the commit record for history completeness, but it contributes no test assertion or code change. Commit 148 adds the architecture explanation for the Windows junction path and the no-fallback behavior.
+
+A remaining implementation-review point is canonicalExistingDirectory's fallback: it retains the absolute directory spelling whenever EvalSymlinks fails but os.Stat succeeds and identifies a directory. This is broader than checking for a junction-specific failure. The path is subsequently checked through opened-root identity and volume validation, but native Windows and failure-mode tests should continue to guard this compatibility branch.
