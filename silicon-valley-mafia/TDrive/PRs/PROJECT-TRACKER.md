@@ -402,3 +402,18 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Memory-specific keys in the 24 non-English catalogs remain English fallback strings through commit 258; commit 264 and later must be checked for actual translations.
 - No tests were run during this documentation audit. Source test additions are recorded but not independently marked passing.
 - Commits 261–522 remain unaudited (262 commits).
+
+## PR #2 detailed-audit checkpoint — after commit 268
+
+- Audited commit count: 268 / 522.
+- Last audited source SHA: 0b7549d952ee28fd270a01f2dbef8b1b76dd0c3e.
+- Next source commit: 201279bd5ddc1d00e9257046aae3e48662a6ba53 (#269, fix: write memory preference through a pinned data root).
+- Source PR #2 remains open/unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- Commit 261 records the four-code-commit CI cadence, generated-binding rule, read-live-directive requirement and append-only agent-log rule. Its run 48065158223 handover reports a Windows mountfs failure and several other jobs still in progress; direct Actions retrieval returned 404, so no clean R1 result is established.
+- Commit 262 adds the GetMemoryLimit mock to the Storage E2E test. Commit 263 calls for CI; commit 266 later places a temporary hold on CI-triggering pushes until 17:45 UTC.
+- Commit 264 updates 21 of 24 desktop locale catalogs. Vietnamese, Simplified Chinese and Traditional Chinese remain untouched, and the Ukrainian “Opening image…” key now contains U+FFFD. Phase B is incomplete with a confirmed translation regression.
+- Commit 265 removes 158 lines from .review/AGENT-LOG.md, reducing it from 651 lines to 495 and violating the append-only rule introduced in commit 261.
+- Commit 267 pins preference reads to an opened parent directory with os.OpenRoot and identity checks. Commit 268 adds a direct symlink rejection test. These are source-level improvements but were not independently run here.
+- R1 remains substantially implemented but awaiting clean CI confirmation. R2 shared reservations, aggregate range-cache LRU, image/thumbnail pixel admission and fMP4 segment bounds/streaming remain outstanding.
+- No tests were run during this documentation audit. Source test additions are not independently verified as passing.
+- Commits 269–522 remain unaudited (254 commits).
