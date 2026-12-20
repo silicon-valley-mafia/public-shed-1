@@ -8123,3 +8123,175 @@ The profile-aware default cache path was introduced earlier, but the cleanup jou
 - **F5-2c:** journal read-modify-write needs serialization across GUI and CLI daemon or a justified no-concurrency proof.
 - **Phase A:** agent marked it done in #215, but the reviewer explicitly overrides that claim and says Phase A is not verified until F5-2a/b/c are resolved and CI coverage completes.
 - **No tests were run during this documentation audit.** Commits 217–522 remain unaudited.
+
+
+---
+
+## 217 — b87c57c0ac89c3e250e4b9a13fe40453e5555533
+
+**Message:** review: check 09:45 UTC, batch 19de26ce..f1bfb3fe [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 09:36:16 UTC  
+**File:** .review/REVIEW.md.
+
+### Code changes
+Records a reviewer check of the recent F5/F4/CI batch:
+- F4-1 is marked FIXED: new staging uses CacheDir/mount-staging/<id>, while the old os.UserCacheDir/TDrive staging root remains pinned, regular-file-only and read/remove-only to support persisted SQLite mount-write records.
+- F5 test cleanup (t.Cleanup restoring datadir globals) is marked FIXED.
+- F5-2 is marked with blocker F5-2a: previous default-cache cleanup stores only a base and reconstructs Base/TDrive. On Windows, nonstandard APPDATA profiles use LOCALAPPDATA/TDrive-profile-<id>; the cleanup therefore risks deleting the conventional TDrive cache belonging to another profile and leaves the intended profile directory behind.
+- Adds F5-2b: one invalid journal entry currently prevents all cleanup; quarantine the invalid file and continue.
+- Adds F5-2c: journal read-modify-write has no serialization even though GUI and CLI are separate clients.
+- Records CI 265 as PARTIAL: eight job groups passed; macOS Wails, iOS and WebKit were cancelled. The reviewer says they re-ran those cancelled jobs separately.
+- Records two further heartbeat gaps and the four-code-commit CI budget being exceeded; revokes early-CI permission. Phase A remains not verified.
+
+### Root cause / motivation
+The initial deferred cleanup design handled user-selected custom roots but did not preserve the exact leaf for profile-scoped default caches. The reviewer also identifies resilience and concurrency gaps in the shared persistent journal.
+
+### Status
+**F4-1 and F5 test isolation marked fixed; F5-2a is a blocker; F5-2b/c are assigned.** Phase A is explicitly not verified.
+
+### Classification
+**Reviewer verification / cross-profile data-loss finding / journal reliability findings.**
+
+### Pros
+- Separates implemented work from unresolved correctness and process issues.
+- Identifies a concrete cross-profile destructive path mismatch.
+- Requires malformed-journal handling and concurrent append safety before accepting the journal.
+- Does not treat cancelled CI jobs as passed.
+
+### Cons / risks / edge cases
+- F5-2a can delete another active profile's conventional cache directory, so it is a data-isolation issue rather than just stale-cache cleanup failure.
+- The GUI/CLI concurrency claim must be backed by actual mutual-exclusion guarantees, not just a process-local mutex.
+- Repeated heartbeat gaps and the CI budget violations are recorded as process findings.
+- No tests were run during this documentation audit.
+
+---
+
+## 218 — ec2324c5a3da7e146bc82f6c19a2f6faa55dbd32
+
+**Message:** F5-2a: remove the exact previous cache directory  
+**Git author/date:** Deepesh J — 2026-12-08 09:47:14 UTC  
+**Files:** backend/datadir/cache_cleanup.go, backend/datadir/datadir_test.go, internal/app/cache_location.go.
+
+### Code changes
+
+**Persist exact cache leaf**
+- Adds Directory to CacheCleanupTarget and pending journal records. The target now stores Base plus the exact child directory name, rather than assuming the child is always TDrive.
+- CurrentCacheCleanupTarget records Directory=appDir for custom and explicit cache roots, and for platform defaults records the actual leaf returned by cacheDirectoryPath, including a Windows TDrive-profile-<id> directory.
+- normalizeCacheCleanupTarget validates the leaf through validCacheCleanupDirectory. It accepts only the conventional appDir or the TDrive-profile- prefix followed by exactly 32 lowercase hexadecimal characters.
+- All active-root comparison, pending mount-staging inspection and final RemoveAll calls now use the stored Directory leaf.
+- sameCacheCleanupDirectory compares Base+Directory pairs rather than only parent bases.
+- Preference-change scheduling of a previous custom cache supplies Directory=appDir.
+
+**Windows regression test**
+- Adds TestCleanupPendingCacheLocationsRemovesOnlyNonstandardWindowsProfileCache.
+- Creates distinct APPDATA and LOCALAPPDATA roots, resolves a nonstandard profile cache leaf, creates both that profile-specific cache and the conventional TDrive cache under the same LOCALAPPDATA parent, schedules cleanup of the profile-specific one, switches to a new active custom cache and runs cleanup.
+- Requires the intended TDrive-profile-<id> directory to be removed and the conventional TDrive/keep.bin content to remain unchanged.
+
+### Root cause / motivation
+The reviewer found that saving only Base and reconstructing Base/TDrive could target another user's/profile's conventional cache on Windows, because profile-aware defaults may use a different leaf name. The journal must preserve the exact cache child rather than infer it.
+
+### Status
+**F5-2a addressed in the data model and cleanup path.** Cleanup now removes the exact saved leaf and a Windows regression test protects the conventional sibling. The code still depends on the validator accepting only the intended known leaf patterns.
+
+### Classification
+**Cross-profile data-isolation fix + journal schema migration + regression test.**
+
+### Pros
+- Fixes the destructive Base/TDrive reconstruction for nonstandard Windows profiles.
+- Makes the active-root comparison exact at the directory level.
+- Constrains the journal leaf to the known TDrive and profile-specific naming schemes.
+- Tests the important coexistence case with both profile-specific and conventional cache directories.
+
+### Cons / risks / edge cases
+- The journal schema changes: existing records written without Directory now fail normalization and will be handled by the invalid-journal path introduced in commit 219, so upgrade ordering matters.
+- The profile suffix validation is tied to the current 32-character lowercase-hex hash format; any future profile ID format change must update this validator and tests.
+- No tests were run during this documentation audit.
+
+---
+
+## 219 — 8decd1f00a7681990a1af071f11463c271c31053
+
+**Message:** F5-2b: quarantine invalid cache cleanup journals  
+**Git author/date:** Deepesh J — 2026-12-08 09:49:02 UTC  
+**Files:** backend/datadir/cache_cleanup.go, backend/datadir/datadir_test.go.
+
+### Code changes
+- Adds errInvalidPendingCacheCleanup to distinguish malformed/untrusted journal content from ordinary I/O failures.
+- Classifies non-regular, empty, oversized, malformed-JSON, non-array, invalid-path/leaf, missing retry metadata and invalid timestamp/attempt records as invalid journals.
+- In both ScheduleCacheCleanup and startup cleanup, treats an invalid journal as a recoverable state: attempts to quarantine it, then starts a new empty journal or continues startup rather than blocking every pending cleanup forever.
+- Adds quarantineInvalidPendingCacheCleanup:
+  - lists the persistent data directory;
+  - removes any older pending-cache-cleanup.json.bad-* entries, retaining at most one;
+  - renames the current invalid journal to a timestamped .bad-<UTC> path;
+  - logs the original and quarantine path.
+- Adds tests for malformed JSON and a structurally invalid record. The test requires startup cleanup to continue, the active journal name to disappear, exactly one quarantine file to remain, and the original invalid bytes to be preserved there.
+
+### Root cause / motivation
+Before this commit, a single malformed record caused readPendingCacheCleanup to fail the entire journal and block all later cleanup targets on every startup. The reviewer requires preserving the bad evidence while allowing new/valid cleanup records to progress.
+
+### Status
+**Malformed-journal quarantine and continue behavior implemented with tests.** Invalid journals no longer permanently block startup cleanup if quarantine succeeds.
+
+### Classification
+**Journal resilience fix + quarantine mechanism + regression tests.**
+
+### Pros
+- Distinguishes invalid serialized data from ordinary filesystem I/O failures.
+- Preserves malformed journal bytes for diagnosis.
+- Limits quarantine accumulation to one older .bad file.
+- Allows startup to continue when the cleanup queue itself is malformed.
+- Tests malformed JSON and semantically invalid records.
+
+### Cons / risks / edge cases
+- Quarantine uses path-based ReadDir/Remove/Rename in the persistent data directory rather than a pinned root; a concurrent replacement between validation and rename is not eliminated by this patch.
+- Removing prior .bad entries with os.Remove safely unlinks symlinks rather than following them, but a non-empty directory at the quarantine name causes quarantine to fail and the invalid journal remains active.
+- An invalid record causes the entire journal to be quarantined, not only the one record; valid entries alongside a corrupt entry are therefore preserved only in the quarantined bytes and are not processed.
+- No tests were run during this documentation audit.
+
+---
+
+## 220 — 924c229d08cd9a3be597f2897b3736462b781a48
+
+**Message:** F5-2c: serialize cache cleanup journal updates [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 09:50:51 UTC  
+**Files:** backend/datadir/cache_cleanup.go, backend/datadir/datadir_test.go.
+
+### Code changes
+- Adds package-level pendingCacheCleanupMu sync.Mutex.
+- Locks ScheduleCacheCleanup across read, deduplication, append and journal write.
+- Locks cleanupPendingCacheLocations across read, per-record cleanup/attempt updates and journal rewrite.
+- Documents the reason: GUI and CLI daemon cannot own the data directory simultaneously, while the mutex also serializes overlapping Settings actions inside the GUI.
+- Adds TestScheduleCacheCleanupPreservesConcurrentAppends, which launches eight goroutines with distinct target bases, schedules them concurrently, reads the journal and asserts all eight records are present.
+
+### Root cause / motivation
+ScheduleCacheCleanup used a read-modify-write journal sequence with no synchronization. Concurrent Settings actions could each read the same old array and overwrite one another's appended target. The cleanup loop could also race a schedule operation.
+
+### Status
+**Journal updates and cleanup are serialized within the process.** The implementation relies on the application's process-ownership invariant to prevent a GUI and CLI daemon from operating the same data directory concurrently.
+
+### Classification
+**Concurrency correctness fix + synchronization + regression test.**
+
+### Pros
+- Prevents lost concurrent appends within one process.
+- Prevents cleanup and scheduling from interleaving their read-modify-write sequences.
+- Adds an eight-writer test that checks every distinct record survives.
+
+### Cons / risks / edge cases
+- sync.Mutex is process-local, not a cross-process file lock. Correctness across GUI and CLI depends entirely on the stated invariant that they cannot own the same data directory simultaneously.
+- The test exercises goroutine concurrency in one process; it does not prove cross-process exclusion.
+- Long-running cleanup holds the mutex while deleting roots, so new Settings operations wait until the cleanup pass finishes.
+- No tests were run during this documentation audit.
+
+---
+
+## Checkpoint after commit 220
+
+- **Diffs reviewed:** 220 / 522.
+- **Last audited SHA:** 924c229d08cd9a3be597f2897b3736462b781a48.
+- **Next source commit:** retrieve from compare page 11; commit 220 is the final entry on that compare page.
+- **F5-2a:** journal records and deletes the exact cache leaf, including Windows profile-specific TDrive-profile-<id>; the regression fixture protects a coexisting conventional TDrive directory.
+- **F5-2b:** malformed journals are moved to a timestamped .bad file and startup continues; only one older quarantine is retained. Quarantine still uses path-based operations in the persistent config directory and a corrupt journal causes all its records to be quarantined together.
+- **F5-2c:** a package-level mutex serializes schedule and cleanup operations within one process. Cross-process safety relies on the stated invariant that the GUI and CLI daemon cannot own the same data directory simultaneously; the new test covers only goroutines in one process.
+- **Phase A remains unverified:** commit 216's reviewer directive remains in force until exact-leaf cleanup, quarantine, journal concurrency and re-run platform checks are accepted.
+- **No tests were run during this documentation audit.** Commits 221–522 remain unaudited.
