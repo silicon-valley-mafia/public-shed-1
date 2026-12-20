@@ -12123,6 +12123,286 @@ No new test in #340; the test is introduced in #339. Both commits carry [skip ci
 - **CI/testing:** run 48161838268 is cancelled and supplies only a generated-bindings success. #337 has zero check runs and zero status entries (pending); #338–340 are skipped. No new test or CI pass is claimed. No local Go tests ran; Go 1.26.11 is required but only 1.23.2 is available in the audit environment.
 - **Source PR #2:** checked via GitHub API on 2026-12-21; open, not draft, not merged. Base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; head 192927422396f664a18aa0919a0d433321d1c8d7. No PR state or branch-topology action was performed.
 
+---
+
+## 341 — f845e81bc37a04dbeddae46918d1f77336a6871d
+
+**Message:** fix: expose cache reset for unavailable runtime volume  
+**Author/date:** Deepesh J — 2026-12-08 21:56:57 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/f845e81bc37a04dbeddae46918d1f77336a6871d  
+**Files:** six desktop locale catalogs (fa, he, ja, ko, pl, uk); frontend/src/ui/settings/SettingsWindow.svelte; frontend/src/ui/settings/settings-window.dom.test.ts.
+
+### Code changes
+Extends the Storage section's **Use default** render condition from `cacheLocation?.base || cacheLocationIssue` to `cacheLocation?.base || cacheLocationIssue || cacheLocationError`. This handles failures surfaced by the live cache-location lookup even when the startup issue string is empty.
+
+Adds a DOM test, **keeps cache reset available when the selected volume becomes unavailable after startup**. It simulates a rejected `getCacheLocation` call with `getCacheLocationStartupIssue` resolving to an empty string, verifies the error and Unavailable path are shown, clicks Use default, confirms `useDefaultCacheLocation` is called, and checks the restart-needed status. This complements #338, which covered the startup-warning case.
+
+### Locale-catalog changes
+Replaces 11 garbled/replacement-character translations with their English source strings in six desktop catalogs:
+- fa: 2 strings (Telegram folder-search explanation; Text request failure).
+- he: 1 string (Enter fullscreen).
+- ja: 2 strings (Playlist position/count; delete-summary confirmation).
+- ko: 1 string (Retry started).
+- pl: 2 strings (Shared · Read only; empty-file upload warning).
+- uk: 3 strings (Direct message; Opening image; connection-return notice).
+
+This avoids displaying mojibake but leaves those entries in English rather than supplying corrected translations. Treat as an explicit localization fallback, not as translation completion for those 11 keys.
+
+### Root cause / motivation
+#338 made the reset action available when a persisted startup issue is populated. This follow-up covers the separate runtime case where the volume disappears after startup and the cache-location API rejects without a startup issue string.
+
+### Status
+**Runtime-error reset path added.** The UI test exercises the exact missing-startup-issue state. The render predicate remains dependent on one of base, startup issue or runtime error being populated; a failure that sets none of those still would not reveal the reset control.
+
+### Classification
+Settings recovery UX / runtime unavailable-volume handling / desktop localization repair.
+
+### Tests / CI
+The DOM regression test is added but not independently executed in this audit. Source reviewer note #343 reports run 48171067920 on #341 failed Go tests, targeted race, static, Linux and Windows builds because the pre-existing truncated `backend/datadir/datadir_test.go` contained a literal `...[32751 more characters cut]` marker and was syntactically invalid. The reviewer records WebKit media, Android, generated bindings and Browser contracts as passed, with iOS/Darwin still queued. The failure is unrelated to the #341 settings predicate itself.
+
+---
+
+## 342 — 79be4667c105a61d6162e66089678eb1a6c0d049
+
+**Message:** review: owner rule on commit and CI cadence [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-08 21:58:01 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/79be4667c105a61d6162e66089678eb1a6c0d049  
+**Files:** .review/REVIEW.md (review documentation only).
+
+### Review instruction
+Records the owner's working rules for every agent on PR #2:
+- Commit at least once every 10 minutes while work is active; documentation/heartbeat commits may use `[skip ci]`.
+- At most one CI-triggering code commit per 10-minute window; batch code changes so one push does not cancel scarce macOS jobs from the previous run.
+- Never put code changes behind `[skip ci]`; every code commit must run CI.
+
+### Status
+**Process instruction only.** No TDrive code or tests change.
+
+### Classification
+Owner workflow / commit cadence / CI capacity policy.
+
+### Tests / CI
+Documentation-only; `[skip ci]` is appropriate. No code validation applies.
+
+---
+
+## 343 — a8eeacd2be0ea912a6c824b334f58a7ee042fb1b
+
+**Message:** review: truncated datadir test file note [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-08 22:06:45 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/a8eeacd2be0ea912a6c824b334f58a7ee042fb1b  
+**Files:** .review/REVIEW.md (review documentation only).
+
+### Critical defect report
+Records the result of run **48171067920** on code head #341. The reviewer found that `backend/datadir/datadir_test.go` was not merely missing a set of tests: the file ended in the middle of a Go statement (`base := fil`) and the next line contained the literal tool-output truncation marker `...[32751 more characters cut]`. The file had shrunk from 90,015 bytes to 60,031 bytes. The parse error at line 1684 made the test binary fail to compile; the reviewer reports the Tests/frontend, targeted race, static analysis, Linux and Windows lanes failed as a result.
+
+The same review note identifies a second truncated file: `.review/AGENT-LOG.md` line 494–495 ended mid-sentence at “It ” followed by `...[29398 more characters cut]`. That was a documentation-history loss rather than a Go compile failure.
+
+The note's prescribed repair was to restore `datadir_test.go` from the complete pre-truncation source, then re-apply the intended new recovery test, and restore the complete agent log while preserving subsequent records separately. It also adds a prevention rule: inspect `git diff --stat` before commits and search for literal `characters cut]` markers.
+
+The reviewer records WebKit media, Android, generated bindings and Browser contracts as passing in run 48171067920; iOS and Darwin were still queued at that log timestamp.
+
+### Root cause
+The previous #339 test-file change accidentally committed a tool-output truncation marker and omitted the rest of the source file. The earlier commits #338–340 used `[skip ci]` despite containing code/tests, which hid the defect until #341 triggered a workflow.
+
+### Status
+**Blocking source defect identified and later repaired by #345.** The test source truncation is distinct from #339's initially observed test-count reduction: the file was syntactically invalid and literally contained a truncation marker.
+
+### Classification
+CI defect report / accidental source truncation / review-process correction.
+
+### Tests / CI
+The review records run 48171067920 as failed on Go/test/build lanes because of the parse error. This audit relies on the source review record; no local Go test was run. `[skip ci]` is appropriate for this review-only commit.
+
+---
+
+## 344 — b5302f1cd95f858c20ed502f82b56b53d860ce26
+
+**Message:** review: owner rule, keep working while CI runs [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-08 22:12:06 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/b5302f1cd95f858c20ed502f82b56b53d860ce26  
+**Files:** .review/REVIEW.md (review documentation only).
+
+### Review instruction
+Adds the owner's instruction not to wait idle for CI. After a code push, continue on independent work (next fix, tests, review notes or handover) while the workflow runs. Any failure should be folded into the next batched code commit rather than triggering an immediate second push inside the 10-minute window.
+
+The note specifically directs the next code change to restore `datadir_test.go` from the complete source and preserve its intended regression test.
+
+### Status
+**Process instruction only.** No source code or tests change.
+
+### Classification
+Owner workflow / parallel work during CI / repair sequencing.
+
+### Tests / CI
+Documentation-only; `[skip ci]` is appropriate.
+
+---
+
+## 345 — bc5c5037d00c26a4f712ddf07a49a3bc643ba416
+
+**Message:** test: restore cache recovery regression coverage  
+**Author/date:** Deepesh J — 2026-12-08 22:27:44 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/bc5c5037d00c26a4f712ddf07a49a3bc643ba416  
+**Files verified from the commit tree:** backend/datadir/datadir_test.go (restored); backend/datadir/cache_cleanup_recovery_test.go (new); .review/AGENT-LOG.md (restored); .review/AGENT-LOG-RECOVERED.md (new companion).
+
+### Test-source restoration
+The #345 commit tree restores `backend/datadir/datadir_test.go` to the complete 90,015-byte blob (`bd245fdd2e5264b056b073a3db955d7422bf8b21`) from the pre-truncation tree. It again contains 82 Test* functions, including the 35 tests lost in #339, and no `characters cut]` marker.
+
+The intended new pending-mount-staging regression test is not left inside the restored large test file. It is preserved as a dedicated new file, `backend/datadir/cache_cleanup_recovery_test.go` (2,808 bytes; blob `61428fde64431a56ea8e302276b1c1b4d7ae7166`). It contains `TestPendingMountStagingKeepsCacheCleanupRecordUntilRecovery`: create active and previous cache roots, create a staged file under the previous cache, schedule old-cache cleanup, repeatedly call startup cleanup more than five times, and verify the cleanup record and staging-root discovery remain while the file exists. After simulating recovery by removing the staged file and empty staging directories, cleanup must delete the previous cache and its journal.
+
+The parent #344 tree had the truncated 60,031-byte `datadir_test.go` and no `cache_cleanup_recovery_test.go`; #345's tree has the restored original test blob plus the new focused test file. This resolves the #339 loss without discarding its intended regression scenario.
+
+### Review-log restoration
+Restores `.review/AGENT-LOG.md` byte-for-byte to the complete 84,082-byte blob at checkpoint commit `5394bfb7fc7a6338c43797e0842ed123ba7ebf6` (blob `8a23b2476afe18897fcf88b1bf60dd37437d619a`). Later append records that were added after that checkpoint are preserved in the new `.review/AGENT-LOG-RECOVERED.md` companion (37 lines, 5,393 bytes; blob `57c5714e8fff1d4105cdd72415e4b7506e4707f6`). The recovered companion includes the earlier upload/memory-budget, GVFS and CI closeout records plus the owner cadence note. Neither restored log file contains the tool-output truncation marker.
+
+### API/tree evidence note
+The commit-details and compare endpoints returned only the new `.review/AGENT-LOG-RECOVERED.md` in their changed-file list. However, direct parent/child commit-tree inspection shows the restored test blob, new recovery-test file and restored agent log in #345's tree, while those states are absent from #344's tree. The file contents and Git blob identities were independently read at the exact #345 SHA; this ledger therefore records the tree/blob evidence rather than relying on the abbreviated commit-files response.
+
+### Status
+**#339 test-suite truncation repaired.** The 35 pre-existing tests are restored, and the new recovery regression test is retained in a dedicated file. The original #340 production journal-retention branch remains in place.
+
+### Classification
+Test-suite restoration / cleanup-recovery regression coverage / review-log recovery.
+
+### Tests / CI
+The repair commit is followed by reviewer-reported run **48176650493**, recorded in #346 as **all 11 jobs green**, including Tests/frontend, targeted race, static analysis, generated bindings, Browser contracts, Linux, Windows, Android, iOS build, macOS Wails and WebKit media contracts. The reviewer specifically notes the first successful macOS iOS/Darwin/WebKit coverage on this PR. In this audit, commit workflow lookup for both push and pull_request events returned no run, and current check-runs/status queries for #345 show zero checks and pending status. Attribute the all-green result to the source reviewer log, not to an independently retrieved Actions result. No local Go tests were run.
+
+---
+
+## 346 — 0cf88cfcc36d84b2d2116e6f374b30114a816e0b
+
+**Message:** review: all CI jobs green on bc5c503 incl. macOS [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 06:03:16 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/0cf88cfcc36d84b2d2116e6f374b30114a816e0b  
+**Files:** .review/REVIEW.md (review documentation only).
+
+### CI closeout
+Records run **48176650493** on #345 as **all 11 jobs successful**. The source reviewer specifically lists iOS build, Wails darwin/arm64, WebKit media contracts, Go tests, targeted race, static analysis, generated bindings, Browser contracts, Linux, Windows and Android.
+
+This is materially stronger than the earlier runs: the three macOS-dependent jobs had been unavailable/cancelled in prior batches, and the reviewer states that this run validates the iOS build, native ImageIO 50 MP preview path and WebKit contracts on macOS.
+
+The note confirms `datadir_test.go` has been restored and no `characters cut]` marker remains in code. It says no code commits followed #345 at that time and leaves merge readiness to the owner.
+
+### Status
+**Reviewer-reported CI closeout: green.** No PR merge, approval or other PR-state action is performed by this documentation commit.
+
+### Classification
+CI closeout / restoration validation / reviewer communication.
+
+### Tests / CI
+Documentation-only; `[skip ci]` is appropriate. The actual run is not independently available through this audit's GitHub workflow/check endpoints; preserve reviewer-log attribution.
+
+---
+
+## 347 — 68ee184a367bf9b0de4c277b442797bd9c89be22
+
+**Message:** review: owner reminder, commit at least every 10 min [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 06:39:58 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/68ee184a367bf9b0de4c277b442797bd9c89be22  
+**Files:** .review/REVIEW.md (review documentation only).
+
+### Review instruction
+Repeats that progress must be pushed at least every 10 minutes while working; code commits must be batched and may trigger CI no more than once per 10-minute window; `[skip ci]` is only for notes/review/log-only changes; and work should continue in parallel while CI runs.
+
+The reviewer records #345 as all 11 jobs green and says the PR is waiting for the owner's merge decision. That status is historical context only; it does not authorize the agent to merge or alter PR state.
+
+### Status
+**Process reminder only.** No code or tests change.
+
+### Classification
+Owner workflow / commit cadence / CI capacity reminder.
+
+### Tests / CI
+Documentation-only; `[skip ci]` is appropriate.
+
+---
+
+## 348 — c830f926ea14464a67085188e0c5b9e1f6eeff87
+
+**Message:** fix: budget concurrent staging and preview buffers  
+**Author/date:** Deepesh J — 2026-12-09 06:53:14 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/c830f926ea14464a67085188e0c5b9e1f6eeff87  
+**Files:** backend/crypto/random_access.go; backend/crypto/random_access_test.go; backend/mountwrite/staging.go; backend/mountwrite/staging_memory_budget_test.go; backend/services/file/resumable_download_memory_budget_test.go; backend/services/file/resumable_download_run.go; backend/thumbnail/local.go; backend/thumbnail/poster_desktop.go; backend/thumbnail/poster_desktop_test.go; docs/architecture/encryption.md; docs/architecture/media-streaming.md; docs/architecture/transfers-and-mounts.md.
+
+### Code changes
+
+**TDE1 random-access decryption**
+- Adds a shared `*memorylimit.Budget` to `RandomAccessDecryptor`; the public constructor uses `ProcessBudget`, while an internal constructor accepts an isolated test budget.
+- Reserves the exact final ciphertext/tag chunk before reading and authenticating it during open.
+- Each `ReadAt` reserves one maximum ciphertext chunk (64 KiB plaintext plus the 16-byte AEAD tag) before storage I/O and before allocating the reusable scratch buffer. It releases the reservation on success, error or cancellation.
+- `Clone` carries the same budget pointer, so cloned readers participate in the same process-wide admission ceiling.
+
+**Mount-write disk staging**
+- `DiskStagingStore` now retains the process budget.
+- Plaintext staging reserves its 256 KiB copy buffer before reading from the source.
+- Encrypted TDE1 staging reserves two bounded chunk surfaces (2 × (64 KiB + 16 bytes) = 131,104 bytes) before invoking `EncryptStream`, which holds a plaintext chunk and ciphertext output chunk concurrently.
+- Staged-file SHA-256 verification reserves the same 256 KiB copy buffer before scanning the file.
+
+**Resumable downloads**
+- Each active download worker reserves its 1 MiB range-read buffer before allocation; the reservation is held for the worker lifetime.
+- Revalidation of previously checkpointed blocks reserves one 1 MiB buffer for the verification loop.
+- Adds `reserveResumableDownloadBuffer`, which fails immediately when a single buffer cannot fit and otherwise waits with the caller context for other reservations to release.
+
+**Desktop video posters and local previews**
+- Extracts `generateLocalUnderSlot` so callers that already hold the single `localDecodeSlot` can use the same bounded local-image decode pipeline without reacquiring the semaphore.
+- The public `GenerateVideoPoster` wrapper acquires that slot before launching mpv; its desktop helper keeps the resulting frame file-backed and passes the open file to `generateLocalUnderSlot`.
+- `openSinglePosterFrame` skips directories, empty files and non-regular entries, opens a regular non-empty output, and checks the opened descriptor with `os.SameFile` against the earlier Lstat result.
+- The local decoder checks compressed-source size and reserves pixel/working surfaces before reading/copying or decoding. This avoids the previous poster path's eager `os.ReadFile` copy before memory admission.
+
+**Architecture documentation**
+Adds the corresponding working-set descriptions to encryption, media-streaming, and transfers/mounts documentation.
+
+### Regression tests added
+- Random-access decryptor: rejects opening when final-chunk reservation cannot fit; rejects a read before storage access when a read-chunk reservation cannot fit; verifies cancellation while waiting for the chunk reservation.
+- Mount staging: verifies plaintext buffer refusal before source reads; encrypted buffer refusal before reads; and staged-file hash buffer refusal before reading.
+- Resumable download: verifies rejection before allocation, release after use, and cancellation while waiting.
+- Desktop poster: verifies empty/non-regular entries are skipped, output is a non-empty JPEG, and an oversized frame is rejected without advancing the file offset.
+
+### Root cause / motivation
+Earlier memory-budget work covered thumbnails, range-cache reads, fMP4 work and Telegram upload parts. This commit adds missing reservations for other concurrent transient buffers that could otherwise multiply across parallel resumable-download workers, staging operations, random-access decryptors and poster generation.
+
+### Status
+**Process-budget admission extended across the inspected call sites.** The reservations are acquired before the corresponding bounded buffer allocations or source/storage reads. The desktop poster path shares the existing one-at-a-time local decode slot, avoiding a nested-slot deadlock.
+
+### Classification
+Process-wide memory-budget extension / bounded streaming buffers / random-access encrypted reads / desktop preview working-set control.
+
+### Pros
+- Reservations are acquired before the corresponding buffer allocation and, where relevant, before source/storage reads.
+- Concurrent cloned decryptors, download workers and staging operations share the same process budget.
+- Context cancellation is propagated for random-access reads and resumable-download workers.
+- Tests assert that denied admission occurs before source/storage reads and that reservations are released.
+- Poster generation avoids eagerly loading the mpv frame into a Go byte slice before the local decoder checks its size and pixel budget.
+
+### Caveats and remaining boundaries
+- `verifyOpenedStagedFile` uses `context.Background()` for its reservation because `DiskStagingStore.Open` has no context parameter. If the buffer cannot fit alongside current reservations, this call waits for release but cannot be cancelled by its caller. This is an API-level cancellation limitation, not a demonstrated deadlock.
+- The process budget covers the bounded Go working buffers described here; it is not an RSS or operating-system cap. The external mpv process, WebView and native decoder/codec internals can use additional memory, as the Settings disclaimer already states.
+- The random-access reservation accounts for the decryptor's internal chunk scratch, not the caller-owned `dst` buffer.
+- The desktop native decode path uses the frame's path for native metadata/decode operations after opening and validating its descriptor. The poster workspace is private (created with `MkdirTemp`), which narrows replacement exposure, but the native decoder does not consume the already-open descriptor directly.
+
+### Tests / CI
+The commit is a code change and does not carry `[skip ci]`. New tests are present but were not run locally in this audit. Current GitHub check-runs query for #348 returns zero checks; combined status is pending with no status entries. No CI pass is claimed. The source repository requires Go 1.26.11; the available local toolchain recorded in prior audit notes is Go 1.23.2.
+
+---
+
+## Checkpoint after commit 348
+
+- **Diffs reviewed and documented:** 348 / 522.
+- **Last audited source SHA:** c830f926ea14464a67085188e0c5b9e1f6eeff87 (#348).
+- **Next source SHA:** 06c2f347001179a9a61b2d4012f6a86db456cb90 (#349, START-HERE standing rules and refreshed agent prompt).
+- **Remaining PR #2 commits:** 174 (349–522).
+- **Unavailable-volume recovery (#341):** extends the Settings reset predicate to include runtime `cacheLocationError` even when the startup issue is empty; adds a DOM test. Eleven garbled strings across fa/he/ja/ko/pl/uk catalogs are replaced with English fallbacks.
+- **Owner workflow notes (#342, #344, #347):** record 10-minute commit cadence, at most one CI-triggering code commit per 10 minutes, no `[skip ci]` on code, and continue independent work while CI runs. These are review instructions, not product code.
+- **Truncation defect and repair (#343–346):** #343 records that #339 had literally committed a cut-off Go file ending with `base := fil` and a `...[32751 more characters cut]` line; `.review/AGENT-LOG.md` was also truncated. #345 restores the complete 90,015-byte, 82-test `datadir_test.go`, moves the pending-staging regression into a dedicated `cache_cleanup_recovery_test.go`, restores the main agent log to its complete 5394bfb checkpoint, and adds a companion file for later recovered records. #346 records reviewer-reported run 48176650493 with all 11 jobs green, including iOS, Darwin and WebKit. This audit could not independently retrieve the run; the green result is attributed to the source reviewer.
+- **Memory-budget expansion (#348):** adds pre-allocation reservations for TDE1 random-access final/read chunks, plaintext/encrypted mount staging and staged-file hashing, 1 MiB resumable-download worker/verification buffers, and desktop local poster/thumbnail processing. Focused tests are added across crypto, mountwrite, file transfers and desktop thumbnails. No local tests were run and no #348 CI checks/statuses are attached; status is pending.
+- **#348 caveat:** staged-file hash verification uses a background context because the Open API does not accept caller context; it can wait for budget release but cannot be cancelled by its caller. The process memory setting still does not cap mpv, WebView, native decoder or OS memory.
+- **Toolchain/testing limits:** no local Go/Vitest tests were run. The repository requires Go 1.26.11; available local Go is 1.23.2.
+- **Source PR #2:** checked via GitHub API on 2026-12-21; open, not draft, not merged. Base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; head 192927422396f664a18aa0919a0d433321d1c8d7. No PR state or branch-topology action was performed.
+
+
+
+
 
 
 
