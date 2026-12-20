@@ -1998,3 +1998,64 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Job states are snapshots and can change later; queued/in-progress is not a pass. The broad dragState guard remains in source.
 - **Tests / validation:** No tests changed. CI records transcribed from branch agent/reviewer logs; historical Actions lookup returned no run objects in this continuation.
 - **Follow-up:** #145 should implement exact payload sentinel suppression plus stale dragState URI-list test, then continue U3 batch/cancellation and disk-full audit. WKWebView and WebKitGTK remain manual platform questions.
+
+## Commit #145 — identify internal row moves by exact drop payload
+
+- **SHA:** [c3d4440e998dafd669639de4c2c4eb2f4ebb565c](https://github.com/silicon-valley-mafia/TDrive/commit/c3d4440e998dafd669639de4c2c4eb2f4ebb565c)
+- **Message:** U3: identify internal moves by drop payload
+- **Author/date:** Deepesh J — 2026-12-09 09:17:48 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/drop-overlay.dom.test.ts; drop-overlay.ts; internal/app/browser_file_import_test.go.
+- **Code changes:** Replaces the broad global dragState suppression from #142 with an exact payload test: the window drop handler returns early only when dataTransfer.getData('text/plain') equals 'tdrive-move'. Ordinary browser URI-list/File/data-URI drops are processed even if the source row's drag state is stale. Adds a DOM regression that sets stale dragState and sends a normal URI-list drop, asserting it is prevented and imported; the existing internal-move test still verifies the sentinel does not enter the browser importer. Adds Go tests for browser-stage cleanup on a disk-space check failure after a previously written chunk, and for transferState.stopAndWait draining a partially written browser stage via its cleanup callback before returning. The drain test confirms the stage directory/token are gone and the transfer state can be resumed cleanly.
+- **Root cause / motivation:** Directly addresses reviewer risk R-U3-3: dragState is only cleared by a dragend listener on the file list and can remain stale if the source row disappears before dragend bubbles. The exact payload sentinel is the reliable discriminator. Additional Go tests expand staging failure and shutdown evidence.
+- **Status:** **R-U3-3 source fix and requested regression added; CI on this head pending in the log.** Disk-full and transfer-drain tests are added, but later runs must prove them.
+- **Classification:** Bug fix; UI drag routing; staging cleanup and shutdown regression tests.
+- **Pros:** Prevents stale internal drag state from silencing unrelated browser drops; retains suppression for real TDrive row moves; exercises partial stage cleanup on a later-chunk disk-space rejection and verifies transfer drain waits for stage cleanup.
+- **Cons / risks:** Exact sentinel matching depends on TDrive's row-move code continuing to use text/plain = tdrive-move. A future different internal payload could reach the browser classifier. Tests use injected callbacks and state simulation; actual WebView event delivery remains separate.
+- **Tests / validation:** Adds stale-state URI-list DOM test, disk-space-check failure after a partial write, and transfer-drain cleanup regression. Run 48267102181 on #142: frontend/Go tests, Browser, Android, Static, bindings and race passed; Linux/Windows/iOS in progress; WebKit/macOS queued. The new #145 CI result was pending. No local Go/Vitest run claimed.
+- **Follow-up:** #146 expands the requirements audit and adds new blocking findings; #147/#148 address gzip byte corruption; #150/#151 start test-first coverage for batch-lock/reload defects.
+
+## Commit #146 — add formal spec matrix and expanded verification directive
+
+- **SHA:** [73d194c1408d9a42312826449e709b47eb2e39b2](https://github.com/silicon-valley-mafia/TDrive/commit/73d194c1408d9a42312826449e709b47eb2e39b2)
+- **Message:** review: spec audit vs public-shed-1 (SPEC-MATRIX 77+32 rows), DEFECTs D-U3-4/5/6, C-U3-7, DIRECTIVE adds V + X [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 09:24:34 UTC
+- **Files:** .review/DIRECTIVE.md; .review/REVIEW.md; new .review/SPEC-MATRIX.md.
+- **Code changes:** Adds a 77-row requirement matrix and a 32-row verification matrix with status categories T (implemented+tested), U (implemented but untested), P (partial), M (missing), C (contradicts spec) and D (owner decision). At pinned #142, reviewer counts are 40 T and 37 unresolved requirement rows: 13 U, 20 P, 3 M and 1 C. The new directive puts defects first, then U3, a row-by-row spec audit V (write tests first and update evidence/status with code), adversarial suite X, translations, cross-feature sweep and wrap-up. Every matrix row must be T or D before the PR can be considered ready. New findings: D-U3-4 says Go's HTTP transport transparently decompresses Content-Encoding: gzip by default, corrupting .tar.gz/.tgz/.svgz payload bytes under their original compressed names; proposed fix DisableCompression=true and an exact-byte test. D-U3-5 says urlImportBatchBudget.acquire retains the mutex until its release callback, spanning the whole download and upload, blocking begin/end/reserveItem/charge. Also, a renderer reload loses its batch id while begin rejects another batch until the stale batch expires; proposed short critical sections and renderer-start replacement/cancellation tests. D-U3-6 says Windows reserved-name checking strips only the last extension, so NUL.tar.gz/CON.a.b can bypass; illegal Windows characters < > " | ? * also remain. New C-U3-7 says drops/pastes start acquisition immediately although the workflow spec describes a review/remove/confirm step. This is held for an explicit owner decision; do not resolve it unilaterally. The matrix also records suspect cases: 30-minute deadline versus 2GB cap, dataURI flag trusting renderer, abandoned stage holding transfer/keep-awake, startup sweep versus retained multipart stage, retryable URL failures without an action, zero-byte rejection.
+- **Root cause / motivation:** Owner required PR #3 to satisfy the broader proposal/verification content in public-shed-1, so reviewer systematically compared the implementation to exact spec files and converted gaps into checkable requirements.
+- **Status:** **Process/spec audit expansion; no product defect fixed here.** D-U3-4/5/6 remain open at this commit; C-U3-7 awaits owner decision.
+- **Classification:** Specification audit; reviewer findings; test/verification governance.
+- **Pros:** Makes omissions measurable, separates partial/missing/unverified/contradictory items and establishes test-first evidence requirements.
+- **Cons / risks:** The matrix is reviewer-owned and broad; statuses must remain synced with actual diffs/tests. Passing tests must demonstrably fail without a fix. C-U3-7 cannot close without owner direction.
+- **Tests / validation:** Documentation-only. Matrix pins review to #142 and provides initial counts; no product tests run.
+- **Follow-up:** #147 starts the gzip data-integrity test-first fix; #150/#151 start lock contention and renderer-reset tests; D-U3-6 and C-U3-7 remain.
+
+## Commit #147 — add test-first gzip byte-preservation regression
+
+- **SHA:** [64f03114c11fa97d7ba30d2f99f684f0f66c74c7](https://github.com/silicon-valley-mafia/TDrive/commit/64f03114c11fa97d7ba30d2f99f684f0f66c74c7)
+- **Message:** U3: add gzip byte-preservation regression
+- **Author/date:** Deepesh J — 2026-12-09 09:30:18 UTC
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download_test.go.
+- **Code changes:** Adds TestURLDownloaderPreservesEncodedGzipDownloadBytes. An httptest server sends known gzip bytes with Content-Encoding: gzip, Content-Disposition filename a.tar.gz and matching Content-Length. The test records the request's Accept-Encoding, downloads via URLDownloader and local dialer, then asserts staged bytes exactly equal the original compressed response, the request did not ask for gzip, and display name remains a.tar.gz. Test-only change; production downloader is not fixed yet.
+- **Root cause / motivation:** Go's http.Transport enables transparent gzip decompression when it adds Accept-Encoding itself. A server serving .tar.gz/.tgz/.svgz could therefore cause TDrive to stage decompressed bytes while retaining the compressed filename.
+- **Status:** **Test-first regression added and later shown to fail on the parent; fix comes in #148.**
+- **Classification:** Data-integrity regression test; security/reliability validation.
+- **Pros:** Checks exact byte identity, compression negotiation and filename together using a deterministic local server.
+- **Cons / risks:** Covers transport-negotiated gzip. A server can send Content-Encoding: gzip unsolicited; policy for that remains a separate item-X question.
+- **Tests / validation:** Source log reports run 48271435959 on the test commit failed exactly the new case (43 staged bytes vs 67 original and Accept-Encoding contained gzip); frontend/browser/static/bindings/Android passed, Go tests/race/Linux/Windows failed on this regression and Apple/WebKit jobs were queued. No local Go result claimed.
+- **Follow-up:** #148 applies DisableCompression=true; #149 closes the defect and records a separate unsolicited-encoding question.
+
+## Commit #148 — preserve gzip-encoded response bytes
+
+- **SHA:** [6b426e6e56f04ad53ccd2cd25489787add5153b8](https://github.com/silicon-valley-mafia/TDrive/commit/6b426e6e56f04ad53ccd2cd25489787add5153b8)
+- **Message:** U3: preserve gzip-encoded URL download bytes
+- **Author/date:** Deepesh J — 2026-12-09 09:40:52 UTC
+- **Files:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/services/file/url_download.go.
+- **Code changes:** Adds DisableCompression: true to the private http.Transport used by URLDownloader. Updates the spec matrix P1-12 evidence to reference the gzip regression. The #147 test remains unchanged.
+- **Root cause / motivation:** Fixes D-U3-4: Go's default transparent decompression changed downloaded bytes while leaving the remote compressed filename unchanged.
+- **Status:** **Source fix implemented; reviewer later closed D-U3-4 based on CI run 48273259649.**
+- **Classification:** Bug fix; data-integrity/transport behavior.
+- **Pros:** Prevents the transport from negotiating gzip and transparently transforming payload bytes; no application-level decompression or recompression added.
+- **Cons / risks:** An origin can still send Content-Encoding: gzip without being asked. The code will preserve those bytes under the server's name; reviewer treats this as item-X policy question, not a defect.
+- **Tests / validation:** Run 48273259649 on #148 reported eight non-Apple job groups green: Tests/frontend, race, Static/vulnerability, Browser, bindings, Linux, Windows and Android. macOS still in progress; iOS and WebKit queued in the cited snapshot. No independent historical Actions result retrieved in this session; status attributed to source review.
+- **Follow-up:** #149 records D-U3-4 closure and asks for an item-X decision on unsolicited Content-Encoding; #150 begins D-U3-5 lock testing.
+
