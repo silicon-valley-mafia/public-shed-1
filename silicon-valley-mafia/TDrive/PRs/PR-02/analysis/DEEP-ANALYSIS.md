@@ -515,3 +515,60 @@ Unit tests are added for 8 GiB and 1 GiB calculations, preset clamping, exact cu
 - Commit 244 adds platform RAM detection and a deterministic Auto/preset/Custom calculator. It does not yet enforce a shared budget or Go runtime limit.
 - No tests were run during this documentation audit. Commit-added tests and source-log checks must not be presented as independently passing.
 - Commits 245–522 remain unaudited (278 commits).
+
+---
+
+## Additional findings from commits 245–252
+
+### R1 preference persistence and Settings UI
+
+Commit 245 creates the first persistent memory preference in the application data directory. It defaults to Auto and validates the requested profile against the RAM-derived calculator before persisting. Its initial implementation has several hardening gaps: no input-size cap, no opened-file identity check after Lstat, malformed trailing bytes can slip through the second-decode check, permissions are implicit rather than explicit, writers are unsynchronized, and os.Rename replacement has platform-specific concerns.
+
+Commit 246 adds the frontend API wrapper and Storage controls. The UI displays the effective setting, platform maximum and physical RAM; validates Custom values as safe integers within the current minimum/maximum; disables Custom when the calculator reports it unavailable; and exposes the setting on mobile while leaving custom cache controls hidden there. A Settings DOM test is added. However, the Wails-generated app.ts binding still does not export GetMemoryLimit or SetMemoryLimit, so the frontend imports are unresolved at this point. Generated output must be obtained through the pinned generator/CI route rather than hand-edited.
+
+### R1 audit and process-ownership ruling
+
+Commit 248 documents seven blocking audit findings: missing generated bindings; no runtime application; no daemon startup path; the mobile Max assertion incorrectly expecting 655 MiB instead of the accepted 512 MiB; missing explicit private-mode and failed-replacement tests; incomplete low-RAM/unknown-RAM UI coverage; and inconsistent restart/application wording.
+
+Commit 249 investigates the GUI/daemon split against actual code. Both GUI and daemon acquire the same per-user process lock and construct the same core Engine graph. The lock's role string does not create independent ownership namespaces; the second process gets ErrAlreadyRunning. The same transfer, media, preview and mount consumers therefore run under whichever process owns that single lock.
+
+The reviewer initially proposed a 70/30 split in commit 247, then withdrew it at commit 250 after the lock evidence. Commit 251 makes the controlling rule explicit: the active lock owner receives 100% of the configured value; both startup paths must load/apply the preference; a Settings change applies immediately to the GUI owner, while the daemon uses it when it next starts. The UI must distinguish those two cases. The reviewer also requires the next code commit to trigger CI and requires generated bindings to be copied byte-for-byte from the CI diff in a separate commit.
+
+### Commit 252: GUI runtime target applied, but integration still incomplete
+
+Commit 252 substantially hardens the memory preference path:
+- ReadPreference rejects non-regular, empty, oversized (>4 KiB), malformed, trailing-data and file-identity-changed inputs.
+- The reader checks the opened descriptor against the Lstat result before consuming a bounded read.
+- Invalid persisted settings fall back to Auto, but return an error for startup logging.
+- Apply uses debug.SetMemoryLimit with guards for zero and byte-conversion overflow.
+- GUI ServiceStartup applies the preference after acquiring the process lock; saving in Settings applies it immediately to that active process.
+- Preference writes are serialized, explicitly chmodded 0600, bounded to 4 KiB, synced and closed before replacement through the cache-location replacement helper. Tests cover private mode and retaining the old file after an injected replacement failure.
+- The mobile 512 MiB Max calculation is fixed and tested. Unknown physical RAM now disables Custom.
+- Settings copy includes the required boundary statement: this is a TDrive-managed working-memory limit, not a cap on WebView, mpv or native decoders.
+
+However, two integration defects remain in this exact commit:
+1. backend/daemon/server.go adds the memorylimit package import but no use or startup call. The import is unused, which is a Go compile error, and the daemon process does not apply the saved setting. This contradicts the explicit reviewer requirement to apply it from both backend startup paths.
+2. frontend/bindings/TDrive/internal/app/app.ts at this SHA still lacks GetMemoryLimit and SetMemoryLimit, and commit 252 does not change that generated file. The frontend wrapper remains unresolved until the generated-bindings handover is completed.
+
+The setting is still only a Go runtime soft heap target. No manager reserves/reclaims memory before uploads, downloads, previews or staging allocations; there is no aggregate media range-cache LRU yet, no pixel reservation before image/thumbnail decoding, and no fMP4 segment cap in this commit. Those are R2 deliverables still to come. The 30% reserve/70% manager plan is a design boundary, not a verified runtime budget.
+
+The app Settings status now says “Memory limit saved and applied to this process”, but the reviewer also required stating that the alternate daemon uses the saved preference on its next start. That second half is not present in the status copy at commit 252. The SetMemoryLimit Go comment still describes restart-only application even though the method now calls Apply immediately, so the comment is stale.
+
+### Localization and CI qualification
+
+Commit 252 inserts the new memory setting strings into the 24 non-English desktop catalogs, but the added values are English fallback copy. Do not report this as completed translation work.
+
+Commit 252 is the first code commit without [skip ci], following the reviewer instruction. The commit-status endpoint at inspection returned pending with zero status entries; this documentation audit did not obtain a successful workflow result for that SHA. The tests added/modified across commits 245–252 were not executed by this audit.
+
+## PR #2 detailed-audit checkpoint — after commit 252
+
+- Audited commit count: 252 / 522.
+- Last audited source SHA: 997219585a878863c33af8f9dbefffd3462b6d39.
+- Next source commit: f834ffc21bb02224d8f8db054d39b2a36dfa0ca7 (fix: resolve memory limit bindings dynamically).
+- Source PR #2 remains open/unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base remains d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory remains 522 commits / 223 changed files.
+- R1 now has preference persistence, Settings controls and GUI-side debug.SetMemoryLimit application. The process split was correctly withdrawn because GUI and daemon are mutually exclusive under processlock; the lock owner receives 100%.
+- At commit 252, daemon startup still lacks memory-limit application and contains an unused memorylimit import; the generated Wails bindings still lack the two frontend methods. Continue with commits 253–254 to determine how those blockers are corrected.
+- The R2 shared reservation budget and consumer controls remain outstanding: aggregate media-cache LRU, image/thumbnail pixel reservations and fMP4 segment cap.
+- Non-English memory-setting strings are currently English fallback values, not verified translations.
+- No tests were run during this documentation audit. Source test additions are not independently marked passing.
+- Commits 253–522 remain unaudited (270 commits).
