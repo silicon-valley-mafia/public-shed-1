@@ -715,3 +715,64 @@ The append-only breach from commit 265 is not repaired by commit 275. The source
 - The source agent log retains the 265 deletion and a literal truncation marker.
 - R2 remains outstanding: aggregate reservation manager, cross-session media range-cache LRU cap, direct image/thumbnail pixel reservations, and bounded/charged/streamed fMP4 construction.
 - No tests were executed during this documentation audit.
+
+## Commits 277–284: complete memory-setting locale coverage, reactive notice copy and R1 CI hardening
+
+### Phase B localization completion
+
+Commit 277 changes the German and Dutch “Maximum: {maximum} MiB” entries to “Obergrenze” and “Bovengrens”. Reviewer handover #281 states that all 18 memory-setting source strings were checked across all 24 desktop JSON catalogs and those two values were the only remaining English fallbacks.
+
+**Correction to the earlier audit:** the previous 21/24 assessment was wrong. Exact blob reads at commits #263 and #264 show vi.json, zh-CN.json and zh-TW.json changed from English fallback values to translated memory-setting text in the #264 resulting tree. Their updated blobs remain at #277. The earlier conclusion came from an abbreviated changed-file listing, not the actual resulting tree. Commit 277 completes the two actual remaining fallbacks. The unrelated Ukrainian “Opening image…” U+FFFD regression from #264 remains.
+
+The test file inspected at commit 279 contains a 18-key memory-setting localization test across the non-English locale list. The source handover for run 48104272784 reports the frontend coverage tests passed, providing CI evidence that this all-catalog check passed on that tested head.
+
+### Reactive cache notice labels
+
+Commit 278 uses one Svelte derived object that captures the active desktop locale and resolves all cache recovery notice labels together. It also sets the notice section's lang attribute. This fixes labels that previously used direct desktopText() calls and could remain in the old language while the same notice stayed mounted after a locale change.
+
+Commit 279 scopes the test selectors to the notice element itself, avoiding a match against unrelated buttons elsewhere in the application shell. The test checks the title, details, dismiss aria-label and recovery actions after switching to Hindi.
+
+### CI run 48102388719: final results and diagnosis
+
+The durable source handover added in 281 provides the completed result for the run triggered by commit 274. It was **RED**:
+- Tests/frontend: typecheck and lint passed, but Vitest failed on the German Maximum fallback and the non-reactive cache notice action.
+- Static/vulnerability analysis failed on the now-unused randomMemoryPreferenceSuffix helper (U1000).
+- Wails Windows failed at TestBackendConstructionFailureReleasesReadinessAndLock because the test incorrectly expected -1 after calling debug.SetMemoryLimit(-1) to read the previous runtime value.
+- Browser contracts, Android and generated bindings passed.
+- Targeted race was cancelled during the follow-on workflow; its log had reached the same runtime assertion failure.
+- Linux/macOS Wails, WebKit and iOS were cancelled/not fully verified.
+
+Commits 276–279 resolve the listed defects: #276 removes the unused helper, #277 translates the German/Dutch Maximum values, #278 makes notice labels reactive, and #279 adjusts the runtime assertion and DOM selectors. The source log also discloses an excess CI trigger: #278 omitted [skip ci] and started run 48103826567; #279 then started run 48104272784, superseding/cancelling the former.
+
+### Run 48104272784: interim successes
+
+The source handover in commit 282 records these jobs as PASS on head 3f4be8b8:
+- Tests and frontend build, including typecheck, lint, coverage tests, frontend build, Go tests and go vet.
+- Targeted race detector, whose output ended with ok TDrive/internal/app 48.459s.
+- Windows Wails, Android, Browser frontend contracts, static/vulnerability analysis and generated bindings.
+
+Linux Wails was still in progress; macOS Wails, iOS and WebKit media contracts were queued. The handover explicitly does not claim a completed full-workflow conclusion. The silent app-package race failure did not reproduce in this run, but its race job was not verbose enough to identify the last test.
+
+### Runtime-limit test baseline
+
+Commit 283 changes preserveGoMemoryLimit to return the previous Go runtime limit, immediately restore it after reading, register a cleanup restore and expose the captured value to each test. It adds a helper test that sets a 256 MiB baseline and verifies it is preserved. Startup success now checks for a positive applied limit below the captured previous value; startup failure compares against the captured value rather than hard-coded MaxInt64.
+
+This is stronger than the previous test and handles restoration of an environment-provided GOMEMLIMIT. There is still a possible test assumption: the successful-startup assertion requires the app's calculated Auto value to be lower than the pre-existing limit. If a test environment configures GOMEMLIMIT below the app's Auto target, the comparison may fail despite the app applying the configured setting. No such failing environment is reported in this batch; retain this as an unverified boundary case.
+
+### Race workflow diagnostics
+
+Commit 284 changes .github/workflows/ci.yml so the targeted race step expands ./internal/... with go list, excludes TDrive/internal/app from that group, then runs the app package separately with -race -v. This should reveal individual app test names if the silent process exit recurs.
+
+There is a sequencing limitation in the workflow: GitHub's default Bash runner uses errexit (-e), so if the non-app race package command fails, the shell exits before the separate verbose internal/app command. To always obtain app diagnostics even when another package fails, the script would need to capture the first command's exit status, still run the app command, and then return failure. Commit 284 uses [skip ci], so this change is not validated by run 48104272784 and awaits a later CI-triggering commit.
+
+### State after commit 284
+
+- Memory-setting copy is translated across all 24 desktop locale catalogs. Commit 277 fixes the last German and Dutch Maximum fallbacks. The Ukrainian U+FFFD in the unrelated “Opening image…” value remains unresolved.
+- The cache recovery notice now refreshes its labels when the active desktop locale changes, with DOM coverage.
+- Run 48102388719 was red with named frontend/static/Windows failures; the fixes are committed in 276–279.
+- Run 48104272784's interim handover reports frontend/Go tests, app race, Windows Wails, Android, Browser, static and bindings successful; Linux Wails was still running and macOS/iOS/WebKit queued. No full-run conclusion is recorded.
+- Commit 283 improves test isolation for the process-global Go memory limit; the lower-preexisting-GOMEMLIMIT assertion edge remains untested.
+- Commit 284 adds verbose app race diagnostics, but prior package failures can short-circuit that diagnostic and the workflow update is not yet CI-validated.
+- The source agent-log deletion from 265 and literal truncation marker remain unresolved.
+- R2 starts next: aggregate reservation manager, cross-session media range-cache LRU, image/thumbnail pixel reservations and bounded/charged/streamed fMP4 segments.
+- No tests were executed by this documentation audit.
