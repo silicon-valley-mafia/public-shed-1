@@ -360,3 +360,18 @@ The review process also formalizes:
 - the four-code-commit CI budget, with review-only commits excluded.
 
 The source agent log marks the two F2a test follow-ups as implemented but TEST BLOCKED because Go/Vitest could not be run in its GitHub API-only session. The first F6 CI run remains red at this checkpoint; F6a's generated-binding sync still awaits the next CI result.
+
+
+## Additional findings from commits 193–208
+
+The deferred-cleanup design moves through several corrections. First, cache-location changes now journal both the cache root used by the current process and a distinct persisted custom root before the preference is changed. Full logout also tries to clear current mount-staging and previous-cache journals, but only best-effort.
+
+The first journal tests in commit 203 contain a malformed marker fixture: the helper writes the literal backslash+n sequence instead of the newline expected by production marker validation. Commit 208 corrects it, and adds coverage for the actual intended lifecycle.
+
+The F4-1 correction is more than a path-string edit. datadir.CacheDir already returns the final TDrive cache directory, so the mount staging path must be CacheDir/mount-staging/<driveID>. But mount-write operations are durable in a SQLite journal with absolute StagedObject.Path values. Changing the write root would otherwise strand pending operations from an older version. The implementation therefore supplies known legacy roots to DiskStagingStore: new writes use only the selected cache, while reads/removals may use a validated, opened legacy root for persisted objects. Legacy files are included in aggregate staging quota accounting. This compatibility layer is important for upgrades where a cache preference is changed while a mount operation remains pending.
+
+The F5 journal is redesigned in commit 207 as one bounded pending-cache-cleanup.json array. Each record stores the old base, marker, timestamp and attempt count. Startup cleanup excludes the active root, validates old custom volume identity, and deletes only the direct TDrive child. If previous mount-staging files remain, cleanup is deferred so durable SQLite recovery can still open them. Full logout uses a separate post-logout cleanup mode after the persistent mount-write journal is removed. Failed cleanup attempts are retained up to five times; after the fifth failure the record is abandoned and a log is emitted, so the old directory can remain permanently until manual cleanup.
+
+Commit 208 fixes the first-journal creation bug (a missing journal must be treated as an empty list) and adds tests for active-root exclusion, marker mismatch/remount recovery, unavailable volumes, symlinked cache child, pending staging preservation, multi-record append and retry exhaustion. The tests were inspected but not executed in this audit.
+
+CI run 259 is reported as overall cancelled, while several completed jobs passed, including generated bindings, frontend tests/build, targeted race, browser contracts, Android and Windows Wails. The Linux Wails job completed native cache/auth/media/daemon/mount/CLI/app checks before AppImage packaging was cancelled. macOS/iOS and Windows Store packaging did not complete. The source agent also disclosed additional cancelled/queued CI runs 260–263 caused by violating the four-code-commit budget; those are process evidence, not product test results.
