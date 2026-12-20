@@ -584,3 +584,19 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - No local Go/Vitest tests were run. The source log states repository Go 1.26.11 is required while the available runtime was Go 1.23.2.
 - PR #2 remains open/unmerged; no PR state or branch-topology actions were performed.
 
+
+## PR #2 detailed-audit checkpoint — after commit 356 (2026-12-21)
+
+- Audited: 356 / 522 commits; 166 remain.
+- Last audited source SHA: 3eb12731145d9c99ffa16b684447e95a071d6308 (#356).
+- Next source SHA: 641f426e9f0bf4ff3c87bb976d4759f03aa01810 (#357, record the post-fix CI ledger and Phase R state).
+- Destination documentation was written only to silicon-valley-mafia/public-shed-1 under silicon-valley-mafia/TDrive/PRs/. Source TDrive remains read-only.
+- #349 adds reviewer-owned START-HERE and PROMPT files and refreshes DIRECTIVE. It replaces the older one-run-per-four-code-commits cadence with CI on every code commit, no [skip ci] on code, at most one code push per 10 minutes, a 10-minute heartbeat and continued independent work while CI runs.
+- #353 strengthens abrupt-session recovery: every push carries its own concise AGENT-LOG state entry; AGENTS.md and CONTRIBUTING.md must be read at session start, task-specific architecture guidance before new work, and generated-file/verification instructions before code pushes.
+- #350 records run 48247400632 on #348 as all 11 executed jobs green (Windows Store sideload skipped) and reports R1 plus major R2 guard surfaces implemented. R3 and the complete active-limit/edge-case bug hunt were still incomplete.
+- #351 adds a deterministic reservation stress test with 96 workers, 16-byte reservations and a 256-byte limit. Run 48255519885 failed Tests/frontend after 600.108 seconds due to a test-only deadlock: later workers send to a 16-slot notification channel after the coordinator has stopped reading it, while still holding reservations.
+- #354 records defect D-R3-1. #356 changes channel capacity to 96 and puts worker completion behind a 10-second timeout. Production Budget code is unchanged. #358 subsequently reports run 48265819750 passed Tests/frontend, race and WebKit; Android, Windows, static, bindings and Browser also passed in that reviewer note. Linux was still running and iOS/Darwin were waiting for a Mac runner; this is not a complete platform-matrix green result. The earlier WebKit timeout did not repeat.
+- #352 records a scoped synctest caller inventory: currently inspected tests either use bubble-local NewBudget instances or fakes that do not call ProcessBudget. Future tests that add production staging/media/gotd paths should repeat this ownership check.
+- CI evidence for #356 is from source reviewer commit #358; direct Actions/check queries in this audit returned zero runs/checks and pending combined status. Run 48255519885 failure details are from source reviewer/agent logs. No local Go tests or gofmt were run; source requires Go 1.26.11 while the available toolchain is 1.23.2.
+- Phase R is not complete: D-R3-1 is closed by the test fix, but the active-limit/cancellation audit and broader R1/R2 bug hunt remain outstanding.
+- Current PR API check on 2026-12-21: PR #2 remains open, not draft and not merged. Base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; head 192927422396f664a18aa0919a0d433321d1c8d7. No PR state or branch-topology actions were performed.
