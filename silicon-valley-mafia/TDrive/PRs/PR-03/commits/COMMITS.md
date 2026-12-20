@@ -1755,3 +1755,126 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Source-level confirmation that required checks exist is not proof until the exact CI run completes. Windows source analysis is not a substitute for a WebView2 app/browser test; macOS and Linux remain unresolved.
 - **Tests / validation:** Source log reports run 48245717215 created for #127 and in progress. Dedicated commit-to-workflow lookup during this continuation returned an empty list for #127, so status is attributed to the branch review log. No full local Vitest/Go suite run.
 - **Follow-up:** Continue with #129, check whether run 48245717215 completed and inspect subsequent reviewer/CI findings. Keep the macOS/Linux drag test matrix open.
+
+## Commit #129 — bound URI-list drop parsing before classification
+
+- **SHA:** [3511ae346b32d27c58753bab3bd1217473df93b3](https://github.com/silicon-valley-mafia/TDrive/commit/3511ae346b32d27c58753bab3bd1217473df93b3)
+- **Message:** U3: bound URI-list drop parsing
+- **Author/date:** Deepesh J — 2026-12-09 06:53:49 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/drop-overlay.dom.test.ts; drop-overlay.ts; drop-payload.test.ts; drop-payload.ts.
+- **Code changes:** Adds URI-list size validation to browser payload classification before parsing. A custom UTF-8 byte counter stops as soon as the text exceeds MAX_URL_IMPORT_TEXT_BYTES, aligned with the URL-import parser's UTF-8 limit. Instead of uriList.split(/?
+/) and constructing/filtering a full line array, a generator walks the input line-by-line, strips CR from CRLF records, ignores blank/comment lines and yields candidates incrementally. The candidate collector retains no more than MAX_URL_IMPORT_ITEMS + 1 unique HTTP(S) URLs (20 accepted plus one overflow sentinel) and stops once the sentinel is reached. Adds a third unsupported reason, too-large, and maps it to the existing localized URL-list-too-large warning. Tests cover oversized URI lists being rejected before import, the 21-item sentinel and the warning display.
+- **Root cause / motivation:** A very large external text/uri-list was split into a potentially huge array before the existing URL parser applied its 8 KiB-per-item / aggregate text limit. That later rejection did not prevent the earlier allocation and per-line processing.
+- **Status:** **Source resource-bound fix implemented; its first CI run found a test-fixture literal defect, not a demonstrated product parser defect.** #131 diagnoses the bad separators; #132 fixes both test literals.
+- **Classification:** Security/resource-bound improvement; browser intake hardening; tests; UX feedback.
+- **Pros:** Enforces the byte ceiling before line enumeration, bounds retained unique URL candidates to 21, avoids a large temporary split array and gives a clear user warning instead of silently dropping an oversized list.
+- **Cons / risks:** The custom UTF-8 counter is security-relevant and must remain equivalent to TextEncoder / Go UTF-8 byte semantics for surrogate pairs and malformed UTF-16. The 21st unique URL is intentionally retained as an overflow sentinel, not accepted for upload. The line iterator still walks the entire URI-list when it has many duplicate/invalid lines but remains bounded by the aggregate text limit.
+- **Tests / validation:** Adds tests in drop-payload.test.ts for URI-list item sentinel and early oversize rejection, and a DOM test for visible warning with no importer call. CI run 48247417007 later fails exactly one new frontend test because the fixture joined with literal backslash-r/backslash-n text, not an actual CRLF; #131 records 2,504 passing and one failing test. Other jobs were still running at that time. No local full Vitest run is claimed.
+- **Follow-up:** #130 records the preceding green run for #127; #131 identifies the URI-list test fixture issue; #132 fixes actual CRLF/newline literals and triggers a new CI run.
+
+## Commit #130 — record all-green CI run for the preceding browser-drop fixture fix
+
+- **SHA:** [5daf1b7f590cf56226ae58bbc0f76bcfe3e2c548](https://github.com/silicon-valley-mafia/TDrive/commit/5daf1b7f590cf56226ae58bbc0f76bcfe3e2c548)
+- **Message:** review: all CI jobs green on e5ab974 incl. macOS + iOS [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 06:53:54 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Appends a reviewer report that workflow 48245717215 on exact head e5ab974 (#127) completed successfully: 11/11 CI jobs passed, including Generated bindings, static/vulnerability analysis, Tests/frontend (typecheck, lint, Vitest and Go tests), browser contracts, WebKit media contracts, targeted race detector, Android, Linux, Windows, macOS and iOS. Windows Store sideload was skipped by the workflow as designed.
+- **Root cause / motivation:** Close out the CI run for #127's happy-dom fixture correction and provide a verified green baseline before continuing the next U3 item.
+- **Status:** **CI evidence only; no code changed.** The test helper correction in #127 is validated by the recorded green run. This does not validate later commit #129, which changes URI-list parsing and adds a new test that fails in run #48247417007.
+- **Classification:** CI evidence; review documentation.
+- **Pros:** Provides a full cross-platform green checkpoint, including previously cancelled Apple jobs; ties the result to the correct #127 SHA.
+- **Cons / risks:** This green result applies only to #127. New code after it restarts the validation requirement; do not cite it as validation for #129 or later code.
+- **Tests / validation:** Source reviewer log explicitly reports 11/11 jobs success on #127; Store sideload intentionally skipped. Direct workflow-run lookup during this audit did not return historical run objects, so this status is attributed to the source review record.
+- **Follow-up:** #131 reports a new test-only defect introduced in #129; #132 repairs the test fixture and requires its own CI result.
+
+## Commit #131 — identify literal backslash separators in URI-list regression tests
+
+- **SHA:** [9ca9888d6af5e0677e23c1c01b6b389f21fbb7c6](https://github.com/silicon-valley-mafia/TDrive/commit/9ca9888d6af5e0677e23c1c01b6b389f21fbb7c6)
+- **Message:** review: drop-payload test joins with literal backslash text, not CRLF [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 07:10:51 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Adds a reviewer finding for run 48247417007 on #129. The URI-list test used urls.join('\\r\\n') in the source literal, producing the four visible characters backslash-r-backslash-n between URLs rather than an actual CRLF pair. The parser therefore saw one long candidate rather than multiple URI-list records, so the expected 21-item result could not be reached. The reviewer also notices the oversized URI-list test used '\\n'.repeat(...), which met the byte count but did not exercise a multi-line string. Requires replacing them with actual JS escape literals '
+' and '
+'.
+- **Root cause / motivation:** The source change in #129 introduced new line-oriented parsing tests, but the fixtures encoded escape characters as literal text.
+- **Status:** **Test fixture defect identified; product parser behavior not shown to be broken by this failure.** #132 corrects both test fixtures.
+- **Classification:** Reviewer finding; test-data correction; CI diagnosis.
+- **Pros:** Correctly isolates the failing assertion to malformed test input and fixes the coverage quality for both parsing and oversized multi-line input.
+- **Cons / risks:** If the fixture is not corrected, the test can falsely suggest that the streaming URI-list parser fails to find multiple entries. The oversized input case also would not verify actual line-boundary behavior.
+- **Tests / validation:** Run 48247417007: Tests/frontend reported 2,504 passed and one failed at drop-payload.test.ts:57; race, browser, Android, WebKit, static/vulnerability, bindings passed in the snapshot, with Windows/Linux/macOS/iOS still running. The source reviewer explicitly retracts an earlier “no defects” assessment for #129.
+- **Follow-up:** #132 changes the fixtures to actual CRLF/newline escapes; #133 adds the new user-facing strings to the translation backlog.
+
+## Commit #132 — correct URI-list test separators and oversized newline fixtures
+
+- **SHA:** [43556251429859ee38ad834b3bbbc6104cb40d0b](https://github.com/silicon-valley-mafia/TDrive/commit/43556251429859ee38ad834b3bbbc6104cb40d0b)
+- **Message:** U3: correct URI-list test separators
+- **Author/date:** Deepesh J — 2026-12-09 07:23:02 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/drop-overlay.dom.test.ts; frontend/src/modules/drop-payload.test.ts.
+- **Code changes:** Changes the URI-list fixture from literal backslash sequences to actual CRLF separators via the JS '\r\n' escape, so each URL is a separate text/uri-list record. Changes the oversized fixtures in drop-payload.test.ts and drop-overlay.dom.test.ts to actual newline characters using '\n', so the tests create real multi-line values instead of a single line containing slash characters. No production source code changes.
+- **Root cause / motivation:** Fixes the exact test-fixture bug identified in #131 for run 48247417007.
+- **Status:** **Test-only defect corrected; subsequently recorded as passing in CI run 48251548361.**
+- **Classification:** Test fix; CI regression correction.
+- **Pros:** Makes the 21-URL sentinel and early oversized URI-list tests exercise their intended line-based behavior.
+- **Cons / risks:** Does not change or independently harden the parser. Its value depends on CI running the corrected fixtures, which #136 records as 11/11 passing.
+- **Tests / validation:** Changes only test files and the review log. The subsequent source review entry #136 reports run 48251548361 on this exact head: 11/11 jobs passed (frontend, bindings, static/vulnerability, race, browser, WebKit, Android, Linux, Windows, macOS and iOS); Windows Store sideload skipped by design. No full local test execution claimed.
+- **Follow-up:** #133 adds warning strings to the translation queue; #134/#135 establish the standing session/rolling handover process; #136 records the session start and CI result.
+
+## Commit #133 — add URI-list overflow messages to the translation backlog
+
+- **SHA:** [c25233c160dc1effc4c80855fa4023647554cfc4](https://github.com/silicon-valley-mafia/TDrive/commit/c25233c160dc1effc4c80855fa4023647554cfc4)
+- **Message:** T: record URI-list warning strings [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 07:24:13 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds two source strings used by the new oversized URI-list feedback to the translation queue: “URL drop is too large” and “The pasted URL list exceeds the text limit.” The second string was already used by the URL-import modal, and the drop path reuses it. It explicitly says catalog files are not modified yet; localization remains for the later T phase.
+- **Root cause / motivation:** #129/#132 add user-visible warning feedback for oversized URI-list drops; those strings must be tracked for all desktop locales.
+- **Status:** **Translation tracking added; actual localization not completed by this commit.**
+- **Classification:** Documentation; localization backlog.
+- **Pros:** Prevents new UX copy from being forgotten during the dedicated translation pass and avoids duplicating an already-used message.
+- **Cons / risks:** The warning remains dependent on English fallback until every catalog is updated and verified; a backlog entry alone is not translation support.
+- **Tests / validation:** No code or catalog changes; no CI needed.
+- **Follow-up:** Complete the catalog audit under item T; #134 moves that item into the updated reviewer queue.
+
+## Commit #134 — replace the initial reviewer workflow with standing START-HERE rules and a refreshed directive
+
+- **SHA:** [1e526729366c9a470788f6b3b1f08fb3fb09aa6b](https://github.com/silicon-valley-mafia/TDrive/commit/1e526729366c9a470788f6b3b1f08fb3fb09aa6b)
+- **Message:** review: START-HERE standing rules, copy-paste agent prompt, refreshed directive [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 07:26:26 UTC
+- **Files:** creates .review/PROMPT.md and .review/START-HERE.md; substantially rewrites .review/DIRECTIVE.md.
+- **Code changes:** Adds a fixed copy/paste session prompt, a reviewer-owned START-HERE guide and a new ordered directive. The directive records D1 (URI-list test correction) as addressed, says the run 48251548361 was still in progress at issue time, and trims the active queue to: fix future-dated AGENT-LOG entries; finish U3; perform translations T; run combined U1–U3 sweep; prepare wrap-up and manual per-OS results. It clarifies the original scope (U1 direct URL, U2 multiple URLs, U3 browser drag/drop/paste) and out-of-scope phases (yt-dlp/page resolution, aria2c/resumable acquisition, FFmpeg/format choice, cookies/logins, channel monitoring and browser extensions). START-HERE sets process precedence, 10-minute heartbeat, one code push per ten minutes, CI on every code commit, no idle while CI runs, owner-only merge, append-only log/review, branch isolation and exact-time/SHA recording. The initial version tells new sessions to read START-HERE, directive and README, inspect recent review/log changes and publish a session-start record.
+- **Root cause / motivation:** Previous sessions were losing detailed owner/reviewer instructions, and older README/directive CI budget rules conflicted. This commit creates a standing top-level session guide and explicitly changes the remaining queue after the major U1/U2/U3 feature implementation.
+- **Status:** **Review-process infrastructure added; no product issue fixed.** The documented run status was pending when this file was first written; #136 later records that run as fully green.
+- **Classification:** Review workflow; documentation/process infrastructure.
+- **Pros:** Centralizes task order, owner permissions, CI cadence and session start/end steps; makes it harder to accidentally merge/approve/close PRs or push to another branch; provides a copyable new-session prompt.
+- **Cons / risks:** The prompt and START-HERE are process documentation, not enforcement by GitHub. The first version does not yet make every push carry a rolling handover and does not make AGENTS.md explicitly binding; #135 strengthens both. Future reviewer directives may supersede the active queue, so the current file must be reread each session.
+- **Tests / validation:** Documentation-only; [skip ci]. No runtime tests.
+- **Follow-up:** #135 makes the handover rules per-push and establishes AGENTS.md re-read checkpoints; #136 appends the first session-start and rolling-state log under the new system.
+
+## Commit #135 — require a rolling handover with every push and bind AGENTS.md into session procedure
+
+- **SHA:** [887d15baee827a6be90df5d4183eb206577625dc](https://github.com/silicon-valley-mafia/TDrive/commit/887d15baee827a6be90df5d4183eb206577625dc)
+- **Message:** review: rolling state handover (sessions end abruptly), AGENTS.md binding with re-read points [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 08:01:54 UTC
+- **Files:** .review/PROMPT.md; .review/START-HERE.md.
+- **Code changes:** Strengthens the copy/paste prompt to assume sessions may end at any moment and adds a mandatory state record to every push. START-HERE now says every push (code or notes) must carry a 3–6 line AGENT-LOG state entry containing the post-push head SHA, active item/substep, done/left, exact next action, open questions and last CI run/result. Adds a “push small” rule (commit complete compiling steps; do not hold more than roughly ten minutes of unpushed work). Makes root AGENTS.md and CONTRIBUTING.md mandatory at session start; AGENTS.md is binding for architecture/code, while owner rules govern process. Adds re-read points: entire AGENTS.md/CONTRIBUTING at start; task-specific row and linked architecture guide before a new item; “Commands and generated files” and “Verification” before code pushes; skim approximately every hour. Updates the start checklist to inspect the latest log state and any commits made after it, recover from abrupt termination and record all newly completed CI jobs. Adds exact procedure for conflict with AGENTS.md and notes that reviewer-owned START-HERE/DIRECTIVE/REVIEW files are read-only to the agent.
+- **Root cause / motivation:** Reviewer expects sessions to end abruptly, with no guarantee of a final handover. The prior procedure only requested a handover at session end, which may never happen. The project agent guide also needs to be treated as authoritative for architecture, safety and verification rather than relying only on reviewer prompt.
+- **Status:** **Process safeguard strengthened; no product feature or bug fixed.**
+- **Classification:** Review workflow; session resilience; documentation/process.
+- **Pros:** Every push becomes independently recoverable, avoids relying on final cleanup, binds work to project-specific code/data safety guidance, and requires generated-file/verification instructions to be re-read before implementation pushes.
+- **Cons / risks:** Adds bookkeeping overhead and requires state entries to stay factual and precise. Re-reading AGENTS.md sections is a process control, not proof those tests or commands actually ran; verification results still need explicit evidence.
+- **Tests / validation:** Documentation-only; [skip ci]. No production tests.
+- **Follow-up:** #136 starts a session using the new rules, records the previously unlogged CI result, checks review state and sets the next queue item.
+
+## Commit #136 — record session recovery and all-green validation for the URI-list test correction
+
+- **SHA:** [aa530a163d3fe42ecc11f039f5f8381efe0dfb4b](https://github.com/silicon-valley-mafia/TDrive/commit/aa530a163d3fe42ecc11f039f5f8381efe0dfb4b)
+- **Message:** D: log session start and rolling state [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 08:05:57 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a session-start recovery entry and an initial rolling-state entry under #135's new procedure. Records branch feature/url-import at head 1e526729..., fetch/checkout/rebase with a clean worktree; the equivalent fetch+checkout+rebase was used because the runner rejected git pull. Records reading START-HERE, DIRECTIVE, README, REVIEW, AGENTS.md and CONTRIBUTING.md; inspection of recent review commits and last agent-log entries; and notes that no REVIEW finding newer than prior agent log was missed. Records the previously unlogged CI result for URI-list fixture correction commit #132: run 48251548361 passed all 11 jobs including Tests/frontend, Generated bindings, static/vulnerability, race, browser, WebKit, Android, Linux, Windows, macOS and iOS; Windows Store sideload was skipped by workflow condition. It also states PR remains open/draft and owner-only merge/ready actions were not taken. The next queue item is correcting two future-dated baseline/design log headings, then remaining U3 sweep, T translations, integrated sweep and wrap-up. It preserves the open QUESTION that non-file DOM drag delivery on WKWebView and WebKitGTK remains unproven from source and requires manual checks.
+- **Root cause / motivation:** Implement the new session-recovery standard and capture CI completion that was still described as in progress in an earlier log entry.
+- **Status:** **Process/session bookkeeping completed; no product source change.** D1's test fixture repair is now supported by a reported full 11/11 green CI run on #132.
+- **Classification:** Session recovery; CI evidence; documentation.
+- **Pros:** Reconciles the prior “in progress” status with the later complete run, captures branch/head and reading checklist, and leaves a precise next task and unresolved platform question.
+- **Cons / risks:** The CI evidence is transcribed from the source agent log; historical Actions queries during this documentation continuation returned empty run lists. Manual DOM delivery on macOS/Linux remains unknown. A new session record is only a checkpoint, not evidence of additional product functionality.
+- **Tests / validation:** Run 48251548361 is reported as 11/11 successful on #132; Store package skipped as designed. No local full test suite was run in this documentation session.
+- **Follow-up:** Next source commit #137 begins correcting the timestamp research/logging issue; continue U3, then T, sweep and wrap-up as directed by the branch's current reviewer-owned DIRECTIVE.
