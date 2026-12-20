@@ -3296,3 +3296,123 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Uses a synthetic DataTransfer with both types; actual native drag data may differ across platform runtimes. Manual Windows/macOS/Linux drop tests remain necessary.
 - **Tests / validation:** No [skip ci] marker; code commit 4/4 after #224 and intended CI trigger. The run/result is recorded in a subsequent review log, not in this commit.
 - **Follow-up:** Poll the workflow triggered by #230, especially all stale-state File tests and frontend/browser/race/native jobs. Then continue with #231.
+
+## Commit #231 — record File boundary batch and CI run 48344887976
+
+- **SHA:** [605960d72ff8438b5418df372001d434e6595be5](https://github.com/silicon-valley-mafia/TDrive/commit/605960d72ff8438b5418df372001d434e6595be5)
+- **Message:** U3: record File boundary regression batch and CI run [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:08:20 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the four code commits after run 48334391111: #218 added stale-state File drag, #220 added Files to EXTERNAL_DROP_TYPES, #222 covered native Wails path precedence while stale state is set, and #224 added descendant-target/no-drive/virtual-view cases. Captures run 48342261078 on exact head #224: initial progress poll reported 2,545 passing frontend tests and one failed assertion in the synthetic no-drive drop case; TypeScript and lint passed; Generated bindings, Static and Android passed; Browser, race, Linux and Windows were active; Apple/WebKit queued. A later state in the same log identifies the single test-oracle problem and the final platform status.
+- **Root cause / motivation:** Rolling handover for the File boundary test batch and exact CI-head mapping.
+- **Status:** **Documentation only; no code behavior changed.** The run's single frontend assertion is corrected by #226; it was not reported as a production import failure.
+- **Classification:** CI evidence; session handover; regression batch inventory.
+- **Pros:** Distinguishes the exact #224 code head, records the completed vs active lanes and lists the covered scenarios.
+- **Cons / risks:** A first-poll snapshot is not a final run; queued/running lanes must not be represented as passes.
+- **Tests / validation:** Workflow 48342261078 on #224 had TypeScript/lint success, 2,545 tests passing, one frontend test failing; other jobs as above.
+- **Follow-up:** #232/#233 record the failure oracle and final platform states; #234 corrects the test.
+
+## Commit #232 — record frontend test-oracle failure in the File boundary suite
+
+- **SHA:** [881f4b1a4c711b384b931073673fdf5e2f0138d3](https://github.com/silicon-valley-mafia/TDrive/commit/881f4b1a4c711b384b931073673fdf5e2f0138d3)
+- **Message:** U3: update failing boundary test oracle and CI state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:17:29 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a follow-up state explaining that the four new negative-boundary tests assert defaultPrevented=false on synthetic events. But drop events can be prevented by surrounding list-level drop handling independently of the importer's dragover eligibility. The test should assert dragover acceptance for eligible targets, and for ineligible targets assert that no File capture/import occurs; it should not couple the latter to whether a later synthetic drop was prevented by another listener.
+- **Root cause / motivation:** Run 48342261078 found four assertions failing before the no-import/capture counters ran; the test was checking global event cancellation, not importer eligibility.
+- **Status:** **Test oracle issue documented; no source change.** #234 removes the brittle assertions.
+- **Classification:** CI/test diagnosis; regression-test quality.
+- **Pros:** Narrows the contract to the behavior owned by this import controller and avoids a brittle assumption about other DOM handlers.
+- **Cons / risks:** The test must still prove no source capture or upload occurred; simply removing all assertions would weaken coverage.
+- **Tests / validation:** Source log records run 48344887976/48342261078 status: frontend typecheck/lint passed; 2,545 existing tests passed and four newly added negative-boundary assertions failed; other jobs had statuses updated in #233.
+- **Follow-up:** #233 reconciles final job states; #234 changes only the four test expectations.
+
+## Commit #233 — reconcile core CI lanes and queued Apple/WebKit jobs
+
+- **SHA:** [7e5dfdbdf6f07e80530830188e3e95f8057c80e5](https://github.com/silicon-valley-mafia/TDrive/commit/7e5dfdbdf6f07e80530830188e3e95f8057c80e5)
+- **Message:** U3: record core CI results and queued Apple lanes [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:20:55 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Reconciles run 48344887976 on #230's test predecessor/head #230? The run checked code head 8ff9fa6 (the #230 test head in that sequence): passed Windows Wails, Linux Wails/AppImage, targeted race, Android, Static/vulnerability, generated bindings and Browser frontend contracts. The main Tests/frontend job failed only four negative defaultPrevented assertions in the newly added outside/no-drive/virtual/editor/sentinel tests; 2,545 existing tests passed, typecheck/lint passed. Darwin Wails, iOS simulator/device archive and WebKit media tests remained queued with no runners; the workflow itself was still not terminal. Records the proposed fix: remove only brittle negative cancellation assertions and retain side-effect/capture checks plus positive active-file-list dragover assertions.
+- **Root cause / motivation:** Record final core test status and separate the one test-oracle error from product behavior, while preserving Apple/WebKit lanes as outstanding.
+- **Status:** **CI evidence only; no code fix.** The core build/test lanes except the specific frontend test assertions passed; the overall run is not all-platform complete because Darwin/iOS/WebKit were queued.
+- **Classification:** CI evidence; review handover.
+- **Pros:** Distinguishes passing native/Linux/Windows/browser/race checks from the one frontend test failure and queued Apple/WebKit validation.
+- **Cons / risks:** The workflow overall was not terminal; queued jobs are not passes. Native non-file browser drag still requires owner-manual platform verification.
+- **Tests / validation:** Run 48344887976: Windows/Linux/Android/Browser/race/Static/bindings passed; frontend suite 2,545 passed plus four failing boundary assertions; Darwin/iOS/WebKit queued.
+- **Follow-up:** #234 removes only the brittle negative defaultPrevented checks; #236/#238 add further positive File metadata/items cases.
+
+## Commit #234 — assert File import boundaries through side effects rather than incidental drop cancellation
+
+- **SHA:** [6bbeea7e5824d89ce95c9ac90a75b4c3d65d841c](https://github.com/silicon-valley-mafia/TDrive/commit/6bbeea7e5824d89ce95c9ac90a75b4c3d65d841c)
+- **Message:** U3: assert File drop import boundaries by side effect [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:21:13 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Removes seven assertions that expected the synthetic dragover/drop event's defaultPrevented=false for no-drive, virtual-view, outside-file-list, editable textarea and internal move boundary cases. Preserves positive active file-list dragover assertions and the negative side-effect checks that the browser File capture timer/importer are not invoked.
+- **Root cause / motivation:** The synthetic drop event can be consumed by a list-level listener even when the browser import handler decides not to accept it. The event cancellation flag is not a reliable test oracle for the importer boundary.
+- **Status:** **Test-only oracle correction implemented; the previous 48344887976 run remains failed on its immutable #230 head.** A future run is required.
+- **Classification:** Test correction; regression hardening.
+- **Pros:** Tests the importer contract directly by checking no capture/no upload, while keeping positive dragover acceptance checks where the import overlay owns that behavior.
+- **Cons / risks:** The removed negative cancellation assertions reduce visibility into event propagation itself; other event-contract tests must cover where preventDefault is intentionally required. The side-effect checks remain the primary import gate.
+- **Tests / validation:** Test-only change, [skip ci], code commit 1 in the new batch. No local Vitest run.
+- **Follow-up:** #235 records the correction; #236 verifies File bytes take precedence over text/plain preview metadata.
+
+## Commit #235 — record test-oracle correction and reviewer state
+
+- **SHA:** [22f1e2ca78904d35c42d7c429dace789efc82d12](https://github.com/silicon-valley-mafia/TDrive/commit/22f1e2ca78904d35c42d7c429dace789efc82d12)
+- **Message:** U3: record frontend boundary failure triage [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:22:22 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the exact #234 changes and prior 48344887976 CI state. Confirms #234 changed only tests: removed negative defaultPrevented assertions for no-drive, virtual view, outside list, editable control and internal row-move cases; retained capture/import side-effect checks and the positive active file-list dragover assertions. Re-reads AGENTS.md, CONTRIBUTING.md, START-HERE, DIRECTIVE, README and TESTING/transfer/mounts architecture; reviewer state GO and no newer DEFECT as of its timestamp. Sets next step to inspect parser precedence for simultaneous Files and text/plain metadata and add a regression.
+- **Root cause / motivation:** Mandatory rolling recovery after the test-oracle correction.
+- **Status:** **Documentation only; no production change.**
+- **Classification:** CI/test handover; process.
+- **Pros:** Maintains the exact test correction and makes the next test-first subcase explicit.
+- **Cons / risks:** The correction remains unverified until a later CI run; the previous run checked the old #230 head.
+- **Tests / validation:** No new test result; run 48344887976 still had four failures on #230 before #234 was committed.
+- **Follow-up:** #236 adds stale File plus text/plain preview metadata; #238 adds DataTransfer.items-only File; next CI-triggering fourth code commit is still to come.
+
+## Commit #236 — prove File bytes win over simultaneous text/plain preview metadata
+
+- **SHA:** [dc67479a0b091259ed0442b5f6197017f7ed9fee](https://github.com/silicon-valley-mafia/TDrive/commit/dc67479a0b091259ed0442b5f6197017f7ed9fee)
+- **Message:** U3: cover stale File drops with text metadata [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:23:16 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds a stale-state browser drop test where DataTransfer offers Files and text/plain, and text/plain contains a URL-like preview string while DataTransfer.files contains the actual image File. The test asserts dragover is accepted, the delayed browser File capture happens once, the File importer receives the original File, and URL import is not called.
+- **Root cause / motivation:** #235 identifies a possible ambiguity: browsers may offer both File bytes and text metadata/preview. Classifier precedence must prefer actual File bytes, rather than accidentally downloading the text URL.
+- **Status:** **Test-only regression added; current classifier already has FileList-first precedence, now covered through stale-state drop routing.**
+- **Classification:** Regression test; payload precedence; security/data correctness.
+- **Pros:** Demonstrates the actual file bytes remain authoritative when string metadata is also exposed.
+- **Cons / risks:** Covers DataTransfer.files; the separate DataTransfer.items-only path is added in #238.
+- **Tests / validation:** [skip ci], code commit 2 in the current four-code batch. No local test run claimed.
+- **Follow-up:** #237 records the new precedence test; #238 tests items-only File payloads with an empty FileList.
+
+## Commit #237 — record File/text metadata precedence regression
+
+- **SHA:** [523e5f09086eccfa5d3f4990756f2a32b02134f6](https://github.com/silicon-valley-mafia/TDrive/commit/523e5f09086eccfa5d3f4990756f2a32b02134f6)
+- **Message:** U3: record mixed File metadata regression [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:23:46 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds rolling state for #236 and records the classifier precedence: FileList is evaluated before URI/Mozilla/HTML/plain-text strings, and the test proves actual File bytes are imported instead of a text/plain preview URL. Records code batch count 2/4 and the next test-first action for an empty FileList with file-kind DataTransfer.items.
+- **Root cause / motivation:** Mandatory session recovery and explicit next action.
+- **Status:** **Documentation only; no product change.**
+- **Classification:** Session handover; regression inventory.
+- **Pros:** Keeps the payload precedence guarantee and code-batch count clear.
+- **Cons / risks:** The test covers FileList but not items-only source payloads; a WebView may expose the latter.
+- **Tests / validation:** No tests changed; no CI result for #234–#236 yet.
+- **Follow-up:** #238 adds item-only File test; next production/test commit before the CI-triggering fourth.
+
+## Commit #238 — test DataTransfer.items-only File import under stale row drag state
+
+- **SHA:** [d2234330335221362bce4d2272efb2d498776912](https://github.com/silicon-valley-mafia/TDrive/commit/d2234330335221362bce4d2272efb2d498776912)
+- **Message:** U3: cover item-only File drops with stale drag state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:24:19 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Extends the shared test helper to accept an explicit itemFiles list separate from DataTransfer.files. Adds an item-only File scenario where DataTransfer.types includes Files, DataTransfer.files is empty and DataTransfer.items contains one file-kind item whose getAsFile returns the File. With stale dragState, the test asserts dragover is accepted, the fallback capture timer is scheduled and the importer receives the actual File.
+- **Root cause / motivation:** Some WebViews expose actual file entries through DataTransfer.items even when DataTransfer.files is empty; the classifier has an items fallback that needs integration coverage under stale row-drag state.
+- **Status:** **Test-only regression added; production classifier is unchanged.**
+- **Classification:** Regression test; browser/WebView compatibility.
+- **Pros:** Covers the alternate standards-based File enumeration path and verifies it reaches the delayed File-byte importer.
+- **Cons / risks:** Synthetic getAsFile behavior is not equivalent to every native WebView implementation; manual Wails WebView checks remain necessary.
+- **Tests / validation:** [skip ci], code commit 3 in the batch started after #230; the fourth code commit should trigger CI.
+- **Follow-up:** Continue with #239 and #240; inspect the exact-head CI run after the fourth code commit.
