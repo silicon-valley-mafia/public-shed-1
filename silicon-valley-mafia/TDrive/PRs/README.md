@@ -97,3 +97,12 @@ The previous checkpoint named the live-temp commit as #513. Compare order shows 
 
 
 
+
+
+## PR #3 audit update — commits 1–80 (2026-12-21)
+
+The detailed audit now covers **80 of 423 commits**. U1 has gained per-item cancellation/event attribution, active-run fencing, cache free-space headroom, transfer draining during logout/shutdown, expanded IPv4/IPv6 SSRF policy, Windows filename hardening and an 8 KiB URL/aggregate-text input bound. U2 now has accurate cumulative/two-stage progress, partial-failure expectations, visible handling for the ten-waiting-batch limit and a backend-owned 8 GiB cumulative acquisition budget. Commits #77–#79 synchronize generated Wails bindings and Vitest mocks for the new batch-token API.
+
+The latest CI evidence is incomplete. CI #307 had one incorrect partial-failure assertion (2,452 passing tests, one failing assertion); #308/#309 were blocked at generated-binding freshness and frontend mock coverage after the budget API expansion. Those checks do not establish a failure of the quota implementation, but neither do they validate it. The generated binding and mock corrections are committed after #309 with no subsequent green run recorded by #80. Darwin, iOS and WebKit also remained queued in the #308/#309 snapshots. The next CI checkpoint must exercise the 8 GiB Go budget tests, URL queue overflow and progress tests, generated bindings and all affected mock factories.
+
+**Last audited commit:** #80, `57edbd7aaf362acb6f96d49e8bc9e4434f8d5255`. **Next:** #81, `04d61526eb9fe4d58f6bc53a8cbda383c28819d3`. **343 commits remain.** The source PR remains open and unmerged; source TDrive was not modified.
