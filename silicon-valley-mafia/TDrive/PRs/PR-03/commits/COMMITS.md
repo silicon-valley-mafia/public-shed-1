@@ -2831,3 +2831,243 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** The test proves map deregistration, not timing of JavaScript garbage collection. The map's cap is count-based rather than a byte-weighted cap; data-URI raw string size is bounded separately by the data-URI input validator.
 - **Tests / validation:** The source rolling log identifies this as code commit 4/4 and the intended CI-triggering push. No workflow result is in this commit. Earlier run 48326924551 on #194 had 2,532/2,536 Vitest passing with four legacy immediate-mode tests failing; #197 pins those tests to immediate and #198/#199 add source release tests. The new run on #199 must validate the combined fixes.
 - **Follow-up:** Inspect the exact-head workflow triggered by #199, including Vitest, Go tests/vet, race and all platform jobs, before marking C-U3-7 complete.
+
+## Commit #200 — record review-session capacity reuse gap
+
+- **SHA:** [64e0b95c7234bf9c89298a2ee9ed74d70b5e5d83](https://github.com/silicon-valley-mafia/TDrive/commit/64e0b95c7234bf9c89298a2ee9ed74d70b5e5d83)
+- **Message:** U3: record review-session slot reuse follow-up [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:56:36 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a rolling-state finding that the open review session's internal items array still contains rows the user has removed from the visible modal. With 20 initial entries, removing one in the UI and then receiving another drop still leaves the session's capacity calculation at 20, so the new row is rejected as overflow. It specifies that the session must reconcile its items against the current modal payload's visible IDs before computing available capacity.
+- **Root cause / motivation:** #198/#199 release the retained source reference on row removal, but that cleanup does not automatically update the separate review-session array used for the 20-item cap.
+- **Status:** **Defect documented; no code fix in this commit.** #201 implements pruning and a 20→remove→append regression.
+- **Classification:** Bug-hunt finding; review-session state consistency; UX/resource-bound follow-up.
+- **Pros:** Separates source-reference cleanup from visible-list capacity accounting and provides a small deterministic reproduction.
+- **Cons / risks:** Without reconciliation, a removed row frees memory but not a logical slot; users cannot replace an item in a full open review.
+- **Tests / validation:** No tests changed; documentation-only. Source log identifies #201 as the fourth code commit after run 48326924551 and the planned CI trigger.
+- **Follow-up:** #201 filters session items by the currently visible modal IDs before accepting another batch.
+
+## Commit #201 — reclaim review capacity when a row is removed
+
+- **SHA:** [e7397119a54758b7ce6c8d440a75d4f946875c21](https://github.com/silicon-valley-mafia/TDrive/commit/e7397119a54758b7ce6c8d440a75d4f946875c21)
+- **Message:** C-U3-7: reclaim removed slots in an open review
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:58:13 UTC
+- **Files:** frontend/src/modules/transfers.dom.test.ts; frontend/src/modules/transfers.ts.
+- **Code changes:** Adds a DOM regression that starts a review containing 20 URL rows, removes one row from the open modal payload, then submits one replacement URL. It asserts appendURLImportReviewItems receives the replacement without opening a second modal or starting acquisition. In queueBrowserImportReview, after verifying the captured destination is still current, the implementation reads urlImportModal.state; when it is open, it builds a set of currently visible item IDs and filters the session's internal items to that set before calculating available capacity. This makes a removed row free a slot for the next drop.
+- **Root cause / motivation:** Fixes #200: the modal's visible list had dropped the row but activeBrowserImportReviewSession.items still counted it toward the combined 20-item ceiling.
+- **Status:** **Source-level capacity accounting fix and regression implemented; run 48330400975 later validates the frontend test suite on this head.**
+- **Classification:** Bug fix; review-session state reconciliation; regression test.
+- **Pros:** Keeps the UI list and internal capacity accounting synchronized; supports a user replacing a removed row while the same review remains open.
+- **Cons / risks:** Correctness relies on the modal payload being the authoritative visible selection while open. Any future non-modal source of session entries must be reconciled deliberately. It should not prune items while the modal is closed or during confirmation.
+- **Tests / validation:** Source log records run 48330400975 on this head: frontend typecheck/lint/Vitest/production build and Go tests passed; Go vet was still running at the initial snapshot; Static, generated bindings, Android and Browser passed; targeted race/Linux were active; Windows later failed an unrelated coordinator timeout; iOS/Darwin/WebKit were queued. No local test run claimed.
+- **Follow-up:** #202–#208 address the separate stale-row-drag state/browser dragover regression.
+
+## Commit #202 — record the stale dragover test-first plan
+
+- **SHA:** [6686fdd9fb10aa3fb45140c397f1f8aac6706bb7](https://github.com/silicon-valley-mafia/TDrive/commit/6686fdd9fb10aa3fb45140c397f1f8aac6706bb7)
+- **Message:** U3: record R-U3-3 stale drag regression plan [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:02:38 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a new rolling state for R-U3-3. The required test must set stale internal drag state and dispatch a real external URI-list dragover before drop, asserting defaultPrevented is true so the browser will continue to send the drop. A paired internal TDrive row-move dragover with text/plain equal to tdrive-move must remain unprevented. The next production change should accept external Files/URI-list/Mozilla URL/HTML formats even when state.dragState is set, while retaining exact sentinel protection in the drop handler.
+- **Root cause / motivation:** The previous #142 broad dragState guard was replaced by exact sentinel suppression, but the dragover guard still rejected all browser payloads while stale drag state existed. Browsers often require dragover.preventDefault() to emit drop.
+- **Status:** **Test plan documented; no product change.** #203 and #205 add the two test cases.
+- **Classification:** Bug-hunt handover; browser-event compatibility; test planning.
+- **Pros:** Tests the dragover prerequisite, not just the final drop handler, and pairs external and internal behavior.
+- **Cons / risks:** A drop-only test can pass while the browser never delivers the drop because dragover was rejected. Platform WebView dispatch still needs manual validation.
+- **Tests / validation:** No tests changed in this commit. Run 48330400975 on #201 had the core frontend suite passing; Windows coordinator timeout and Linux package-smoke environment error were separate CI issues.
+- **Follow-up:** #203 adds the stale URI dragover assertion; #205 adds the internal sentinel guard assertion.
+
+## Commit #203 — assert a URI-list dragover is accepted when row drag state is stale
+
+- **SHA:** [3f2d969c63b743f5d0aa8baae89133ca2ecce74e](https://github.com/silicon-valley-mafia/TDrive/commit/3f2d969c63b743f5d0aa8baae89133ca2ecce74e)
+- **Message:** U3: assert URI dragover survives stale row-drag state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:03:01 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Updates the stale-drag-state URI-list test to dispatch a text/uri-list dragover first, assert dragover.defaultPrevented is true, then dispatch the matching drop and verify the URL importer is called. Previously the test asserted only that the drop event was handled.
+- **Root cause / motivation:** #202 identified that a browser may not deliver the drop unless the app accepts dragover; the broad stale-state guard returned too early.
+- **Status:** **Test-first regression added; production code still has the expected failure until #207/#208.**
+- **Classification:** Test fix; browser dragover/drop regression.
+- **Pros:** Proves the necessary event sequence rather than testing an isolated drop.
+- **Cons / risks:** Test covers URI-list only in this commit; Mozilla URL and HTML variants are added in #210/#212.
+- **Tests / validation:** [skip ci], test-only code commit. No local Vitest execution claimed.
+- **Follow-up:** #204 records the failing-parent expectation; #205 adds the internal row-move dragover counterpart.
+
+## Commit #204 — record stale URI dragover regression and CI batch position
+
+- **SHA:** [158479c6a17e53fe15828a143127c589f2dc07f6](https://github.com/silicon-valley-mafia/TDrive/commit/158479c6a17e53fe15828a143127c589f2dc07f6)
+- **Message:** U3: record stale URI dragover regression [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:03:32 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records that #203 adds the dragover-before-drop check and that the current implementation should fail it because onDragOver returns while state.dragState is set. Notes the code batch since run 48330400975 has two code commits (#203 and the prior #201; the log separately tracks the new batch start after the run).
+- **Root cause / motivation:** Required rolling state and explicit test-first evidence before changing production drag handling.
+- **Status:** **Documentation only; no production behavior changed.**
+- **Classification:** CI/process handover; regression diagnosis.
+- **Pros:** Captures the exact test requirement and next action.
+- **Cons / risks:** Test has not been run at this point; no baseline CI failure is claimed yet.
+- **Tests / validation:** No code/test changes. Existing CI 48330400975 is recorded as passing the core frontend tests on #201, while unrelated Windows/Linux runner failures remained.
+- **Follow-up:** #205 adds internal tdrive-move dragover behavior to prevent a fix from capturing TDrive's own row moves.
+
+## Commit #205 — protect the internal row-move dragover path
+
+- **SHA:** [7fa43ffad4dc977ed3772eeac1939e480ebd8d33](https://github.com/silicon-valley-mafia/TDrive/commit/7fa43ffad4dc977ed3772eeac1939e480ebd8d33)
+- **Message:** U3: preserve internal row-move dragover behavior [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:05:40 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Extends the internal row-move test to dispatch dragover with text/plain = tdrive-move before drop. It asserts dragover is not defaultPrevented, the browser file overlay stays hidden, and the subsequent internal drop remains unprevented/unconsumed.
+- **Root cause / motivation:** The intended production change must accept browser external URI formats in a stale drag state without accepting the TDrive-specific row-move payload.
+- **Status:** **Test-only regression added; no production fix in this commit.**
+- **Classification:** Regression test; internal/external drag discrimination.
+- **Pros:** Gives the paired negative case for #203's positive browser URI dragover.
+- **Cons / risks:** A MIME-type helper that treats all text/plain as a browser URL could regress internal row movement; this test makes that observable.
+- **Tests / validation:** [skip ci]. No local Vitest result claimed.
+- **Follow-up:** #206 records current test batch and previous CI; #207 implements the guard adjustment, then #208 fixes its syntax.
+
+## Commit #206 — record stale-drag tests and unrelated CI runner failures
+
+- **SHA:** [2c766752d14cfe0b28a6eb097b78094086064fef](https://github.com/silicon-valley-mafia/TDrive/commit/2c766752d14cfe0b28a6eb097b78094086064fef)
+- **Message:** U3: record stale-drag preservation tests and Windows CI flake [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:07:22 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the paired #203/#205 tests and reconciles two earlier workflows. Run 48330400975 on #201: frontend typecheck/lint/Vitest/build and Go tests passed; Go vet was still active in the initial poll; Static, generated bindings, Android and Browser passed; targeted race/Linux were active; Windows later timed out in unrelated TestCoordinatorBoundsAdmittedAndConcurrentOperations at coordinator_test.go:1133 while waiting for bounded-4; iOS/Darwin/WebKit queued. Run 48329554935 on #199: frontend/Go tests, static, race, Android, Windows, Browser and generated bindings passed; Linux packaging had been active and the same Windows coordinator test passed in that run; Apple/WebKit queued. The source log reports Linux AppImage smoke failure in #48330400975 because the Docker smoke image apt package mirror returned 404, while AppImage build itself succeeded.
+- **Root cause / motivation:** Preserve the test-first task and distinguish flaky/external CI failures from the URL-import changes.
+- **Status:** **CI evidence and handover only; no code behavior changed.** The stale-drag tests have not yet been run; next production batch is still required.
+- **Classification:** CI evidence; process handover; environment failure analysis.
+- **Pros:** Avoids blaming modified code for an unrelated coordinator test timeout or package mirror outage; retains the successful earlier run as comparison.
+- **Cons / risks:** The CI states are snapshots; runner problems still need eventual successful platform coverage. The exact stale-drag production fix remains unvalidated at this point.
+- **Tests / validation:** Run 48330400975 records frontend/Go passing plus Windows coordinator timeout and Linux AppImage smoke apt 404; run 48329554935 records the corresponding checks and Windows/Linux passing. Apple jobs remained queued in the logged snapshots.
+- **Follow-up:** #207 adjusts stale drag handling; #208 corrects its syntax; #209 records the missed CI trigger.
+
+## Commit #207 — accept browser URL/HTML dragover while row-drag state is stale (first attempt)
+
+- **SHA:** [f67a1f83b2dcf267a777341232f8884e6d985a72](https://github.com/silicon-valley-mafia/TDrive/commit/f67a1f83b2dcf267a777341232f8884e6d985a72)
+- **Message:** U3: accept browser URI drags while row drag state is stale [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:07:48 UTC
+- **Files:** frontend/src/modules/drop-overlay.ts.
+- **Code changes:** Introduces BROWSER_URL_DRAG_TYPES = {text/uri-list, text/x-moz-url, text/html}; changes onDragOver so stale dragState no longer rejects those browser URL/HTML types, but continues to reject other drag payloads (including the plain-text TDrive row-move sentinel). The intent is to preserve the overlay's normal supported-drag checks and use the same MIME set for stale-state exception.
+- **Root cause / motivation:** #203/#205 establish that browser URI dragover must be prevented even with stale row state, while an internal tdrive-move dragover must remain unprevented.
+- **Status:** **First implementation attempt is syntactically malformed.** The diff adds a new function body but leaves the previous isSupportedDrag body fragment below the closing brace, creating statements outside a function. #208 repairs this. No CI validation occurred on #207.
+- **Classification:** Intended bug fix; TypeScript syntax regression; browser event routing.
+- **Pros:** The approach separates external browser URL/HTML types from the internal row move sentinel and aligns stale-state handling with explicit MIME types.
+- **Cons / risks:** The orphaned old body fragment prevents compilation; no behavior should be considered delivered until the helper structure is repaired and the CI-triggering batch passes.
+- **Tests / validation:** [skip ci], code commit 3/4 since run 48330400975. No test run on this head. The next planned code commit was #208, but it mistakenly carries [skip ci].
+- **Follow-up:** #208 extracts hasBrowserURLDragPayload correctly and restores isSupportedDrag; #209 documents that no CI workflow was triggered for the corrected fourth commit.
+
+## Commit #208 — repair browser payload helper syntax and restore drag classification
+
+- **SHA:** [795dd6e6038e39e554a3fbfda083696cd1657a01](https://github.com/silicon-valley-mafia/TDrive/commit/795dd6e6038e39e554a3fbfda083696cd1657a01)
+- **Message:** U3: preserve external URI dragovers with stale row state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:08:26 UTC
+- **Files:** frontend/src/modules/drop-overlay.ts.
+- **Code changes:** Corrects #207's malformed edit by defining a standalone hasBrowserURLDragPayload(event) helper that checks the shared BROWSER_URL_DRAG_TYPES set. Restores isSupportedDrag with its original Files/URI/Mozilla/HTML/plain-text filtering. onDragOver continues to allow supported browser URL/HTML payloads while state.dragState is present and leaves the internal text/plain tdrive-move path guarded.
+- **Root cause / motivation:** The initial production patch left the remainder of the old isSupportedDrag implementation outside the function, making the module invalid TypeScript.
+- **Status:** **Syntax/source structure corrected, but exact-head validation was skipped accidentally.** #208 is the fourth code commit of the previous batch but still contains [skip ci], so the expected workflow was not triggered.
+- **Classification:** Compile fix; browser dragover bug fix; CI process deviation.
+- **Pros:** Restores valid function structure and implements the intended explicit MIME-based external/internal distinction.
+- **Cons / risks:** The code was not CI-validated at this head. It also duplicates MIME classification between isSupportedDrag and hasBrowserURLDragPayload until #214 shares the Set.
+- **Tests / validation:** No workflow was triggered on this commit because it carried [skip ci]. Source log #209 explicitly states that this was a budget/cadence mistake; do not infer green status.
+- **Follow-up:** #209 records the skipped run and starts a new four-code batch; #210–#212 add Mozilla/HTML and boundary tests; #214 consolidates the MIME policy and triggers run 48334391111.
+
+## Commit #209 — record missed fourth-commit CI trigger and corrected drag handling
+
+- **SHA:** [266807e9e77b69a7227eed21da14bc9670abbd7f](https://github.com/silicon-valley-mafia/TDrive/commit/266807e9e77b69a7227eed21da14bc9670abbd7f)
+- **Message:** U3: record corrected stale drag handling and CI handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:12:45 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records corrected source head #208, clean tree and git diff --check. Summarizes the now-separate hasBrowserURLDragPayload helper, restored isSupportedDrag, stale-state exception for browser URI/HTML and continued internal row-move protection. Corrects CI budget accounting: following run 48330400975, code commits were #203/#205/#207/#208 (four), but all four used [skip ci], so no workflow was triggered for the fixed #208 head. Declares a fresh four-code-commit budget starting at #208.
+- **Root cause / motivation:** The fourth code commit was incorrectly suppressed, so the malformed #207 attempt and #208 syntax fix received no CI run. The source log records this rather than claiming validation.
+- **Status:** **Documentation only; stale-drag source change remains unverified at #208.**
+- **Classification:** CI process correction; session handover.
+- **Pros:** Exact branch head and test status are durable; prevents another unintentional extra workflow.
+- **Cons / risks:** No CI validation exists for the corrected #208 helper; subsequent commits must reach a correctly configured fourth-code-commit trigger.
+- **Tests / validation:** No tests changed. Run 48330400975 validated earlier #201 and had unrelated Windows timeout/Linux smoke package failure; it does not validate #208.
+- **Follow-up:** #210/#212 add stale-state Mozilla/HTML coverage; #211 tests no-drive/virtual/editable target boundaries; #214 is the correctly unsuppressed fourth code commit and triggers run 48334391111.
+
+## Commit #210 — test Mozilla URL and HTML data-URI drags with stale row state
+
+- **SHA:** [8e3bafb09d04a86292dc6a7a33b31cc387843d1f](https://github.com/silicon-valley-mafia/TDrive/commit/8e3bafb09d04a86292dc6a7a33b31cc387843d1f)
+- **Message:** U3: cover Mozilla URL and HTML drags with stale row state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:13:53 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts.
+- **Code changes:** Adds two DOM cases under stale state. Mozilla text/x-moz-url dragover must be defaultPrevented and subsequent drop must invoke URL import with the first URL line, without warning. HTML containing an image data URI must likewise have dragover accepted and then call the data-URI importer, with no warning.
+- **Root cause / motivation:** The new stale-state exception initially had URI-list coverage only; the same browser URL MIME helper also claims Mozilla and HTML formats, so those should be tested explicitly.
+- **Status:** **Test coverage added; production helper from #208 remains not yet CI-validated.**
+- **Classification:** Regression tests; browser dragover matrix expansion.
+- **Pros:** Ensures Firefox URL drags and HTML-carried data URI use the same stale-state allowance and preserve correct import routing.
+- **Cons / risks:** Does not test actual native WebView delivery of these payloads, only DOM event behavior once delivered.
+- **Tests / validation:** [skip ci], code commit 1/4 in the new batch; no local run.
+- **Follow-up:** #211 adds target eligibility boundaries; #212 adds HTML URL case; #214 triggers CI.
+
+## Commit #211 — test no-drive, virtual-view and editable-control drop boundaries
+
+- **SHA:** [2f00a1d6959b5f09d44452a57c08fd4a35d54fd6](https://github.com/silicon-valley-mafia/TDrive/commit/2f00a1d6959b5f09d44452a57c08fd4a35d54fd6)
+- **Message:** U3: test URI drops outside active file-list import targets [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:15:19 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts.
+- **Code changes:** Adds a test that a URI-list drop with no active channel is not prevented and does not invoke import. A second case sets active channel but switches to a virtual Photos view and asserts the URI drop is ignored. A third places a textarea inside file-list and verifies a URI drop on that editable control is not prevented and invokes neither URL nor data importer and no warning.
+- **Root cause / motivation:** Ensure the stale-state exception does not widen browser import outside valid target/view contexts or steal content from text-edit controls.
+- **Status:** **Test-only boundary coverage added; no production source change.**
+- **Classification:** Regression tests; target eligibility; UX interaction.
+- **Pros:** Protects drive/view and input-field semantics while broadening supported drag payloads.
+- **Cons / risks:** Tests target the DOM behavior; actual native drag target geometry and WebView hit testing remain manual verification.
+- **Tests / validation:** [skip ci], code commit 2/4 in new batch; no local tests claimed.
+- **Follow-up:** #212 expands stale-state HTML URL coverage; #214 is the CI-triggering fourth code commit.
+
+## Commit #212 — test HTML URL drags with stale row state
+
+- **SHA:** [27e4c8e8d89f849fcdf2297947c387b62258f189](https://github.com/silicon-valley-mafia/TDrive/commit/27e4c8e8d89f849fcdf2297947c387b62258f189)
+- **Message:** U3: cover HTML URL drags with stale row state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:15:52 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts.
+- **Code changes:** Adds a stale-state HTML drag test carrying an image src URL. It verifies dragover is accepted, drop is handled, the URL importer receives the extracted image URL and no unsupported-payload warning is shown.
+- **Root cause / motivation:** #210 covers HTML data URI but not an ordinary HTTP(S) image src; classifier supports both and both need stale-state dragover coverage.
+- **Status:** **Test-only coverage added; no product code change.**
+- **Classification:** Regression test; HTML drag payload handling.
+- **Pros:** Covers the remaining common HTML media-source case under stale row state.
+- **Cons / risks:** DOMParser extraction is tested with synthetic HTML, not an actual browser/WebView payload.
+- **Tests / validation:** [skip ci], code commit 3/4 in new batch.
+- **Follow-up:** #213 records the matrix; #214 centralizes the MIME type set and triggers CI.
+
+## Commit #213 — record expanded stale drag payload test matrix
+
+- **SHA:** [4d6efc9c1f988d3e4ee2cca1b5230775fd1e19b8](https://github.com/silicon-valley-mafia/TDrive/commit/4d6efc9c1f988d3e4ee2cca1b5230775fd1e19b8)
+- **Message:** U3: record expanded stale drag payload coverage [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:16:47 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds rolling state for #210–#212, summarizing stale-state coverage for Mozilla URL, HTML data URI, HTML image/video URL, plus URI-list, internal row move, no active drive, virtual view and editable textarea. Records that these are code commits 1–3 of the batch after #208, all appropriately [skip ci]. The next action is a fourth production change to share BROWSER_URL_DRAG_TYPES between support detection and stale-state detection, with CI on that exact head.
+- **Root cause / motivation:** Preserve the test matrix and exact code-commit budget before the consolidation commit.
+- **Status:** **Documentation only; no code changed.**
+- **Classification:** Session/CI handover; test coverage inventory.
+- **Pros:** Makes the required case matrix explicit and prevents an extra workflow before the fourth code commit.
+- **Cons / risks:** Tests are only synthetic DOM payloads; do not treat them as proof of native WebView delivery.
+- **Tests / validation:** No test run; next code commit expected to trigger the workflow.
+- **Follow-up:** #214 consolidates the shared MIME policy; #215 records its exact CI state.
+
+## Commit #214 — share the browser URL drag-type policy across overlay and stale-state checks
+
+- **SHA:** [8843b96b8417f9a322c5e665eec5bf0d87a04b52](https://github.com/silicon-valley-mafia/TDrive/commit/8843b96b8417f9a322c5e665eec5bf0d87a04b52)
+- **Message:** U3: share browser URL drag type policy
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:17:13 UTC
+- **Files:** frontend/src/modules/drop-overlay.ts only.
+- **Code changes:** Changes isSupportedDrag to use the shared BROWSER_URL_DRAG_TYPES Set rather than a duplicated literal array, while preserving Files as a distinct supported type. The stale-state helper and overlay eligibility now use the same set of text/uri-list, text/x-moz-url and text/html payload types.
+- **Root cause / motivation:** The stale-state exception and general overlay supported-drag check previously had duplicated MIME lists which could drift and create a state where a payload is accepted by one path but rejected by the other.
+- **Status:** **Small source consistency fix; exact-head CI run triggered but no final result was present by #215.**
+- **Classification:** Refactor; maintainability; drag payload routing consistency.
+- **Pros:** One shared set defines which browser URL/HTML formats are eligible; Files remains separately supported for the native path.
+- **Cons / risks:** Future formats need explicit classification: adding plain text without preserving the tdrive-move sentinel exclusion could recapture internal drags. This does not improve native platform delivery itself.
+- **Tests / validation:** Code commit 4/4 in the batch beginning at #208; commit intentionally has no [skip ci] and triggers run 48334391111 on exact SHA 8843b96. At first poll (recorded in #215), 11 jobs created: generated bindings, targeted race, Browser, Android, Linux, Windows and frontend tests were in progress; static/vulnerability, iOS, Darwin and WebKit queued. No failures at first poll; no all-green claim.
+- **Follow-up:** #215 records the exact run/job snapshot; inspect the run before the next implementation change and keep WKWebView/WebKitGTK manual delivery open.
+
+## Commit #215 — record exact-head CI trigger for stale-drag MIME consolidation
+
+- **SHA:** [ab7bc98e2a1bf38de07fb39ab66ffd1cd28a8379](https://github.com/silicon-valley-mafia/TDrive/commit/ab7bc98e2a1bf38de07fb39ab66ffd1cd28a8379)
+- **Message:** U3: record stale drag matrix and exact-head CI trigger [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:18:06 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Appends a rolling state confirming the four-code-commit batch since #208: #210 (Mozilla/HTML stale drag tests), #211 (no-drive/virtual/editable boundaries), #212 (HTML URL drag test), and #214 (shared MIME set). Records workflow 48334391111 on exact head #214, with 11 jobs created. At first poll, Generated bindings, targeted race, Browser contracts, Android, Linux, Windows and Tests/frontend were in progress; Static/vulnerability, iOS, Darwin and WebKit queued. No failures at that first poll. Specifies the next action is to inspect each job, especially frontend typecheck/lint/Vitest/build, Browser contracts, race and native platform lanes.
+- **Root cause / motivation:** Mandatory rolling state after the CI-triggering push; establish exact-head traceability for the stale-drag fix.
+- **Status:** **CI evidence/handover only; no source code changed.** The run was in progress/queued at the recorded time and must not be called green.
+- **Classification:** CI evidence; session recovery; process.
+- **Pros:** Makes it unambiguous which SHA the workflow checks and preserves the complete stale-drag test matrix.
+- **Cons / risks:** In-progress/queued jobs are not results. Native non-file drag delivery on WKWebView/WebKitGTK still requires manual verification even if CI passes.
+- **Tests / validation:** Workflow 48334391111 created on #214; first-poll states as listed. A direct commit-to-workflow lookup in this session returned an empty list; therefore this result is attributed to the source agent log rather than independently verified. No local tests run here.
+- **Follow-up:** Poll run 48334391111, then continue at #216. Do not claim R-U3-3 resolved until stale URI/Mozilla/HTML tests pass on exact code head and native platform manual evidence is recorded.
