@@ -2180,3 +2180,63 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests / validation:** Documentation/reviewer instruction only; no code/tests changed.
 - **Follow-up:** #157 records D-U3-5 closure and schedules C-U3-7 after D6; #161 begins its test-first implementation.
 
+
+## Commit #157 — record D-U3-5 CI completion and next work
+
+- **SHA:** [af1667d72032332dee4c0be239f2c32846269a6f](https://github.com/silicon-valley-mafia/TDrive/commit/af1667d72032332dee4c0be239f2c32846269a6f)
+- **Message:** U3: record D-U3-5 CI checkpoint and next steps [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 10:53:12 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records run 48283898153 on #155: Tests/frontend, targeted race, Static/vulnerability, Generated bindings, Browser, Android, iOS, Linux, Darwin and Windows passed; WebKit media contracts remained queued and Windows Store sideload skipped. Reconciles the failing-parent runs 48275889883 (#150) and 48277587253 (#151) with the passing fix-head run. Records D-U3-5 done: quota mutex held only for state admission/charges, renderer replacement cancels stale batch contexts, old browser stages are aborted, stale callbacks cannot charge the replacement budget, and End only clears a matching ID. Direct URL and browser-file transfers now share the batch context. Sets D-U3-6 as next; records the owner ruling for C-U3-7 (both modes, review default) and mixed-DNS test as an item-X task.
+- **Root cause / motivation:** Preserve exact-head evidence for the D-U3-5 concurrency/lifecycle fix and hand over the next required defect.
+- **Status:** **D-U3-5 recorded as done with test-first failure and passing fix-head CI evidence.** C-U3-7 is decided but still unimplemented.
+- **Classification:** CI evidence; bug-hunt closure; session handover.
+- **Pros:** Connects both parent failures to the actual passing fix-head test and platform matrix; keeps queued WebKit distinct from green jobs.
+- **Cons / risks:** WebKit remains unvalidated; renderer replacement is covered through backend/App tests, not a live manual WebView restart.
+- **Tests / validation:** Source log reports run 48283898153 on #155 with main Go/frontend, race, static, bindings, Browser and named platform jobs green; WebKit queued; Store skipped. No local test execution claimed.
+- **Follow-up:** #158 adds D-U3-6 test-first cases; #159 fixes the sanitizer; #160 records validation.
+
+## Commit #158 — add test-first Windows filename sanitizer regressions
+
+- **SHA:** [2dd959767ae939ebf00458bcbfca76e1f3ef07bf](https://github.com/silicon-valley-mafia/TDrive/commit/2dd959767ae939ebf00458bcbfca76e1f3ef07bf)
+- **Message:** U3: test Windows URL download filename safety
+- **Author/date:** Deepesh J — 2026-12-09 10:56:18 UTC
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download_test.go.
+- **Code changes:** Adds tests for multi-extension DOS device names: NUL.tar.gz must become _NUL.tar.gz and CON.a.b must become _CON.a.b. Adds expected replacement cases for Windows-invalid punctuation: a<b>|c?.mp4 becomes a_b__c_.mp4 and a"b*c.mp4 becomes a_b_c.mp4. No production code changes.
+- **Root cause / motivation:** D-U3-6 found that the sanitizer only removed the final extension before comparing reserved device stems and preserved six Windows-invalid characters.
+- **Status:** **Test-first regressions added; run 48286314402 later confirms both fail on this parent.**
+- **Classification:** Test-first security/portability regression; Windows filename validation.
+- **Pros:** Gives exact expected names for both the multi-extension reserved-name bypass and invalid-character mapping.
+- **Cons / risks:** Until #159, production code retains the demonstrated Windows filename gaps.
+- **Tests / validation:** Source log says run 48286314402 on #158 failed both new tests in Linux and Windows Go test jobs. No local Go run claimed.
+- **Follow-up:** #159 compares the name before the first dot and replaces all six invalid characters; #160 records the pass.
+
+## Commit #159 — fix Windows reserved-name and invalid-character handling
+
+- **SHA:** [805ee0857552d5f41c3063a92a24c814b18f6d34](https://github.com/silicon-valley-mafia/TDrive/commit/805ee0857552d5f41c3063a92a24c814b18f6d34)
+- **Message:** U3: fix Windows URL download filename safety
+- **Author/date:** Deepesh J — 2026-12-09 11:01:47 UTC
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go.
+- **Code changes:** Updates safeURLDownloadFilename's rune mapper to replace <, >, double quote, pipe, question mark and asterisk with underscores. Reserved DOS device detection now compares the normalized stem before the first dot, rather than removing only filepath.Ext (the last extension). This catches NUL.tar.gz and CON.a.b while retaining suffix text and existing control/colon/separator removal, trailing dot/space cleanup and UTF-8-safe 180-byte cap.
+- **Root cause / motivation:** Fixes the exact D-U3-6 cases proven by #158.
+- **Status:** **Source fix implemented; CI run 48288043876 later records both new regressions passing on this exact head.**
+- **Classification:** Security/portability bug fix; filename sanitization hardening.
+- **Pros:** Prevents multi-extension device-name aliases and maps all six Windows-prohibited punctuation characters to safe underscores.
+- **Cons / risks:** Sanitization can map distinct remote names to the same safe name; existing behavior must continue to preserve duplicate files as distinct queue items. This is code-level Windows validation, not a test on a physical Windows device.
+- **Tests / validation:** #158 tests retained. Run 48288043876 on 805ee08 reports Tests/frontend, race, Static/vulnerability, Generated bindings, Browser, Android, Linux and Windows passed; Darwin was in progress and iOS/WebKit queued in the cited snapshot. No local Go run claimed.
+- **Follow-up:** #160 records D6 closure and sets C-U3-7 review-mode implementation as next.
+
+## Commit #160 — record D-U3-6 CI validation and next handover
+
+- **SHA:** [12a915e3171b0c454d9cdc48d78b7b35e4780b76](https://github.com/silicon-valley-mafia/TDrive/commit/12a915e3171b0c454d9cdc48d78b7b35e4780b76)
+- **Message:** U3: record D-U3-6 CI and handover [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 11:26:12 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Reconciles D-U3-6 baseline and fix-head evidence. Run 48286314402 on #158 failed both new tests in Linux and Windows. Run 48288043876 on #159 passed Tests/frontend, targeted race, Static/vulnerability, Generated bindings, Browser, Android, Linux and Windows; Darwin remained in progress, iOS and WebKit queued, Windows Store sideload skipped. Records adjacent filename coverage (path separators, RFC 5987 UTF-8 names, reserved-name padding, COM/LPT superscript aliases, CONIN$/CONOUT$ and long multibyte extensions) and sets the owner-decided C-U3-7 dual-mode review behavior as next.
+- **Root cause / motivation:** Close D-U3-6 using exact test-first and fix-head evidence, then preserve the next step and remaining matrix.
+- **Status:** **D-U3-6 recorded done; C-U3-7 implementation is pending.**
+- **Classification:** CI evidence; bug-hunt closure; session handover.
+- **Pros:** Shows both named tests failing before and passing after the fix, including Windows job coverage; carries forward remaining platform caveats.
+- **Cons / risks:** Darwin/iOS/WebKit were not all completed in the snapshot; no physical device manual testing is implied. The review-before-import Settings behavior has not yet been implemented.
+- **Tests / validation:** Run 48288043876 on #159: Tests/frontend, race, static, generated bindings, browser, Android, Linux and Windows passed; Darwin in progress, iOS/WebKit queued; Store skipped.
+- **Follow-up:** #161 begins test-first coverage for the owner-ratified Settings review gate. V/X/T, integrated U1–U3 sweep and wrap-up remain outstanding.
