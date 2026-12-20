@@ -6911,3 +6911,293 @@ The reviewer finding F4 says mount write staging still used the OS user cache in
 - **Process:** commit 177 records a heartbeat warning (gap >10 minutes while GO) and requires AGENT-LOG to remain append-only. No strike was assigned for that first gap.
 - **CI:** first F6 CI run was red; F2a follow-ups and F3/F4 code work are being batched for the next CI checkpoint. No tests were run during this documentation audit.
 - **No claim of PR completion:** commits 185–522 remain unaudited.
+
+
+---
+
+## 185 — 0176c44209d2b7575f9aad7e879b0b7f5137aede
+
+**Message:** docs: clarify RAM disk cache recovery and staging  
+**Git author/date:** Deepesh J — 2026-12-08 08:21:11 UTC  
+**File:** docs/architecture/cache-storage.md.
+
+### Code changes
+- Changes the UI documentation from the profile menu to Settings → Storage.
+- Documents the Settings actions: Use default and Open folder.
+- Updates the cache routing description to include cache-owned upload and mount-write staging following the selected location.
+- Removes the obsolete profile-menu SVG preview and explanatory paragraph.
+- Clarifies RAM-disk recovery: when a RAM disk is recreated without its old marker, TDrive does not automatically recreate it. An empty writable mount-point directory on the underlying system volume can look identical to an empty newly mounted RAM disk. The user must select the mounted RAM disk again through Choose again before cache writes resume.
+
+### Root cause / motivation
+The architecture page still described the old profile-menu layout and did not explain why marker recreation is intentionally prohibited for a rebooted RAM disk. The owner’s F3 decision requires documenting the safety rationale and recovery workflow.
+
+### Status
+**Architecture documentation synchronized with the Settings UI and F3 decision.** No production code or tests change.
+
+### Classification
+**Architecture documentation update.**
+
+### Pros
+- Removes stale profile-menu guidance and preview references.
+- Explains why automatic marker recreation would undermine the wrong-filesystem protection.
+- Documents explicit RAM-disk reselection as the supported recovery path.
+- Records mount-write staging as part of the selected-cache behavior.
+
+### Cons / risks / edge cases
+- Documentation states the intended cache routing but does not prove that every staging producer uses the selected root; the inventory in the agent log and later review must be checked.
+- No tests were run during this documentation audit.
+
+---
+
+## 186 — 29c019b5b4430e3e7cb2aea108ed527c4e703338
+
+**Message:** F5: make full logout cache cleanup best-effort  
+**Git author/date:** Deepesh J — 2026-12-08 08:24:16 UTC  
+**File:** backend/auth/logout.go.
+
+### Code changes
+- Adds slog logging for cache-cleanup failures during full logout.
+- Changes full logout so thumbnail cache removal, owned cache-temp cleanup, photo-backup staging removal and desktop photo staging removal are invoked through a best-effort helper.
+- The helper logs a warning with the cleanup area and error but does not return the failure to the main logout operation.
+- On iOS, failure to resolve the native Photos cache path or remove the Photos staging directory is also logged as best-effort.
+- Persistent account/session/config/database cleanup remains mandatory and occurs before the cache cleanup block.
+- User-selected source folders are not removed.
+
+### Root cause / motivation
+F5 says full logout must complete even when the custom removable cache is unavailable. Cache data is disposable, while persistent account/session state must still be deleted. Returning a cache error after deleting the account state could leave the user partially logged out.
+
+### Status
+**Full logout no longer aborts because the selected cache volume is unavailable during the changed cleanup operations.** Failures are diagnostics rather than blockers. The old-cache-on-location-switch lifecycle remains unresolved; this commit addresses logout only.
+
+### Classification
+**Logout correctness fix + fail-safe cleanup behavior + diagnostics.**
+
+### Pros
+- Ensures persistent account-state removal is not undone or interrupted by a disconnected cache disk.
+- Preserves cleanup attempts for each owned cache subtree rather than stopping after the first failure.
+- Logs which disposable area could not be cleaned.
+- Leaves user-selected source folders untouched.
+
+### Cons / risks / edge cases
+- Cache residue may remain when the volume is unavailable; this is intentional rather than deleting the wrong filesystem.
+- Cache cleanup warning logs include error objects; logging policy should continue to consider path-bearing errors.
+- This change does not itself remove the prior cache tree when a user switches locations.
+- No tests were run during this documentation audit.
+
+---
+
+## 187 — 266866d0bde1c992b36c24a88d3d9c14990707d9
+
+**Message:** F5: cover full logout with missing cache volume  
+**Git author/date:** Deepesh J — 2026-12-08 08:24:18 UTC  
+**File:** backend/auth/logout_test.go.
+
+### Code changes
+Adds a full-logout regression test:
+- Creates the persistent config/session/database files.
+- Creates a selected cache directory with a valid volume marker and a private thumbnail payload.
+- Configures datadir to use that custom cache.
+- Deletes the selected cache directory to simulate the volume becoming unavailable.
+- Calls ClearUserData(LogoutFull) and requires success.
+- Asserts the persistent session/config/database files are removed.
+- Asserts the missing custom cache preference remains configured; logout does not silently reset it to the platform default.
+
+### Root cause / motivation
+The implementation in commit 186 changes cleanup failures into warnings. This test proves the key security and user-state contract: full logout must still complete if the user-selected cache has disappeared, and it must not silently alter the cache preference.
+
+### Status
+**Regression test added for missing-volume full logout.** The source agent reports that native Go test execution was blocked in its repository API session; the follow-up CI evidence says the Linux job reached and passed the native auth logout test, but the overall workflow was later cancelled.
+
+### Classification
+**Regression test / logout failure-path coverage.**
+
+### Pros
+- Exercises the full logout entry point, not just the lower-level cleanup helper.
+- Confirms durable account state is removed even when cache cleanup cannot run.
+- Confirms the custom-cache preference is retained rather than reset.
+
+### Cons / risks / edge cases
+- This test covers an unavailable cache root; it does not prove all cache subtrees are removed when the volume is present.
+- No local Go test was run during this documentation audit.
+- The related workflow run was cancelled overall; individual job results must be reported separately from a green workflow.
+
+---
+
+## 188 — 81185dd913205d970b957f854d01053af6f5207b
+
+**Message:** docs: record Phase A progress and F5 limitation [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:24:51 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+Appends a Round 3 status table:
+- F3 is marked DECIDED (c), with the fail-closed marker policy documented.
+- F4 is marked IMPLEMENTED, TEST BLOCKED, with mount writer staging moved to datadir.CacheDir.
+- F5 is marked PARTIAL FIX, TEST BLOCKED: full logout cache cleanup is best-effort and a missing-volume test is added, but prior-location cleanup remains unresolved.
+- Adds a storage-path inventory covering thumbnail cache, photo-backup staging, upload/encryption/rendition/WebDAV scratch, mount write staging, updater payloads, in-memory mount snapshots, destination-local downloads, OS-temp video-thumbnail workspaces and persistent recovery journals.
+
+The agent log explicitly states that selecting a new cache location only persists a preference; existing cache services and active mounts retain their startup cache root until restart. It says immediate recursive deletion from the folder-picker callback would risk removing files still in use. The author requests reviewer guidance on a pending-old-location cleanup record or acceptance of stale old-cache data until a safe cleanup workflow exists.
+
+### Root cause / motivation
+This is a progress and limitation record for the initial F3/F4/F5 functional batch. It makes the old-cache lifecycle limitation explicit instead of adding an unsafe live recursive delete.
+
+### Status
+**Agent reports F3 decision complete, F4 implementation present but untested, F5 partial.** No product code changes.
+
+### Classification
+**Review evidence / storage-path inventory / limitation disclosure.**
+
+### Pros
+- Enumerates important disk-heavy paths and distinguishes cache, destination-local, OS-temp and persistent-data storage.
+- Clearly explains why immediate deletion of an old cache tree during a live settings switch is unsafe.
+- Separates implemented code from blocked test execution and unresolved cleanup lifecycle.
+
+### Cons / risks / edge cases
+- The inventory is agent-authored and must be checked against actual call sites before PR-level sign-off.
+- The old cache location can retain disposable data after a switch; a deferred cleanup mechanism or explicit acceptance is still needed.
+- It is not evidence that F4 or F5 passed tests.
+
+---
+
+## 189 — ae9c703cb18990b297775748d9f105e30d4366df
+
+**Message:** docs: record F4 F5 and CI status [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:25:30 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+Appends a timestamped correction to the prior progress note:
+- States F4 changed backend/mountcontroller/writer.go to use datadir.CacheDir instead of independently resolving os.UserCacheDir.
+- Records that the F4 commit triggered CI run 255, which was cancelled.
+- Records that the F5 code/test commit triggered run 257, which was initially reported queued.
+- Clarifies that F5 does not clean an old cache tree immediately after a location switch because the active process and mounted sessions may still own the startup cache root.
+- Says the PR description was updated with Settings → Storage, marker-backed RAM disk recovery, F4 mount staging, destination-local downloads and session-only video temp workspaces.
+- States no manual workflow dispatch/rerun was issued and the agent log remains append-only.
+
+### Root cause / motivation
+The prior Round 3 status needed evidence and a correction about the workflow state, while the F5 old-cache deletion question remained open.
+
+### Status
+**Append-only progress/evidence correction.** No product code or tests change.
+
+### Classification
+**Review evidence / CI status log / scope limitation.**
+
+### Pros
+- Links the F4 implementation to its actual source path and describes the intended cache routing.
+- Explicitly discloses that the previous cache is not deleted on a live location change.
+- Avoids misrepresenting a queued workflow as passed.
+
+### Cons / risks / edge cases
+- The next correction in commit 191 supersedes the 08:57 queued status: run 257 was ultimately cancelled.
+- This is an author-maintained process log, not independent CI verification.
+- No tests were run during this documentation audit.
+
+---
+
+## 190 — f006007654670c13db4340ceed67e5e905338c6f
+
+**Message:** F4: order cache staging imports  
+**Git author/date:** Deepesh J — 2026-12-08 08:26:30 UTC  
+**File:** backend/mountcontroller/writer.go.
+
+### Code changes
+Moves the backend/datadir import before backend/mountadapter in the local import block. No executable statements or behavior change.
+
+### Root cause / motivation
+The F4 patch added datadir to the mount writer imports. This commit corrects local import ordering.
+
+### Status
+**Import formatting corrected.** No behavior change.
+
+### Classification
+**Style / import-order correction.**
+
+### Pros
+- Keeps the import grouping/order conventional.
+
+### Cons / risks / edge cases
+- No functional code or test is changed.
+- No gofmt or test suite was run during this documentation audit.
+
+---
+
+## 191 — 5e053e675db150946ab514c3c8e0a55954cce484
+
+**Message:** docs: correct CI status and record completed tests [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:28:00 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+Appends a timestamped correction that supersedes the earlier description of run 257 as queued:
+- Run 257, on head 266866d0, completed with overall conclusion cancelled after a newer push.
+- Its Linux job had already completed and passed:
+  - native cache, auth logout and media workspace tests;
+  - native biometric provider tests;
+  - daemon, mount and folder-download tests.
+- The Linux job's later platform-specific vet step was cancelled, as were broader build and other validation jobs.
+- Run 258 targeted the latest head f0060076; the workflow-run endpoint reported queued while its job listing showed jobs initialized/running. The log calls this contradictory and does not treat it as pass/fail.
+- No manual workflow dispatch or rerun was issued.
+
+### Root cause / motivation
+The earlier status correction was stale. This commit records the later result and distinguishes completed package-test steps from the cancellation of the overall workflow.
+
+### Status
+**CI status log corrected.** Run 257 is not a green workflow; only the listed Linux package test stages are explicitly reported as passed before cancellation. Run 258 remains unresolved in this snapshot.
+
+### Classification
+**CI evidence correction / agent log.**
+
+### Pros
+- Avoids reporting a cancelled overall workflow as successful.
+- Preserves useful evidence from package test steps that completed before cancellation.
+- Does not overstate run 258 when API endpoints disagree about queued versus initialized/running.
+
+### Cons / risks / edge cases
+- The log is authored by the code agent; full job logs and status need independent Actions verification during the final audit.
+- Cancelled broader validation means this run cannot establish a full green platform matrix.
+- No tests were run during this documentation audit.
+
+---
+
+## 192 — 3689da562c8b307f3fb09a58a80cb6b74e124144
+
+**Message:** F8: return valid JSON for void Wails methods  
+**Git author/date:** Deepesh J — 2026-12-08 08:33:51 UTC  
+**File:** frontend/e2e/wails-mock.ts.
+
+### Code changes
+Changes the Wails E2E mock helper jsonResponse so an undefined method result is serialized as JSON null rather than passing undefined to JSON.stringify and constructing an invalid/empty response body.
+
+### Root cause / motivation
+The newly added Storage UI invokes Wails methods that return no value. The test mock's JSON response helper previously passed undefined directly to JSON.stringify; that does not yield a JSON value suitable for a valid response body. This could cause browser contract tests to fail even though the backend method correctly returns void.
+
+### Status
+**Void-method mock responses now use valid JSON null.** This is a frontend E2E harness fix, not a change to the production Wails method contract.
+
+### Classification
+**E2E infrastructure bug fix / test harness correction.**
+
+### Pros
+- Provides a valid JSON representation for void method responses in the mock bridge.
+- Keeps the production API's void return semantics intact.
+
+### Cons / risks / edge cases
+- This commit is labeled F8 even though the first review round originally deferred F8; it is a test harness correction discovered while building the Storage UI.
+- It changes only the E2E mock, not production Wails bindings or runtime serialization.
+- No frontend tests were run during this documentation audit.
+
+---
+
+## Checkpoint after commit 192
+
+- **Diffs reviewed:** 192 / 522.
+- **Last audited SHA:** 3689da562c8b307f3fb09a58a80cb6b74e124144.
+- **Next source commit:** b6b6c94d019b0d01a8b8c7fea0c3ad84aaaa2f66 — docs: record browser harness fix and CI evidence.
+- **F4:** mount writer now uses datadir.CacheDir; a separate import-order commit follows. The source log inventories other storage paths and says mount read snapshots are in-memory, destination downloads are staged beside the destination, video frames remain in OS temp, and persistent journals remain under durable data.
+- **F5:** full logout cache cleanup is best-effort and tested for a missing volume. Deleting the previous cache tree on location switch remains unresolved because services/mount sessions retain startup roots until restart; the author deliberately avoids unsafe live recursive deletion.
+- **CI evidence:** run 257 overall cancelled after newer push, but its Linux job had already passed the named native package tests, biometric tests and daemon/mount/folder-download tests. Later vet and broader jobs were cancelled. Run 258 was inconsistent between workflow and jobs endpoints and is not treated as pass/fail in the source log.
+- **F3:** retain marker identity and require a rebooted RAM disk to be selected again. Architecture documentation has been updated.
+- **F8 harness fix:** void Wails methods in the E2E mock now return valid JSON null instead of an invalid body.
+- **Test execution:** no tests were run during this documentation audit. Source agent log's local Go/Vitest limitations remain explicit.
+- **No claim of PR completion:** commits 193–522 remain unaudited.
