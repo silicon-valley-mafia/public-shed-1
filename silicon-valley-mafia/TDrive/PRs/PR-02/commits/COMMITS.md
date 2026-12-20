@@ -10142,3 +10142,336 @@ Adds estimator, reservation-lifetime, refusal/no-leak and hard-writer-limit test
 - **fMP4:** #292 adds a 64 MiB estimated segment cap, a limited output buffer, source-range admission and a reservation-owning encoded result used by HLS. The source-plus-output footprint is under-accounted when both coexist; legacy byte-slice wrappers release before the returned bytes leave the caller's ownership.
 - **CI / tests:** #288 records run 48108843535 as in progress with several jobs queued. The current audit could not independently retrieve a completed run or commit checks. No tests were executed locally during this documentation session. Added tests are documented as additions, not independently passing results.
 - **Outstanding PR #2 commits:** 293–522 remain unaudited (230 commits). Do not mark PR #2 complete.
+
+
+
+## 293 — 8df0de20924b9f0652018dc649734f7e5ca9e266
+
+**Message:** fix: import errors in fMP4 budget tests [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 16:56:37 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/8df0de20924b9f0652018dc649734f7e5ca9e266  
+**Files modified:** backend/media/remux/fmp4_test.go.
+
+### Code changes
+Adds the standard-library errors import to the fMP4 remux test file. The immediately preceding #292 added tests that use errors.Is to compare segment-size and memory-budget failures against their sentinel errors. This import makes those assertions resolvable by the compiler.
+
+### Root cause / motivation
+The new #292 tests referenced errors.Is but the test file's import block did not include errors. This is a compile-only repair; it does not alter the segment encoder or memory-budget behavior.
+
+### Status
+**Resolved for the missing test import.** The test file now has the required package import. Whether the full package builds and tests pass is not established by this diff or by an independently retrieved CI result.
+
+### Classification
+Test/build fix.
+
+### Pros
+- Minimal and directly addresses the undefined package reference.
+- Does not touch production code or the test assertions.
+
+### Cons / risks
+- It repairs only one import omission in the tests introduced by #292; it does not validate the earlier remux accounting design or prove that the tests pass.
+- The commit is marked [skip ci], and no local test execution was performed in this audit.
+
+### Tests / CI
+No new tests; fixes compilation of existing new tests. No completed CI run or commit status was retrievable for this commit.
+
+---
+
+## 294 — a2456eb34bcdac563e79118864da41b2fbeb2cda
+
+**Message:** fix: validate fMP4 source range sizes [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 16:57:48 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/a2456eb34bcdac563e79118864da41b2fbeb2cda  
+**Files modified:**
+- backend/media/remux/stream.go
+- backend/media/remux/stream_test.go
+
+### Code changes
+The budgeted stream path no longer treats the planned source byte range as a scalar size. It passes the Range object to a new segmentRangeBytes helper. The helper validates the half-open source range:
+- Start must be non-negative.
+- End must be strictly greater than Start; empty and reversed ranges are rejected.
+- The range length must not exceed the 64 MiB maximum media-segment limit.
+- For accepted ranges it returns End-Start as uint64, which is then used for the source memory reservation.
+
+The Stream.SegmentBudgeted flow now obtains the validated byte length before TryReserve. Invalid ranges fail as ErrSegmentTooLarge without reserving or reading. New table-driven tests cover a valid range, empty range, reversed range, negative start and a range one byte above the cap.
+
+### Root cause / motivation
+The #292 segment cap and source reservation need to validate the actual byte interval, not merely trust a presumed byte count. This commit makes the source-range admission check explicit and protects against malformed planner output (including invalid interval boundaries) before memory is reserved and samples are loaded. The specific defect is evidenced by the new helper and call-site replacement; the commit subject also states range-size validation.
+
+### Status
+**Resolved for source-range boundary validation in this call path.** The helper rejects negative/empty/reversed and over-cap intervals and converts only a valid interval into the reservation byte count. This closes a validation gap in the segment source admission path. It does not correct the separate #292 issue where simultaneously live source and encoded output allocations are not both charged.
+
+### Classification
+Bug fix / input validation / regression tests.
+
+### Pros
+- Validates the actual half-open range before admission and allocation.
+- Rejects malformed planner ranges and oversized source extents before reading sample bytes.
+- Converts a known-valid length into uint64 only after signed-boundary checks.
+- Adds direct table-driven coverage for the important invalid interval classes.
+
+### Cons / risks
+- The validation is local to Stream.SegmentBudgeted; it does not prove every other caller that constructs a Range is validated.
+- The test uses errors.Is, but the import is absent from this commit and is added in #295. Thus this commit's test file is temporarily missing a required import until the next commit.
+- The source/output peak-accounting issue from #292 remains.
+
+### Tests / CI
+Adds TestSegmentRangeBytesValidatesBoundsAndCap. The new test currently references errors.Is without importing errors; #295 supplies that import. No local test execution or independently verified CI result is available.
+
+---
+
+## 295 — 9853ad821d5f1a8b95b5b909720cbf6552af9f25
+
+**Message:** test: import errors for remux range assertions [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 16:59:02 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/9853ad821d5f1a8b95b5b909720cbf6552af9f25  
+**Files modified:** backend/media/remux/stream_test.go.
+
+### Code changes
+Adds the standard-library errors import required by TestSegmentRangeBytesValidatesBoundsAndCap, introduced in #294. The test uses errors.Is to assert that invalid and over-cap source intervals wrap ErrSegmentTooLarge.
+
+### Root cause / motivation
+#294 added errors.Is assertions but omitted the corresponding import. This commit fixes that test-source dependency.
+
+### Status
+**Resolved for the missing test import.** It makes the range-validation test's sentinel-error assertion syntactically complete. It does not change range validation at runtime.
+
+### Classification
+Test/build fix.
+
+### Pros
+- Small, targeted repair with no runtime behavior changes.
+- Keeps the stronger errors.Is assertion rather than weakening the test to string matching.
+
+### Cons / risks
+- No broader test or CI result is supplied by the commit.
+- It is marked [skip ci]; the import fix must not be confused with proof that the validation tests passed.
+
+### Tests / CI
+No new tests; fixes the import for the #294 test. No local test execution or completed CI evidence was obtained.
+
+---
+
+## 296 — bc2ad26c680fd6ec715dd5148dc46727dae4ad54
+
+**Message:** test: cover upload photo snapshot budget admission [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 17:00:39 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/bc2ad26c680fd6ec715dd5148dc46727dae4ad54  
+**Files added:** backend/services/file/upload_memory_budget_test.go.
+
+### Code changes
+Adds tests for an upload-photo snapshot admission helper:
+- The wait/release test constrains the process budget, reserves most of it, starts a request for a photo snapshot reservation in a goroutine, verifies it does not get admitted while capacity is unavailable, releases the initial reservation, then verifies the waiter wakes and receives a Reservation. It releases that result and checks that the budget is returned to zero.
+- The skip test sets a smaller budget and verifies that a snapshot larger than the available total limit is treated as optional and skipped rather than returning an upload failure. It also verifies zero-size and over-maximum snapshot requests are skipped without error.
+
+The diff adds only the test file; no helper implementation or upload integration is included in this commit.
+
+### Root cause / motivation
+The sequence is preparing admission behavior for optional immutable photo snapshots used by encrypted-upload derivatives. The tests define the intended distinction between temporary pressure (wait) and an impossible request (skip optional snapshot). At this commit the helper itself has not yet been introduced in the reviewed PR history; #297 adds it and wires it into the upload path.
+
+### Status
+**Test coverage proposed but the commit is not self-contained.** The test references reservePhotoSnapshot, which is introduced only by #297. Therefore the commit, taken by itself, leaves the package with an undefined helper until the implementation commit follows. Once #297 adds the helper, these tests have a target to exercise. The test's budget assertions also initially assume a zero baseline; #298 adjusts them to use the pre-existing process-budget usage.
+
+### Classification
+Test addition / staged feature test.
+
+### Pros
+- Captures both important admission outcomes: wait for temporarily occupied capacity and skip when the single requested snapshot can never fit.
+- Verifies reservation release and absence of a budget leak.
+- Makes the optional nature of photo snapshot preparation explicit without making the whole upload fail for an oversized optional copy.
+
+### Cons / risks
+- It precedes the helper implementation and is not independently buildable against its parent tree.
+- It assumes ProcessBudget.Used starts at zero; that is fragile for tests sharing a process-global budget and is corrected by #298.
+- It tests the helper contract, not end-to-end upload behavior or thumbnail derivative generation.
+
+### Tests / CI
+Adds two tests but does not add the function under test. The commit is marked [skip ci]. No local execution occurred; do not call these tests passing at this point in history.
+
+---
+
+## 297 — c7b16a519e5a728bf5bb1f808b4cd7b4c30a60b0
+
+**Message:** feat: reserve immutable photo upload snapshots before copying [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 17:00:42 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/c7b16a519e5a728bf5bb1f808b4cd7b4c30a60b0  
+**Files modified:** backend/services/file/upload_single.go.
+
+### Code changes
+The single-file upload path previously made an in-memory snapshot of eligible image files up to 30 MiB before the upload, without reserving that allocation against ProcessBudget. This commit moves the size threshold into maxPhotoSnapshotBytes and calls reservePhotoSnapshot(ctx, plaintextSize) before copying.
+
+The new helper behaves as follows:
+- Non-positive sizes and files above the 30 MiB snapshot ceiling are not snapshotted.
+- It calls ProcessBudget.Reserve with the requested size.
+- ErrReservationTooLarge means the snapshot can never fit under the current total budget; because the snapshot is optional, it returns an ordinary “not admitted” result and upload can proceed without the copy.
+- Other errors, including context cancellation, are returned to the caller.
+- On admission, uploadSingleWithObserver defers Reservation.Release, reads at most maxPhotoSnapshotBytes+1, checks that the resulting length exactly matches the earlier stat size, and defers clearing the snapshot bytes.
+- The upload's source is switched to a bytes.Reader over the snapshot, ensuring the bytes transmitted and any optional image derivative are tied to one immutable copy rather than reopening a path that could have been replaced.
+- After a successful encrypted upload, an observer implementing CapturePhotoSnapshot receives the exact snapshot for derivative processing.
+
+### Root cause / motivation
+The source comment says the user can replace the selected path while Telegram is uploading; later native decoding of that path could otherwise publish pixels unrelated to the bytes actually sent. The prior in-memory snapshot protects source identity but could create an unaccounted copy up to 30 MiB. This change admits the copy before allocation and preserves the immutable-source behavior when capacity is available.
+
+### Status
+**Partially resolved.** The upload snapshot allocation is now admitted before io.ReadAll, and the reservation is held through uploadSingleWithObserver's use of the snapshot. If a single snapshot can never fit, the optional copy is skipped and upload continues from the original open file descriptor. If capacity is only temporarily occupied, Reserve waits until capacity is released or the context is cancelled.
+
+The commit itself omits the memorylimit import required by the new code. #300 adds that import. Thus, as committed, the implementation is not compile-complete until #300. The tests added in #296 also depend on this newly introduced helper.
+
+### Classification
+New feature / memory-budget integration / upload correctness improvement.
+
+### Pros
+- Reserves the immutable copy before allocating it.
+- Preserves exact byte identity between the file uploaded and the source used for downstream derivative generation.
+- Avoids making a valid upload fail solely because an optional snapshot is larger than the total process budget.
+- Bounds snapshots to 30 MiB and verifies the source did not change size during copy.
+- Propagates caller cancellation when waiting for memory.
+
+### Cons / risks
+- Temporary pressure can make upload wait for capacity because Reserve is blocking; only an impossible-to-ever-fit request is skipped immediately.
+- When the reservation cannot fit and the copy is skipped, this commit does not provide immutable in-memory bytes to the derivative observer. The ordinary upload continues, but the optional local snapshot-based derivative path is absent.
+- The reservation is a byte-count estimate for the snapshot and does not represent additional copies made by downstream observers or worker queues; the outer backup path has its own rendition admission/ownership lifecycle.
+- Missing memorylimit import makes this commit compile-incomplete until #300.
+- The helper's contract is unit-tested by #296, but those tests have not been independently executed in this audit.
+
+### Tests / CI
+No test files changed in this commit; it implements the function tested by #296. The commit is marked [skip ci]. No local tests or completed CI result were verified.
+
+---
+
+## 298 — f4bd3117a84c8126f5497ba2404372dd9ba884ac
+
+**Message:** feat: reserve Telegram download buffers before allocation  
+**Author/date:** Deepesh J — 2026-12-08 17:02:26 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/f4bd3117a84c8126f5497ba2404372dd9ba884ac  
+**Files modified:**
+- backend/services/file/upload_memory_budget_test.go
+- backend/tgclient/download.go
+- backend/tgclient/download_test.go
+
+### Code changes
+**Telegram block downloads.** Both document-download modes now participate in ProcessBudget before allocating their reusable transfer buffers:
+- In parallel mode, each worker calls ProcessBudget.Reserve for one downloadBlockBytes buffer before make. The Reservation is held for that worker's loop and released when the worker exits. A failed/cancelled reservation returns an error through errgroup and cancels sibling workers.
+- In streaming mode, the function reserves one downloadBlockBytes buffer before make, holds it across ordered block reads/writes and releases it on every return path.
+This accounts for the reusable internal download buffers, not the caller's destination/writer storage. The stream path wraps reservation failures with context identifying the download stream buffer.
+
+**Tests and baseline handling.** The photo snapshot budget tests from #296 are changed to capture previousUsed and set their temporary limit relative to that baseline; after releasing their own reservation they assert usage returns to previousUsed rather than zero. This avoids assuming the process-global budget is unused before a test starts.
+
+The new download tests verify that the stream read callback is not invoked until the buffer reservation exists, that output bytes match the source, that the reservation is released afterward, and that an impossible reservation fails before the read callback is called and leaves budget usage unchanged.
+
+### Root cause / motivation
+Telegram download code allocated fixed-size per-worker or per-stream byte buffers without participating in the new process-wide memory budget. Under concurrent downloads, the sum of those buffers could therefore bypass the admission limit. The commit charges one fixed-size buffer for each worker and one for the sequential stream case. The budget test baseline adjustment addresses tests that share the process singleton and therefore must preserve pre-existing usage.
+
+### Status
+**Partially resolved.** The two internal buffer-allocation paths reserve before allocation and release through defer. The new stream tests cover admission-before-read and refusal/no-leak behavior. Parallel worker reservation is implemented but the new test coverage shown in this commit focuses on the sequential stream path; no parallel contention or worker-cancellation test is added here.
+
+The commit introduces tests that refer to memorylimit and io.Discard but does not add those imports to download_test.go; #300 supplies them. The test file is therefore compile-incomplete at this intermediate commit. The production download.go import is added here.
+
+### Classification
+New feature / memory-budget integration / test coverage / test isolation improvement.
+
+### Pros
+- Reserves each worker buffer before allocating it, so concurrent block workers are charged independently.
+- Uses context-aware Reserve, allowing cancellation while waiting for memory.
+- Reuses one buffer per worker/stream rather than reserving per downloaded block.
+- Defer releases reservations on success and error.
+- Tests verify no read begins when a buffer can never fit, and that the normal stream returns to its pre-existing budget baseline.
+- Baseline-relative tests are safer with a process-global accounting singleton.
+
+### Cons / risks
+- Parallel mode's aggregate reservation grows with the worker count; it may block or fail when the configured budget cannot support all workers. That is the intended behavior, but no adaptive worker-count reduction is introduced.
+- The full fixed-size block is reserved even when the final block is shorter; this is conservative and may temporarily hold more budget than the bytes actually used for the final read.
+- The tests added here do not exercise parallel mode, multiple simultaneous downloads or errgroup cancellation after one worker fails.
+- The test file lacks imports until #300, so this intermediate commit is not build-complete.
+- The budget tracks the downloader's temporary buffer, not allocations inside the transport/client implementation or the caller-owned destination.
+
+### Tests / CI
+Adds stream admission, refusal and release tests; also updates photo snapshot tests to preserve existing global-budget usage. The commit is not marked [skip ci], but direct workflow, push-run, pull-request-run and commit-status lookups returned no records during this audit. No local tests were run and no completed CI conclusion is verified.
+
+---
+
+## 299 — ebcfed8328af1e0b7da9cf0a813fad9ca99c59bc
+
+**Message:** test: use io.Writer for download stream budget test [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 17:02:44 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/ebcfed8328af1e0b7da9cf0a813fad9ca99c59bc  
+**Files modified:** backend/tgclient/download_test.go.
+
+### Code changes
+Changes the output used by TestDocumentDownloadReservesBufferBeforeReadAndReleasesAfterward from a fixed byte-slice writerAtBuf to bytes.Buffer. The production documentDownload.stream signature accepts io.Writer and calls Write; writerAtBuf only implements WriteAt. bytes.Buffer implements io.Writer, so the test now exercises the intended streaming interface rather than passing a type that does not satisfy the method contract. The assertion compares out.Bytes() with the source data.
+
+### Root cause / motivation
+The test added in #298 passed writerAtBuf to a function that requires io.Writer. The helper shown in the test file implements only WriteAt and is intended for the parallel download path. This is a test fixture/interface mismatch, not a production download bug.
+
+### Status
+**Resolved for the test writer mismatch.** The streaming-budget test now supplies a valid io.Writer. The missing io and memorylimit imports are still not added in this commit; #300 completes those imports.
+
+### Classification
+Test fix / interface-contract correction.
+
+### Pros
+- Uses a standard library writer that matches the production stream method exactly.
+- Makes the output comparison explicit by reading the Buffer contents.
+- Keeps the WriterAt helper available for tests of the parallel path.
+
+### Cons / risks
+- Does not add new production coverage beyond making the #298 test compile against the io.Writer API.
+- The test remains import-incomplete until #300.
+- No evidence that the test was executed successfully is included.
+
+### Tests / CI
+Updates one test fixture; no new test case. Marked [skip ci]. No local test run was performed.
+
+---
+
+## 300 — 2e2bce10e50497464b910e950111d9e85519b40d
+
+**Message:** fix: import memory budget in upload and download tests [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 17:05:45 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/2e2bce10e50497464b910e950111d9e85519b40d  
+**Files modified:**
+- backend/services/file/upload_single.go
+- backend/tgclient/download_test.go
+
+### Code changes
+Adds the missing memorylimit import to upload_single.go for the ProcessBudget reservation helper introduced in #297. Adds io and memorylimit imports to download_test.go for io.Discard, ProcessBudget and Reservation usage introduced in #298 and adjusted in #299.
+
+This is a compile/import repair across both new R2 integration areas. No function bodies, conditions, tests or runtime behavior change.
+
+### Root cause / motivation
+The implementation in #297 referenced memorylimit without importing the package. The download tests introduced by #298 referenced io.Discard and memorylimit without importing those packages. #299 corrected the writer type but did not add the missing imports. This commit completes those dependencies.
+
+### Status
+**Resolved for the identified missing imports.** The upload snapshot reservation implementation and download test code now have their required imports. It removes the visible compile blockers introduced in #297/#298/#299, but a successful Go build/test run is not independently established by this commit.
+
+### Classification
+Build fix / import repair.
+
+### Pros
+- Repairs all missing imports identified in the upload snapshot and download budget files.
+- Leaves the actual admission behavior and tests unchanged.
+- Restores source-level compile completeness for those references.
+
+### Cons / risks
+- Import fixes alone do not establish package build success or behavioral correctness.
+- The commit is marked [skip ci]; no CI success is demonstrated.
+- Parallel download admission remains less directly tested than the sequential stream path.
+
+### Tests / CI
+No tests added or executed. No local test execution or completed CI result was independently verified for this commit.
+
+---
+
+## Checkpoint after commit 300
+
+- **Diffs reviewed and documented:** 300 / 522.
+- **Last audited source SHA:** 2e2bce10e50497464b910e950111d9e85519b40d.
+- **Next source commit:** 0d0b824c9f0fedbe3338f692518670d465c660e8 (#301, feat: reserve memory before native and portable thumbnail decoding).
+- **Source PR:** #2 remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- **R2 expansion:** #293 and #295 repair missing errors imports from the fMP4 tests; #294 validates the source byte interval before remux admission; #296 defines the optional photo snapshot admission contract in tests; #297 adds a process-budget reservation before copying immutable image upload snapshots; #298 reserves fixed-size Telegram download buffers in parallel and sequential modes; #299 corrects the new stream test's writer type; #300 completes the missing imports.
+- **Intermediate commit quality:** #296's tests precede the helper in #297; #297 omits its memorylimit import; #298's download tests omit io and memorylimit imports; #299 corrects the io.Writer fixture; #300 repairs the missing imports. These are historical build-incomplete states, not silently treated as if the follow-up fixes were already present.
+- **Photo snapshot behavior:** snapshot bytes up to 30 MiB are optional; impossible-to-fit copies are skipped and upload falls back to the opened source file, while temporary pressure waits through Reserve until capacity or cancellation.
+- **Download behavior:** each parallel worker reserves one download block buffer before allocation; sequential streaming reserves one. New tests cover stream admission/refusal/release and baseline-relative budget accounting, but no direct parallel-worker contention/cancellation test was added in this batch.
+- **Remaining accounting limits:** previously documented external-session shared-cache omission, cache read-lease gap, thumbnail source/destination surface undercount and fMP4 source-plus-output undercount remain open unless later commits explicitly fix them.
+- **CI/testing:** #298 is the only commit in this batch without [skip ci], but this audit's push/pull_request workflow-run lookups and commit-status lookup returned empty results. No local Go tests were run. Do not report this batch CI-green.
+- **Remaining PR #2 commits:** 301–522 remain unaudited (222 commits). Do not mark PR #2 complete.
