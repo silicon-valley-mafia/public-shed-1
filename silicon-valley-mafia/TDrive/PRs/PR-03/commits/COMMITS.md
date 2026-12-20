@@ -3176,3 +3176,123 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Test simulates the Wails path notification through application state rather than using an actual OS drag/WebView; manual platform coverage is still needed.
 - **Tests / validation:** [skip ci], code commit 3 of the new batch after #214. Source log #223 records eight CI jobs green on #214, with iOS/Darwin/WebKit queued.
 - **Follow-up:** #223 records this case; #224 is the fourth code commit and adds target boundary coverage to trigger the next CI workflow.
+
+## Commit #223 — record stale File/native-path precedence and exact CI status
+
+- **SHA:** [8444afa4649aae6349203aecec93eab6c246924e](https://github.com/silicon-valley-mafia/TDrive/commit/8444afa4649aae6349203aecec93eab6c246924e)
+- **Message:** U3: record native File precedence regression [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:51:01 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a rolling-state entry that the existing native path precedence regression now sets stale dragState, dispatches a Files dragover and requires it to be prevented before dispatching the drop. The test then checks the matching Wails native path event suppresses the 250 ms browser-byte fallback, avoiding duplicate upload. Records run 48334391111 on #214 as eight jobs green, with iOS, Darwin and WebKit still queued at the last poll and no failures. Notes that internal row movement remains text/plain=tdrive-move and is excluded from the external MIME set/drop handler.
+- **Root cause / motivation:** Preserve the exact stale File/native-path test state and reconcile the workflow triggered by #214 before starting another code batch.
+- **Status:** **Evidence/handover only; no product code changed.** The run has eight successful job groups in the source log; three Apple/WebKit jobs remained queued.
+- **Classification:** CI evidence; session handover; regression inventory.
+- **Pros:** Keeps native path precedence and stale drag state in one test scenario; preserves the exact SHA-to-run mapping.
+- **Cons / risks:** The source log reports the workflow's last poll, not a fully completed all-platform matrix. Native WebView delivery remains a manual owner check.
+- **Tests / validation:** Source log reports run 48334391111 on #214: eight jobs passed, iOS/Darwin/WebKit queued, no failures at that snapshot. No local test execution claimed.
+- **Follow-up:** #224 adds nested-target, active-drive and virtual-view File boundary coverage and is the fourth code commit triggering the next workflow.
+
+## Commit #224 — bound stale File drops to the active real file list
+
+- **SHA:** [79606a7a2b9e90ff464896f94d4e7a570b4589f7](https://github.com/silicon-valley-mafia/TDrive/commit/79606a7a2b9e90ff464896f94d4e7a570b4589f7)
+- **Message:** U3: cover File drop target boundaries
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:54:26 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds a DOM test placing a child div inside #file-list and setting stale dragState. A Files dragover/drop on that descendant must be accepted, captured once and, after the 250 ms fallback timer, imported through importBrowserFilesForCurrentFolder. The same test then removes the active channel and checks a Files dragover is not accepted; it then restores the channel, switches to the virtual Photos view and checks dragover is not accepted and neither extra capture nor import occurs.
+- **Root cause / motivation:** Verify the stale-state exception remains bounded by the ordinary import target rules: descendant of real file list, active drive and non-virtual view. The earlier stale Files case only used the list root.
+- **Status:** **Test coverage expanded; first CI run exposed one test expectation that conflated drop consumption with import eligibility.** #226 corrects that assertion.
+- **Classification:** Regression test; target-boundary behavior; browser File drop.
+- **Pros:** Checks a descendant hit target and ensures stale drag state does not widen import to absent drives or virtual views.
+- **Cons / risks:** The initial no-drive/virtual-view assertions incorrectly expected the synthetic drop itself to remain unprevented; the list's own drop listener can consume an event even when no import is started. The actual eligibility boundary should be asserted on dragover and by checking no new source capture/import.
+- **Tests / validation:** This is the fourth code commit in the batch after #214 and was pushed without [skip ci] to trigger CI 48342261078. Source log #227 records frontend typecheck/lint passed, 2,545 tests passed / 1 failed at the synthetic no-drive drop defaultPrevented assertion; Generated bindings, Static and Android passed, other jobs were in progress/queued. No local suite result.
+- **Follow-up:** #225 records the exact run/batch; #226 changes the test to assert dragover acceptance and no extra import rather than drop.defaultPrevented.
+
+## Commit #225 — record the stale File boundary batch and CI trigger
+
+- **SHA:** [5a5c38eb8299702ca97fec3054785a8524ad9e8f](https://github.com/silicon-valley-mafia/TDrive/commit/5a5c38eb8299702ca97fec3054785a8524ad9e8f)
+- **Message:** U3: record File drag batch and CI handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:55:25 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records exact code head #224 and the four code commits after run 48334391111: #218 stale File drag regression; #220 include Files in EXTERNAL_DROP_TYPES; #222 stale-state native path precedence test; #224 nested file-list/active-drive/virtual-view test. Records the stale File exception and the boundaries it must preserve. Notes run 48334391111 on #214 with eight successful jobs and iOS/Darwin/WebKit queued. Establishes run 48342261078 on #224 as the next CI workflow.
+- **Root cause / motivation:** Mandatory rolling checkpoint and exact four-code-commit accounting.
+- **Status:** **Documentation only; no product behavior changed.**
+- **Classification:** CI evidence; handover; test inventory.
+- **Pros:** Provides a clear commit batch and separates the new run from the previous one.
+- **Cons / risks:** Run 48342261078 was still in progress apart from the frontend failure later captured in #227; other queued jobs are not passes.
+- **Tests / validation:** No tests changed. Source log identifies the code batch and exact CI workflow.
+- **Follow-up:** #226 repairs the overly strict test expectation; #230 forms the next fourth-code-commit trigger after #224.
+
+## Commit #226 — assert File target eligibility at dragover, not synthetic drop consumption
+
+- **SHA:** [437cdad7e39f009e0b048d73679d1ecf717c288e](https://github.com/silicon-valley-mafia/TDrive/commit/437cdad7e39f009e0b048d73679d1ecf717c288e)
+- **Message:** U3: assert File dragover boundaries without coupling drop consumption
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:04:34 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Updates #224's boundary test. For no active channel and virtual Photos view, it now dispatches a Files dragover and asserts defaultPrevented is false. It then dispatches the synthetic drop but no longer asserts the drop's defaultPrevented state; instead, it asserts the existing browser File capture/import counts remain unchanged. This avoids coupling import eligibility to another list-level drop listener that may consume a synthetic event regardless of whether a backend import is allowed.
+- **Root cause / motivation:** Run 48342261078 showed the single failed assertion was the no-drive synthetic drop's defaultPrevented value. Review identified that dragover is the app's acceptance gate; the eventual drop may be prevented by another list event handler even when this importer ignores it.
+- **Status:** **Test expectation corrected; production code unchanged.** The run 48342261078 remains red for its pinned #224 head; this correction needs a later CI run.
+- **Classification:** Test correction; CI failure triage.
+- **Pros:** Asserts the actual product contract (do not accept external drag when there is no real import target) without relying on a global event-consumption side effect.
+- **Cons / risks:** The test should still assert both no capture and no import after the synthetic drop, which it does; actual WebView event routing remains manual.
+- **Tests / validation:** Test-only correction; [skip ci], code commit 1 in the next four-code-commit window. #227 records run 48342261078 as 2,545 passed / one failed; no post-fix test result yet.
+- **Follow-up:** #227 records exact failure; #228 adds outside-file-list File drop coverage; #230 adds the fourth code commit and triggers the next CI run.
+
+## Commit #227 — record the first File boundary CI failure
+
+- **SHA:** [c61576b7873ee24dc789b641d2f473ae4578e98a](https://github.com/silicon-valley-mafia/TDrive/commit/c61576b7873ee24dc789b641d2f473ae4578e98a)
+- **Message:** U3: record frontend test failure triage [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:05:08 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records run 48342261078 on #224: main frontend job typecheck/lint passed; Vitest had 2,545 pass and one failure at drop-overlay.dom.test.ts line 588, where the no-drive synthetic drop was expected not to be defaultPrevented. Generated bindings, Static/vulnerability and Android passed; Browser/race/Linux/Windows were active; Apple/WebKit queued. It identifies the failure as a test expectation issue because dragover acceptance, not subsequent synthetic drop consumption, is the import eligibility check. Records #226's correction.
+- **Root cause / motivation:** Preserve the exact CI failure and its test-only diagnosis before adding more boundary cases.
+- **Status:** **Evidence only; no source change.** The #224 head remains the failed workflow head; #226 corrects the test, not the old checked-out commit.
+- **Classification:** CI evidence; failure triage; handover.
+- **Pros:** Distinguishes one incorrect assertion from production behavior and avoids overclaiming other jobs that were still in progress.
+- **Cons / risks:** The fixed test is not green until a later run. The status of in-progress jobs must not be interpreted as pass.
+- **Tests / validation:** Run 48342261078: 2,545 frontend tests passed, one failed; TypeScript/lint passed; several other jobs passed or were in progress; iOS/Darwin/WebKit queued.
+- **Follow-up:** #228/#229 add remaining File surface boundary tests; #230 tests internal sentinel precedence and is the fourth code commit.
+
+## Commit #228 — test browser File drops outside the import surface
+
+- **SHA:** [beb72c8dfbe791143c6c5d922c7bf6e4e8f9833e](https://github.com/silicon-valley-mafia/TDrive/commit/beb72c8dfbe791143c6c5d922c7bf6e4e8f9833e)
+- **Message:** U3: test File drops outside import surface [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:06:00 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds a stale-state File drag test dispatched to a normal div outside #file-list. It asserts dragover and drop are not prevented, the delayed browser File capture is not scheduled and no browser File importer is called.
+- **Root cause / motivation:** The stale-state exception must not widen the drag overlay to accept Files from arbitrary app regions; only the actual file-list surface should accept an import.
+- **Status:** **Test-only target-boundary coverage added; no production change.**
+- **Classification:** Regression test; target filtering.
+- **Pros:** Explicitly guards against imports from outside the designated file list.
+- **Cons / risks:** Synthetic target test; does not prove hit testing on real nested UI/webview layers.
+- **Tests / validation:** [skip ci], code commit 2 of the current batch. No local Vitest run.
+- **Follow-up:** #229 adds editable-control exclusion; #230 adds internal sentinel precedence and triggers CI.
+
+## Commit #229 — test browser File drops on editable controls are ignored
+
+- **SHA:** [6aac666613cc6e4683ff54b0630bc3a6fddd6e1b](https://github.com/silicon-valley-mafia/TDrive/commit/6aac666613cc6e4683ff54b0630bc3a6fddd6e1b)
+- **Message:** U3: test File drops on editable controls [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:06:22 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds a stale-state File drag test with a textarea nested inside #file-list. It asserts Files dragover/drop are not accepted, no browser-file capture timer is scheduled and no importer call occurs. This covers the isFileListTarget editable-element exclusion.
+- **Root cause / motivation:** The importer should not steal file drops intended for a textarea or other editable UI, even when stale internal row-drag state exists.
+- **Status:** **Test-only regression added; no product code changed.**
+- **Classification:** Regression test; editable-target interaction.
+- **Pros:** Keeps drag/drop import from interfering with user text input while stale state is present.
+- **Cons / risks:** Adds textarea coverage but the production selector also includes input/select/contenteditable; those remain covered by existing URL/paste tests or need their own cases if verification matrix requires each.
+- **Tests / validation:** [skip ci], code commit 3 of the four-code-commit batch.
+- **Follow-up:** #230 verifies the tdrive-move sentinel wins even if Files is also offered; then inspect the triggered CI.
+
+## Commit #230 — keep the internal row-move sentinel authoritative when Files is also offered
+
+- **SHA:** [8ff9fa6f29ad5c744439b4f2de43d6f7c575aa25](https://github.com/silicon-valley-mafia/TDrive/commit/8ff9fa6f29ad5c744439b4f2de43d6f7c575aa25)
+- **Message:** U3: preserve internal row-move sentinel with Files payload
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:06:47 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds a regression with stale dragState and a DataTransfer that offers both Files and text/plain='tdrive-move'. The Files dragover should be accepted so browser/native path handling can proceed, but on drop the explicit internal move sentinel remains authoritative: event.defaultPrevented stays false, no browser File fallback timer/capture is started and no File importer is called.
+- **Root cause / motivation:** Expanding the stale dragover allowlist to Files could inadvertently capture TDrive's own internal row move if a runtime reports both Files and the plain-text sentinel.
+- **Status:** **Test-only precedence regression added; no production code change.** It is the fourth code commit after #224 and is intended to trigger the next CI workflow.
+- **Classification:** Regression test; internal/external drag precedence.
+- **Pros:** Makes the intended precedence explicit: accept dragover for Files but suppress actual browser import when tdrive-move identifies an internal row move.
+- **Cons / risks:** Uses a synthetic DataTransfer with both types; actual native drag data may differ across platform runtimes. Manual Windows/macOS/Linux drop tests remain necessary.
+- **Tests / validation:** No [skip ci] marker; code commit 4/4 after #224 and intended CI trigger. The run/result is recorded in a subsequent review log, not in this commit.
+- **Follow-up:** Poll the workflow triggered by #230, especially all stale-state File tests and frontend/browser/race/native jobs. Then continue with #231.
