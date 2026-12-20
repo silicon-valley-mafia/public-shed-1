@@ -370,3 +370,18 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Phase R is added to the reviewer/owner work queue at 240. Commit 243 records the memory inventory and proposed 70% reservation / 30% runtime reserve split, while explicitly raising GUI/daemon process coordination and native decoder memory as open architecture questions.
 - Commit 244 adds cross-platform RAM detection and a pure Auto/preset/Custom calculator. The shared reservation manager, persistence, debug.SetMemoryLimit wiring and consumer integration are not implemented yet in this commit.
 - No tests were run during this documentation audit. Do not report source regression tests as passing based solely on their presence.
+
+## PR #2 detailed-audit checkpoint — after commit 252
+
+- Audited commit count: 252 / 522.
+- Last audited source SHA: 997219585a878863c33af8f9dbefffd3462b6d39.
+- Next source commit: f834ffc21bb02224d8f8db054d39b2a36dfa0ca7 (#253, fix: resolve memory limit bindings dynamically).
+- Source PR #2 remains open/unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- Commits 245–252 document preference persistence, mobile/desktop Storage controls, the R1 audit, source-backed GUI/daemon lock ownership and the first Go runtime application.
+- The reviewer withdrew the proposed 70/30 process split because processlock proves the GUI and daemon cannot run concurrently for the same data directory. The active lock owner gets 100% of the configured setting.
+- At commit 252, GUI startup and Settings save apply debug.SetMemoryLimit, but backend/daemon/server.go has an unused memorylimit import and no apply call. The frontend generated bindings also still lack GetMemoryLimit/SetMemoryLimit. Treat both as unresolved blockers at this commit.
+- The R2 reservation manager and consumer protections (media cache aggregate LRU, image/thumbnail pixel reservations and fMP4 segment cap) remain outstanding. Native decoder/WebView memory is explicitly outside the Go soft limit.
+- New non-English desktop-catalog entries are English fallback strings; translation completion is not established.
+- Commit 252 is the first non-[skip ci] code commit after the reviewer instruction, but this documentation audit did not obtain a successful Actions result for it.
+- No tests were run during this documentation audit. Source tests are recorded as additions, not as independently passing.
+- Commits 253–522 remain unaudited (270 commits).
