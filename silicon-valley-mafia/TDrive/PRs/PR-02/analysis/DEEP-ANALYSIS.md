@@ -105,7 +105,7 @@ The PR body claims Go vet and selected Go tests passed, browser tests passed, an
 - **Known early hardening gaps:** the first commit reads the marker with an unbounded os.ReadFile; a later commit adds a 1 KiB bound. Initial cleanup logic includes pathname-based deletion after validation; later commits introduce centralized cleanup and further rooted-path hardening.
 - **Test execution:** This audit retrieved diffs and PR context only. No local Go, frontend, race, or platform test suite was executed here.
 - **CI:** PR comments report a 12/12 successful run on 4930f95; this report is preserved as author-provided evidence pending direct Actions verification. Do not generalize it to every historical commit.
-- **Remaining work:** audit commits 9–522; check every diff, all final-state implementations, regression/fix pairs, CI evidence, PR review threads/comments, and the final head.
+- **Remaining work at the initial eight-commit snapshot:** audit commits 9–522; check every diff, all final-state implementations, regression/fix pairs, CI evidence, PR review threads/comments, and the final head.
 
 ## Sources inspected
 
