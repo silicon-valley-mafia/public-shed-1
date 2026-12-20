@@ -14377,5 +14377,273 @@ Changes the W-15 default-to-custom restart and W-16 custom-to-default tests to i
 - **Local verification:** No local Go tests, builds, gofmt or frontend tests were run. CI evidence is attributed to source agent/reviewer logs because direct workflow-run retrieval returned no records.
 - **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
 
+---
+
+### 493 — 96617a8f8d93af74e9ec6981744944f5031f6936
+**Message:** W-17: reject replacement cache volume identity at daemon startup  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:16:43 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/96617a8f93af74e9ec6981744944f5031f6936  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/daemon/cache_location_test.go.
+
+Adds TestDaemonReplacementCacheVolumeFailsClosedWithoutWrites. The test replaces the saved volume marker while keeping the mount path present, then invokes loadDaemonCacheLocation, the same loader used by daemon startup. It requires an identity-mismatch warning, retained fail-closed custom-cache selection and CacheDir failure. It also checks no default-cache, TDrive child or isolated OS-temp writes occur, and verifies persistent-data names, preference bytes and the replacement marker remain unchanged.
+
+**Classification:** Test-only W-17 replacement-volume identity regression.  
+**CI:** [skip ci]; no exact-head platform result established.
+
+---
+
+### 494 — dae27196384a9d5162af8cdbc2c4b857365a0d88
+**Message:** W-18: cover unusable selected cache child on Windows and POSIX  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:18:32 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/dae27196384a9d5162af8cdbc2c4b857365a0d88  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/daemon/cache_location_test.go.
+
+Replaces the Windows skip in the selected-cache no-fallback test. POSIX uses a read-only base (0500); Windows places a regular-file sentinel at the expected TDrive child path because POSIX mode bits do not provide a meaningful Windows read-only test. Both variants require failure without default-cache or OS-temp writes and preserve marker/preference data. The Windows variant tests rejection of a non-directory child, not ACL-based read-only behavior.
+
+**Classification:** Test-only W-18 platform coverage.  
+**CI:** Exact-head platform validation pending.
+
+---
+
+### 495 — 16d0b0c23c89daca291ff89dce0875eb9ac4a6dc
+**Message:** W-18: assert Windows rejects non-directory cache child at load  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:20:04 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/16d0b0c23c89daca291ff89dce0875eb9ac4a6dc  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/daemon/cache_location_test.go.
+
+Strengthens the Windows test to require LoadCustomCacheLocation itself to reject the regular-file sentinel, instead of relying on a later CacheDir failure. Its initial expected error substring is corrected in #498 to match the actual “must be a real directory” wording.
+
+**Classification:** Test assertion tightening.  
+**CI:** [skip ci].
+
+---
+
+### 496 — 7235e5ad2c7020124ffa3066aa91bc409b1ea4a9
+**Message:** W-20: preserve directories with owned-looking cache temp names  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:21:20 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/7235e5ad2c7020124ffa3066aa91bc409b1ea4a9  
+**Files:** .review/AGENT-LOG.md, .review/SPEC-MATRIX.md, backend/datadir/writepaths_test.go.
+
+Extends TestWritePathHarnessCrashRestartCleansOnlyOwnedCacheTemps with a foreign directory named tdrive-upload-foreign-directory and a nested nested.keep file. The simulated restart cleanup must preserve both. This guards against treating a prefix-like directory as an owned regular scratch file and recursively deleting unrelated contents.
+
+**Classification:** Test-only cleanup ownership boundary.  
+**CI:** [skip ci].
+
+---
+
+### 497 — 204c3c475830c589eed36f7f4937ccad72a39fc8
+**Message:** Delete .review directory  
+**Author/date:** silicon-valley-mafia — 2026-12-09 21:37:03 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/204c3c475830c589eed36f7f4937ccad72a39fc8  
+**Files:** Eight deleted files: .review/AGENT-LOG-RECOVERED.md, AGENT-LOG.md, DIRECTIVE.md, PROMPT.md, README.md, REVIEW.md, SPEC-MATRIX.md and START-HERE.md.
+
+Deletes the temporary reviewer workflow, including agent history, reviewer findings, spec matrix and session instructions. This is administrative cleanup, not product behavior. #496 is the last revision from which those review artifacts were available; later audit evidence comes from diffs, PR comments and GitHub records.
+
+**Classification:** Reviewer-process artifact deletion.  
+**CI:** No source behavior change.
+
+---
+
+### 498 — 90c43dacb1d78f611908a9feabde3032c3e92d8b
+**Message:** test: match the Windows cache-child rejection message emitted at load  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:04:46 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/90c43dacb1d78f611908a9feabde3032c3e92d8b  
+**Files:** backend/daemon/cache_location_test.go.
+
+Changes the Windows assertion from “configured cache directory is not a real directory” to “must be a real directory”, matching the actual LoadCustomCacheLocation error. Test text only; no production validation change.
+
+**Classification:** Test expectation correction.  
+**CI:** [skip ci].
+
+---
+
+### 499 — 2afd42036e4a58d9652a9c737299b95d2d466668
+**Message:** ci: validate Windows cache-child test fix  
+**Author/date:** silicon-valley-mafia — 2026-12-11 16:08:07 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/2afd42036e4a58d9652a9c737299b95d2d466668  
+**Files:** No changed files returned by the commit-diff endpoint.
+
+Validation marker following the Windows error-message correction. No source patch was returned, and no matching historical Actions run could be retrieved for this SHA. The title records the intended validation step, not a verified pass.
+
+**Classification:** Validation marker; no source diff.  
+**CI:** Result not independently retrievable.
+
+---
+
+### 500 — 66c91ca8f6b818c8db3b89eb82525dc937c4b090
+**Message:** fix(datadir): retry transient Windows cache workspace removal; bump Go to 1.26.12  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:24:18 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/66c91ca8f6b818c8db3b89eb82525dc937c4b090  
+**Files:** backend/datadir/datadir.go, go.mod.
+
+Routes cache workspace deletion through removeAllOnRootWithRetry. Windows retries after 25, 50, 100, 200, 400 and 800 ms delays, returning early on success or os.ErrNotExist; non-Windows still makes one attempt. The comment cites transient antivirus/indexer handles. The implementation retries any non-NotExist Windows error, not only classified sharing violations. The module directive changes from Go 1.26.11 to 1.26.12.
+
+**Classification:** Production Windows cleanup resilience and Go directive update.  
+**CI:** [skip ci]; next commit is a validation marker whose result was not retrievable.
+
+---
+
+### 501 — 989c1e2d7046b6167d45fb43a49f8e41ef952178
+**Message:** ci: validate Windows cache cleanup retry and Go 1.26.12  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:26:02 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/989c1e2d7046b6167d45fb43a49f8e41ef952178  
+**Files:** No changed files returned by the commit-diff endpoint.
+
+Validation marker after #500. No source diff or associated historic workflow result was retrievable, so no CI pass/fail conclusion is assigned.
+
+**Classification:** Validation marker; no source diff.  
+**CI:** Result not independently retrievable.
+
+---
+
+### 502 — 69f2145f3e6e88c1fa86dc82fa81fa4d04a0bd10
+**Message:** test(cache-location): compare canonical long paths on Windows (8.3 temp dirs)  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:47:35 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/69f2145f3e6e88c1fa86dc82fa81fa4d04a0bd10  
+**Files:** internal/app/cache_location_test.go.
+
+Adds canonicalMissingTestPath, resolving the deepest existing ancestor with EvalSymlinks before appending missing components. Adds samePathSpelling, using case-insensitive comparisons on Windows and cleaned spelling elsewhere. Cache-location tests now expect canonical long paths rather than the raw 8.3 spelling inherited from Windows temporary directories.
+
+**Classification:** Test-only cross-platform path expectation correction.  
+**CI:** [skip ci].
+
+---
+
+### 503 — f456d7288915b0dc170fd199b80676ab76ef1c25
+**Message:** ci: validate Windows canonical-path cache tests  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:49:15 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/f456d7288915b0dc170fd199b80676ab76ef1c25  
+**Files:** No changed files returned by the commit-diff endpoint.
+
+Validation marker after #502. No changed files were returned and no matching historic Actions run could be retrieved, so no pass/fail conclusion is assigned.
+
+**Classification:** Validation marker; no source diff.  
+**CI:** Result not independently retrievable.
+
+---
+
+### 504 — 1c2633742eb7ed0c138fafb614845a2c552b5080
+**Message:** style: gofmt cache-location files  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:55:35 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/1c2633742eb7ed0c138fafb614845a2c552b5080  
+**Files:** backend/datadir/datadir.go, internal/app/cache_location_test.go.
+
+Formatting-only cleanup of the cache-location implementation/test files, removing extra blank lines without changing behavior or assertions.
+
+**Classification:** Formatting-only cleanup.  
+**CI:** Exact run result not retrieved.
+
+---
+
+### 505 — 97814a7eeececdb09c2b879ee64f226915864786
+**Message:** Cache storage management: usage, clearing, limits, health, staging, portable, CLI  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:21:56 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/97814a7eeececdb09c2b879ee64f226915864786  
+**Files:** backend/daemon/server.go; backend/datadir/cache_maintenance.go, cache_maintenance_test.go, datadir.go, free_space_other.go, free_space_unix.go, free_space_windows.go, portable.go, staging.go; backend/thumbnail/cache_maintenance.go, cache_maintenance_test.go; cmd/tdrive/cache.go, cache_test.go, help.go, machine.go, main.go; frontend/src/api/cache-maintenance.ts; frontend/src/ui/settings/CacheStoragePanel.svelte, SettingsWindow.svelte; internal/app/app.go, cache_location.go, cache_maintenance.go, cache_maintenance_test.go, logout.go, media.go, run.go.
+
+Introduces Settings > Storage and cache maintenance: usage accounting by category, safe clear operations, thumbnail byte/age preferences, optional soft-logout clearing, scheduled cleanup, an 8 MiB read/write health probe, cache-selection free-space thresholds, thumbnail copy-forward/restart, diagnostics, a separate TDrive-temp staging folder, portable TDrive-portable/{data,cache} mode, and tdrive cache path|usage|clear CLI commands. Usage walks a pinned os.Root without following symlinks and caps at 500,000 entries. Photo-backup and mount staging are not clearable because they can contain data not yet uploaded. Staging validation rejects non-absolute paths, links and overlap with persistent data, then pins/revalidates the selected root; unavailable staging falls back to the cache. Thumbnail copying uses regular files, no overwrite and mtime preservation.
+
+The initial implementation has follow-up gaps:
+- The health-probe buffer is shorter than the 1 MiB slice requested, causing a panic; #507 fixes this.
+- Age-based cleanup does not track active scratch files, so a long-running transfer can retain an old file that the cleaner may remove. Live-temp tracking is added after this batch.
+- The CLI process-lock guard is present for thumbnail clearing but absent for temporary/update clearing in this initial diff. Later PR notes say every CLI clear is guarded.
+- The initial GUI update-clear path lacks the later refusal while an update is downloading, ready to install or installing.
+- Portable setup silently abandons portable mode if creating its data/cache directories fails; later PR notes describe explicit read-only portable diagnostics.
+
+**Classification:** Large production feature addition with further correctness/safety fixes required.  
+**CI:** [skip ci]; no exact-head result attached to this commit.
+
+---
+
+### 506 — 6ed3598fc64e3801e38ea4c0b6aa79458c0888f3
+**Message:** Test the Storage housekeeping panel  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:22:31 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/6ed3598fc64e3801e38ea4c0b6aa79458c0888f3  
+**Files:** frontend/src/ui/settings/settings-window.dom.test.ts.
+
+Adds DOM tests for cache-category display/low-space warning, thumbnail clearing and usage refresh, thumbnail-limit saving and health checks, staging-folder selection/restart, unavailable-cache recovery with Choose again/copy thumbnails/restart, and diagnostics-to-clipboard. These use mocked APIs and validate UI state, not real disk behavior.
+
+**Classification:** Frontend DOM regression coverage.  
+**CI:** [skip ci].
+
+---
+
+### 507 — 9a2f6b66e25700dcb4b34f07cbe0efa2e480da8b
+**Message:** Fix health probe block size; wait for the save before testing the folder  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:29:09 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/9a2f6b66e25700dcb4b34f07cbe0efa2e480da8b  
+**Files:** backend/datadir/cache_maintenance.go, frontend/src/ui/settings/settings-window.dom.test.ts.
+
+Fixes the #505 health-probe panic by allocating and deterministically filling a true 1 MiB block, allowing the 8 MiB probe to run. The DOM test now waits until “Cache settings saved” is visible and the health button is enabled before clicking Test, removing an asynchronous save/test race.
+
+**Classification:** Production crash fix plus DOM test stabilization.  
+**CI:** [skip ci].
+
+---
+
+### 508 — 490dd63046acbe3680a6d75e5b5a9949c03f6641
+**Message:** Regenerate bindings for cache maintenance  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:34:03 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/490dd63046acbe3680a6d75e5b5a9949c03f6641  
+**Files:** frontend/bindings/TDrive/internal/app/app.ts, index.ts, models.ts.
+
+Regenerates Wails TypeScript bindings for cache clear/copy, maintenance preferences, usage, staging, storage diagnostics, restart and health-check APIs, including the corresponding model interfaces.
+
+**Classification:** Generated bindings.  
+**CI:** No direct Actions run record retrieved for this SHA.
+
+---
+
+### 509 — 3872d0d579b629306a1c846ec3fcf9e0213c2d04
+**Message:** Document cache housekeeping, staging folder, portable mode and CLI  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:36:07 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/3872d0d579b629306a1c846ec3fcf9e0213c2d04  
+**Files:** docs/architecture/cache-storage.md.
+
+Documents usage categories, clearability, stale-age thresholds, thumbnail limits/age cleanup, health probe, free-space thresholds, thumbnail-copy/restart, diagnostics, staging ownership/fallback, portable mode and CLI. It is architecture documentation, not independent proof that every behavior passed tests; later implementation fixes must be considered separately.
+
+**Classification:** Architecture documentation.  
+**CI:** [skip ci].
+
+---
+
+### 510 — ff5c0f9661d9f630706da97009007fa49eb0f524
+**Message:** Remove the unused default thumbnail constructor  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:38:06 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/ff5c0f9661d9f630706da97009007fa49eb0f524  
+**Files:** internal/app/media.go.
+
+Removes the unused newThumbnailCache wrapper after startup moved to newManagedThumbnailCache, which applies the effective budget and keeps the managed cache available to Settings > Storage. Dead-code cleanup; active behavior is unchanged.
+
+**Classification:** Dead-code cleanup.  
+**CI:** [skip ci].
+
+---
+
+### 511 — 4d58656496fac000e28a4310253ba89978a87bd6
+**Message:** Say when nothing was old enough to clear  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:41:22 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/4d58656496fac000e28a4310253ba89978a87bd6  
+**Files:** frontend/src/ui/settings/CacheStoragePanel.svelte.
+
+When a clear action removes zero files and zero bytes, the UI now reports “Nothing old enough to clear yet” rather than “Cleared 0 B from …”. Nonzero results retain their size/category status.
+
+**Classification:** UI message refinement.  
+**CI:** [skip ci].
+
+---
+
+### 512 — 8da5b0a6b68cea67ca59dcc295d413b5afb0b564
+**Message:** Mock the Storage housekeeping bindings in browser journeys and cover the panel  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:12:47 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/8da5b0a6b68cea67ca59dcc295d413b5afb0b564  
+**Files:** frontend/e2e/settings.spec.ts, frontend/e2e/wails-mock.ts.
+
+Adds default browser mocks for the new storage APIs and an E2E journey for category usage, thumbnail clearing and cache health testing. This complements #506's DOM coverage; the specific browser journey does not exercise all staging/diagnostics actions itself.
+
+**Classification:** Browser E2E coverage and mock setup.  
+**CI:** Owner comment on 2026-12-11 22:21:56 UTC reports Tests/frontend build, Generated bindings, Static/vulnerability analysis, Race detector, Browser frontend contracts, Wails Linux, Wails Windows and Android passing. macOS, iOS and WebKit were still waiting for a hosted macOS runner. This is 8/8 jobs that obtained a runner, not a 12/12 all-platform result.
+
+
 
 

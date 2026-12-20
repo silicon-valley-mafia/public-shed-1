@@ -17,7 +17,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | PR | Folder | Commit inventory | Diff audit | Documentation |
 |---:|---|---|---|---|
 | #1 | [PR-01/](PR-01/) | 35 | 35 | Complete |
-| #2 | [PR-02/](PR-02/) | 522 | 492 | In progress — commits 001–492 documented |
+| #2 | [PR-02/](PR-02/) | 522 | 512 | In progress — commits 001–512 documented |
 | #3 | [PR-03/](PR-03/) | Pending | Pending | Pending |
 | #4 | [PR-04/](PR-04/) | Pending | Pending | Pending |
 | #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
@@ -51,6 +51,19 @@ The source PR remains open/not draft/not merged. Source TDrive was not modified 
 The next unreviewed commit is **#457**, SHA 554993ea67c1ea2b839b40a366dd2fddc40ca7e6 (W-18 canonicalize selected cache base paths). There are **66 commits remaining** in PR #2.
 
 The source PR remains open, not draft and not merged. Source TDrive remains read-only.
+
+## PR #2 audit update — commits 493–512 (2026-12-21)
+
+The detailed audit now covers **512 of 522 commits**. This 20-commit batch adds W-17/W-18/W-20 safety test cases, deletes the source-side .review workspace, introduces bounded Windows cache-workspace deletion retries and canonical-path test helpers, then adds Settings > Storage/cache housekeeping with DOM and browser coverage.
+
+The main feature commit is #505: cache usage by category, selective clearing, thumbnail limits/age cleanup, health testing, free-space checks, thumbnail copy/restart, separate large-temp staging, portable mode, diagnostics and the tdrive cache CLI. #507 fixes an initial health-probe panic caused by slicing an undersized repeated string to 1 MiB. The initial age cleaner did not distinguish a long-running active scratch file from an old orphan; later live-temp tracking is the next audit item. The original CLI clear path guarded thumbnail deletion but not temporary/update deletion with the process lock, and the initial GUI update clear lacked the later updater-state guard.
+
+For #512, the owner reported Tests/frontend build, Generated bindings, Static/vulnerability analysis, Race detector, Browser frontend contracts, Wails Linux, Wails Windows and Android passing. macOS, iOS and WebKit were still queued for a hosted macOS runner. This is 8/8 jobs that ran, not full all-platform CI. The three CI-marker commits #499/#501/#503 had no source patch and their historical workflow results were not independently retrievable.
+
+The source PR remains open and unmerged. The source repository remains read-only in this audit.
+
+The next unreviewed commit is **#513**, SHA ac4dd3b39e453e1fdb0f333925c2b933943f4caa (record live scratch files so age-based cleaning skips them). There are **10 commits remaining** in PR #2.
+
 
 
 

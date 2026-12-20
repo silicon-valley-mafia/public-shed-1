@@ -1643,4 +1643,49 @@ The #471 reviewer note also asks for a broader sweep of exact path comparisons i
 
 Run 48386144220 is described in the reviewer note only for the Windows Wails job and the two failures above. No final pass/fail status for other platforms is established by that entry. #472 is [skip ci], so its fixes and the W-21/W-22/W-23 tests have no post-#472 validation run recorded here. No local Go tests, build, gofmt or frontend tests were run.
 
+## Commits 493–512 — cache-volume tests, Windows cleanup retry and storage management
+
+### W-17/W-18/W-20: startup and cleanup safety tests
+
+#493 adds a daemon-startup test for a replacement-volume case: the custom cache mount path still exists, but its saved identity marker has changed. The test calls the same loader used by daemon.Run and requires a warning/fail-closed state, no OS-default or OS-temp writes, no TDrive cache child on the replacement volume, and unchanged preference/data/marker bytes. This demonstrates that path existence alone is not proof that the selected volume is the original one.
+
+#494 expands the selected-cache-unavailable test to Windows. POSIX makes the selected base read-only; Windows uses a regular-file sentinel at the expected TDrive child path because POSIX mode bits do not enforce Windows directory write protection. #495 asserts that the Windows load itself rejects this non-directory child, and #498 corrects the expected error substring to “must be a real directory”. This is not an ACL-based Windows read-only test.
+
+#496 adds a foreign directory whose name resembles an owned tdrive-upload temp and a nested file to the W-20 simulated restart cleanup test. Both must survive cleanup. A prefix-like name therefore cannot authorize recursive deletion of a directory tree.
+
+### Reviewer artifacts and Windows cache cleanup
+
+#497 deletes the .review tree, including agent logs, reviewer findings, spec matrix and session instructions. This is administrative housekeeping, not product behavior. The last available reviewer artifacts are at #496; later commits are assessed from their diffs and PR-level GitHub evidence.
+
+#500 introduces a Windows-only retry wrapper around cache workspace RemoveAll, with delays of 25, 50, 100, 200, 400 and 800 ms. Non-Windows remains a single attempt. The code retries any non-NotExist Windows error rather than only a narrowly classified sharing violation; retries are bounded. The same commit raises the go.mod directive from Go 1.26.11 to 1.26.12. #499, #501 and #503 are validation-marker commits with no changed files; their historic Actions outcomes were not retrievable, so their titles are not treated as proof of a pass.
+
+#502 adds test helpers for canonicalizing missing-leaf paths and comparing Windows paths case-insensitively. This addresses 8.3 short-name versus canonical long-path expectations. #504 is a formatting-only cleanup.
+
+### #505: Settings > Storage and cache-management implementation
+
+#505 is the main feature commit in this range. It adds usage grouped into thumbnails, update downloads, temporary files, photo-backup staging, mount staging and other; clear operations for safe categories; thumbnail byte and age preferences; optional cache clearing on soft logout; periodic maintenance; an 8 MiB health probe; free-space refusal/warnings on cache selection; thumbnail copy-forward and restart; diagnostics; a separate large-temp folder; portable-mode directories; and tdrive cache path|usage|clear CLI commands.
+
+Several filesystem boundaries are deliberate: usage walks a pinned os.Root without following symlinks and caps work at 500,000 entries; stale deletion handles regular files in temporary/update categories and checks volume/file identity; photo-backup and mount staging are not clearable because they may contain data not yet uploaded. Staging selection rejects non-absolute paths, links and overlap with persistent data, then pins/revalidates the base and private TDrive-temp child. If staging is unavailable, temp creation falls back to the selected cache. Thumbnail copying uses pinned roots, regular files, no overwrite and mtime preservation.
+
+The first implementation has follow-up issues and must not be mistaken for the final hardened state:
+
+- **Health probe:** the repeated source string is shorter than the 1 MiB slice, so the original buffer construction panics. #507 replaces it with an explicit 1 MiB allocation.
+- **Live scratch:** the first age-based cleaner considers age and file identity, not whether a long-running transfer still uses the file. A later live-temp registry is needed so active scratch files/workspaces survive age cleanup.
+- **CLI concurrency:** the #505 process-lock check protects thumbnail clearing, but not temporary/update clearing. Later PR notes say every CLI clear is refused while TDrive is running.
+- **Updater lifecycle:** the initial GUI update-clear path lacks the later refusal while an update is downloading, ready to install or installing.
+- **Portable-mode errors:** the initial ApplyPortableMode silently abandons portable mode if creating data/cache directories fails. Later PR notes describe explicit read-only portable diagnostics.
+
+The Storage UI shows category usage, low-space status, clear actions only for clearable categories, thumbnail size/age controls, a health check, staging selection/restart and diagnostics-to-clipboard. #506 adds DOM coverage for these interactions. #507 fixes the health-probe panic and makes the DOM test wait for the settings save to finish before testing. #508 regenerates Wails bindings. #509 documents the feature contract; documentation is not independent test evidence. #510 removes an unused thumbnail constructor; #511 improves the zero-removal message. #512 adds browser mocks and an E2E journey for usage, thumbnail clear and health test, while the wider staging/diagnostics flows remain in the DOM suite.
+
+### CI evidence and assessment at #512
+
+The owner comment posted 2026-12-11 22:21:56 UTC reports that the #512 run passed Tests/frontend build, Generated bindings, Static/vulnerability analysis, Race detector, Browser frontend contracts, Wails Linux, Wails Windows and Android. macOS, iOS and WebKit were still waiting for a hosted macOS runner. This supports 8/8 jobs that obtained a runner, not an all-platform 12/12 result. The marker commits #499/#501/#503 had no retrievable per-commit Actions result; a later 12/12 PR run belongs to a later commit, not #512.
+
+### Overall assessment at #512
+
+W-17 has a daemon-startup replacement-volume regression; W-18 exercises POSIX read-only and Windows non-directory-child failure modes; W-20 verifies foreign directories with owned-looking names survive cleanup. #500 adds bounded Windows deletion retries. #505 introduces a substantial storage-management feature, but #507 fixes an immediate health-probe crash and later work is needed for active scratch-file protection, CLI process locking and updater-state checks. The remaining range should inspect those hardening commits and the remaining Phase W/Phase Z work.
+
+No local Go tests, builds, gofmt or frontend tests were run in this audit session.
+
+
 

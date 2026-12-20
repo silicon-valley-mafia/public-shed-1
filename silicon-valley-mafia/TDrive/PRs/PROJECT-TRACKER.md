@@ -793,5 +793,26 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - **Local verification:** No local Go tests, build, gofmt or frontend tests were run.
 - **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
 
+## PR #2 detailed-audit checkpoint — after commit 512 (2026-12-21)
+
+- **Audited:** 512 / 522 commits; 10 remain.
+- **Last audited source SHA:** 8da5b0a6b68cea67ca59dcc295d413b5afb0b564 (#512).
+- **Next source SHA:** ac4dd3b39e453e1fdb0f333925c2b933943f4caa (#513, record live scratch files so age-based cleaning skips them).
+- **Batch:** 20 commits (#493–512); compare ordering, author/date metadata and individual diffs inspected.
+- **W-17:** #493 tests daemon startup when the selected mount path remains present but its saved volume-identity marker is replaced. The loader must warn/fail closed, reject CacheDir and leave default cache, OS temp, persistent data, preference and replacement marker untouched.
+- **W-18:** #494 uses a regular-file sentinel for Windows and a read-only base on POSIX. #495 asserts the Windows load error; #498 fixes its expected wording. This is a Windows non-directory-child test, not ACL read-only verification.
+- **W-20:** #496 proves cleanup preserves a foreign directory with an owned-looking tdrive-upload name and its nested file.
+- **Reviewer workspace:** #497 deletes .review and its agent/reviewer/spec/session files. #496 is the last source revision where these artifacts are available.
+- **Windows cleanup:** #500 adds Windows-only bounded RemoveAll retries (25–800 ms) and changes go.mod to Go 1.26.12. It retries any non-NotExist error on Windows. #499/#501/#503 are no-diff validation markers; their historic workflow outcomes were not retrieved.
+- **Path tests:** #502 adds canonical missing-leaf and Windows case-insensitive comparison helpers for 8.3 paths. #504 is formatting-only.
+- **#505 scope:** Settings > Storage usage/categories, selective clearing, thumbnail byte/age preferences, soft-logout clearing, scheduled housekeeping, 8 MiB health probe, cache free-space thresholds, thumbnail copy/restart, diagnostics, separate TDrive-temp staging, portable mode and tdrive cache path|usage|clear.
+- **#505 caveats:** the original health-probe buffer panics because its repeated source string is shorter than the 1 MiB slice; #507 fixes it. The initial age cleaner does not track active scratch files; #513 begins live-temp tracking. Initial CLI process-lock protection applies only to thumbnail clearing, not temporary/update clearing. Initial GUI update clearing lacks the later updater-state refusal. Portable setup silently abandons portable mode if directory creation fails; later PR notes describe improved read-only diagnostics.
+- **UI/tests/docs:** #506 adds DOM coverage for categories, clearing, health, staging/restart, Choose again/copy thumbnails and diagnostics. #507 stabilizes save/test sequencing. #508 regenerates bindings. #509 documents the feature. #510 removes an unused constructor. #511 improves the empty-clear message. #512 adds browser mocks and an E2E path for usage, thumbnail clearing and health.
+- **CI:** Owner comment on 2026-12-11 22:21:56 UTC reports #512 Tests/frontend build, Generated bindings, Static/vulnerability analysis, Race detector, Browser frontend contracts, Wails Linux, Wails Windows and Android passed. macOS, iOS and WebKit were queued. Count this as 8/8 jobs that obtained a runner, not a completed all-platform run. Marker SHA results were not independently retrieved.
+- **Resolution:** W-17/W-18/W-20 have specific regression coverage. #500 addresses transient Windows cleanup failures. #505 adds the storage feature, but its live-scratch, CLI concurrency and updater-state gaps require later hardening before the housekeeping implementation can be considered complete.
+- **Local verification:** No local Go tests, build, gofmt or frontend tests were run. The #512 CI status above is attributed to the owner's PR comment.
+- **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
+
+
 
 
