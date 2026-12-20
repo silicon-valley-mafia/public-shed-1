@@ -1514,3 +1514,124 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Requires disciplined separation of code changes from CI evidence; a later CI failure must be incorporated into the next allowed batch, and an agent must not infer pass/fail before the run reports it.
 - **Tests / validation:** Documentation-only commit; no runtime test.
 - **Follow-up:** Continue with commit #113 and later while periodically checking run `48173466630`; do not wait idle for CI and do not make a false-green claim.
+
+
+## Commit #113 — record browser-drop timer test failure and plain-text feedback gap
+
+- **SHA:** [760c4e7f034787bafb224ffe31c62da7bfe9b909](https://github.com/silicon-valley-mafia/TDrive/commit/760c4e7f034787bafb224ffe31c62da7bfe9b909)
+- **Message:** `U3: record timer test and plain-text feedback findings [skip ci]`
+- **Author/date:** Deepesh J — 2026-12-08 22:17:14 UTC
+- **Files:** `.review/AGENT-LOG.md` only.
+- **Code changes:** Adds two U3 findings from the CI #48173466630 frontend job. The pending browser-file fallback timer regression expected ten captures, but observed eleven. The CI DOM runtime had no global `DragEvent`; the test helper then created a plain `Event`, while production code used `event instanceof DragEvent` to choose the coordinate/timer branch. All eleven synthetic events therefore bypassed the ten-timer cap through the immediate fallback path. It also notes that `isSupportedDrag` rejected unsupported `text/plain` payloads during `dragover`. Browsers that require `dragover.preventDefault()` can then suppress the subsequent `drop` event, so the explicit blob-only warning cannot be shown. The log records a proposed structural check using `event.type === 'drop'` plus finite client coordinates, explicit coordinates in the test fallback Event, and accepting plain text on the non-editable file-list target so the drop handler can classify it. It also records a startup cleanup check: `backend/core.New()` calls `datadir.CleanupCacheTemps()`, which owns the `tdrive-url-import-` prefix and removes orphan URL staging directories while preserving unrelated cache data.
+- **Root cause / motivation:** CI showed that the test runtime does not provide the browser constructor assumed by the implementation/test path. Separately, the dragover filter blocked the very unsupported plain-text drop that should receive user feedback.
+- **Status:** **Defects identified, not fixed by this documentation commit.** #114 implements the structural coordinate route and plain-text acceptance.
+- **Classification:** CI/test diagnosis; browser-event compatibility; UX defect discovery; lifecycle cleanup audit.
+- **Pros:** Distinguishes a test/runtime constructor assumption from actual timer-cap logic; identifies why blob feedback was unreachable; confirms crash cleanup is covered by startup cleanup.
+- **Cons / risks:** Until fixed, timer caps are not exercised in DOM environments without DragEvent and plain-text blob drops may disappear without explanation. The startup cleanup note verifies orphan cache cleanup, not every live cancellation path.
+- **Tests / validation:** Run `48173466630` frontend job failed one test (2,493 passed, one failed) because it observed 11 captures instead of 10; typecheck/lint passed and downstream build/Go steps were skipped. Generated bindings, Android, static and vulnerability checks passed; Browser/race/Linux/Windows were in progress; macOS/iOS/WebKit queued at that snapshot. Run history could not be retrieved from the Actions endpoint during this continuation (the referenced run returned 404), so these outcomes are attributed to the source branch review log.
+- **Follow-up:** #114 fixes the two frontend issues and adds plain-text drop tests; #115 records CI and marker-correlation analysis.
+
+## Commit #114 — harden drop feedback, coordinate detection and native/browser correlation
+
+- **SHA:** [18570db9a81e9367ca346ab480985847b473d495](https://github.com/silicon-valley-mafia/TDrive/commit/18570db9a81e9367ca346ab480985847b473d495)
+- **Message:** `U3: harden browser drop feedback and native matching`
+- **Author/date:** Deepesh J — 2026-12-08 22:20:50 UTC
+- **Files:** `frontend/src/modules/drop-overlay.dom.test.ts`, `drop-overlay.ts`, `drop-payload.test.ts`, `native-file-drop-state.test.ts`, `native-file-drop-state.ts`.
+- **Code changes:** Changes the drop handler so native/browser correlation uses structural event properties: it only reads `clientX/clientY` when `event.type === 'drop'`, verifies those values are finite, and no longer requires `event instanceof DragEvent`. This allows cross-realm WebView events and test Events with real coordinates to use the delayed 250 ms browser-byte fallback. The test helper now defines coordinates on its Event fallback when DragEvent is unavailable. Changes `isSupportedDrag` so any `text/plain` drag over the non-editable file-list import surface is accepted for dragover prevention, even when the contents are not a usable URL. The later classifier still decides whether to import or show unsupported feedback; editable controls are excluded. Updates native drop correlation so an unmatched browser lookup no longer shifts/discards the oldest pending native marker; unmatched notifications stay available for their own coordinate match and expire via the existing time-based cleanup. Tests add blob-only plain-text drag feedback, ordinary unsupported plain-text feedback, editable textarea paste exclusion, trimmed plain-text HTTP URL classification, FileList/DataTransfer.items sentinel counts and multiple independent native marker matching.
+- **Root cause / motivation:** #113 found that constructor-based event detection bypassed the timer cap in CI's DOM runtime and that plain-text blob drops could not reach the warning. Review also found that consuming the oldest unmatched native marker can break two rapid drops: a fallback for drop A may consume drop B's native marker before B's own fallback, causing duplicate browser-byte import.
+- **Status:** **Source corrections implemented; the exact-head CI run exposed a new test syntax issue later fixed by #118, and #120 then identified a separate TypeScript type error still unresolved at #120.** Do not call this commit verified.
+- **Classification:** Bug fixes; browser event compatibility; UX; native/browser event correlation; regression tests.
+- **Pros:** Removes reliance on a global DragEvent constructor; ensures unsupported plain-text drags can receive feedback; preserves unmatched notifications for their intended later event; adds coverage for editable controls and multiple outstanding drops.
+- **Cons / risks:** The coordinate/time correlation remains heuristic and platform-sensitive. Retaining unmatched native markers relies on correct TTL and queue caps; #118 adds tests for the one-second expiry and 20-entry bound. Accepting all text/plain on the import surface means ordinary text can trigger visible unsupported feedback, though it is not imported and editable targets remain exempt.
+- **Tests / validation:** Adds multiple DOM and state tests. CI run `48175388970` targeted this exact code head; its later log reports the frontend typecheck passed and lint passed, but frontend coverage failed on one separate test syntax error introduced in this commit. The run also had a Windows coordinator timeout; other completed Browser, Race, Generated bindings, Static and Android jobs passed, Linux had passed in the later snapshot, and Apple/WebKit jobs were queued. No local repository-wide test run is claimed.
+- **Follow-up:** #115 documents the run and race analysis; #116/#117 isolate the missing test parenthesis; #118 fixes it and adds stronger bounds/expiry tests; #120 finds the subsequent TypeScript narrowing defect.
+
+## Commit #115 — record drop event and native-correlation hardening evidence
+
+- **SHA:** [d937d233cc6f53d05787f7b61cf415d60c53b600](https://github.com/silicon-valley-mafia/TDrive/commit/d937d233cc6f53d05787f7b61cf415d60c53b600)
+- **Message:** `U3: log drop event and correlation hardening [skip ci]`
+- **Author/date:** Deepesh J — 2026-12-08 22:21:28 UTC
+- **Files:** `.review/AGENT-LOG.md` only.
+- **Code changes:** Records exact-head workflow `48175388970` for #114 as created at 22:20:58 UTC, with all 11 jobs queued or in progress at first poll. Documents #114's structural event detection, plain-text drag feedback and native marker preservation. Adds the second native-correlation finding: the prior code removed the oldest pending marker after any unmatched coordinate lookup. With two rapid drops, fallback A could run before native B, fail the coordinate match and consume B's marker; B's own fallback then cannot detect the native duplicate and may upload the same file bytes. It records #114's change to preserve unmatched markers until expiry. It also clarifies that startup cleanup removes only owned URL-import staging dirs under TDrive's cache root.
+- **Root cause / motivation:** Capture the corrected event routing and explain the separate race in a multi-drop interleaving, while attaching CI state to the exact immutable #114 head.
+- **Status:** **Evidence/documentation only; no product code fixed.** #114 contains the changes; its CI validation remained incomplete.
+- **Classification:** CI evidence; bug-hunt analysis; lifecycle documentation.
+- **Pros:** Explains why a simple “consume oldest on mismatch” fallback is unsafe when native and browser callbacks arrive out of order; keeps completed and queued CI jobs distinct.
+- **Cons / risks:** At this checkpoint the 11-job run had no final outcome; the native correlation algorithm remained unverified by a completed suite.
+- **Tests / validation:** The review log reports run `48175388970`: Generated bindings passed; frontend test failed at one assertion (2,493 passed, one failed); Race, Browser, Android, Static/Vulnerability and Linux passed; Windows failed a separate existing coordinator test timeout; macOS, iOS and standalone WebKit were queued. This differs from #113's earlier progress snapshot and is preserved as a later status update. A direct Actions lookup during this continuation returned 404 for referenced historical runs; no independent run/job detail is claimed.
+- **Follow-up:** #116 diagnoses the test assertion syntax; #118 fixes it and adds bounded scan/marker lifecycle tests.
+
+## Commit #116 — record missing parenthesis in the browser payload test
+
+- **SHA:** [b0be39abf513f229d294f628b584fc86dc8960e4](https://github.com/silicon-valley-mafia/TDrive/commit/b0be39abf513f229d294f628b584fc86dc8960e4)
+- **Message:** `U3: log classifier test syntax failure [skip ci]`
+- **Author/date:** Deepesh J — 2026-12-08 22:23:51 UTC
+- **Files:** `.review/AGENT-LOG.md` only.
+- **Code changes:** Adds the exact CI typecheck failure for `src/modules/drop-payload.test.ts(57,11)`: TypeScript reports `TS1005: ')' expected`. The new plain-text URL classifier test had closed `transfer(...)` and `readDropPayload(...)` but omitted the closing parenthesis for outer `expect(...)`. The note records a proposed one-character repair and further queued tests for a 21-entry scan sentinel and native marker expiry/queue caps.
+- **Root cause / motivation:** Run `48175388970` reached frontend typecheck and stopped before lint/tests because one assertion was syntactically incomplete.
+- **Status:** **Test compile defect identified; no fix in this commit.** #118 supplies the missing parenthesis.
+- **Classification:** CI/test diagnosis; documentation.
+- **Pros:** Identifies the exact file/line and smallest safe correction rather than misattributing the failure to production drag logic.
+- **Cons / risks:** Until repaired, no frontend Vitest tests or downstream Go/build stages in the main job can validate #114.
+- **Tests / validation:** The source log reports TypeScript typecheck failed at line 57; other matrix jobs were still pending at the snapshot. No test changes in this commit.
+- **Follow-up:** #117 elevates the defect to a blocking reviewer finding; #118 fixes it.
+
+## Commit #117 — reviewer blocks further U3 work on the frontend syntax failure
+
+- **SHA:** [7ac95500d632e87c475ff4947fc1fda1d9d3e896](https://github.com/silicon-valley-mafia/TDrive/commit/7ac95500d632e87c475ff4947fc1fda1d9d3e896)
+- **Message:** `review: drop-payload test syntax note [skip ci]`
+- **Author/date:** silicon-valley-mafia — 2026-12-09 01:03:34 UTC
+- **Files:** `.review/REVIEW.md` only.
+- **Code changes:** Adds a blocking review note (DEFECT 5) that run `48175388970` fails the frontend typecheck at `drop-payload.test.ts(57,11)` with TS1005. It gives the exact missing-parenthesis change and says it has been logged but not yet pushed. It states the other recorded jobs were green for race, static, generated bindings, browser contracts, Linux and Android and instructs the code change to be a single CI-triggering commit, with no `[skip ci]`, followed by continued work while CI executes. It also asks for `npm run check` locally before the test-file change.
+- **Root cause / motivation:** Ensure the test syntax issue is fixed before adding more U3 behavior; avoid continuing with a red frontend compile gate.
+- **Status:** **Review/process blocker only; the source syntax issue remains open until #118.**
+- **Classification:** Reviewer directive; CI governance; test/build blocker.
+- **Pros:** Prevents new code from accumulating on top of a broken frontend test file; gives a minimal correction and preserves code-CI cadence.
+- **Cons / risks:** The note's shorthand “everything else green” is corrected by #119's later fuller snapshot, which records a separate Windows coordinator timeout and several jobs pending. Treat per-job states in the source log as more authoritative than broad summary wording.
+- **Tests / validation:** No code change. It cites run `48175388970`; later #119 provides the more detailed final snapshot.
+- **Follow-up:** #118 applies the syntax and bounds fixes; #119 records the resulting CI run.
+
+## Commit #118 — fix test syntax and bound browser-item scans and native markers
+
+- **SHA:** [92f70603ee96b1debb9eb286558036ff18988370](https://github.com/silicon-valley-mafia/TDrive/commit/92f70603ee96b1debb9eb286558036ff18988370)
+- **Message:** `U3: bound transfer scans and native marker lifecycle`
+- **Author/date:** Deepesh J — 2026-12-09 06:13:06 UTC
+- **Files:** `frontend/src/modules/drop-payload.test.ts`, `drop-payload.ts`, `native-file-drop-state.test.ts`.
+- **Code changes:** Fixes the missing outer `expect(...)` close in the plain-text URL test. Hardens both `DataTransfer.files` and `DataTransfer.items` extraction loops to bound the scanned index at `MAX_BROWSER_DROP_FILES` (the 21-entry sentinel) as well as the number of extracted File objects. This closes a denial-of-service/performance edge where many non-file/string-kind items could precede one File and the prior loop would keep scanning past the sentinel because it counted only successful File extractions. Adds a test proving 21 string-only items hide a later File and URI-list fallback still works. Adds state tests for native-marker expiry after 1,001 ms and a maximum pending native-marker queue of 20; the existing state module drops the oldest entry when the bound is reached.
+- **Root cause / motivation:** Repairs #116's compile error and makes the resource bounds apply to inspected transfer items, not merely extracted files. Also turns the one-second marker TTL and 20-entry queue cap into explicit regression tests.
+- **Status:** **Source/test corrections implemented, but a new TypeScript narrowing defect is identified by #120.** The line that checks `event.type === 'drop'` stores narrowed coordinates in `x/y`, but then still passes `event.clientX/clientY` to the correlator while `event` remains typed as `ClipboardEvent | DragEvent`. The test syntax is fixed; the drop handler typecheck is not yet fixed at this commit.
+- **Classification:** Bug fix; resource-bound hardening; test correction; regression tests.
+- **Pros:** Makes both collection scan paths truly bounded; preserves URI fallback when the bounded prefix contains no File; tests marker TTL and pending queue bound; fixes the blocking syntax error.
+- **Cons / risks:** The newly added scan caps are hard limits; the 21st item is a sentinel to detect overflow rather than an extra import allowance. The coordinate expression is not fully narrowed for TypeScript, causing the next compile blocker. The native marker queue remains an event-correlation heuristic.
+- **Tests / validation:** Adds Vitest tests for the sentinel scan, TTL expiry and 20-marker cap. A local standalone TypeScript snippet reportedly type-checked, but the full repository `npm run check` was not run because outbound GitHub/DNS was unavailable and the pinned toolchain/repository could not be fetched. CI run `48242007818` targeted this exact commit; at first poll all 11 jobs were queued or in progress. The source log says it later failed typecheck on `drop-overlay.ts(72,50/65)`; no green result.
+- **Follow-up:** #119 records the exact #118 CI state; #120 diagnoses the remaining union access and proposes using already-computed `x/y`.
+
+## Commit #119 — record U3 repair, test-bound rationale and CI run 48242007818
+
+- **SHA:** [d115b6d0ee931f71db980d37460bdf97d0e9de72](https://github.com/silicon-valley-mafia/TDrive/commit/d115b6d0ee931f71db980d37460bdf97d0e9de72)
+- **Message:** `U3: record bounded payload and native marker repairs [skip ci]`
+- **Author/date:** Deepesh J — 2026-12-09 06:14:11 UTC
+- **Files:** `.review/AGENT-LOG.md` only.
+- **Code changes:** Documents #118's one-character syntax repair, bounded scan index for FileList and DataTransfer.items, and native TTL/queue-cap tests. Records workflow `48242007818` targeting exact head `92f70603...`, which was queued/in progress at first poll. Records prior run `48175388970` more completely: frontend typecheck failed on the missing parenthesis; Windows also failed a separate existing coordinator test entry timeout at `backend/mountwrite/coordinator_test.go:1113`; Linux, Browser, Generated bindings, Race, Static and Android passed; Apple/WebKit jobs were queued. It explicitly rejects a different green run `48176650493` on unrelated head `bc5c5037` as evidence for this PR.
+- **Root cause / motivation:** Preserve exact commit-to-CI mapping, distinguish the repaired test from independent Windows failure and stop cross-attributing successful workflows from unrelated branch histories.
+- **Status:** **Evidence only; no new product fix.** #118 includes the code/test changes. Run #48242007818 later fails typecheck as described in #120; there is no green validation at this point.
+- **Classification:** CI evidence; review documentation; test/build diagnosis.
+- **Pros:** Correctly separates the typecheck failure, unrelated Windows timeout and successful jobs; preserves exact SHA relationship and prevents false-green claims from unrelated runs.
+- **Cons / risks:** The #118 run had not completed at first poll; platform coverage remains incomplete. The coordinator test timeout is independent of this browser-drop code and should not be incorrectly attributed as a regression from #118.
+- **Tests / validation:** Source log reports #48242007818 first poll: all 11 jobs queued/in progress; Linux at daemon/mount/folder-download tests and Windows at native media contract tests. It later records frontend typecheck failure from #120. No local full project tests claimed.
+- **Follow-up:** #120 pinpoints the type union issue. The next code commit should replace `event.clientX/clientY` with the already narrowed `x/y`, run local frontend checks where possible, then trigger CI according to the owner cadence.
+
+## Commit #120 — reviewer identifies TypeScript union access after structural drop detection
+
+- **SHA:** [22c8e0a54fc13ceb2fb923cd4ffd9c7e0c04dfa0](https://github.com/silicon-valley-mafia/TDrive/commit/22c8e0a54fc13ceb2fb923cd4ffd9c7e0c04dfa0)
+- **Message:** `review: drop-overlay typecheck note [skip ci]`
+- **Author/date:** silicon-valley-mafia — 2026-12-09 06:17:12 UTC
+- **Files:** `.review/REVIEW.md` only.
+- **Code changes:** Adds a blocking review note for run `48242007818`: frontend typecheck reports TS2339 at `drop-overlay.ts(72,50)` and `(72,65)` because `event` remains the union `ClipboardEvent | DragEvent` and does not expose `clientX/clientY` on the ClipboardEvent member. The code had already computed narrowed finite coordinates in local `x` and `y`; the reviewer instructs using `consumeNativeFileDropMatch(x, y)` instead of re-reading `event.clientX/clientY`. It also reiterates that code changes must not use `[skip ci]`, local `npm run typecheck` should be run first, and work should continue while CI runs.
+- **Root cause / motivation:** The structural type guard introduced in #114 correctly avoids relying on the global DragEvent constructor, but #118's updated path still accesses coordinates through the un-narrowed union variable.
+- **Status:** **TypeScript compile defect identified, not fixed by this documentation commit.** Next source commit #123 (after another research/process record at #121/#122) corrects the coordinate expression.
+- **Classification:** Reviewer finding; TypeScript/build blocker; code review/process.
+- **Pros:** Identifies the precise type-safe correction and avoids reverting to `instanceof DragEvent`, which would reintroduce the cross-realm/test-runtime defect.
+- **Cons / risks:** Until fixed, frontend typecheck blocks Vitest and downstream frontend/Go stages in the main workflow. A local standalone snippet is not a substitute for the real project typecheck.
+- **Tests / validation:** CI run `48242007818` reports the typecheck error. The source log at #119 confirms no successful run for #118. No code or tests changed here.
+- **Follow-up:** #121 records additional pinned Wails platform evidence, #122 repeats the exact typecheck finding, and #123 applies the narrow `x/y` correction with CI enabled.
