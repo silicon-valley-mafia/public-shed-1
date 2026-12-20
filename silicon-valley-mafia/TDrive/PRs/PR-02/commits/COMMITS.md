@@ -8611,3 +8611,200 @@ Filesystem handle/API correction / marker-identity regression test / Svelte deri
 - The journal-discovery helper currently logs and omits previous roots when journal discovery fails; assess the resulting recovery behavior in later commits.
 - No tests were run during this documentation audit. Do not describe added regression tests as independently passing.
 - **Commits 237–522 remain unaudited (286 commits).**
+
+---
+
+## 237 — ed6dfb0ee5bb7097b922990f223531865378f0fb
+
+**Message:** test(datadir): reject staged cleanup paths inside app data [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:20:15 UTC  
+**File:** backend/datadir/datadir_test.go.
+
+### Code changes
+- Adds TestPendingCacheStagingRootsRejectsPersistentDataOverlap. It constructs a mount-staging directory under the persistent application data tree, schedules that tree as a pending cache-cleanup target, and asserts PendingCacheStagingRoots does not return the persistent-data staging path.
+- **Critical collateral regression:** this commit also removes 1,664 lines from the same test file. The resulting file ends in a truncated call (Set(t.TempDir) and no longer parses.
+
+### Status
+The intended test expresses a valid security boundary, but the commit is not safe as a whole: it leaves backend/datadir/datadir_test.go syntactically incomplete. The subsequent CI record identifies the resulting EOF syntax failure. The full test file is restored in commit 241 and the intended safety tests are reintroduced in commit 242.
+
+### Classification
+Persistent-data isolation test + accidental destructive test-file truncation.
+
+---
+
+## 238 — f1eb294f77bbbe91e023c8db38522cc819c1d543
+
+**Message:** fix(datadir): exclude persistent data from staging recovery roots [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:20:38 UTC  
+**File:** backend/datadir/cache_cleanup.go.
+
+### Code changes
+Before opening any pending cache target to discover a previous mount-staging root, the code now checks whether filepath.Join(target.Base, target.Directory) overlaps the persistent configuration directory (configDir). If it overlaps, the target is skipped and cannot be returned as a legacy recovery root.
+
+### Root cause / motivation
+The persistent application tree contains durable state and the cleanup journal itself. A malformed or otherwise valid-looking cleanup record must not make mount-write recovery treat persistent application data as disposable cache staging.
+
+### Status
+Adds a fail-closed path-overlap guard in the previous-cache discovery path. It complements the test introduced in commit 237; test execution was not independently performed in this audit.
+
+### Classification
+Persistent-data protection / staging-root validation.
+
+---
+
+## 239 — e5b1105007d009e151dbe0eaf6ee91bd3ea6ea1f
+
+**Message:** test(datadir): cover pending staging root selection  
+**Git author/date:** Deepesh J — 2026-12-08 11:21:45 UTC  
+**File:** backend/datadir/datadir_test.go.
+
+### Code changes
+- Adds TestPendingCacheStagingRootsSkipsActiveCacheLocation. It creates an active cache staging directory, schedules that same cache target for cleanup, and requires PendingCacheStagingRoots to return no previous-cache root for it.
+- Also asserts a non-positive drive ID (zero in the fixture) is rejected.
+- The diff relocates the staging-root tests within datadir_test.go rather than changing production logic.
+
+### Status
+Adds coverage for active-root exclusion and invalid drive IDs. The test file is still in the truncated state caused by commit 237; the subsequent CI record reports the resulting syntax error. Commit 241 restores the full test file, and commit 242 re-adds these tests in the intended location.
+
+### Classification
+Regression tests / active-cache selection / test-file relocation.
+
+---
+
+## 240 — 92fb6d9723debd7ed804150c5192b0995780bc6c
+
+**Message:** review: directive adds owner item R (memory limit settings) [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:23:15 UTC  
+**File:** .review/DIRECTIVE.md.
+
+### Code changes
+No production code changes. Adds Phase R to the standing GO directive, to be completed after localization and before the whole-PR Phase A bug-hunt sweep. Scope:
+- R0: inventory every material memory consumer and estimate worst-case use; design before code.
+- R1: persistent Auto / Low / Balanced / High / Custom memory-limit preferences, platform-aware RAM shares, floor and hard maximum, and an explanation of the effective value.
+- R2: a shared reservation budget for uploads, downloads, previews and staging; wait/reduce parallelism/skip work under pressure; apply Go's soft heap target with debug.SetMemoryLimit; stream large files.
+- R3: reservation/release and cancellation tests, RAM-injected calculator tests, custom floor/ceiling tests, concurrency stress tests and frontend validation tests.
+- Adds bug-hunt cases for live transfers during a setting change, 1–2 GiB devices, 32-bit/mobile, exact floor and ceiling, and failed RAM detection.
+
+### Status
+This is an owner-directed addition to the task queue, not an implementation or a reviewer verification result. It explicitly places Phase R before the subsequent whole-PR bug-hunt sweep.
+
+### Classification
+Review scope / owner requirement / memory-safety workstream.
+
+---
+
+## 241 — 93aeca940ed6371d4bf34be50e6756c060bc1f6b
+
+**Message:** test(datadir): restore truncated cache location tests [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:25:26 UTC  
+**File:** backend/datadir/datadir_test.go.
+
+### Code changes
+Restores the previously truncated cache-location test file: 1,759 lines are added and the two staging-root tests are temporarily removed from the file's leading section. The restored body repairs the incomplete final call, restores the displaced cache-location, trace, cache-removal, Windows-profile and symlink regression tests, and brings the file back to a complete Go source file (the reviewer log records the restored file as 86,282 bytes).
+
+### Root cause / motivation
+Commit 237 had deleted most of the test file and left an incomplete expression at EOF. Run 270 reports backend/datadir/datadir_test.go:855:15: syntax error: unexpected EOF in argument list. This commit restores the missing test coverage and correct syntax.
+
+### Status
+The original test body is restored in this commit. The two new staging-root tests are reintroduced in their intended location in commit 242. The source agent log says no rerun was triggered at this point; no tests were run in this documentation audit.
+
+### Classification
+Emergency regression repair / test-suite restoration.
+
+---
+
+## 242 — 53e96339cead2c99c2c1a739f6b08dce290af206
+
+**Message:** test(datadir): cover previous-cache staging root safety [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:27:24 UTC  
+**File:** backend/datadir/datadir_test.go.
+
+### Code changes
+Reintroduces the two staging-root tests near the related datadir tests, removing their duplicate copies from the end of the file:
+- TestPendingCacheStagingRootsRejectsPersistentDataOverlap checks the guard added in commit 238.
+- TestPendingCacheStagingRootsSkipsActiveCacheLocation checks active-cache exclusion and rejects drive ID zero.
+
+### Status
+The tests are now placed alongside the related cleanup tests after the source file restoration. They are test coverage only; this documentation audit did not run them.
+
+### Classification
+Regression-test placement / persistent-data boundary / active-cache exclusion.
+
+---
+
+## 243 — 7eba2dfd9cfbfe95c40a02907ce1a179a991933f
+
+**Message:** docs: record Phase R memory inventory and budget design [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:37:30 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+No production code changes. Records CI history and the R0 memory inventory/design.
+
+**CI evidence recorded**
+- Run 268 on head 74c636da: nine successful job groups; iOS and WebKit were cancelled/not run; Windows Store sideload was skipped.
+- Run 269 on head 77838d62 failed because the initial previous-cache root code used *os.File where *os.Root was required, and the locale-derived Svelte copy attempted a store subscription from $derived.by. Commit 236 contains the corrective OpenRoot and direct-$derived changes. The source log attributes the remaining failures to cascading build/test failures.
+- Run 270 on head e5b11050 failed because the test file had been truncated, producing an unexpected-EOF syntax error. The log identifies commit 241 as the complete restoration and commit 242 as the subsequent re-addition of the two intended staging-root tests. No rerun had been triggered at the recorded time.
+
+**R0 memory inventory**
+The log inventories material consumers including upload admission and 30 MiB photo snapshots; globally limited Telegram upload parts; bounded 64 KiB streaming crypto buffers; 1 MiB download blocks and process-wide download slots; 10 MiB preview payloads with decrypted copies; rendition envelopes; thumbnail source copies and pixel-bounded decode; direct media image admission up to 256 MiB / 32 MP; per-session preview retention; video/audio range caches (64 MiB per session, 8 MiB for images) and read-ahead; a pooled 256 KiB media stream buffer; Matroska blocks up to 64 MiB; fMP4 segments assembled in bytes.Buffer without an identified aggregate cap; mount staging buffers; count-bounded but not byte-bounded directory snapshots; and bounded DAV request bodies.
+
+**R0 design choices recorded**
+- Auto: 10% physical RAM on desktop, 5% on mobile.
+- Max: min(15% RAM, 2 GiB) desktop; min(8% RAM, 512 MiB) mobile.
+- Presets: desktop 256/512/1,024 MiB; mobile 96/192/384 MiB.
+- Custom floor: 128 MiB desktop / 64 MiB mobile; unknown-RAM fallback: 128/64 MiB.
+- Reserve at most 70% of the effective setting for manager-accounted transient work and retain 30% for Go/runtime and unaccounted overhead.
+- Reservations must happen before allocations and release exactly once on success, failure or cancellation. Oversized requests must stream or skip, rather than wait forever.
+- The log correctly states that debug.SetMemoryLimit is a Go soft heap target, not an OS-enforced RSS ceiling; WebView, native decoders, mpv and kernel memory are outside it.
+
+**Open architecture questions**
+- GUI and the independently launched daemon each have their own Go heap and runtime memory limit. The design asks whether to add a cross-process coordinator or split the physical-RAM-derived maximum between processes; a shared in-process budget alone cannot enforce a device-wide limit.
+- Native image decoders/WebView/mpv may allocate outside the Go heap. The proposal suggests reducing image pixel admission and remux segment limits while documenting the Go-budget boundary, but asks whether OS RSS/job-object/cgroup enforcement is in scope.
+
+### Status
+R0 is a substantial source inventory and a proposed budget design, not evidence that memory is yet bounded. It explicitly identifies per-session media cache multiplication, unbounded fMP4 segment accumulation, unweighted directory snapshots, and separate GUI/daemon heaps as unresolved design/implementation gaps. CI run 270 is red due the test-file truncation; the subsequent restoration is not a green rerun.
+
+### Classification
+Memory-consumer inventory / design proposal / CI failure accounting.
+
+---
+
+## 244 — dab4ae474a77238a95835505f5f7b81699d81cea
+
+**Message:** feat(memory): add RAM-aware memory limit calculator [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:41:45 UTC  
+**Files:** backend/memorylimit/detect_darwin.go, detect_linux.go, detect_other.go, detect_windows.go, limit.go, limit_test.go.
+
+### Code changes
+
+**Physical RAM detection**
+- Darwin/iOS: reads hw.memsize through sysctl and decodes the returned eight-byte native-endian value.
+- Linux/Android: uses unix.Sysinfo, multiplying Totalram by Unit after zero and overflow checks.
+- Windows: calls GlobalMemoryStatusEx and reads totalPhys.
+- Other platforms: returns an explicit unsupported-platform error.
+
+**Pure calculation API**
+Adds backend/memorylimit.Calculate(preference, physicalBytes, mobile), returning a typed Effective structure with the normalized preference, detected physical MiB, effective MiB, maximum, custom floor, mobile flag, whether RAM is known, and an explanatory reason.
+
+The calculator's constants match the R0 proposal:
+- Auto: 10% desktop / 5% mobile, with platform floor then hard maximum.
+- Max: min(15% RAM, 2,048 MiB) desktop; min(8% RAM, 512 MiB) mobile.
+- Presets: desktop 256 / 512 / 1,024 MiB; mobile 96 / 192 / 384 MiB, clamped to Max.
+- Custom: 128 MiB desktop / 64 MiB mobile minimum, rejected above Max; Custom is unavailable if Max is below the platform floor.
+- Unknown RAM uses conservative 128 MiB desktop / 64 MiB mobile fallback and includes an explanation in Reason.
+- Empty mode normalizes to Auto; unknown modes are rejected. The percentage helper operates in MiB to avoid overflowing byte arithmetic.
+
+**Tests added**
+Tests cover 8 GiB Auto calculations, 1 GiB Auto/preset clamping, exact Custom floor and ceiling acceptance/rejection on desktop and mobile, unknown-RAM fallback, invalid mode and Custom-unavailable conditions.
+
+### Status
+This is the first implementation slice of Phase R (RAM detection and a pure preference calculator). It does not create the shared reservation manager, connect reservations to any memory consumer, persist settings, apply debug.SetMemoryLimit, or bound native decoder/WebView memory. The tests are present but were not executed by this documentation audit.
+
+### Risks / edge cases
+- The API intentionally reports a Go/application preference value, not total device memory enforcement. Until R2 reservation integration and the GUI/daemon design question are resolved, each process could apply its own limit independently.
+- Calculate accepts an injected physical RAM byte count, which is suitable for deterministic tests; platform detection code still needs per-OS compile/runtime verification.
+- Per-session media cache and fMP4 segment issues identified in R0 are not addressed by this calculator alone.
+
+### Classification
+Platform RAM detection / memory-limit calculation / unit tests.
