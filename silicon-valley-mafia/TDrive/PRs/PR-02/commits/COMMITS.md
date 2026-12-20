@@ -8295,3 +8295,319 @@ ScheduleCacheCleanup used a read-modify-write journal sequence with no synchroni
 - **F5-2c:** a package-level mutex serializes schedule and cleanup operations within one process. Cross-process safety relies on the stated invariant that the GUI and CLI daemon cannot own the same data directory simultaneously; the new test covers only goroutines in one process.
 - **Phase A remains unverified:** commit 216's reviewer directive remains in force until exact-leaf cleanup, quarantine, journal concurrency and re-run platform checks are accepted.
 - **No tests were run during this documentation audit.** Commits 221–522 remain unaudited.
+
+
+---
+
+## 221 — d19920799446f6fce06ebe97d61ab3e34494e7b0
+
+**Message:** docs: record F5-2 follow-up and CI accounting [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 09:54:04 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+No production code changes. Records the Phase A follow-up for F5-2a/b/c: exact cache-child journaling, malformed-journal quarantine, and serialized journal schedule/cleanup. It also records the remaining CI accounting and the instruction not to start Phase B/C while the reviewer has the branch in WAIT.
+
+### Status
+Documentation-only evidence. The three implementation items are described as addressed, but Phase A is not yet reviewer-VERIFIED at this point.
+
+### Classification
+Agent handover / review evidence / CI accounting.
+
+---
+
+## 222 — b252bb82283939ac3024e4408bee9f354d92fd17
+
+**Message:** docs: record run 267 partial results [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 10:00:47 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+No production code changes. Records partial results for CI run 48033342526 (run 267), whose head was 8decd1f0 and therefore did not include F5-2c. The entry distinguishes successful jobs from cancelled/unverified platform work, records the accidental CI-trigger budget breach, and explicitly declines to mark Phase A DONE/VERIFIED.
+
+### Root cause / motivation
+The journal fixes needed verification on the right head. Run 267 was not a valid full-batch result because its tested head preceded the mutex change.
+
+### Status
+Run 267 is partial evidence only. The author records no local Go tests or gofmt result as passing; this GitHub-API-only audit did not execute tests.
+
+### Classification
+CI evidence / process correction / agent log.
+
+---
+
+## 223 — 74c636da1337b62ed0609bc7a02afe1c07987449
+
+**Message:** review: check 10:01 UTC, batch ec2324c5..d1992079; reviewer CI trigger on full head (no skip ci, intentional)  
+**Git author/date:** Deepesh J — 2026-12-08 10:02:04 UTC  
+**Files:** .review/DIRECTIVE.md, .review/REVIEW.md.
+
+### Code changes
+No application code changes. The reviewer changes the directive to WAIT, accepts F5-2a, F5-2b and F5-2c as fixed, and starts one intentional CI workflow on the full reviewed head. The review records:
+- F5-2a: cleanup journals retain the exact cache directory leaf, including profile-specific Windows cache names; the regression test protects a sibling conventional TDrive cache.
+- F5-2b: invalid journals are quarantined and startup continues; earlier-branch records without the new Directory field are quarantined rather than executed.
+- F5-2c: scheduling and cleanup share a process mutex; GUI/CLI mutual exclusion is checked against the process-lock ownership design.
+- Run 265's eight passing groups and three cancelled jobs are kept distinct; cancelled jobs are not called passes.
+
+### Status
+Reviewer marks the three F5 items FIXED and accepts the Phase A code, but verification remains gated on the reviewer-owned full-head workflow. The directive is WAIT; no Phase B/C work is authorized yet.
+
+### Classification
+Reviewer verification / security and data-isolation review / CI governance.
+
+---
+
+## 224 — 33ceb45aa346c9bae9e8f10b159436d5a0743125
+
+**Message:** docs: acknowledge reviewer wait directive [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 10:05:46 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+No production code changes. Records that the branch was re-read at the reviewer's 10:01 UTC WAIT state, that the reviewer owns the full-head CI and Phase A verification decision, and that the agent will not push code, trigger CI, or start Phase B/C while waiting.
+
+### Status
+WAIT acknowledgement only. It does not claim that Phase A is verified or that the gate has been lifted.
+
+### Classification
+Agent handover / process compliance.
+
+---
+
+## 225 — cd22b4651290ae2225e62a621b2b5760652d271b
+
+**Message:** docs: relay owner request for next task [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 10:12:46 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+No production code changes. Relays the owner's request that the agent is idle and awaiting a new task. It preserves the existing WAIT state and asks for an explicit GO directive before work resumes.
+
+### Status
+Owner-requested communication only. It does not override the reviewer's WAIT directive or authorize code changes.
+
+### Classification
+Owner communication / agent handover.
+
+---
+
+## 226 — 5695a1d9987750f98e89e2be1484bf719ad7e7fb
+
+**Message:** review: CI on full head 74c636da (run 48035496248) [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 10:19:17 UTC  
+**File:** .review/REVIEW.md.
+
+### Code changes
+No production code changes. Records reviewer-triggered run 48035496248 on full head 74c636da. Nine job groups are reported successful: macOS Wails, Windows Wails (including the datadir Go tests), Linux Wails, tests/frontend build, targeted race, static/vulnerability analysis, generated bindings, browser contracts and Android. iOS and WebKit media contracts were still queued at the recorded poll; Windows Store sideload was skipped.
+
+### Status
+This is strong Phase A verification evidence, but the queued iOS and WebKit jobs are not passes. The review explicitly leaves the remaining platform decision with the reviewer/owner.
+
+### Classification
+Reviewer CI accounting / platform verification.
+
+---
+
+## 227 — 07d6066ff6abb4baca4b1d42246ea82d3ef7c242
+
+**Message:** docs: acknowledge reviewer wait directive [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 10:24:44 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+No production code changes. Re-reads the WAIT directive and records that nine job groups had succeeded while iOS and WebKit remained queued. The agent makes no code, CI, heartbeat or Phase B/C changes while the reviewer owns the next decision.
+
+### Status
+WAIT acknowledgement only. It does not upgrade queued jobs to passing results.
+
+### Classification
+Agent handover / CI evidence preservation.
+
+---
+
+## 228 — 67fa4e7049b1dd1afe28cc616af2e2a7a83a0734
+
+**Message:** review: Phase A VERIFIED (code + 9/11 platform jobs); GO Phase B+C under the standing loop [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 10:25:33 UTC  
+**Files:** .review/DIRECTIVE.md, .review/REVIEW.md.
+
+### Code changes
+No application code changes. The reviewer marks Phase A VERIFIED and changes the directive to GO for Phase B+C. The directive assigns end-to-end work to the agent under the standing develop → verify → test → bug-hunt → fix loop, with reviewer steering and STOP/WAIT/DEFECT overrides. The review states that nine of eleven platform jobs were green; iOS and WebKit remained queued at that snapshot and were not treated as failures or passes. Windows Store sideload was skipped.
+
+### Status
+Phase A is reviewer-VERIFIED at this historical snapshot. The GO directive authorizes Phase B/C work, but the reviewer’s status words are not PR merge approval. The PR remains owner-controlled.
+
+### Classification
+Reviewer milestone / scope handover / CI qualification.
+
+---
+
+## 229 — 41112613d13d9e6fca71925acb7cda22702585ff
+
+**Message:** review: directive note on merge ownership [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 10:34:14 UTC  
+**File:** .review/DIRECTIVE.md.
+
+### Code changes
+No application code changes. Adds an explicit owner-only restriction: never merge, squash, rebase-merge, close, approve, mark ready-for-review, or retarget PR #2 or any other PR. It also clarifies that reviewer terms such as VERIFIED/FIXED describe a specific review step, not merge approval or permission to finish the PR. Agent commit messages must describe changes factually rather than use status words.
+
+### Status
+Governance clarification. Merge and PR-state actions remain exclusively with the owner.
+
+### Classification
+Repository workflow / ownership boundary.
+
+---
+
+## 230 — 8cf78e1e7b13f718aac36baf2db21c8e3492f20b
+
+**Message:** i18n: localize cache location controls [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:01:05 UTC  
+**Files:** frontend/src/ui/app/AppRoot.svelte; frontend/src/ui/settings/SettingsWindow.svelte; frontend/src/ui/i18n/catalogs/desktop/*.json (24 locale catalogs); frontend/src/ui/i18n/desktop-copy.test.ts.
+
+### Code changes
+- Localizes the startup cache-unavailable notice, folder interpolation, Details disclosure, dismiss aria-label and Open Settings action.
+- Localizes Storage settings labels/status for cache location, availability, default location, Change, Use default and restart-required copy.
+- Adds the missing source keys to the 24 non-English desktop catalogs with translated values.
+- Adds a desktop-copy regression test for the interpolated folder placeholder, including a Windows-style path containing Japanese characters, a long component and literal braces.
+
+### Status
+The implementation closes the missing-catalog-key gap by source inspection. The added test is coverage, not proof of execution; the contemporaneous agent log says test execution was pending CI. Locale-switch behavior is corrected in the following commits.
+
+### Classification
+Desktop localization / UI accessibility copy / catalog regression test.
+
+---
+
+## 231 — b37a07c99cb6101fa84f31e28239ae9ddf2313b7
+
+**Message:** fix(i18n): keep cache notices in the active locale [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:04:16 UTC  
+**Files:** none.
+
+### Code changes
+No tree change. GitHub reports zero additions, zero deletions, zero changed files, and the commit tree SHA matches its parent (8cf78e1e7b13f718aac36baf2db21c8e3492f20b). Despite the fix-oriented subject, this commit contains no implementation or test change.
+
+### Status
+Verified empty/no-op commit. Do not credit it with the locale-switch correction; that implementation is in commit 232.
+
+### Classification
+Empty commit / no-op.
+
+---
+
+## 232 — f98107204c81180c055ab5cfcff299f04b9d7d03
+
+**Message:** fix(i18n): derive cache notices from the active locale [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:04:43 UTC  
+**Files:** frontend/src/ui/app/AppRoot.dom.test.ts, frontend/src/ui/app/AppRoot.svelte, frontend/src/ui/settings/SettingsWindow.svelte.
+
+### Code changes
+- Stops storing already-translated cache notice strings in component state. AppRoot instead stores the source message key and folder value, then derives the rendered message from the currently active desktop locale.
+- Applies the same source-key/derived-rendered-copy pattern to the Settings Storage restart status.
+- Adds an AppRoot DOM regression test that starts with an unavailable cache notice, switches the preference to Hindi, and expects the rendered notice to update to the Hindi translation.
+
+### Root cause / motivation
+Commit 230 translated cache copy when the notice/status was created. That froze the string in the old locale; changing the UI language afterward did not retranslate the existing state. This commit derives the visible copy from the active locale.
+
+### Status
+The live-locale correction and a focused DOM regression test are present. Test execution was not independently performed in this audit.
+
+### Classification
+Localization state-correctness fix / reactive UI / regression test.
+
+---
+
+## 233 — 41c835047e7a3ce8c64fae62c57f58214019bccd
+
+**Message:** docs: record Phase B localization and locale-switch fix [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:06:31 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+No production code changes. The agent log records Phase B localization as complete, including the 24 desktop catalogs, placeholder preservation, locale-switch correction and static catalog checks. It also records the Phase B bug-hunt cases: missing/fallback folder path, Windows/Unix path handling, long Unicode paths, concurrent calls, unmounted volumes, RTL and long strings, and catalog parity.
+
+### Verification qualification
+The source log reports catalog/static checks and records the regression tests as added, but says test execution was pending CI. Visual RTL/device checks also remained pending. These are author-reported checks, not tests run by this documentation audit.
+
+### Classification
+Phase B completion note / test and CI handover.
+
+---
+
+## 234 — 22a4ada799481b90cfc3125e01cc88c0564928b1
+
+**Message:** test(mount): cover staging recovery from previous custom cache [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:13:31 UTC  
+**File:** backend/mountcontroller/writer_adapter_test.go.
+
+### Code changes
+Adds TestWriterLegacyStagingRootsIncludesPendingPreviousCustomVolume. The test creates a current custom cache root and a separate previous custom cache volume with its marker, a drive-specific mount-staging directory and a pending staged file. It schedules cleanup of the previous cache and asserts that the previous drive staging path is still included in the writer's legacy recovery roots.
+
+### Root cause / motivation
+Durable mount-write journal rows retain absolute stage paths. A cache-location change must not make a previous custom cache eligible for deletion before recovery has had a chance to read those staged objects.
+
+### Status
+Adds focused regression coverage for root selection. It does not itself implement previous-volume discovery or execute the recovery path end to end.
+
+### Classification
+Mount-write recovery regression test / cache-location migration compatibility.
+
+---
+
+## 235 — 77838d6298aa61001c48f06aefd53c6b9a8ae07d
+
+**Message:** fix(mount): recover staged writes from previous custom cache [CI: restore previous staging roots]  
+**Git author/date:** Deepesh J — 2026-12-08 11:14:48 UTC  
+**Files:** backend/datadir/cache_cleanup.go, backend/mountcontroller/writer.go.
+
+### Code changes
+- Adds PendingCacheStagingRoots(driveID), which reads pending cache-cleanup journal records and discovers drive-specific staging roots for previous cache locations.
+- Rejects non-positive drive IDs; normalizes and validates each cleanup target; skips the active cache; verifies the base directory and volume marker; checks the cache child, mount-staging directory and drive directory; and compares opened objects with their prior directory entries.
+- Extends writerLegacyStagingRoots to retain the historical OS-cache staging root and append distinct valid previous-cache roots. New writes continue to use the current CacheDir/mount-staging path; older roots are compatibility/recovery roots.
+- The helper logs and skips previous-root discovery errors rather than failing writer construction.
+
+### Important correction in the next commit
+This version incorrectly used Root.Open where a nested *os.Root was required. The returned *os.File does not provide the root-relative directory operations used by the following checks. Commit 236 changes those nested opens to OpenRoot.
+
+### Risks / edge cases
+- The helper returns path strings after closing the validation roots. The mount adapter's later use of those legacy paths must therefore be checked for its own path-pinning and symlink/race protections; this commit alone does not carry the validated root handles into the consumer.
+- If reading or validating the pending cleanup journal fails, writerLegacyStagingRoots logs the error and continues without those previous roots. Recovery of staged objects present only in such an old cache may therefore be unavailable until the underlying issue is resolved.
+
+### Classification
+Previous-cache mount-write recovery / path discovery / cross-component integration.
+
+---
+
+## 236 — 7af36d85eda0eef270cf1e20e0bad41b7dfa3446
+
+**Message:** fix: correct cache staging handles and locale-derived copy [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 11:18:25 UTC  
+**Files:** backend/datadir/cache_cleanup.go, backend/mountcontroller/writer_adapter_test.go, frontend/src/ui/app/AppRoot.svelte, frontend/src/ui/settings/SettingsWindow.svelte.
+
+### Code changes
+- Corrects the previous-cache traversal to use OpenRoot for the nested cache directory, mount-staging directory and drive directory. This preserves directory-root handles for the subsequent Lstat/Open/Stat operations instead of attempting to use file handles as roots.
+- Extends the previous-custom-cache staging test: after scheduling cleanup, it replaces the volume marker with a different token and asserts that the old staging root is excluded; after restoring the original marker, it asserts that the root is included.
+- Simplifies the AppRoot and SettingsWindow reactive expressions to direct $derived expressions for the locale-dependent notice and status copy.
+
+### Status
+This is a functional correction to the initial root traversal in commit 235 and a negative marker-mismatch regression case. The test is present but was not run by this documentation audit.
+
+### Classification
+Filesystem handle/API correction / marker-identity regression test / Svelte derived-state cleanup.
+
+---
+
+## Checkpoint after commit 236
+
+- **Diffs reviewed:** 236 / 522.
+- **Last audited source SHA:** 7af36d85eda0eef270cf1e20e0bad41b7dfa3446.
+- **Next source commit:** ed6dfb0ee5bb7097b922990f223531865378f0fb (test: reject staged cleanup paths inside app data).
+- **Source PR:** #2 remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- Commits 221–228 have now been re-fetched to reconcile the previous ledger/tracker stopping at 220 while the deep-analysis file already contained the 228 checkpoint. The earlier metadata gaps for 221, 222, 224 and 225 are resolved.
+- Phase A was reviewer-VERIFIED at commit 228 with nine successful job groups; iOS and WebKit remained queued in the recorded snapshot, and Windows Store sideload was skipped.
+- Phase B localization is recorded as implemented, including the locale-switch correction. The Phase C wrap-up and remaining commit history are still unaudited.
+- The previous-custom-cache mount-staging path is now discovered from cleanup-journal records, with base/marker/directory identity checks. Audit the downstream mount adapter's consumption of returned legacy path strings for use-after-validation races.
+- The journal-discovery helper currently logs and omits previous roots when journal discovery fails; assess the resulting recovery behavior in later commits.
+- No tests were run during this documentation audit. Do not describe added regression tests as independently passing.
+- **Commits 237–522 remain unaudited (286 commits).**
