@@ -849,3 +849,16 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - #85/#86 add browser payload classification and route HTTP(S) URI-list, Firefox URL and HTML image/video source payloads through the existing queue. #87/#88 add streaming image/video data-URI decoding with a 32 MiB decoded ceiling and bounded encoded-string length.
 - U3 remains partial: the classifier recognizes `DataTransfer.files`, but this range does not implement upload of those browser File bytes; blob object URLs are reported unsupported. Linux GTK3 native URI-list interception and real Windows/macOS WebView behavior remain unresolved/unverified.
 - Validation: CI #310 on #82 failed Linux/Windows/Android compile because `fmt` was not imported; #83 is skip-CI and there is no later green exact-head run by #88. The next run needs to validate the named uploader and the U2/U3 test surfaces. PR #3 remains open, unmerged and audit-in-progress.
+
+
+## PR #3 detailed-audit checkpoint — after commit #96 (2026-12-21)
+
+- Audited: 96 / 423 commits. Last source SHA: `3dad38775954dbf803af32c86c1331c0a314b0fc`.
+- Next source commit: #97 `dc87ea8d0ffc4baab66f1e9d146177e16aa31e21` (U3 corrected-drop-fallback/CI log). 327 commits remain.
+- #91 adds backend-owned browser File staging: random token, private 0700 directory, opaque payload file, 0600 mode, strict ordered base64 chunks <=128 KiB, declared-size/offset checks, free-space and 8 GiB budget charging, abort/cancellation cleanup.
+- #92 adds frontend File.slice chunk transport and routes browser File[]/clipboard Files through the same queue, batch lease, named uploader and Activity/progress/cancel flow. It also prefers a matching native Wails path-drop event over browser byte fallback (24 px / one-second match after 250 ms grace). Browser File byte intake is therefore implemented in source; the #88 “not implemented” note is historical and superseded by #92.
+- #93 found missing generated App exports/mocks, malformed-base64 sentinel classification and broken no-DOM HTML source extraction. #94 adds generator-emitted methods and mock exports, wraps decode errors and adds a bounded (64 KiB markup / 20 sources / 8 KiB src) fallback; #95 fixes the fallback regex escaping.
+- CI #48159580871 on #92 reported the binding/mocks, base64-classification and HTML fallback issues (Android/static passed before cancellation). CI #48164098987 was recorded at #96 with all 11 jobs queued for #95; no completed post-fix pass recorded in the source log. A live check-status query for current PR head e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a on 2026-12-21 returned no check runs. PR description claims a later run 48970072721 passed all jobs; not independently confirmed by that check query.
+- Current PR #3 metadata: open, unmerged, mergeable, not draft; head e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a.
+- Remaining U3 caveats: blob: object URLs unsupported; browser DOM event delivery remains dependent on actual WebView/OS behavior. Linux GTK3 may intercept HTTPS text/uri-list before WebKit receives it. Native-vs-browser dedup relies on event coordinates/time; needs real cross-platform testing. Regex HTML fallback is bounded but not a complete parser.
+- Source repo remains read-only. PR #3 remains audit-in-progress.
