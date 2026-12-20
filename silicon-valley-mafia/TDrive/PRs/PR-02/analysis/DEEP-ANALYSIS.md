@@ -403,3 +403,51 @@ Commit 219 makes malformed cleanup journals recoverable. It classifies malformed
 Commit 220 serializes scheduling, cleanup and journal rewrites with a package-level mutex, and adds an eight-writer goroutine test. This proves in-process lost-update protection. It is not a cross-process lock; the implementation relies on the documented application invariant that the GUI and CLI daemon cannot own the same data directory concurrently. The mutex is held while old cache roots are deleted, so Settings scheduling operations wait for a cleanup pass to finish.
 
 The reviewer has not marked Phase A verified at this point. The exact-leaf fix, malformed-journal quarantine and journal synchronization are code changes that still require review and platform CI evidence. The process-level mutual-exclusion assumption must remain true for the journal mutex to be sufficient.
+
+
+---
+
+## Additional findings from commits 221–236
+
+### Phase A closeout and review governance
+
+Commits 221–228 close the F5 journal review sequence. The source agent log distinguishes implementation from reviewer acceptance: F5-2a stores the exact cache child leaf (important for nonstandard Windows APPDATA profiles), F5-2b quarantines malformed cleanup journals, and F5-2c serializes journal operations with a process-local mutex. The reviewer accepted those three items at commit 223 and triggered a full-head workflow.
+
+The CI snapshot in commit 226 reports nine successful job groups on run 48035496248. iOS and WebKit media contracts were still queued and Windows Store sideload was skipped. Commit 228 nevertheless marks Phase A VERIFIED and issues GO for Phase B+C. This is a reviewer decision at that historical snapshot; it does not mean all 11 platform jobs passed, and it does not authorize merge or other PR-state actions. Commit 229 explicitly reserves merge, close, approval, ready-for-review and retarget operations to the owner.
+
+Commits 221, 222, 224 and 225 are documentation/agent-log updates. Their exact subjects, file paths and dates were re-fetched while reconciling the commit ledger. Commit 231 is a verified empty commit: GitHub reports zero changed files and its tree SHA is identical to its parent. The locale-switch fix should be attributed to commit 232, not 231.
+
+### Phase B localization and reactive state
+
+Commit 230 adds cache-location copy to 24 non-English desktop locale catalogs and localizes the AppRoot startup notice and Storage settings controls. A desktop-copy regression test checks the folder placeholder with a Windows-style path containing Japanese characters, a long component and literal braces.
+
+A state-design defect is exposed immediately: storing the translated string in component state freezes it in whichever locale was active when the notice/status was created. Commit 232 corrects this by storing the source message key and folder value, then deriving the visible string from the active locale in AppRoot and SettingsWindow. Its DOM test switches the locale to Hindi while the notice is present. Commit 233's agent log records Phase B localization as done and reports catalog/static checks; it says test execution remained pending CI, and visual RTL/device checks were still pending. The tests were not run by this documentation audit.
+
+### Recovery of mount-write staging from a previous custom cache
+
+Commit 234 first adds a regression test for a persisted mount-write stage under a previous custom cache volume. The test schedules cleanup of that old cache and requires the drive-specific staging root to remain discoverable by the writer's read/remove-only legacy-root list.
+
+Commit 235 implements this discovery with datadir.PendingCacheStagingRoots(driveID). It reads pending cache-cleanup records, validates the target leaf, base directory and marker, skips the active cache, then checks the cache child, mount-staging directory and drive directory before returning the old staging path. writerLegacyStagingRoots combines those roots with the historical OS-cache staging location while all new writes continue under the active CacheDir.
+
+Commit 235 contains a handle/API mistake: it calls Root.Open for nested directories but then uses root-only operations on the result. Commit 236 corrects the cache child, mount-staging and drive-child opens to OpenRoot. It also extends the test to reject a changed volume marker and accept the original marker after it is restored. This illustrates why the production fix and the follow-up handle correction must be read as one sequence; the initial implementation should not be treated as independently build-verified.
+
+### Remaining questions and risk boundaries
+
+- PendingCacheStagingRoots validates the previous volume through opened roots but returns path strings after those handles are closed. writer.go passes those strings into the mount adapter as LegacyStagingRoots. The downstream adapter's actual open/read/remove behavior must be inspected for path re-resolution, symlink swaps and time-of-check/time-of-use exposure before concluding the legacy recovery path is descriptor-pinned end to end.
+- If pending-journal parsing or target validation returns an error, writerLegacyStagingRoots logs a warning and continues without those previous roots. That is fail-soft for writer construction, but it can leave a persisted stage unreachable through the compatibility roots. Later commits should be checked for explicit error propagation or a recovery-state signal.
+- The previous-cache root resolver performs checks for base identity, marker identity and directory identity before returning a path. Those checks reduce exposure but do not by themselves prove the path will still name the same directories when the adapter later consumes it.
+- Phase A's process-local mutex is still not a cross-process journal lock. Its safety depends on the application process-lock invariant recorded in the review. The five-attempt cleanup limit and path-based persistent-journal quarantine remain design constraints from the earlier F5 analysis.
+- Phase B's locale-switch DOM test and catalog test are present in source history, but no test suite was independently executed during this documentation audit.
+
+## PR #2 detailed-audit checkpoint — after commit 236
+
+- Audited commit count: 236 / 522.
+- Last audited source SHA: 7af36d85eda0eef270cf1e20e0bad41b7dfa3446.
+- Next source commit: ed6dfb0ee5bb7097b922990f223531865378f0fb (test: reject staged cleanup paths inside app data).
+- The source PR remains open/unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base remains d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory remains 522 commits / 223 changed files.
+- The commit ledger and tracker gap through 228 has been reconciled: commits 221–228 were re-fetched, and the earlier metadata flags for 221, 222, 224 and 225 are resolved.
+- Phase A was reviewer-VERIFIED at commit 228 on the recorded evidence of nine successful job groups; iOS and WebKit were still queued and Windows Store sideload was skipped. Do not overstate the snapshot as 11/11 green.
+- Phase B localization and the active-locale reactivity correction are documented through commit 233. Commit 231 is an empty no-op.
+- Commits 234–236 add previous-custom-cache staging-root discovery, a marker-mismatch test and the OpenRoot correction. Continue examining how the mount adapter consumes the returned legacy path strings.
+- No tests were run during this documentation audit. Regression tests added in source commits are not independently marked passing here.
+- Commits 237–522 remain unaudited (286 commits).
