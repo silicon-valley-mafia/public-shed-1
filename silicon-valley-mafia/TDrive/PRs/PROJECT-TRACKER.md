@@ -9,7 +9,8 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 - Destination: `silicon-valley-mafia/public-shed-1`, `main`, under `silicon-valley-mafia/TDrive/PRs/`.
 - Source: `silicon-valley-mafia/TDrive`, `master`; read-only.
 - Completed: PR #1 (35/35) and PR #6 (7/7).
-- Outstanding: PR #2–#5 and PR #7–#18.
+- Outstanding: PR #2 (514 commits remain), PR #3–#5 and PR #7–#18.
+- PR #2 is in progress: commits 1–8/522 diff-reviewed and documented; next commit b35ab1821d8f6c972764efa7d230947bd56ba652.
 - For large histories, `GET /compare/{base}...{head}` paginates the complete compare commit series; the `pulls/{n}/commits` endpoint was capped at 250 records in tool responses. Prefer compare endpoint and verify returned sum equals `total_commits`.
 
 ## Completed PRs
@@ -33,7 +34,7 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 | PR | Head | GitHub compare total commits | Audit status |
 |---:|---|---:|---|
 | #1 | `727859742a5fb217bc80ed8018e73d85521413ee` | 35 | Complete |
-| #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | Not started; compare endpoint works, 6 pages |
+| #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 8/522 diff-audited; in progress |
 | #3 | `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` | 423 | Not started; compare endpoint works, 5 pages |
 | #4 | `8dbfdfc0ff83200c75b799e7d4a85e1d219cce59` | 1078 | Not started; compare endpoint verified 11 pages |
 | #5 | `44fd5662d66da797778df3a58a6f1a14f37856a1` | 423 | Not started; scratch timing baseline for #3 |
@@ -62,3 +63,13 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 ## Handover procedure
 
 At session end, update completed totals, last audited SHA, next SHA, gaps and destination commit IDs; refresh README and this tracker; update durable memory. At session start, reread both and verify destination branch head. Never call a PR complete until every compare commit and diff is documented.
+
+## PR #2 detailed-audit checkpoint — 2026-12-20
+
+- PR metadata rechecked: open, not merged; base master at d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; head feature/configurable-cache-location at 192927422396f664a18aa0919a0d433321d1c8d7; 522 commits, 223 changed files.
+- Compare endpoint rechecked: total_commits=522; first 20 commits re-read in compare order.
+- Diffs reviewed and documented: 8/522. Last audited: b5d2abf4a18ef42d40feff79ffad7e965372a2fc.
+- Next commit: b35ab1821d8f6c972764efa7d230947bd56ba652 (fix: guard cache scratch cleanup across services).
+- Documentation: PR-02/analysis/DEEP-ANALYSIS.md and PR-02/commits/COMMITS.md.
+- PR discussion includes author-reported CI on 4930f95 as fully green (12/12). Direct Actions API verification remains pending. No tests were run during this audit.
+- The initial implementation's unbounded volume-marker read was identified and the follow-up bound in commit 005 documented. The upload/encryption temporary-file cleanup path was progressively centralized in commits 007–008. Keep later security hardening as separate entries; do not collapse it into the initial feature commit.

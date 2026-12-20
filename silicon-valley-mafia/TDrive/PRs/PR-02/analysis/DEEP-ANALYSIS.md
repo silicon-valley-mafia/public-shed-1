@@ -1,0 +1,115 @@
+# PR #2 — Deep analysis & summary
+
+**Source PR:** [Choose a custom cache location from the profile menu](https://github.com/silicon-valley-mafia/TDrive/pull/2)  
+**Source branch:** feature/configurable-cache-location → master  
+**Base SHA:**  d1f8b257f2aecebbbc2da542b2f4d17df86d3c24  
+**Head SHA:** 192927422396f664a18aa0919a0d433321d1c8d7  
+**PR state at audit:** Open, not merged  
+**Compare inventory:** 522 commits; 223 changed files; PR metadata reports +31,719 / −878  
+**Audit checkpoint:** First 8 of 522 commits diff-reviewed and documented. This is a preliminary PR analysis, not a final assessment of all commits.
+
+## Executive summary
+
+PR #2 develops a configurable desktop cache-storage system for TDrive. Its product goal is to let users choose where disposable application data is stored instead of forcing all such data onto the operating-system cache volume. The initial implementation adds cache-location selection through the desktop UI, persists the selected path and a volume identity marker, routes cache-backed services to that location, and makes cache operations reject a missing, replaced, or invalid selected volume.
+
+The important design distinction is between **persistent application data** and **disposable cache data**. The PR explicitly keeps the SQLite projection, account/session state, encryption metadata, mount journals, and durable recovery records in the persistent data directory. Cache content can be placed elsewhere and regenerated or evicted. The source PR description also specifies exclusions: download staging remains beside the destination to preserve atomic publication, session-only video-thumbnail workspaces remain under OS temporary storage, and mount-directory snapshots remain bounded in-memory caches.
+
+The feature grows well beyond a simple folder picker. The PR description describes a Storage settings area with cache usage by category, cache limits and age-based eviction, storage diagnostics, a large-temporary-files directory, portable mode, cache CLI commands, and safety guards for active uploads, updates, and running application processes. These are author-described PR requirements and claims; they must be individually confirmed against later commit diffs before the overall feature can be marked complete. The 522-commit history is highly iterative and contains many focused security, correctness, test, documentation, and CI follow-ups.
+
+## Architecture and data flow
+
+### 1. Selection and preference persistence
+
+The initial implementation adds internal/app/cache_location.go. The desktop app opens a native directory picker, validates the chosen directory, prevents overlap with TDrive's persistent data directory, tests writability, creates or validates a private marker file, and persists a JSON preference named cache-location.json in the persistent configuration area.
+
+The selected cache directory is a base directory; TDrive uses a child named TDrive. The preference stores both the base path and marker token. Cache objects capture their directory during startup, so selecting a new path does not migrate cache contents in place: the new path becomes active after restart. Existing cache contents are left in the previous location and can be regenerated.
+
+### 2. Removable-volume identity and fail-closed behavior
+
+A path-exists check is insufficient for removable storage. When a mounted volume disappears, the mount-point directory can remain present on the underlying filesystem. Creating files there would silently redirect cache writes to a different disk.
+
+The implementation therefore uses .tdrive-cache-volume in the selected base directory. A random identity token is recorded in the marker and in the persistent preference. On validation, TDrive checks that the base is a real directory, the marker is a regular file with the expected contents, and the cache child is a real directory rather than a symlink. A missing, changed, or replaced marker causes cache operations to stop rather than silently fall back to the OS cache or recreate an empty mount-point tree.
+
+This is deliberately fail-closed. The benefit is avoiding accidental writes or destructive cleanup on the wrong filesystem. The cost is that cache-dependent behavior can be unavailable while the volume is disconnected; the user must restore or reselect the volume and restart where the active service objects hold startup paths.
+
+### 3. Cache-backed services
+
+The first commit wires the selected path into several services:
+
+- **Thumbnail cache:** adds a validator-aware cache constructor and checks the selected cache directory around scans, reads, writes, eviction and cleanup. It also adds rejection tests for symlinked cache entries.
+- **Updater:** adds a cache validator to updater options, validates the update directory before pruning and download operations, creates cache paths without following an already-present symlink, validates the partial download while streaming, and verifies that cached payload paths are regular files.
+- **Upload/encryption scratch:** gives an explicit configured cache path precedence over source-local temporary staging. The reason is to make the selected cache location the owner of app-generated temporary files when one is configured.
+- **Photo-backup staging:** stages desktop photo-backup resources under the selected cache and validates the selected volume during staging and cleanup.
+- **Core startup:** if cleanup of app-owned cache temps fails because a user-selected cache is unavailable, startup logs a warning and continues; without a custom cache selection, the previous error behavior remains.
+
+These integrations must be checked again against the final versions at PR head. The initial implementation uses a mixture of pathname checks and file handles; later commits explicitly harden marker reads, cleanup, directory handling, and operations against volume replacement races.
+
+### 4. UI, bindings, localization and documentation
+
+The initial commit adds an app-facing CacheLocation DTO and bindings for reading the active path and selecting a folder. It adds a profile-menu entry, UI API wrappers, localized labels in the workspace catalogs, and browser/DOM tests. It also adds an SVG feature preview, a cache-storage architecture document, a link from the architecture index, and CI artifact collection for cache-location screenshots.
+
+The initial UI entry is presented through the profile menu. The final PR description refers to a Settings → Storage area. That may reflect evolution later in the 522-commit series; do not assume both descriptions refer to the same final UI arrangement without auditing the intervening commits.
+
+## Product scope claimed by the PR description
+
+The PR body describes the following final intended capabilities:
+
+| Area | Stated behavior | Audit qualification |
+|---|---|---|
+| Storage UI | Show active path, choose custom folder, restore OS default, open folder, restart into new location | Confirm final UI implementation and bindings in later commits |
+| Usage and cleanup | Category usage, free-space warnings, selective cleanup, age thresholds | Confirm accounting definitions and race protections in diffs |
+| Thumbnail policy | Configurable size and LRU eviction; stale-thumbnail sweeps | Confirm live-cache/index consistency and limits |
+| Live scratch protection | Track active scratch/workspaces so time-based cleanup cannot delete in-use upload data | PR body identifies this as a discovered and fixed bug; audit its introducing and regression-test commits |
+| Updater safety | Refuse clearing when update is active/ready/installing | Confirm state gating and tests |
+| CLI | tdrive cache path/usage/clear; clear refuses while the GUI/backend process lock is held | Confirm command routing, JSON output, daemon independence, process-lock semantics |
+| Large temporary-files folder | Move owned upload/encryption/rendition/mount-write scratch to another disk | Confirm precedence, fallback, ownership and cleanup behavior |
+| Portable mode | A TDrive-portable sibling directory selects portable data/cache folders if writable | Confirm both GUI and CLI behavior and read-only-media fallback |
+| Sign-out | Full logout must complete with unavailable cache; cleanup is best-effort | Confirm separation of persistent deletion from cache cleanup |
+| Security/dependencies | Go and golang.org/x/net upgrades addressing listed advisories | Verify dependency diff and CI/security scan at relevant commits |
+
+The PR body claims Go vet and selected Go tests passed, browser tests passed, and a multi-platform CI run passed. PR comments separately report run 48895338455 on commit 4930f95 as fully green (12/12 jobs). These are repository-authored verification statements. They do not establish that tests were independently run during this documentation audit, and the run/commit relationship should be checked against the Actions API before treating it as independently verified. The PR description also records a CI run on the PR head; the exact workflow run details remain to be confirmed.
+
+## Cross-commit patterns observed in the first eight commits
+
+1. **Fail closed on selected-volume mismatch.** Initial path-based checks are followed by targeted hardening for marker size, cleanup, and file identity.
+2. **Separate default/platform cache overrides from user-selected removable volumes.** SetCache and SetCustomCache have different semantics; only the latter carries a volume identity requirement.
+3. **Use tests to encode hostile filesystem states.** The early tests simulate missing or changed markers, symlinks, replaced roots, and volume loss rather than testing only successful folder selection.
+4. **Keep cache cleanup non-destructive under uncertainty.** The commits increasingly preserve files when the pathname may have switched to a different mount-point filesystem.
+5. **Treat accessibility selectors as stable contracts.** Locale-sensitive accessible names are replaced in E2E helpers with stable IDs.
+6. **Some commits are deliberately narrow repair commits.** The series includes a compile-scope fix and an import-order-only commit; they are documented individually rather than collapsed into their neighboring implementation changes.
+
+## Trade-offs, risks and design implications
+
+### Benefits
+
+- Users can place disposable data on another disk, including removable storage, rather than unexpectedly filling the system drive.
+- Persistent state remains separate from evictable data; changing cache location does not move durable account or recovery state.
+- A marker distinguishes the selected filesystem from a leftover mount-point directory.
+- The feature is integrated across thumbnails, updater payloads, upload/encryption scratch and photo-backup staging rather than only changing a UI preference.
+- Cache access has explicit failure semantics when the selected volume is not available.
+- Tests and architecture documentation are introduced alongside the feature.
+
+### Costs and risks
+
+- **Availability trade-off:** a missing selected volume can disable several cache-backed operations and automatic updates. The application may start, but some capabilities are intentionally unavailable until the volume returns.
+- **Cleanup trade-off:** when volume identity cannot be established, cleanup must leave files untouched. This is safer than deleting an unrelated file but can leave stale scratch data on the original volume.
+- **Restart requirement:** cache objects capture their path at startup, so a path change is not immediately applied across all services.
+- **Filesystem race surface:** pathname checks can race with unmounts, symlink swaps, and replacement of a cache entry between validation and access. The first commit has path-based portions; the follow-up history must be read to determine which were replaced with descriptor-rooted operations.
+- **Preference-file replacement:** the first implementation documents a Windows-specific remove-then-rename path for replacing the preference file, which is not atomic in the same way as Unix rename. Later commits should be checked for whether that implementation changed.
+- **Operational complexity:** UI settings, CLI, GUI startup, daemon startup, portable mode, active scratch tracking, and cleanup all need the same source-of-truth semantics. Divergence between those entry points is a regression risk.
+
+## Current status and unresolved audit questions
+
+- **PR integration status:** Open and not merged at the time of metadata retrieval. Do not describe the feature as merged into master.
+- **PR objective:** The initial cache-location feature is present in the first audited commit. The PR-level objective cannot yet be marked fully resolved until the remaining 514 commits have been examined.
+- **Known early hardening gaps:** the first commit reads the marker with an unbounded os.ReadFile; a later commit adds a 1 KiB bound. Initial cleanup logic includes pathname-based deletion after validation; later commits introduce centralized cleanup and further rooted-path hardening.
+- **Test execution:** This audit retrieved diffs and PR context only. No local Go, frontend, race, or platform test suite was executed here.
+- **CI:** PR comments report a 12/12 successful run on 4930f95; this report is preserved as author-provided evidence pending direct Actions verification. Do not generalize it to every historical commit.
+- **Remaining work:** audit commits 9–522; check every diff, all final-state implementations, regression/fix pairs, CI evidence, PR review threads/comments, and the final head.
+
+## Sources inspected
+
+- [PR #2 metadata and description](https://github.com/silicon-valley-mafia/TDrive/pull/2)
+- [PR #2 compare range](https://github.com/silicon-valley-mafia/TDrive/compare/master...192927422396f664a18aa0919a0d433321d1c8d7)
+- Individual commit diffs linked in ../commits/COMMITS.md
+- PR discussion comments, including CI statements on commits 8da5b0a and 4930f95
