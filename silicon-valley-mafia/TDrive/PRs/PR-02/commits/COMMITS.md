@@ -12838,3 +12838,219 @@ Hands over the run-349 state on #371 and starts preparing D-R4-2. The agent reco
 - **D-R4-2 next:** #372 says a test-only change is prepared locally for six offline-volume cleanup attempts, preservation of a zero-attempt record and staged bytes, remount recovery, and retaining the five-attempt bound for permanently invalid roots. It is not yet pushed at #372.
 - **D-R4-3 and D-R4-4:** formatting and limit-decrease waiter defects remain outstanding in the reviewer queue. Broader V/X and Phase A/C matrix work also remains.
 - **No local Go/Node tests or gofmt were run.** Source requires Go 1.26.11; available local Go remains 1.23.2. No source PR state or branch actions were performed.
+
+## PR #2 commit-by-commit audit — commits 373–392
+
+Twenty consecutive source commits were reviewed at their exact SHAs. Each commit's diff was fetched; implementation changes were cross-checked against surrounding source, tests, and review/agent handovers. CI run results below are attributed to source logs because direct Actions run/job retrieval returned 404 in this audit session.
+
+### 373 — 05637594fade54eccbf59718ec6158923546a1f9
+**Message:** D-R4-2: record run 349 platform ledger [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 10:34:45 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Log-only commit. It appends the final observed run-349 ledger (48280084965) for #371. The log reports Tests/frontend, generated bindings, Browser contracts, Android, Static/vulnerability, targeted race, Linux Wails, macOS Wails and Windows Wails as successful. It specifically says the Windows active-cache identity regression and macOS bounded-preview fixture passed. WebKit and iOS were still queued; Windows Store sideload was skipped. This is not a complete platform-matrix pass. The [skip ci] handover is appropriate.
+
+**Classification:** CI ledger only; no source behaviour changed.
+
+### 374 — b564daf32b1786a927e05eed9ca2acc44ab48198
+**Message:** D-R4-2: reproduce offline cache cleanup record loss  
+**Author/date:** Deepesh J — 2026-12-09 10:35:49 UTC  
+**Files:** backend/datadir/datadir_test.go.
+
+Test-first reproduction for D-R4-2. The existing unavailable-volume test changes contract: cleanup must return nil and retain one journal row with Attempts=0, rather than return an error and spend attempt 1. The five-attempt test is renamed to specify permanent invalid-root failures and now makes the TDrive cache child a regular file instead of deleting the base, so it tests a distinct permanent error.
+
+The new TestCacheCleanupKeepsMissingVolumeUntilMountRecovery creates a prior cache root with a volume marker and staged mount-write file, schedules cleanup, then renames the base away to simulate an unavailable volume. It calls cleanup pendingCacheCleanupMaxTries+1 times and on each iteration asserts nil error, exactly one retained journal record and zero attempts. It counts one expected warning per cleanup pass. It then renames the volume path back, checks the staged bytes, checks PendingCacheStagingRoots(7) rediscovers the expected staging root, and checks cleanup still defers with errPendingMountStaging. The permanent-invalid-child test separately preserves five-attempt expiry.
+
+The test is intentionally expected to fail before the production change: the old cleanup path treated missing-base os.ErrNotExist as an ordinary error, incremented Attempts and eventually dropped the recovery journal. The test simulates a missing path via rename; it does not physically unmount a filesystem while leaving its mount-point directory behind.
+
+**Classification:** Test-only regression; expected red on the unfixed implementation.
+
+### 375 — f3e4370cb4383294ba7e6b38afd2f320718c6542
+**Message:** D-R4-2: record test-first code head [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 10:36:13 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records #374 as the exact test-only head and records its parent, test scope and expected failure. The prior run-349 green ledger is explicitly evidence for the preceding #371 head only. The handover says there are no production cleanup changes in this commit, and requires the test-first run to finish before applying the production fix. It also records git diff --check passing and states that the test diff was not truncated.
+
+**Classification:** Test-first handover only; [skip ci] is appropriate.
+
+### 376 — 68f3a7430adf74f9d554d18f8340fb1832c01948
+**Message:** D-R4-2: retain previous cache cleanup while base is offline  
+**Author/date:** Deepesh J — 2026-12-09 10:45:26 UTC  
+**Files:** .review/SPEC-MATRIX.md; backend/datadir/cache_cleanup.go; docs/architecture/cache-storage.md.
+
+Production fix introduces errUnavailableCacheCleanupBase. It is raised only when os.OpenRoot(target.Base) fails with os.ErrNotExist. cleanupPendingCacheLocations handles that sentinel separately: it retains the cleanup record with Attempts unchanged and emits one warning per cleanup pass. The retained records are written back to the persistent journal. Other failures still increment Attempts and are abandoned at pendingCacheCleanupMaxTries. The existing errPendingMountStaging handling remains separate so recovery staging continues to block recursive cleanup.
+
+The ordering is meaningful: the missing-base sentinel is generated at the attempt to open the base, before marker or cache-child validation. A wrong/missing marker, unsafe child, or other validation failure is not given the offline-volume exemption and stays on the bounded retry path. normalizeCacheCleanupTarget is lexical (absolute-path validation and cleaning), not an existence check, so it does not drop the record before os.OpenRoot can classify the missing base. The architecture document describes preservation across startup and recovery after remount. SPEC-MATRIX moves CL-10 to T based on earlier run-349 evidence; CL-14/CL-15 remain pending at this point.
+
+**Risks / limits:** the regression removes the base path by renaming it. It does not cover a real unmounted filesystem whose mount-point directory remains present on the underlying filesystem. In that topology OpenRoot may succeed on the underlying directory and marker validation may follow the ordinary retry path. This is an untested filesystem/mount edge, not a proven universal failure. Conversely, a base path permanently deleted by the user is retained indefinitely until it returns; this patch introduces no expiry or user-facing stale-record cleanup control, although the journal has a 64 KiB size cap.
+
+**Classification:** Production fix plus architecture/matrix update. The fix-head CI gate has not yet been reported at this commit.
+
+### 377 — 616f4f8f440d50f8e52ec18b64db226bd34519dc
+**Message:** D-R4-2: record red test-first evidence and fix head [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 10:46:24 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records run 350 (48282780276) on the exact #374 test-only head. Tests/frontend fails in both missing-volume tests; the targeted race suite and Linux, Windows and macOS native cache/auth/media steps reproduce the same retry/drop behaviour. The permanent-invalid-root expiry test passes, separating the regression from the normal retry contract. Static/vulnerability passes, as do generated bindings, Browser and Android; WebKit/iOS are reported cancelled or queued. The same entry records run 351 (48284494808) queued on the #376 fix SHA and requires Tests/frontend plus Static/vulnerability on that exact production head before closeout.
+
+**Classification:** CI evidence and handover only. Run details are from the source agent log, not independently retrieved job objects in this session.
+
+### 378 — 4492d321e2802bc67e8cb5b023bf1b2842f3eaf6
+**Message:** D-R4-2: record remount recovery verification [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 11:02:57 UTC  
+**Files:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md.
+
+Closes D-R4-2 in the source review record. It attributes the failing regression to run 48282780276 and the fix verification to run 48284494808 on the exact #376 SHA. The log reports Tests/frontend (including backend/datadir), Static/vulnerability, targeted race, Linux and Windows Wails, Android, generated bindings and Browser as passing. macOS Wails and iOS were still running and WebKit queued in the recorded snapshot; those are not passes.
+
+The matrix upgrades CL-14 and CL-15 to T and changes counts to T 29 / U 10 / P 13 / M 9 / C 2. CL-14 evidence is zero-attempt retention for the unavailable base plus independent five-attempt expiry for permanent invalid-root failures. CL-15 is expressly narrower: six offline cleanup starts retain staged bytes; after remount PendingCacheStagingRoots(7) finds the root and cleanup continues to defer. The review log says this demonstrates data retention and root discoverability, not end-to-end mount coordinator replay. That boundary is preserved in this audit.
+
+**Classification:** Review/matrix closeout. Core gates are reported green; the complete platform matrix is not shown green.
+
+### 379 — 96bdf0e988e7a55f78b7128b85092ed739a8b6d3
+**Message:** D-R4-3: format memory and cache code  
+**Author/date:** Deepesh J — 2026-12-09 11:11:37 UTC  
+**Files:** .review/SPEC-MATRIX.md; backend/datadir/cache_cleanup.go; backend/datadir/cache_location.go; backend/memorylimit/limit.go; backend/services/file/service.go; internal/app/cache_location.go.
+
+Formatting-only correction across the five reviewed Go files. Visible changes include alignment in the Effective literal and cache-cleanup error variable block, removal of duplicate blank lines, correction of relativePathByIdentity continue indentation, and expanding two one-line if blocks in stageUploadPart to standard multi-line gofmt layout. The SPEC-MATRIX moves RV-31 from contradicting to untested, identifies the five affected files and changes counts to T 29 / U 11 / P 13 / M 9 / C 1.
+
+The agent log reports git diff --check passing and a five-file 14-insertion/13-deletion diff, but explicitly says no local gofmt or Go compile was run because the available local Go version is older than the repository requirement. Manual visual formatting therefore is not enough; an exact-head formatter check is still needed.
+
+**Classification:** Formatting-only code and matrix update; verification pending.
+
+### 380 — 583273bf34baf17479b2aa2c103c8e897dc4f8eb
+**Message:** D-R4-3: record formatting head and CI gate [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 11:11:57 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records #379 as the formatting head. It requires Tests/frontend and Static/vulnerability on the code-containing head and inspection of static output for gofmt diffs; D-R4-4 must not start before those exact-head gates are green. It records run 351 as core-green in a later snapshot, with iOS passing in that later status while macOS was still building and WebKit queued. Those later observations concern the D-R4-2 fix head, not the new formatting changes.
+
+**Classification:** Verification handover only; no code change.
+
+### 381 — 518578054d8cb93c743c8c199a42636b88669efc
+**Message:** D-R4-3: guard reviewed files against gofmt drift  
+**Author/date:** Deepesh J — 2026-12-09 11:15:22 UTC  
+**Files:** gofmt_test.go.
+
+Adds a root-level TestReviewedGoFilesRemainGofmtClean. The test reads five named Go files, runs go/format.Source and requires byte-for-byte equality with the original bytes. It provides an executable CI gate using the formatter version bundled with the runner. The scope is deliberately limited to the five files identified by review; it is not a repository-wide gofmt check. It makes no runtime or production-code change. The first version gives only a generic file-level failure message; source-vs-formatted diagnostics arrive in #384 and #387.
+
+**Classification:** Test-only formatter guard; exact-head CI required.
+
+### 382 — 0590025aa1b5900ca213552c69e19e4dfce89d7e
+**Message:** D-R4-3: record gofmt guard head and CI run [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 11:18:08 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records test head #381 and run 352 (48289539830). At the captured snapshot, generated bindings and Linux/Windows native cache/auth/media steps passed; Tests/frontend, race, Android, Linux packaging, Static/vulnerability and Browser were still in progress, while WebKit, macOS and iOS were queued. RV-31 remains U until Tests/frontend and Static/vulnerability complete on the exact code head. This is a partial CI status snapshot, not a pass.
+
+**Classification:** CI handover only.
+
+### 383 — 0722aa3997a4166590b9f2dc04e87894c65a9dc9
+**Message:** D-R4-3: finish gofmt cleanup for reviewed files  
+**Author/date:** Deepesh J — 2026-12-09 11:29:48 UTC  
+**Files:** .review/AGENT-LOG.md; backend/memorylimit/limit.go; backend/services/file/service.go.
+
+The source log says run 352 found three remaining differences: a missing blank line before ResolveFromFile, CacheCleanupTarget field alignment, and excess spaces in Service.uploadOnce/uploadSem. The visible code diff in this commit changes two Go files: it adds the blank line in memorylimit/limit.go and corrects uploadOnce/uploadSem alignment in services/file/service.go. There is no separate CacheCleanupTarget field edit in this commit's patch. #379 had already formatted the cache-cleanup error variable block; the exact third item in the #383 log is therefore a small log-to-diff description mismatch, not an additional change visible here.
+
+The log records Static/vulnerability, bindings, Browser, Android, Linux Wails and Windows Wails passing on run 352, but Tests/frontend and race failing because the formatter guard found remaining differences. This is a corrective commit, not a passing-verification commit.
+
+**Classification:** Formatting-only code correction plus CI failure handover; log-to-diff mismatch noted.
+
+### 384 — 24e18264797d5930a69d1809903dd1fa7c595e8a
+**Message:** D-R4-3: report exact gofmt mismatch context  
+**Author/date:** Deepesh J — 2026-12-09 11:40:08 UTC  
+**Files:** gofmt_test.go.
+
+Enhances formatter failure diagnostics. If source bytes differ from go/format output, it splits both into lines, finds the first differing line within their common line count and logs a small context window before retaining the same strict failure. No production code or generated bindings change. The enhancement diagnoses whitespace differences but does not fix them.
+
+Source logs report run 354 (48291966039) on #383's code head failing Tests/frontend and race because internal/app/cache_location.go remained not gofmt-clean; the other four files passed. Static/vulnerability, Browser, Android, Windows and bindings passed, while other platform legs were still in progress or queued. The handover says this diagnostic commit did not independently trigger a run because the next ref/log update used [skip ci]; no CI pass is attributed to #384 itself.
+
+**Classification:** Test diagnostics only; no exact-head verification for this SHA.
+
+### 385 — f64835f245afb5e95cdb30bfa68cbd26168cd879
+**Message:** D-R4-3: record formatter diagnostic handover [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 11:40:27 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records the failed run-354 state and identifies internal/app/cache_location.go as the remaining formatter mismatch. It notes the #384 diagnostic test exists but no run was triggered for that intermediate code SHA. The handover proposes a fresh test push that reports Go runtime.Version and quoted source/gofmt lines, then a narrowly scoped whitespace correction. RV-31 stays U and D-R4-4 stays queued. The log contains a proposed diagnostic SHA that was later superseded; this audit uses the actual committed #387 SHA.
+
+**Classification:** CI/recovery handover only.
+
+### 386 — a7c6630a93a03e847dec11c97fc77b5fb1f1cefa
+**Message:** D-R4-3: record exact-head formatter failure and runner ledger [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 11:50:15 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Another log-only state commit. It records run 354's remaining formatter failure and directs a new code push to exercise the diagnostic test on its exact head. It keeps the strict formatter assertion, requires Tests/frontend and Static/vulnerability before marking RV-31 T, and makes no claim that the green Static job substitutes for the failed test.
+
+**Classification:** Review handover only.
+
+### 387 — 762d71dbec58bbd8d419c20724eeea03034e6593
+**Message:** D-R4-3: report exact formatter mismatch lines  
+**Author/date:** Deepesh J — 2026-12-09 11:54:53 UTC  
+**Files:** gofmt_test.go.
+
+Adds runtime.Version() to the formatter diagnostics and logs the first differing line with quoted source and gofmt bytes, in addition to the context window from #384. This makes the actual CI formatter toolchain and byte-level mismatch visible. bytes.Equal remains the acceptance condition; this is diagnostic-only.
+
+**Classification:** Test diagnostics only; no production behaviour changed.
+
+### 388 — 732bacbb92aa90576931195f15adfcc42dd01c42
+**Message:** D-R4-3: record byte-exact formatter diagnostic handover  
+**Author/date:** Deepesh J — 2026-12-09 11:55:00 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records #387 and carries forward the requirement to inspect the exact run, read the Go 1.26 formatter mismatch, apply only the remaining style change, and pass Tests/frontend plus Static/vulnerability before closing RV-31. The subsequent source log attributes run 356 (48296248578) to the 732bacb head; it still failed the formatter guard only at the lint-directive comment separator in internal/app/cache_location.go. Direct Actions retrieval failed in this session, so this remains source-log evidence.
+
+**Classification:** Handover and CI evidence reference only.
+
+### 389 — b229efa1740e36a5d9026b0017d0f4ff2fb1215c
+**Message:** D-R4-3: format lint directive comment separator  
+**Author/date:** Deepesh J — 2026-12-09 12:05:23 UTC  
+**Files:** internal/app/cache_location.go.
+
+Adds one standalone // separator line between the ensureCacheVolumeMarker doc comment and its //lint:ignore U1000 directive. The commit message says Go 1.26.11 gofmt inserts this separator and run 356 showed it was the only remaining mismatch; the other four audited files passed their strict formatter subtests. This is a one-line formatting-only correction; it changes no runtime logic, imports, generated bindings or other files.
+
+**Classification:** Final formatter correction; exact gate status is reported in the next handover.
+
+### 390 — 9f9bfac4f96bc31b1bdd4894ac746aa4e6a80757
+**Message:** D-R4-3: record final formatter correction and CI gate  
+**Author/date:** Deepesh J — 2026-12-09 12:05:31 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records run 365 (48298038952) on exact head 9f9bfac. Tests/frontend, Static/vulnerability, race, generated bindings, Browser and Android are reported passing; the formatter corrections are treated as verified and D-R4-3 is closed in the log. However, Windows Wails failed TestCoordinatorBoundsAdmittedAndConcurrentOperations. Linux Wails, macOS, iOS and WebKit were still pending at the captured state. Therefore the formatter gate is supported, but the overall run is not fully green. The log explicitly blocks proceeding to D-R4-4 until the Windows test failure is diagnosed or shown to be a flake.
+
+**Classification:** CI ledger and formatter closeout; independent Windows test failure remains open.
+
+### 391 — 4f4f4abb021ae813491b71b1acb92dc1c81bc43d
+**Message:** D-R4-3: record session recovery and CI ledger [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 12:18:20 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records session recovery on feature/configurable-cache-location at remote head 4f4f4ab. It carries forward the Windows test failure and the pass states for Tests/frontend, Static, race, bindings, Browser, Android and Linux. It says a test-only edit is prepared locally in backend/mountwrite/coordinator_test.go: move SQLite schema/staging setup off the test's 10-second concurrency deadline, use t.Context for setup, then create a 30-second bounded guard for concurrency assertions. This local edit is not committed here and does not change product behaviour.
+
+**Classification:** Session recovery and uncommitted test-fix handover only.
+
+### 392 — 851cb853181da2ec9ec0d765af8924955601be0b
+**Message:** CI: record Windows mountwrite timeout diagnosis [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 12:21:42 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Captures the diagnosis and next step. The log says the same Windows daemon/mount test step passed in run 48280084965, while run 48298038952 failed after its 10-second context expired at 10.26 seconds. In TestCoordinatorBoundsAdmittedAndConcurrentOperations, the timeout starts before opening the file-backed SQLite journal, ensuring schema, constructing disk staging and creating the coordinator. Slow Windows filesystem setup can therefore consume the budget intended for deliberate concurrency synchronization.
+
+The proposed test-only adjustment uses t.Context for setup and starts a 30-second timeout after fixtures are ready. Admission count, maximum remote concurrency, sixth-operation ErrBusy rejection, result count and final idle assertions are intended to remain unchanged. The #392 diff itself only appends the diagnosis; no code fix has yet been committed or verified. The next source commit is #393.
+
+**Classification:** Diagnosis/handover only. Windows failure remains unresolved at #392.
+
+---
+
+## Checkpoint after commit 392
+
+- **Audited:** 392 / 522 commits; 130 remain.
+- **Last audited source SHA:** 851cb853181da2ec9ec0d765af8924955601be0b (#392).
+- **Next source SHA:** 01b2aa1e2cd0a1ceb4ba69616a6a169bfe1ae1d0 (#393, D-R4-3 test-only Windows deadline adjustment).
+- **D-R4-2:** #376 retains missing-base cleanup records with zero attempts; #374 reproduces the old loss; #378 closes CL-14/CL-15 based on run 48284494808. CL-15 proves staged-byte retention and staging-root discoverability, not full coordinator replay. An unmounted volume with a persistent mount-point directory remains an untested filesystem edge.
+- **D-R4-3:** #379–389 add formatting corrections, a strict five-file formatter guard and mismatch diagnostics. The source log reports Tests/frontend and Static/vulnerability passing on run 48298038952 at #390. RV-31 is supported for those five named files only, not as a repository-wide gofmt policy.
+- **Windows concurrency test:** run 48298038952 is recorded failing TestCoordinatorBoundsAdmittedAndConcurrentOperations because the 10-second context includes slow fixture setup. #391–392 describe a local, uncommitted test-only adjustment; no result exists for that adjustment at this checkpoint.
+- **CI provenance:** direct Actions run/job retrieval returned 404 for the source-log run IDs in this audit session. Results are attributed to source .review/AGENT-LOG.md entries and commit metadata, not independent Actions job payloads.
+- **Local verification:** no local Go tests, gofmt or frontend tests were run. The source requires Go 1.26.11; the available local Go toolchain is 1.23.2.
+- **Source boundary:** no TDrive source files or PR state were modified. Only audit documents in public-shed-1 are being updated.
