@@ -4,7 +4,7 @@
 
 Document every commit in fork PRs #1–#18 with a deep analysis per PR and detailed commit-by-commit records.
 
-## Current checkpoint — 2026-12-20
+## Current checkpoint — 2026-12-21
 
 - Destination: `silicon-valley-mafia/public-shed-1`, `main`, under `silicon-valley-mafia/TDrive/PRs/`.
 - Source: `silicon-valley-mafia/TDrive`, `master`; read-only.
