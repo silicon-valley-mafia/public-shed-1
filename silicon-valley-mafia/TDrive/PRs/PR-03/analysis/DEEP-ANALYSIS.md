@@ -151,3 +151,47 @@ CI #310 on #82 failed Linux, Windows and Android library compilation because the
 - Next commit: #89, `a2ce8a9d982cc8fcaf08f20886e384f0ea67c0e5` — “U3: accept browser drops and bound data URI parsing [skip ci]”.
 - Remaining: 335 of 423 commits.
 - PR #3 remains open, unmerged and audit-in-progress. Source TDrive remains unchanged.
+
+## Audit update — commits #89–#96 (checkpoint 2026-12-21)
+
+### Browser File byte intake is now implemented in source
+
+The material change since #88 is #91/#92. #91 creates backend-owned browser-file staging rather than trusting renderer filenames or accepting one unbounded byte payload. Each browser item receives a random token, a private 0700 directory, an opaque 0600 payload file, a separate sanitized display name and a pinned batch/channel context. The bridge accepts ordered, strict-base64 chunks of at most 128 KiB, checks exact offsets and declared size, checks the cache free-space reserve and charges each chunk against the existing 8 GiB batch quota before writing. Completion requires the full declared size, fsync and close; abort, batch termination and context cancellation clean partial staging.
+
+#92 connects this backend to the frontend. Browser File.slice/arrayBuffer reads bounded 128 KiB pieces which are base64-encoded and sent sequentially; the backend response offset is checked. The staged file then goes through the named existing uploader. File batches use the same serial queue, batch lease, destination/encryption capture, Activity rows, progress, per-item cancellation, partial failure handling and queue-full warning as URL imports. The item ceiling is 20, each browser File is limited to 2 GB, the batch remains limited to 8 GiB, cache headroom is preserved and data URIs retain their stricter 32 MiB decoded limit. The data-URI path now uses the same staging lifecycle rather than a separate in-memory decode/upload route.
+
+The native-vs-browser drop path adds a 250 ms grace period. If a Wails native file-path drop arrives at approximately the same screen point (24 px) within one second, it is preferred and consumed once; otherwise the browser File[] fallback is used. This attempts to avoid uploading the same OS file twice when both event channels observe the same drag. The coordinate/time heuristic still needs real cross-platform validation.
+
+Thus the statement in the #88 checkpoint that browser File bytes were not uploaded is historical and is superseded by #92. Actual File byte transport is now present in the reviewed source range. This does not mean every browser/OS can deliver the File payload to the WebView, nor does it make blob: object URLs usable; blob references remain a separate unsupported case.
+
+### CI-discovered integration defects and corrections
+
+#93's reviewer check of #92 identified three concrete issues:
+1. Four new App bridge methods were absent from generated TypeScript bindings, and the new methods were absent from multiple Vitest App mocks.
+2. Malformed base64 returned the low-level decoding error instead of the typed ErrURLDataURIInvalid sentinel.
+3. The no-DOM HTML media fallback did not extract image/video src links.
+
+#94 copies the four generated method exports and their CI-generated IDs, adds all four functions to eight test mocks, wraps base64 decode failures in the sentinel and adds a bounded no-DOM HTML fallback (64 KiB input, at most 20 media sources, 8 KiB per src). However, the regex literals in #94 are double-escaped and therefore do not match normal markup. #95 fixes those regex literal escapes. #96 records that the corrected-head CI run 48164098987 had just been created and all 11 jobs were queued at the recorded snapshot; it does not report a pass.
+
+The earlier run 48159580871 was cancelled after reporting the #92 issues: generated binding/frontend coverage failures, the base64 sentinel test failure on Linux/Windows and the HTML extraction test failure; Android and static/vulnerability passed before cancellation. A separate run 48163967443 was for #94, not the final #95 head. Keep these runs tied to their exact immutable heads.
+
+### Current validation and PR state
+
+At the latest source review-log checkpoint (#96), there is no completed validation of #94/#95. A live check-status query on 2026-12-21 for current PR head e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a returned no check runs/statuses. The current PR metadata reports open, unmerged, mergeable and not draft (updated 2026-12-12). Its PR description currently claims a later CI run 48970072721 passed all jobs, but that claim has not yet been independently confirmed by the current check-status query; retain it as PR-description evidence, not as an independently observed live result. The PR head contains 423 commits and 133 changed files.
+
+### Remaining U3 and security/UX caveats after #96
+
+- Browser File bytes now have an actual chunked staging/uploader path, but DOM delivery is still platform-specific. Linux GTK3 may consume HTTPS text/uri-list before WebKit dispatches the event; macOS WKWebView and Windows WebView2 behavior still require real application/browser tests. A unit test of the classifier is not a native drag test.
+- blob: object URLs remain unsupported because they are renderer-origin scoped. Supported browser payloads include actual DataTransfer.files, HTTP(S) URI-list/Firefox URL/HTML media src values and bounded image/video data URIs, when delivered to the app.
+- The native file path vs browser byte fallback depends on a coordinate/time match. Test duplicate suppression, fallback on no native event, cross-monitor scaling and event delays.
+- The new bridge has four generated methods; all mocks and generated bindings must remain synchronized.
+- The no-DOM HTML fallback is a bounded regex extractor, not a complete HTML parser. DOMParser remains the preferred path.
+- The 8 GiB aggregate budget, 20-item limit, 2 GB browser file cap, 32 MiB data-URI cap and 1 GiB free-space reserve are separate controls. Do not conflate the caps.
+- The named physical staging design from #82 remains: payload-* is a private opaque filename; the sanitized remote/display filename is metadata passed to the existing uploader.
+
+### Next checkpoint
+
+- Last audited commit: #96, `3dad38775954dbf803af32c86c1331c0a314b0fc`.
+- Next: #97, `dc87ea8d0ffc4baab66f1e9d146177e16aa31e21` — CI/drop fallback status log.
+- 327 commits remain.
+- PR #3 remains open, unmerged and audit-in-progress. Do not infer a complete green matrix solely from the PR body; independently reconcile the latest run and exact head.
