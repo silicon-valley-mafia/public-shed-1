@@ -424,3 +424,124 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** The instruction is not a test result; the held implementation remains unverified until a subsequent workflow completes.
 - **Tests / validation:** No runtime change. Next unsuppressed code commit must verify the combined #36–#39 batch and pending platform jobs.
 - **Follow-up:** Continue from commit #41 and locate the first CI-triggering commit plus its exact results.
+
+
+## Commit #41 — fence detached URL imports and classify download errors
+
+- **SHA:** [a7eab7ed8187833df182ce49b4576d6f1a6f8508](https://github.com/silicon-valley-mafia/TDrive/commit/a7eab7ed8187833df182ce49b4576d6f1a6f8508)
+- **Message:** U1: fence detached imports and classify download errors
+- **Author/date:** Deepesh J — 2026-12-08 16:11:47 UTC
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go and url_download_test.go; frontend/src/modules/transfers.dom.test.ts and transfers.ts; internal/app/operation.go and operation_test.go.
+- **Code changes:** Adds dashboard-teardown handling for a running URL batch. ActiveURLImportRun now preserves a transfer ID and cancelRequested state; teardown requests app-level CancelUpload once. Queue admission and transfer recovery are blocked while the detached URL call unwinds. On stale-run completion, its aggregate transfer is marked canceled, upload direction/batch state is cleared and the refreshed queue is woken. Adds a DOM test that tears down, reactivates, proves recovery remains fenced and checks the next URL waits for the old bridge promise. Downloader classifies HTTP 404/410 as ErrURLDownloadNotFound and HTTP 413 as too large. Operation mapping now classifies URL timeout, blocked address, not-found and too-large with stable codes (deadline_exceeded, permission_denied, not_found, file_too_large). Windows filename sanitizer adds COM¹–COM³ and LPT¹–LPT³ device aliases with tests.
+- **Root cause / motivation:** Dashboard teardown can remove transfer subscriptions while the URL import promise and repeated upload ID-zero events remain alive. Without explicit fencing, old events can interfere with a newly activated dashboard and leave stale aggregate activity. Separate HTTP statuses were being reduced to generic operation_failed results; Windows superscript device aliases were not rejected by the sanitizer.
+- **Status:** **Source fixes implemented; validation in progress.** The next CI run #292 was triggered by this unsuppressed code commit. Its progress is captured in #44 and #48; Darwin was cancelled and Linux remained in progress at the latest recorded snapshot, so do not call all-platform validation complete.
+- **Classification:** Bug fixes; lifecycle/event isolation; error taxonomy; platform filename hardening; regression tests.
+- **Pros:** Prevents detached URL work from corrupting the next dashboard session, keeps new work from racing the old bridge call, and exposes actionable machine-readable errors for common HTTP failures.
+- **Cons / risks:** Teardown uses global CancelUpload and depends on the active URL batch retaining ownership of the single transfer slot. The new queue fencing and cleanup state must be checked for all rejection/teardown paths. Native browser drop is still not delivered by these changes.
+- **Tests / validation:** Adds DOM teardown/re-entry test, downloader tests for 404/410 and 413, filename alias tests and operation-code tests. CI #292 later reports tests/frontend passed; iOS passed; macOS was cancelled and Linux still in progress at #48. No local tests run here.
+- **Follow-up:** #44/#48 document CI #292; continue monitoring Linux/macOS and audit U2 progress/accounting work.
+
+## Commit #42 — record direct proposal research and security/design deltas
+
+- **SHA:** [4e9b7e3addf5d9ce10e98ac478b12868447472b4](https://github.com/silicon-valley-mafia/TDrive/commit/4e9b7e3addf5d9ce10e98ac478b12868447472b4)
+- **Message:** D: record URL import research delta [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 16:20:03 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Appends a timestamp correction and a research delta sourced from three proposal files read directly at a pinned documentation commit: security/reliability, verification matrix and browser drag/drop/clipboard. Records that downloader controls largely align with the Phase 1 security design; identifies a deliberate design deviation where a sanitized remote filename remains the physical staging basename because the path-based uploader derives the outgoing name from it. Documents outstanding aggregate batch budget/backpressure and missing browser File/Blob/URL-only-drop/clipboard behavior. Rechecks exact Wails beta.22 source for WebView2, WKWebView and GTK3 behavior; Linux's native GTK3 path claims text/uri-list and converts only file URIs, potentially consuming HTTPS-only drops before DOM.
+- **Root cause / motivation:** Replace assumptions and earlier incomplete research with direct reads of the requested proposal sources and exact pinned dependency source.
+- **Status:** **Research/evidence only; no product code changed.** Identifies unresolved design and cross-platform behavior rather than claiming the feature is implemented.
+- **Classification:** Architecture/security research; documentation; validation planning.
+- **Pros:** Explicitly separates completed HTTP acquisition safeguards from still-missing browser intake; records the opaque-filename trade-off and an actionable Linux GTK concern.
+- **Cons / risks:** The remote filename as physical stage name diverges from the proposal's app-generated storage-name recommendation, though it preserves uploaded display filename through the current path-based API. WebView source analysis is not a substitute for manual platform testing.
+- **Tests / validation:** No code tests. The note specifies a manual matrix for Windows, macOS and Linux, including File, URI-list, HTML and unsupported payloads.
+- **Follow-up:** #43 narrows the Linux interception finding and asks for a reviewer scope decision on a Wails patch versus a non-equivalent explicit paste/link gesture.
+
+## Commit #43 — document Linux GTK3 URI-list interception and request scope decision
+
+- **SHA:** [234885bbaa322cb4956c121a3d13c6561109a493](https://github.com/silicon-valley-mafia/TDrive/commit/234885bbaa322cb4956c121a3d13c6561109a493)
+- **Message:** U3: document GTK3 URI-list interception [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 16:27:12 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a focused follow-up showing that TDrive's SetFileDropEnabled(false) only controls forwarding after Wails emits WindowFilesDropped; it does not disable GTK's native interception. Pinned Wails beta.22 GTK3 classifies any target set containing text/uri-list as a file drag, requests that MIME target and claims the drop. Its native callback converts file:// to local paths and can finish the drop even when no path was extracted. The disabled-DND path also consumes URI-list. Records reviewer decision needed: authorize a narrow Wails patch/fork preserving file drops while passing HTTP(S)/HTML payloads through, or adopt an explicit in-app paste/link gesture (which does not satisfy the original browser-drag requirement).
+- **Root cause / motivation:** Test whether toggling the existing app file-drop switch could bypass the GTK native URL-only drag interception found in #42.
+- **Status:** **Platform blocker documented; no fix.** The proposed app-level toggle is not a workaround for native GTK interception.
+- **Classification:** Platform bug investigation; design decision request; documentation.
+- **Pros:** Prevents implementing a frontend-only workaround that cannot receive the swallowed event; identifies the actual native layer and decision point.
+- **Cons / risks:** Linux browser URL-only drag remains unsupported/unproven; a Wails fork may add maintenance burden and require platform-specific testing.
+- **Tests / validation:** No code tests changed. Source-level control-flow analysis only; real browser/GTK drag tests remain required.
+- **Follow-up:** Reviewer/owner must decide whether a Wails patch is in scope after platform reproduction; do not claim U3 browser URL-only drop is supported on Linux before this is resolved.
+
+## Commit #44 — record CI #292 progress
+
+- **SHA:** [636e22ea524e127075eb9a371d3e898186299797](https://github.com/silicon-valley-mafia/TDrive/commit/636e22ea524e127075eb9a371d3e898186299797)
+- **Message:** U1: record CI run 292 progress [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 16:28:15 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records a progress snapshot for workflow 48102973808 on #41. Generated bindings, browser contracts, static/vulnerability, Windows, WebKit, frontend tests/build, race and Android were successful; Linux was in progress, iOS was in progress and Darwin was queued. The prose says seven jobs completed while its bullet list enumerates eight successful jobs; the individual job matrix is more reliable than the aggregate count.
+- **Root cause / motivation:** Capture first CI results from the unsuppressed #41 change and verify held U1 fixes without reruns.
+- **Status:** **Evidence only; workflow incomplete.** Eight individually listed jobs are successful at this snapshot; Linux/iOS/Darwin are still pending at this point.
+- **Classification:** CI evidence; documentation.
+- **Pros:** Shows the first successful validation of the held code batch and preserves per-platform states.
+- **Cons / risks:** The success-count sentence is internally inconsistent with its list. Queued/in-progress results are not passes; the overall workflow cannot be treated as complete.
+- **Tests / validation:** Job statuses are reported from GitHub Actions in the source log. No local tests were run here.
+- **Follow-up:** #48 updates iOS and Darwin outcomes; later CI record needed for Linux and macOS.
+
+## Commit #45 — discover URL batch aggregate-progress accounting defect
+
+- **SHA:** [e43b0d97b81fe34fc09ec125c4f3a09c9db7b0f3](https://github.com/silicon-valley-mafia/TDrive/commit/e43b0d97b81fe34fc09ec125c4f3a09cdb7b0f3)
+- **Message:** U2: record batch progress accounting findings [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 16:31:25 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Static review of URL batch progress finds that after settling items the runner supplies file counts through fields interpreted by the transfer UI as bytes/total. Per-item download events also reuse one aggregate transfer ID and supply only the current URL's received/total, without adding prior completed bytes. The transfer view has dedicated itemsDone/itemsTotal fields, but URL batch does not populate them. Records correction: use cumulative completed bytes plus current bytes, omit total unless a true total is known, and supply item counts as item metadata. Also notes the missing backend-enforced 8 GiB aggregate intake budget; a 20-item UI cap, 2 GB per-file cap, serial downloads and 1 GiB reserve do not provide that aggregate cap.
+- **Root cause / motivation:** Audit of the batch runner and transfer UI revealed a mismatch between the semantics of byte fields and file-count progress.
+- **Status:** **Defect identified, not fixed by this documentation commit.**
+- **Classification:** Bug-hunt documentation; progress/accounting defect analysis; resource-limit gap.
+- **Pros:** Pinpoints why progress can display misleading quantities and proposes a field-correct model.
+- **Cons / risks:** Users can see byte labels such as “1 B of 2 B” or non-monotonic/partial per-file byte values instead of reliable aggregate batch status. Aggregate staging volume is not bounded by a separate 8 GiB intake quota.
+- **Tests / validation:** No tests added in this commit. The note specifies cases for immediate failure and differently sized sequential URLs.
+- **Follow-up:** Track the progress fix, item-count metadata and aggregate backend budget separately in later U2 commits.
+
+## Commit #46 — identify queue-overflow handling and qualify paused-admission behavior
+
+- **SHA:** [98fec6a0b6464cc145b25c860c463131e2e19705](https://github.com/silicon-valley-mafia/TDrive/commit/98fec6a0b6464cc145b25c860c463131e2e19705)
+- **Message:** U2: record queue admission and backpressure findings [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 16:33:04 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records two queue-boundary findings. First, the shared upload queue's admission predicate does not include uploadsPaused, while URL acquisition begins before it enters the backend Telegram upload pause gate; therefore a batch queued while paused may download before send waits. Second, upload-queue.add throws synchronously when ten batches are waiting, but URL enqueue uses a fire-and-forget promise path without a catch, potentially producing an unhandled rejection and no actionable user notice. Specifies tests for pause behavior, queue saturation, aggregate progress and aggregate budget.
+- **Root cause / motivation:** Static tracing of frontend queue admission, URL-download start, backend upload pause boundary and synchronous queue overflow.
+- **Status:** **Queue overflow is a concrete UX/error-handling finding; pause behavior is later qualified as a product-contract question by #47.**
+- **Classification:** Bug-hunt documentation; backpressure analysis; test planning.
+- **Pros:** Separates queue admission from backend upload gating and identifies an unhandled queue-full path before it creates ghost or confusing activity.
+- **Cons / risks:** Without handling the queue-full throw, the user may not know the URL batch was never accepted. Treating pause as a definite bug would overreach the documented pause contract; see #47.
+- **Tests / validation:** No tests added. Proposed tests cover overflow, paused queue semantics and aggregate progress.
+- **Follow-up:** #47 qualifies pause semantics; queue-overflow handling and progress accounting remain explicit follow-up items.
+
+## Commit #47 — qualify the upload-pause finding
+
+- **SHA:** [629866da75eb6267d8a465ef5284be8e942277f8](https://github.com/silicon-valley-mafia/TDrive/commit/629866da75eb6267d8a465ef5284be8e942277f8)
+- **Message:** U2: qualify upload pause boundary finding [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 16:34:08 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Corrects the prior U2 note: backend Pause Uploads contract pauses interactive Telegram upload starts via awaitUploadTurn, while URL acquisition is a separate pre-upload stage. Therefore, downloading/staging while sends are paused is not automatically a defect. Adds a question/test to determine intended UX: download while paused then wait to send, or keep the entire URL batch queued. Explicitly states not to broaden pause semantics until the product contract is confirmed. Queue overflow and aggregate progress findings remain concrete.
+- **Root cause / motivation:** Avoid treating a pause behavior as a bug without checking the backend contract and intended user expectation.
+- **Status:** **Prior pause defect allegation downgraded to unverified product-contract question; no code fix.**
+- **Classification:** Review correction; scope/contract clarification; documentation.
+- **Pros:** Prevents an unnecessary change to pause semantics and preserves separation between network acquisition and Telegram sending.
+- **Cons / risks:** UX expectation remains unresolved; test/product-owner decision needed to make behavior explicit.
+- **Tests / validation:** No code tests changed. This is a reasoning correction.
+- **Follow-up:** Keep the queue-while-paused scenario as a behavior question, not a confirmed defect.
+
+## Commit #48 — record iOS success and macOS cancellation in CI #292
+
+- **SHA:** [510b83f540f29a5e56caec51464626eec2dd0a14](https://github.com/silicon-valley-mafia/TDrive/commit/510b83f540f29a5e56caec51464626eec2dd0a14)
+- **Message:** U1: record iOS pass and macOS cancellation [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 16:37:11 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Updates workflow 48102973808: iOS simulator/device build completed successfully; macOS Wails build was cancelled, not passed; Linux Wails build remained in progress. Other completed jobs in the #44 list (race, browser, static/vulnerability, bindings, Windows, WebKit, tests/frontend and Android) remained successful.
+- **Root cause / motivation:** Preserve the changed platform statuses after the #44 progress snapshot.
+- **Status:** **Evidence only.** iOS is validated for this run; Darwin/macOS remains unresolved due cancellation; Linux is still pending in this record. Do not mark U1 as fully done or all-platform green.
+- **Classification:** CI evidence; documentation.
+- **Pros:** Correctly distinguishes iOS success from macOS cancellation and keeps the remaining platform work visible.
+- **Cons / risks:** This is still not the final workflow result; Linux remained in progress. A cancelled macOS job does not validate the macOS target.
+- **Tests / validation:** Source log reports eight completed successful jobs in the prior matrix plus iOS successful; macOS cancelled; Linux in progress. No local tests run here.
+- **Follow-up:** Continue with #49 and later CI records to establish Linux final status and any subsequent macOS run/result.
