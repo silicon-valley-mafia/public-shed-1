@@ -198,3 +198,14 @@ The persisted cache preference is now more robust in two dimensions. Commit 066 
 The updater installer flow closes the path-reopen race identified at commit 048. Commit 068 copies from a verified file descriptor under an opened cache root into a private temp beside the install target, hashes the copied bytes and then gives the installer that staged path. A cache-directory replacement after staging can no longer redirect the installer to a different payload at the old cache path. The installer temp introduces an additional disk-space/writability requirement next to the target.
 
 The next two commits refine staging lifecycle: commit 069 distinguishes the verified input temp from the installer’s own staging work area and preserves it while stale entries are removed on Linux; commit 072 applies the same exception to macOS and Windows. The common cleanup routine removes stale entries under both staging prefixes but keeps the active verified payload. Commit 070 and 071 are test-import and formatting-only corrections.
+
+
+## Additional findings from commits 73–80
+
+The updater now makes a meaningful distinction between corrupt downloaded payloads and local install-target failures. A missing or replaced payload is treated as a checksum/integrity failure and can invalidate the bad cache item when the cache remains available; a verified payload is preserved when the local install filesystem cannot accept the verified staging copy. The test evolves from an invalid-target-at-check time to an actual target-loss-between-Check-and-Install scenario.
+
+Source-local cleanup now accepts a symlinked parent directory when the path resolves to the same directory object pinned by OpenRoot. This does not weaken cache-owned cleanup: cache files still require the selected-volume identity and cache ownership checks.
+
+The cache preference CI follow-ups distinguish the oversize error from other invalid-size cases and restore a small test helper that was removed too early while tests still referenced it.
+
+Commit 080 significantly tightens thumbnail-cache accounting and admission control. Cleanup failures are no longer silently swallowed during index construction. Undeletable stale temp files are counted as overflow bytes/entries, and non-ENOENT traversal failures prevent the cache from committing a partial index. While the index is uninitialized or dirty, Put admission is blocked. This is an availability trade-off: a permission or filesystem read error can temporarily block writes, but the cache will not knowingly exceed its budget based on incomplete disk accounting.

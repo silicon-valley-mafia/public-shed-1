@@ -2719,3 +2719,279 @@ Commit 069 fixed Linux, but macOS and Windows installer entry points also cleare
 - **Next commit SHA:** c8605dc8d7d93534be268d7e0e2e7393eeb1c4ff — preserve verified updates when local staging fails.
 - **CI execution:** not run by this documentation task. PR discussion reports author-stated 12/12 success on 4930f95; direct Actions verification remains pending.
 - **No claim of PR completion:** commits 73–522 remain unaudited.
+
+
+---
+
+## 073 — c8605dc8d7d93534be268d7e0e2e7393eeb1c4ff
+
+**Message:** fix: preserve verified updates when local staging fails  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 08:32:47 UTC  
+**Files:** backend/updater/download.go, backend/updater/service.go, backend/updater/service_test.go.
+
+### Code changes
+- In stageVerifiedPayloadFromCache, classifies a genuinely missing payload entry as ErrChecksumMismatch at initial Lstat, source open, post-open identity check, and post-copy recheck. Other filesystem errors retain contextual I/O errors instead of being indiscriminately wrapped as checksum mismatches.
+- Makes changed file identity explicitly wrap ErrChecksumMismatch, distinguishing content/path integrity failures from local staging I/O failures.
+- Changes Service.Install error handling:
+  - If staging returns ErrChecksumMismatch while the cache directory still validates, it removes the bad cached payload, clears the current payload path, returns the state to PhaseAvailable, resets downloaded byte accounting, and records an install-stage user error.
+  - For other staging failures, it preserves PhaseReady and the downloaded payload. If the selected cache itself is unavailable, it reports a cache-stage error; if the cache remains available, it reports the local install/staging error.
+- Adds TestInstallKeepsReadyPayloadWhenLocalStagingDirectoryIsUnavailable. It downloads and verifies an update, points the installer target at a missing parent directory, runs Install, and requires the service to retain PhaseReady and keep the verified cache payload while returning an error.
+
+### Root cause / motivation
+Commit 068 stages the verified update beside the install target. That makes the update safer from removable-cache path substitution, but it introduces a distinct failure point: the target/install volume may be unavailable or unwritable even while the verified cache payload remains intact. Treating every staging error as a bad download would discard a valid update and force a redownload. This commit separates integrity failure from local staging failure.
+
+### Status
+**Verified-payload retention added for local staging failures.** A checksum/identity failure while the cache is still available invalidates the cached payload; a local staging failure leaves the verified download ready for retry. The initial test setup is refined in commit 075 and its target-loss timing refined in commit 077.
+
+### Classification
+**Updater correctness fix + error classification + state-machine behavior change + regression test.**
+
+### Pros
+- Avoids discarding a verified update when the install target directory is temporarily unavailable.
+- Separates payload integrity errors from local target/staging errors.
+- Keeps user-visible state at PhaseReady when retrying the install is meaningful.
+- Adds a regression test for this state transition.
+
+### Cons / risks / edge cases
+- The caller must preserve the distinction between ErrChecksumMismatch and other I/O errors; future changes that wrap all failures as checksum mismatches could reintroduce the bug.
+- Cache-validation failure and local target failure produce different ErrorStage values and must remain correctly surfaced in the UI.
+- The first version of the new test mutates the fake install target after Service.Check even though the service snapshots the target; commit 075 moves the setup before Check, and commit 077 later changes the timing to simulate target loss after Check.
+
+---
+
+## 074 — bba6a1885ed5f00097892fc75fb3bd81f882ba5b
+
+**Message:** style: align updater staging constants  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 08:34:55 UTC  
+**File:** backend/updater/install.go.
+
+### Code changes
+Aligns the spacing of the previousSuffix, stagingPrefix and verifiedPayloadStagingPrefix constant declarations. No names, values, control flow or behavior change.
+
+### Root cause / motivation
+The commit message explicitly identifies a formatting adjustment to the updater staging constants introduced in preceding commits.
+
+### Status
+**Formatting-only change completed.** No functional fix or regression.
+
+### Classification
+**Style / formatting.**
+
+### Pros
+- Keeps the constant block consistently formatted.
+
+### Cons / risks / edge cases
+- No production behavior or test semantics change.
+
+---
+
+## 075 — 06e6dd2161f764c14d562dc0bad4a2dda0f1a6e3
+
+**Message:** test: set unavailable install target before service check  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 08:35:48 UTC  
+**File:** backend/updater/service_test.go.
+
+### Code changes
+Moves assignment of the missing install-target path to before Service.Check in TestInstallKeepsReadyPayloadWhenLocalStagingDirectoryIsUnavailable. Adds a comment explaining that Service.Check snapshots the install target, so the fixture must set it before the check for the original test to exercise an unavailable target.
+
+### Root cause / motivation
+Commit 073 introduced the local-staging-failure test, but configured the fake install target after Service.Check. The service had already resolved/snapshotted the target, so changing the fake installer target did not necessarily change the target used by Service.Install. This commit aligns the fixture setup with the service's target-resolution lifecycle.
+
+### Status
+**Test setup corrected for the snapshot timing.** This makes the test exercise the intended target path as resolved by Check. Commit 077 later changes the test to simulate the target becoming unavailable after Check rather than configuring it as unavailable from the start.
+
+### Classification
+**Test correction / fixture lifecycle fix.**
+
+### Pros
+- Makes the test configure state before the service snapshots the target.
+- Removes a mismatch between the fake installer field and the service's resolved target.
+
+### Cons / risks / edge cases
+- It tests an unavailable target at initial resolution, not target loss between Check and Install; commit 077 adds the latter scenario.
+- No production behavior changes.
+
+---
+
+## 076 — 217490e0934dd95ecf8d75992911ee460774acc1
+
+**Message:** fix: clean source-local temps through symlinked dirs  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 08:39:26 UTC  
+**Files:** backend/datadir/datadir.go, backend/datadir/datadir_test.go.
+
+### Code changes
+- Changes the parent-directory identity check in removeTempFile from os.Lstat(parent) to os.Stat(parent).
+- The opened parent is still compared with the path using os.SameFile. Stat follows a source-directory symlink and permits cleanup when the symlink resolves to the same directory object already pinned by OpenRoot.
+- Adds TestRemoveTempFileCleansSourceLocalTempThroughSymlinkedDirectory. On non-Windows systems it creates a source-directory symlink, creates a temp through that link, calls RemoveTempFile, and verifies the temp is absent both through the link spelling and resolved target path.
+- The test skips Windows because creating directory symlinks may require elevated privileges.
+
+### Root cause / motivation
+RemoveTempFile supports source-local staging. A legitimate source directory may be addressed through a directory symlink. The previous Lstat check saw the symlink object rather than the target directory and rejected cleanup even when OpenRoot had safely pinned the resolved directory. Using Stat follows the symlink, and SameFile still checks that the public path resolves to the directory object that was opened.
+
+### Status
+**Source-local cleanup through a stable directory symlink is now supported.** If the source volume is unmounted and the mount-point path begins resolving to a different directory, SameFile still fails and cleanup is refused.
+
+### Classification
+**Filesystem compatibility fix + regression test.**
+
+### Pros
+- Supports valid source-local temp cleanup through symlinked parent directories.
+- Retains opened-parent identity validation rather than trusting the symlink path alone.
+- Adds a focused test for the supported symlink case.
+
+### Cons / risks / edge cases
+- The test is skipped on Windows in this configuration.
+- The change intentionally follows parent symlinks; it remains safe only because the resolved target must match the already-opened parent directory handle.
+- Does not allow a cache-owned temp to bypass its separate selected-volume validation.
+
+---
+
+## 077 — 4e96150ed390940d12f16c79fc0c46d0db4c6dcf
+
+**Message:** test: simulate target loss after updater check  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 08:40:19 UTC  
+**File:** backend/updater/service_test.go.
+
+### Code changes
+- Removes the test fixture assignment that made the install target unavailable before Service.Check.
+- Allows Check to resolve an initially valid installation target and the service to download the update to PhaseReady.
+- After the download completes, changes the service's already-resolved target path to point into a missing install directory.
+- Calls Install and asserts failure while retaining the verified payload/state.
+- Adds comments explaining that this simulates the install target becoming unavailable between Check and Install, not an install target that was invalid during release resolution.
+
+### Root cause / motivation
+Commit 075 made the test honor target snapshotting, but it only tested an unavailable target at Check time. The actual user-facing race is that a valid target becomes unavailable after the update is downloaded and before installation. This commit moves the simulated failure to that boundary.
+
+### Status
+**Test scenario refined to exercise target loss between Check and Install.** No production code changes. It now checks the relevant lifecycle race for the behavior introduced in commit 073.
+
+### Classification
+**Regression-test refinement.**
+
+### Pros
+- Tests the state transition that matters operationally: a verified update is ready, then local installation staging becomes unavailable.
+- Avoids conflating target-resolution failure with later target loss.
+
+### Cons / risks / edge cases
+- The test mutates the service's resolved target field directly to simulate the environmental change; it is a controlled test seam rather than an actual mount/unmount event.
+- No runtime implementation changes.
+
+---
+
+## 078 — bc2846a4cbfeb1ee8c2792c690c2df9a4727a933
+
+**Message:** fix: address cache preference CI regressions  
+**Git author/date:** Deepesh J — 2026-12-01 09:20:36 UTC  
+**Files:** backend/datadir/cache_location.go, internal/app/cache_location.go, internal/app/cache_location_test.go.
+
+### Code changes
+- Splits the persisted preference size validation into separate cases: zero/negative size gets a generic invalid-size error; a size over maxCacheLocationPreferenceBytes now reports the configured maximum explicitly.
+- Removes the now-unused internal/app ensureCacheVolumeMarker wrapper that opened the selected directory by path and delegated to ensureCacheVolumeMarkerOnOpenDirectory.
+- Changes the test helper saveTestCacheLocation to open the test base directory explicitly, call ensureCacheVolumeMarkerOnOpenDirectory with that opened handle, close it, and return a joined marker/close error before saving the preference.
+- Adds the errors import for errors.Join in the test.
+
+### Root cause / motivation
+The commit message ties this to cache preference CI regressions. The visible diff improves the over-size error specificity and changes the test helper to use the already-open-directory marker API after the wrapper was removed. The patch does not include CI job logs, so the exact failing assertion(s) that prompted the change are not fully established by the commit diff alone.
+
+### Status
+**Targeted preference/test-helper corrections applied.** The code differentiates the oversize diagnostic, and tests now create marker files relative to an explicitly opened directory. Commit 079 restores a helper needed by other tests and explicitly marks it as test-used.
+
+### Classification
+**CI regression fix + test helper refactor + diagnostic improvement.**
+
+### Pros
+- Makes oversized-preference diagnostics more actionable.
+- Exercises the opened-directory marker operation directly in tests.
+- Propagates both marker creation and root close failures from the helper.
+
+### Cons / risks / edge cases
+- The commit message says CI regressions but does not include the workflow logs; the precise cause remains unverified.
+- The removed wrapper is restored in commit 079 due remaining test references, so its removal was premature for the current test suite.
+
+---
+
+## 079 — 82a35b823c466a1b9f08158e32a089fbe7ed76fa
+
+**Message:** fix: retain cache marker test helper  
+**Git author/date:** Deepesh J — 2026-12-01 09:26:06 UTC  
+**File:** internal/app/cache_location.go.
+
+### Code changes
+Restores ensureCacheVolumeMarker(base) as a wrapper that opens the base directory, defers close, and delegates to ensureCacheVolumeMarkerOnOpenDirectory. Adds a lint suppression comment explaining that it is used by cache-location and photo-backup tests even though ordinary production code no longer references it.
+
+### Root cause / motivation
+Commit 078 removed the wrapper after migrating one test helper to the opened-directory function directly. Other test files still reference ensureCacheVolumeMarker, so the function must remain available to the test suite.
+
+### Status
+**Test-compilation compatibility restored for the helper references shown.** No production call path is reintroduced; the function remains a wrapper used by tests.
+
+### Classification
+**Test/build fix / compatibility restoration.**
+
+### Pros
+- Restores the helper expected by existing test files.
+- Keeps the lower-level opened-directory implementation as the actual marker logic.
+
+### Cons / risks / edge cases
+- The lint suppression should remain justified by the test references; if those tests migrate, the wrapper can potentially be removed again.
+- No cache-selection runtime behavior changes.
+
+---
+
+## 080 — 824eaebea09c5df54c47d18fb36d4bc7e102c267
+
+**Message:** fix: keep thumbnail cache accounting complete  
+**Git author/date:** Deepesh J — 2026-12-01 09:53:09 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
+
+### Code changes
+
+**Cleanup errors become observable**
+- Changes removeIfAvailable from a void best-effort helper to a function returning an error.
+- It reports path-relativization failures, paths escaping the cache root, root-open errors, parent/entry validation errors, non-regular entries and actual removal errors.
+- For the injected removeFile seam, it validates entry identity and selected-volume identity before invoking the callback. Production deletion continues through removeFileIfSameOnRoot.
+
+**Index scanning becomes fail-closed**
+- In ensureInitLocked, traversal errors now trigger a selected-volume validation. If the volume is unavailable, the scan marks volumeUnavailable and stops. If the error is ENOENT, the missing entry/root is treated as a concurrent removal; other traversal failures are returned rather than silently ignored.
+- For stale temp entries, the scan captures entry metadata before cleanup. If safe cleanup fails but the volume is still valid, the cache records the temp's size in overflowBytes and increments overflowEntries instead of silently omitting its disk usage.
+- For zero-size/invalid cache entries that cannot be safely removed, it also increments overflowEntries so the cache still accounts for the unremoved disk object.
+- For cache entries whose metadata lookup fails, it distinguishes a genuine ENOENT from other errors; non-ENOENT errors abort the scan rather than silently creating a partial index.
+- On any non-volume traversal error, ensureInitLocked now leaves the cache uninitialized and marks indexDirty so the next access retries the scan instead of committing a partial index.
+- reserveLocked now refuses new writes whenever the index is not initialized or indexDirty is true, returning the caller's capacity failure path until accounting is complete.
+
+**Regression tests**
+- Adds TestCacheBlocksWritesWhenStaleTempCannotBeRemoved. It creates a stale temp occupying part of the cache budget, injects a removal failure, and verifies Put returns ErrCacheFull while Usage includes the stale temp's bytes and one entry.
+- Adds TestCacheDoesNotCommitPartialIndexAfterTraversalError. It creates a valid cache entry and another entry under an unreadable directory, forces an index rebuild, verifies Put is rejected while the scan is incomplete, then restores directory readability and checks both entries are discovered.
+
+### Root cause / motivation
+The thumbnail index could previously treat cleanup failures and directory traversal failures as if files simply did not exist. That could undercount actual bytes on disk, admit new writes beyond the configured budget, or commit an incomplete LRU index. The commit's stated goal is to keep cache accounting complete.
+
+### Status
+**Accounting and index-completeness protections added.** Cleanup errors are propagated into the startup scan; undeletable crash residue is counted against capacity; non-ENOENT traversal failures prevent a partial index from being committed; and new writes are refused while the index is dirty/uninitialized. Two regression tests cover the stale-temp and unreadable-subtree cases.
+
+### Classification
+**Cache accounting correctness fix + error-propagation refactor + admission-control change + regression tests.**
+
+### Pros
+- Prevents orphaned temp files from disappearing from byte/entry accounting when cleanup fails.
+- Fails closed when the directory scan is incomplete.
+- Avoids admitting new cache data against a partial index.
+- Distinguishes expected concurrent disappearance (ENOENT) from substantive traversal errors.
+- Adds direct tests for both accounting and partial-index failure paths.
+
+### Cons / risks / edge cases
+- If a stale temp cannot be removed, its size and count remain in overflow accounting; capacity can remain blocked until a later successful cleanup/rebuild. This is intentional safety behavior.
+- A permission error or transient I/O fault can leave indexDirty true and writes blocked until a later complete scan succeeds.
+- The cache scan must continue to distinguish an absent cache root (empty cache) from a non-ENOENT traversal failure; the patch comments explicitly preserve that distinction.
+- The injected removeFile callback path remains a test seam, while production uses the pinned root. Keep this distinction clear in future changes.
+- Tests were inspected but not run during this documentation audit.
+
+---
+
+## Checkpoint after commit 080
+
+- **Diffs reviewed:** 80 / 522.
+- **Last audited SHA:** 824eaebea09c5df54c47d18fb36d4bc7e102c267.
+- **Next commit SHA:** d78700ffc8bf798332e58372ff03604975a931cf — hide a real thumbnail shard during index scan.
+- **CI execution:** not run by this documentation task. PR discussion reports author-stated 12/12 success on 4930f95; direct Actions verification remains pending.
+- **No claim of PR completion:** commits 81–522 remain unaudited.

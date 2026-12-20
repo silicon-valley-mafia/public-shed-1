@@ -150,3 +150,15 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - The earlier Windows preference remove-before-rename risk from the initial cache feature is addressed by commit 066.
 - No tests were run during this documentation audit. PR comments' 12/12 result remains author-reported; Actions API verification pending.
 - Commits 73–522 remain unaudited.
+
+
+## PR #2 detailed-audit checkpoint — after commit 080
+
+- Audited commit count: 80 / 522.
+- Last audited source SHA: 824eaebea09c5df54c47d18fb36d4bc7e102c267.
+- Next source commit from compare page 5: d78700ffc8bf798332e58372ff03604975a931cf.
+- Commits 73–80 cover retaining verified downloads when local staging fails; formatting; test fixture correction for service target snapshot; source-local temp cleanup through symlinked directories with opened-directory identity checks; a target-loss-after-Check regression test; cache-preference CI/test-helper corrections; and complete thumbnail accounting when stale temps cannot be removed or directory traversal is incomplete.
+- Commit 080 changes thumbnail admission policy: if the cache cannot build a complete index, writes are rejected rather than risk exceeding the configured budget. Stale files that cannot be cleaned are counted as overflow.
+- The 1–72 commit documentation was restored from earlier verified Git blobs and validated as 72 sequential unique entries before this append. The current commit log now contains entries 001–080.
+- No tests were run during this documentation audit. Author-reported PR CI remains pending independent Actions verification.
+- Commits 81–522 remain unaudited.
