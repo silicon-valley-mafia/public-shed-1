@@ -1635,3 +1635,123 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Until fixed, frontend typecheck blocks Vitest and downstream frontend/Go stages in the main workflow. A local standalone snippet is not a substitute for the real project typecheck.
 - **Tests / validation:** CI run `48242007818` reports the typecheck error. The source log at #119 confirms no successful run for #118. No code or tests changed here.
 - **Follow-up:** #121 records additional pinned Wails platform evidence, #122 repeats the exact typecheck finding, and #123 applies the narrow `x/y` correction with CI enabled.
+
+## Commit #121 — revalidate browser drag delivery against the exact pinned Wails version
+
+- **SHA:** [1e49db999211cfd9db30ea2b486f030b9a7b4a27](https://github.com/silicon-valley-mafia/TDrive/commit/1e49db999211cfd9db30ea2b486f030b9a7b4a27)
+- **Message:** U3: record pinned Wails drop delivery research [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 06:20:15 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds platform research tied to the exact Wails v3.0.0-beta.22 pinned in go.mod. For Windows/WebView2, it records that AllowExternalDrop is used for external and internal HTML5 DnD, while the Wails runtime file-drop shim only handles payload types containing Files; URL/HTML-only payloads should therefore remain available to page-level DOM listeners. For Linux, it examines GTK4 GtkDropTarget and notes it accepts GDK_TYPE_FILE_LIST only, but explicitly does not conclude whether rejected URL/HTML payloads then reach WebKitGTK DOM. For macOS, it records that the native WKWebView overlay registers NSFilenamesPboardType and processes filename payloads only, but does not prove whether AppKit falls through to WKWebView for URL/HTML-only drags. Defines a manual OS/browser matrix for link/image/video drags, URI-list, HTML media source, data URI, blob-only feedback and ordinary editable paste, with actual DOM event formats recorded per platform.
+- **Root cause / motivation:** Earlier source analysis found conflicting platform assumptions and needed to be pinned to the actual Wails dependency used by TDrive. The reviewer requires evidence that the WebView emits browser DOM events, not just proof that native file-path drops work.
+- **Status:** **Research only; no code behavior fixed.** It narrows the Windows case but leaves Linux WebKitGTK and macOS WKWebView delivery as open questions.
+- **Classification:** Platform compatibility research; verification planning; documentation.
+- **Pros:** Avoids conflating native file drops with browser URL/HTML drags; distinguishes confirmed source behavior from unresolved dispatch behavior and provides a concrete reproducible manual test matrix.
+- **Cons / risks:** Source inspection cannot establish end-to-end runtime delivery. Linux's CI build uses GTK3, so GTK4 source findings must not be substituted for the actual CI path. Manual tests on each supported renderer remain necessary.
+- **Tests / validation:** No tests or source code changed. The note cites exact pinned Wails source paths and required manual checks.
+- **Follow-up:** #122 restates the typecheck blocker while preserving this research; actual Windows/macOS/Linux tests must be recorded before claiming U3 universal support.
+
+## Commit #122 — restate structural event typecheck blocker and exact Wails scope
+
+- **SHA:** [58d7e6f9434e728c4804c530c0e8a8e2562e3be9](https://github.com/silicon-valley-mafia/TDrive/commit/58d7e6f9434e728c4804c530c0e8a8e2562e3be9)
+- **Message:** U3: record structural event typecheck finding [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 06:20:50 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a follow-up note that run 48242007818 is still tied to #118's head and fails frontend typecheck on the un-narrowed ClipboardEvent | DragEvent property access at drop-overlay.ts. Records a locally compiled standalone strict TypeScript example using the 'clientX' in event / 'clientY' in event guards to prove the proposed guard shape, while acknowledging the complete repository could not be cloned/checked locally. It restates the exact Wails beta.22 source analysis from #121: Windows page-level non-file DOM handling is supported by source; Linux GTK4 and macOS WKWebView use file-oriented native routes but DOM fall-through remains unproven. Manual browser tests remain required.
+- **Root cause / motivation:** Keep the reviewer typecheck finding and platform research in the branch log so the next code change is bounded and based on the exact dependency version.
+- **Status:** **Documentation only; TypeScript defect remains open until #123.**
+- **Classification:** CI/test evidence; platform research; documentation.
+- **Pros:** Separates the narrowly type-related build blocker from native event delivery uncertainty; states the limits of the standalone compile.
+- **Cons / risks:** A standalone snippet does not validate the actual Svelte/DOM module or the full frontend dependency graph. PR CI remains authoritative.
+- **Tests / validation:** Source log says the standalone strict TypeScript sample compiled; exact-head run 48242007818 still failed typecheck. No local full repository run.
+- **Follow-up:** #123 applies the in-operator narrowing and uses the local x/y values; #124 records the CI trigger.
+
+## Commit #123 — narrow drop-event coordinates before native matching
+
+- **SHA:** [714b42983fbe97d19815333c4a38ce3aa6d05d1c](https://github.com/silicon-valley-mafia/TDrive/commit/714b42983fbe97d19815333c4a38ce3aa6d05d1c)
+- **Message:** U3: narrow drag event coordinates
+- **Author/date:** Deepesh J — 2026-12-09 06:23:26 UTC
+- **Files:** frontend/src/modules/drop-overlay.ts only.
+- **Code changes:** Replaces cast-based event.type === 'drop' coordinate extraction with structural type guards: the event must be a drop and must contain clientX/clientY properties. The results are assigned to x/y; the native marker matcher now receives consumeNativeFileDropMatch(x, y) rather than reading event.clientX/event.clientY again from the un-narrowed union.
+- **Root cause / motivation:** #120 records TypeScript errors TS2339 because handleDropPayload accepts DragEvent | ClipboardEvent and ClipboardEvent does not define pointer coordinates. The prior code correctly computed x/y but then accidentally bypassed them and re-read the union properties.
+- **Status:** **Targeted typecheck defect addressed in source; exact-head verification pending at commit time.** The source review log says run 48243381855 was created for this SHA; #125 later identifies a separate DOM test helper issue in that run.
+- **Classification:** TypeScript/build bug fix; defensive event handling.
+- **Pros:** Keeps the cross-realm-safe structural design from #114 and avoids reverting to instanceof DragEvent; the existing Number.isFinite check remains in place.
+- **Cons / risks:** The in-operator checks establish property presence, not numeric type by themselves; Number.isFinite remains necessary. The DOM test environment may construct DragEvent objects without usable coordinates, identified separately in #125.
+- **Tests / validation:** No test diff. A standalone strict TypeScript example passed according to the review log, but full PR CI was still needed. No independent full test pass claimed.
+- **Follow-up:** #124 logs exact run; #125 discovers happy-dom's DragEvent coordinate behavior; #127 repairs the test fixture.
+
+## Commit #124 — record structural event narrowing correction and CI trigger
+
+- **SHA:** [62d3266e66c5618c7b573a1625647a8af0f67bc5](https://github.com/silicon-valley-mafia/TDrive/commit/62d3266e66c5618c7b573a1625647a8af0f67bc5)
+- **Message:** U3: record structural event narrowing fix [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 06:23:57 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #123's exact change and says the standalone strict TypeScript compile passed with the in-operator guard. Records new run 48243381855 created at 06:23:35 UTC on exact head 714b429..., initially queued. It also states that 48242007818 remains associated with #118 and retains the previous typecheck failure.
+- **Root cause / motivation:** Preserve exact-head CI traceability and prevent a fix from being attributed to a run that checked the prior SHA.
+- **Status:** **CI documentation only; no product fix.** #123 is the code repair; the run outcome is unresolved at this point.
+- **Classification:** CI evidence; documentation.
+- **Pros:** Maintains correct immutable-head mapping and avoids a false green claim based on a queued workflow.
+- **Cons / risks:** A queued workflow does not validate the narrowing; a separate test failure can still block the frontend job.
+- **Tests / validation:** Standalone strict TS snippet reported pass; PR Actions run queued. No local repository-wide run.
+- **Follow-up:** #125 records a failure in the browser drop timer-cap DOM test; #127 fixes the fixture and adds an assertion for the warning count.
+
+## Commit #125 — reviewer diagnoses happy-dom DragEvent without pointer coordinates
+
+- **SHA:** [9d4855613c38a949e6a387895d75c2aaa942be5f](https://github.com/silicon-valley-mafia/TDrive/commit/9d4855613c38a949e6a387895d75c2aaa942be5f)
+- **Message:** review: drop-overlay bounds test note (happy-dom DragEvent has no clientX) [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 06:34:04 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Adds reviewer analysis of run 48243381855: typecheck and lint pass, but frontend coverage has one failure (2,501 passed, one failed) in the pending browser-byte fallback timer cap test; expected ten browser import captures but observed eleven. The reviewer traces this to happy-dom's DragEvent implementation: it can be a DragEvent without inheriting usable MouseEvent coordinates, so the helper's existing “only add coordinates when not DragEvent” guard leaves clientX undefined. The production handler then derives NaN coordinates and takes the immediate fallback path, bypassing the timer cap. The note proposes making the helper add coordinates whenever clientX is absent or non-numeric, and adding an explicit one-warning assertion.
+- **Root cause / motivation:** #123 repairs the TypeScript union access, but the subsequent test still fails because the test DOM implementation does not match browser DragEvent coordinate inheritance.
+- **Status:** **Test-only defect identified; no source fix in this reviewer commit.** #127 changes the helper and assertion.
+- **Classification:** Reviewer finding; test harness portability; CI diagnosis.
+- **Pros:** Separates the new test-environment limitation from the production browser path and gives a minimal deterministic helper fix.
+- **Cons / risks:** If the helper relies only on instanceof DragEvent, it can silently generate events without the fields required to exercise the production fallback logic. Without a warning assertion the test may fail for an unclear reason.
+- **Tests / validation:** Run 48243381855 reported 2,501 tests passed and one failed; typecheck/lint passed. No source code changed.
+- **Follow-up:** #126 repeats the owner commit cadence; #127 updates the fixture.
+
+## Commit #126 — repeat the owner’s ten-minute commit and CI cadence rule
+
+- **SHA:** [174a459469a7fa9dd4199f8894872f2d4cc20879](https://github.com/silicon-valley-mafia/TDrive/commit/174a459469a7fa9dd4199f8894872f2d4cc20879)
+- **Message:** review: owner reminder, commit at least every 10 min [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 06:39:36 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Repeats that work should be committed at least every ten minutes while the agent is active, with one CI-triggering code push at most per ten-minute interval. It clarifies that [skip ci] is allowed only for review/log/documentation commits and never for code, and that work should continue while CI runs. The next actionable item is the #125 fixture correction and warning assertion.
+- **Root cause / motivation:** The reviewer reports the prior push interval exceeded fifteen minutes and reminds the agent to keep a durable progress trail without violating CI capacity rules.
+- **Status:** **Process reminder only; no product or test issue fixed.**
+- **Classification:** Review/process; CI governance.
+- **Pros:** Maintains frequent checkpointing while conserving CI capacity and prevents test/code fixes being hidden behind skip-CI messages.
+- **Cons / risks:** The ten-minute interval is a project-specific owner rule, not a technical system constraint; it requires tracking the last code-triggering push separately from documentation commits.
+- **Tests / validation:** No runtime change and no CI trigger.
+- **Follow-up:** #127 supplies the test fixture fix as a code commit with CI enabled.
+
+## Commit #127 — supply fallback coordinates in the happy-dom drag fixture
+
+- **SHA:** [e5ab9749a8d68ef75fc57d6a6327b02b1699d981](https://github.com/silicon-valley-mafia/TDrive/commit/e5ab9749a8d68ef75fc57d6a6327b02b1699d981)
+- **Message:** U3: supply fallback coordinates in DOM drag fixture
+- **Author/date:** Deepesh J — 2026-12-09 06:41:12 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Changes the test helper to add clientX=240 and clientY=180 whenever clientX is absent or not numeric, rather than only when the event is not an instance of DragEvent. Adds an explicit expect(mocks.notify).toHaveBeenCalledTimes(1) after the eleven-drop loop, before asserting only ten imports were accepted; this proves the overflow warning actually fired once.
+- **Root cause / motivation:** #125 found that happy-dom may expose a DragEvent object without usable coordinate properties, so the test helper left coordinates missing and the production handler took the immediate fallback route.
+- **Status:** **Test harness correction implemented; exact-head CI result was in progress when #128 recorded it.** No production drop behavior changed.
+- **Classification:** Test fix; CI harness compatibility; regression-test assertion.
+- **Pros:** Exercises the finite-coordinate branch as a real browser event would and makes the cap's user-facing warning part of the test contract.
+- **Cons / risks:** Fixed synthetic coordinates cover the cap but not coordinate matching across monitors/scaling. Native/browser dedup still needs real WebView tests.
+- **Tests / validation:** Updates the DOM helper and timer-cap regression. Full repository tests were not run locally. Source log records workflow 48245717215 was created on this exact head and remained in progress; no pass claim.
+- **Follow-up:** #128 records the test diagnosis, exact CI head and proposal research; get the final run result before claiming this regression passes.
+
+## Commit #128 — record DOM fixture correction, proposal alignment and remaining platform qualification
+
+- **SHA:** [aed8eedd8ed191c975fa667d4a86364ac76849d8](https://github.com/silicon-valley-mafia/TDrive/commit/aed8eedd8ed191c975fa667d4a86364ac76849d8)
+- **Message:** U3: record DOM fixture analysis and research delta [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 06:44:06 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Corrects the earlier baseline timestamp discrepancy (13:00 labels were future-dated; reviewer recorded the actual write at 12:15:52 UTC on Dec 8). Records #127's happy-dom fixture change and says application code was not altered to satisfy the test. Re-reads proposal sources for security/reliability, verification matrix, browser drag/drop/clipboard and community requirements. It records that the current code path uses actual File bytes via a 128 KiB chunk bridge, enforces backend staging limits, per-batch item/byte budget, free-space headroom, cancellation ownership and opaque staging names; browser URL-only items use the backend URL downloader. MIME is treated as a hint, not authority. It records that run 48245717215 was still in progress at the time of the log. It retains the unresolved platform question: Windows/WebView2 source favors DOM delivery for non-file drags, but macOS WKWebView and Linux WebKitGTK need manual runtime tests.
+- **Root cause / motivation:** Preserve the test correction, reconcile timestamps and revalidate U3 against the proposal and current source rather than relying only on earlier notes.
+- **Status:** **Evidence/research only; no product code changed.** The #127 test fix was waiting for its run result at this checkpoint.
+- **Classification:** CI evidence; architecture/security research; documentation.
+- **Pros:** Links the DOM test issue to its actual test runtime, confirms no production workaround was introduced, and distinguishes implemented byte staging from unverified native DOM delivery.
+- **Cons / risks:** Source-level confirmation that required checks exist is not proof until the exact CI run completes. Windows source analysis is not a substitute for a WebView2 app/browser test; macOS and Linux remain unresolved.
+- **Tests / validation:** Source log reports run 48245717215 created for #127 and in progress. Dedicated commit-to-workflow lookup during this continuation returned an empty list for #127, so status is attributed to the branch review log. No full local Vitest/Go suite run.
+- **Follow-up:** Continue with #129, check whether run 48245717215 completed and inspect subsequent reviewer/CI findings. Keep the macOS/Linux drag test matrix open.
