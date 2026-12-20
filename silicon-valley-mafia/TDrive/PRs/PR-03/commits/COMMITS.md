@@ -2362,3 +2362,232 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Requires tracking code commit count separately from documentation/reviewer-only commits. Pushing a [skip ci] documentation commit after the fourth code commit can suppress the intended workflow for the batch.
 - **Tests / validation:** Documentation-only and [skip ci]. Reviewer notes #167 inadvertently triggered run 48304064489 because its review commit lacked [skip ci]; it was cancelled after the budget was clarified.
 - **Follow-up:** New code and test commits must follow the four-code-commit cadence; continue from #169 and include a rolling handover entry on every push. No merging, approval, closing or ready action is permitted.
+
+## Commit #169 — recover C-U3-7 implementation state and restate acceptance cases
+
+- **SHA:** [c3e8a5cbf425ab89be0c7c8b884859bd5b8fbe79](https://github.com/silicon-valley-mafia/TDrive/commit/c3e8a5cbf425ab89be0c7c8b884859bd5b8fbe79)
+- **Message:** U3: record recovered C-U3-7 session state [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 12:50:02 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a recovery/rolling-state entry after the Phase F/Z expansion and owner decision. Records recovered source head #168, current directive GO, D-U3-7 closure, known C-U3-7 frontend failure from run 48299674446 (2,517 tests passed / one failure at the URL-list review-modal expectation), and the six acceptance cases: default review without acquisition; remove before confirm; Cancel cleans staged sources; immediate mode; Settings persistence across restart; and append a second drop into the open review.
+- **Root cause / motivation:** Handover from filename sanitizer work into the owner-decided review/immediate workflow; the existing code still acquires browser drops without the required review default.
+- **Status:** **Session documentation only; C-U3-7 remains unimplemented.** Preserves the exact known baseline failure before adding test-first coverage.
+- **Classification:** Session recovery; CI evidence; implementation planning.
+- **Pros:** Keeps product policy, known baseline failure and six acceptance cases explicit; distinguishes C-U3-7 from the previously closed D-U3-7 sanitizer.
+- **Cons / risks:** A state record is not product implementation or validation. The review-first workflow must clean all source references if the modal closes or destination changes.
+- **Tests / validation:** No code/test change. It cites run 48299674446 on #164: race/Linux/Windows/static/bindings/browser/Android passed; frontend had one C-U3-7 failure; Apple/WebKit jobs incomplete.
+- **Follow-up:** #170–#177 build test-first coverage; then implement the settings preference and shared review session.
+
+## Commit #170 — add test-first browser File review and Cancel cleanup
+
+- **SHA:** [d177b1328a160451728c846a4fc864572125129d](https://github.com/silicon-valley-mafia/TDrive/commit/d177b1328a160451728c846a4fc864572125129d)
+- **Message:** C-U3-7: test staged browser file review cancellation [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 12:57:49 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts.
+- **Code changes:** Adds mock seams for stageBrowserFileForReview, stageBrowserDataURIForReview, discardBrowserFileReviewStage and appendURLImportReviewItems. Adds a DOM test that clears the persisted mode (exercising default review), drops a File, expects a review source to be staged and the modal opened, verifies neither direct browser import nor URL upload happens before confirmation, then resolves the modal with Cancel and checks the stage is discarded and no backend upload bridge is called.
+- **Root cause / motivation:** The owner requires review-before-import by default and Cancel must discard unconfirmed sources; the previous path imported a browser File immediately.
+- **Status:** **Test-first case added; production behavior unchanged and expected to fail on the current implementation.**
+- **Classification:** Test-first UX/transfer regression; mock seam preparation.
+- **Pros:** Tests the negative condition (no acquisition before confirm) and cleanup after Cancel, not just modal visibility.
+- **Cons / risks:** The bridge methods are mocked at this point; passing the test later will not alone prove backend staging lifecycle.
+- **Tests / validation:** [skip ci], code commit 1/4 of the test-first batch. No local Vitest run. Existing red baseline is source-log run 48299674446.
+- **Follow-up:** #171 tests data-URI review/cancel and immediate-mode compatibility.
+
+## Commit #171 — add test-first data-URI review and immediate File mode
+
+- **SHA:** [d9c09ebb6bd4735ca31510fae1778ed45ea42381](https://github.com/silicon-valley-mafia/TDrive/commit/d9c09ebb6bd4735ca31510fae1778ed45ea42381)
+- **Message:** C-U3-7: test data URL review and immediate mode [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 12:58:39 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts.
+- **Code changes:** Adds a test where a pasted image data URI is inspected and staged for review, opens the shared modal in default-review mode, and when the user cancels verifies the review source is discarded and direct data-URI import never runs. Adds a test that explicitly selects immediate mode, then verifies a dropped File goes directly to importBrowserFile without opening the modal or creating a review stage.
+- **Root cause / motivation:** Completes two sides of the owner ruling: default review also applies to pasted image/video data URIs; immediate mode preserves previous behavior when explicitly selected.
+- **Status:** **Test cases added; no production implementation yet.**
+- **Classification:** Test-first feature behavior; regression coverage.
+- **Pros:** Prevents a partial implementation that gates File drops but forgets data-URI paste, and protects immediate mode.
+- **Cons / risks:** Mocked staging/inspection functions do not yet verify real cleanup or bridge chunking. Immediate data-URI behavior is added in #175.
+- **Tests / validation:** [skip ci], code commit 2/4. No local suite run.
+- **Follow-up:** #172 adds remove-before-confirm and second-drop append behavior; #175 adds immediate data-URI coverage.
+
+## Commit #172 — test selection removal and appending a second File drop
+
+- **SHA:** [7399730c1299703ef3be786cbd3ba981a077b157](https://github.com/silicon-valley-mafia/TDrive/commit/7399730c1299703ef3be786cbd3ba981a077b157)
+- **Message:** C-U3-7: test review selection and second-drop append [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 12:59:30 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts.
+- **Code changes:** Adds a test where the review modal returns only the retained first URL from a two-URL input; only that URL may reach ImportURLToDriveFS, proving a removed URL is not acquired. Adds a second test that opens a review for a URL list, leaves its modal promise pending, then imports another browser File. The second File must be staged and passed to appendURLImportReviewItems; the modal must not reopen and neither source is acquired before the first review resolves.
+- **Root cause / motivation:** The owner requires removable entries to have real effect, and close-together drops must merge into one active review instead of opening nested dialogs or bypassing review.
+- **Status:** **Test-first cases added; production behavior unchanged.**
+- **Classification:** Test-first UX regression; selection semantics; review-session concurrency.
+- **Pros:** Covers URL selection and multi-source intake into one review session, with no early acquisition.
+- **Cons / risks:** The append function is mocked; production must handle append failure, destination changes, list cap and cancellation cleanup.
+- **Tests / validation:** [skip ci], code commit 3/4. No local Vitest run.
+- **Follow-up:** #173 adds Settings persistence; #176 extends append tests to a second URL list.
+
+## Commit #173 — test default review setting and persistence across Settings remount
+
+- **SHA:** [a06f04501e2dcc2f58b42f4087deee02e219d419](https://github.com/silicon-valley-mafia/TDrive/commit/a06f04501e2dcc2f58b42f4087deee02e219d419)
+- **Message:** C-U3-7: test dropped-file Settings default and persistence
+- **Author/date:** Deepesh J — 2026-12-09 13:00:31 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/ui/settings/settings-window.dom.test.ts.
+- **Code changes:** Adds a Settings DOM test that clears tdrive.dropped-paste-mode.v1, mounts and opens Settings, verifies the selector defaults to review and offers exactly review/immediate, changes the setting to immediate, checks localStorage, unmounts/remounts Settings and checks that the value is restored.
+- **Root cause / motivation:** The owner ruling requires a persisted Settings preference, review as default and immediate as alternate. A store-only unit test would not prove the Settings UI is connected.
+- **Status:** **Test-first Settings requirement added; product setting/UI does not yet exist.**
+- **Classification:** Test-first Settings feature; persistence regression.
+- **Pros:** Verifies default and persisted value through the mounted UI.
+- **Cons / risks:** First test version reads module-scoped host after it is reset to null; TypeScript can narrow it to never. #174 corrects the test fixture.
+- **Tests / validation:** This is code commit 4/4 and the CI-triggering push for the baseline batch. Source log later records run 48307613860 failing frontend typecheck on the remount assertion before Vitest ran; intended behavioral failures were therefore not captured on this head.
+- **Follow-up:** #174 corrects the test-only host lookup; #179 records the exact run and expected next test-batch CI.
+
+## Commit #174 — fix Settings remount test host lookup
+
+- **SHA:** [8e21cc5d652b4855d49f0b34bfa27bce733ab61f](https://github.com/silicon-valley-mafia/TDrive/commit/8e21cc5d652b4855d49f0b34bfa27bce733ab61f)
+- **Message:** C-U3-7: fix Settings remount test host lookup [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 13:04:02 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/ui/settings/settings-window.dom.test.ts.
+- **Code changes:** Replaces the post-remount optional-chain access through module-scoped host with a fresh document.getElementById('settings-modal') query, preserving the persistence assertion.
+- **Root cause / motivation:** CI 48307613860 typecheck narrowed the mutable module-level host to null after teardown assignments; the old query inferred an invalid never property access.
+- **Status:** **Test compile defect fixed; no product code changed.** The prior CI run checked #173 and cannot validate this correction.
+- **Classification:** Test-only TypeScript fix; CI repair.
+- **Pros:** Queries the mounted DOM after remount and avoids stale variable narrowing.
+- **Cons / risks:** The test remains coupled to the settings modal DOM id. Vitest still needs to run.
+- **Tests / validation:** [skip ci], test correction. #179 records #48307613860; no behavioral result for the corrected fixture yet.
+- **Follow-up:** #175 adds immediate-mode data URI coverage; #176 covers URL lists in both modes and second URL append.
+
+## Commit #175 — test immediate-mode data URI import
+
+- **SHA:** [9ca28109dce7bcdf8b9826c922a21b83846f2848](https://github.com/silicon-valley-mafia/TDrive/commit/9ca28109dce7bcdf8b9826c922a21b83846f2848)
+- **Message:** C-U3-7: test immediate data URI behavior [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 13:07:24 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts.
+- **Code changes:** Adds a test selecting immediate mode and invoking image data-URI intake; it asserts importBrowserDataURI is called, the review modal is not opened and no review-stage source is created.
+- **Root cause / motivation:** The #171 immediate-mode test protected File drops only; the Settings mode also applies to inline image/video data URI drops.
+- **Status:** **Test-first immediate data-URI coverage added; production routing still absent.**
+- **Classification:** Test-first compatibility regression.
+- **Pros:** Prevents a mode-specific regression affecting pasted image/video data.
+- **Cons / risks:** Test uses mocked inspection/import functions; later code must retain the backend 32 MiB cap and aggregate batch accounting.
+- **Tests / validation:** [skip ci], code commit 2 in the subsequent four-code batch. No local run.
+- **Follow-up:** #176 tests URL lists in immediate mode and second URL append; #177 tests confirmation-only acquisition.
+
+## Commit #176 — test URL-list review in immediate mode and second URL-list append
+
+- **SHA:** [9444d5a61a8d8063174339aa64c8538ac85c5c9c](https://github.com/silicon-valley-mafia/TDrive/commit/9444d5a61a8d8063174339aa64c8538ac85c5c9c)
+- **Message:** C-U3-7: test URL review mode and second URL append [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 13:08:07 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts.
+- **Code changes:** Adds a test selecting immediate mode and then pasting a URL list; it must still open the review modal and not start URL upload before confirmation. Adds a second test where a first URL list opens a pending modal and a second URL list arrives; appendURLImportReviewItems must be called, the modal must not reopen and no acquisition starts while the review remains open.
+- **Root cause / motivation:** The owner decision intentionally treats URL-list paste differently from browser File/data URI: URL lists are always reviewable regardless of the immediate File/data-URI preference.
+- **Status:** **Test cases added; production behavior unchanged.**
+- **Classification:** Test-first UX consistency; review-session append.
+- **Pros:** Makes mode semantics explicit and covers append for both browser Files and URL lists.
+- **Cons / risks:** Mocked append does not prove production modal state merging or combined 20-item enforcement; #180 implements this.
+- **Tests / validation:** [skip ci], code commit 3/4 of the next batch. No local Vitest run.
+- **Follow-up:** #177 adds the positive confirm gate and triggers the next baseline CI.
+
+## Commit #177 — test confirmation starts a staged browser File import
+
+- **SHA:** [f7e4cd8785004bb9c3892027eb87b8d74a3fa802](https://github.com/silicon-valley-mafia/TDrive/commit/f7e4cd8785004bb9c3892027eb87b8d74a3fa802)
+- **Message:** C-U3-7: test confirmation starts staged browser import
+- **Author/date:** Deepesh J — 2026-12-09 13:09:12 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts.
+- **Code changes:** Adds a mock for takeBrowserFileReviewStage and a positive confirmation test. In default-review mode, a dropped File is staged and the modal remains pending; the test proves importBrowserFile is not called before confirmation. It then resolves the modal with the selected staged item, expects the source to be taken once and verifies importBrowserFile is called with the File, destination, encryption, expected channel/batch identity and progress callback.
+- **Root cause / motivation:** Earlier tests showed Cancel avoids acquisition; this adds the positive case that confirmation actually passes the selected File into the existing bounded chunk-upload path.
+- **Status:** **Test-first acceptance case added; expected baseline red until #180.**
+- **Classification:** Test-first feature regression; confirmation gating; integration test.
+- **Pros:** Prevents a review modal that appears correct but drops the selected payload or starts acquisition too early.
+- **Cons / risks:** Tests File confirmation, not the equivalent positive data-URI confirmation path. Source map take-once semantics are separately covered in #180.
+- **Tests / validation:** Code commit 4/4 and CI-triggering push. #179 records run 48309172243 on this head: typecheck/lint passed, Vitest 2,528 tests with 2,519 passing and nine expected C-U3-7 failures. Frontend build and Go tests/vet skipped after the failing test suite; race/Linux/Windows/Android/static/bindings/browser passed; Apple/WebKit jobs cancelled. No local Vitest claimed.
+- **Follow-up:** #178 supplies the preference store/UI; #180 implements mixed review session. Check the exact failing tests before calling the baseline complete.
+
+## Commit #178 — implement persisted dropped/pasted-file mode in Settings
+
+- **SHA:** [c14c9373d7e3b5297c8e9ecac562a6dae64fac35](https://github.com/silicon-valley-mafia/TDrive/commit/c14c9373d7e3b5297c8e9ecac562a6dae64fac35)
+- **Message:** C-U3-7: persist dropped-file import mode in Settings [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 13:16:55 UTC
+- **Files:** .review/AGENT-LOG.md; new frontend/src/modules/drop-import-preferences.ts; frontend/src/ui/settings/SettingsWindow.svelte.
+- **Code changes:** Adds Svelte writable preference type DroppedPasteMode = review | immediate, storage key tdrive.dropped-paste-mode.v1, guarded localStorage read, and setter that updates the live store and persists while tolerating storage failures. Missing/invalid/inaccessible value defaults to review. Adds Settings selector labelled “Dropped and pasted files”, explanatory copy, and exact options “Review before importing” (default) and “Import immediately”.
+- **Root cause / motivation:** Implements the owner ruling's persisted Settings choice needed to distinguish default-review and explicit-immediate File/data-URI intake.
+- **Status:** **Preference persistence and Settings UI implemented; import routing is not yet wired in this commit.**
+- **Classification:** New Settings feature; persisted preference; UX.
+- **Pros:** Safe review default, invalid-storage fallback, storage-error resilience and a central Svelte store.
+- **Cons / risks:** Strings are not yet localized. Without routing integration, the preference has no behavioral effect yet. Intake getter must fall back to the current in-memory value if storage becomes inaccessible.
+- **Tests / validation:** Adds no product tests in this commit; #173 Settings acceptance test exists. [skip ci], first code commit in the implementation batch. No local tests run.
+- **Follow-up:** #180 adds getter, review session, File/data URI and URL routing. #179 records the baseline run that was red only on current C-U3-7 behavior.
+
+## Commit #179 — reconcile test-first CI and recover the first C-U3-7 implementation batch
+
+- **SHA:** [9dd5a2a91a8bc5505faa46545ef6acd0fcaa3cd5](https://github.com/silicon-valley-mafia/TDrive/commit/9dd5a2a91a8bc5505faa46545ef6acd0fcaa3cd5)
+- **Message:** U3: record C-U3-7 recovery and CI state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:01:30 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Reconciles run 48307613860 on #173: Tests/frontend failed at typecheck, so Vitest never ran; Generated bindings, Static/vulnerability, Android, Browser, Linux, Windows and targeted race passed; WebKit/iOS/Darwin were cancelled; Windows Store skipped. Records run 48309172243 on #177: frontend typecheck/lint passed and Vitest ran 2,528 tests (2,519 passed, nine C-U3-7 failures); frontend build and Go tests/vet skipped after the test failure; race, Linux, Windows, Android, Static, bindings and Browser passed; WebKit/iOS/Darwin cancelled; Store skipped. Also records reviewer run 48304064489 on #167 cancelled after Generated bindings alone passed because the reviewer-only commit missed [skip ci].
+- **Root cause / motivation:** Separate the first test-only batch compile failure from the corrected behavioral baseline. Owner requires test-first failures to be demonstrated before implementation.
+- **Status:** **CI evidence/recovery only; no product code changed.** The C-U3-7 baseline is demonstrated by nine expected frontend failures on #177; #173's run never reached Vitest.
+- **Classification:** CI evidence; session recovery; handover.
+- **Pros:** Exact-head result attribution and distinction between test compile failure and behavioral failures.
+- **Cons / risks:** Go test/vet and production frontend build were skipped after Vitest failure; platform coverage was incomplete/cancelled. The implementation batch must prove tests green.
+- **Tests / validation:** Run 48309172243 on #177: 2,519/2,528 Vitest pass, nine expected C-U3-7 failures; completed race/Linux/Windows/Android/static/bindings/browser pass; Darwin/iOS/WebKit cancelled.
+- **Follow-up:** #178 adds Settings preference; #180 implements the shared review path; #182/#183 handle the implementation typecheck issue.
+
+## Commit #180 — implement one mixed review session for browser Files, data URIs and URLs
+
+- **SHA:** [fdb187663231b56de3af56487513f0cb91c9efa1](https://github.com/silicon-valley-mafia/TDrive/commit/fdb187663231b56de3af56487513f0cb91c9efa1)
+- **Message:** C-U3-7: review dropped and pasted browser items
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:14:14 UTC
+- **Files:** frontend/src/modules/browser-file-import.test.ts; browser-file-import.ts; drop-import-preferences.ts; modules/modals/url-import.ts; modules/transfers.ts; url-import-model.ts; ui/modals/UrlImportModal.svelte; url-import-modal-store.ts.
+- **Code changes:** Adds a bounded in-memory browserFileReviewSources map retaining source references by token. Browser File staging stores the original File object without copying bytes; data-URI review stores the raw URI plus derived display-name/size metadata. IDs use crypto.randomUUID when available with a monotonic fallback; at most 20 source references may be outstanding. takeBrowserFileReviewStage is one-shot; discardBrowserFileReviewStage removes unconfirmed references. Adds getDroppedPasteMode(), which reads valid localStorage values and falls back to the current Svelte store if storage access fails.
+  
+  Generalizes the URL modal from URL-only choices to a union of URL and staged File/data-URI items. The modal renders supplied staged rows alongside typed URL input, supports removal for both kinds, returns a combined selection and enforces the combined 20-item ceiling. The modal controller accepts initial mixed items and can append subsequent items to the open modal without opening another instance.
+  
+  Adds activeBrowserImportReviewSession holding folder/destination identity and the mixed review items. New intake appends only if folder, drive, personal destination and generation still match; otherwise it discards new source refs with a warning. The session caps at 20 and discards overflow. On confirmation, selected IDs govern which source refs survive; removed sources are discarded; selected refs are taken once and converted to the existing browser File/data-URI upload items. Cancel, destination change, errors and completion discard remaining source references. File/data-URI mode consults Settings: review is default, immediate mode retains the old importer. URL drops and typed URL import remain review-first in either setting. A second drop while the modal is open appends to the same review.
+- **Root cause / motivation:** Implements C-U3-7 owner ruling: browser File/clipboard/data URI inputs should default to review, with explicit immediate mode; URLs remain reviewed; selection/removal and Cancel cleanup work; close-together drops merge into one review.
+- **Status:** **Core review-session and preference routing implemented, but exact-head CI did not validate it.** Run 48321415193 on #180 failed Tests/frontend typecheck because url_import_progress event fields are unknown and were passed into a numeric progress callback. #182 normalizes the event boundary; no post-fix passing run is present by #183.
+- **Classification:** New UX feature; state/lifecycle management; import orchestration; source-reference ownership; tests.
+- **Pros:** One mixed modal/session; destination identity validation; source payloads are referenced instead of duplicated in renderer memory; Cancel releases references without starting backend upload; URLs and Files/data-URI share existing queue and uploader; immediate mode preserves backwards compatibility.
+- **Cons / risks:** Browser File/data-URI “staging” at review time is an in-memory source reference registry, not a backend disk stage; actual bounded chunked backend staging begins after confirmation. References can remain alive while the modal remains open, although item count is capped at 20. URL IDs use Date.now plus a local sequence, not crypto.randomUUID, so F3 stable UUID semantics remain open. The singleton session and destination generation checks need auditing on force-close, selection busy, destination switch and stage failure. Mixed-append, count-overflow and destination-change cleanup need full test coverage.
+- **Tests / validation:** Adds browser-file-import unit tests for one-shot File reference take and data-URI source discard without invoking backend begin. C-U3-7 test-first suite covers Cancel, no acquisition before confirm, immediate File/data URI, URL review in immediate mode, URL/File append, removed URL selection and Settings persistence. Run 48321415193 failed frontend typecheck at transfers.ts:775 (unknown event values); Vitest, lint/build and Go tests/vet were skipped. Generated bindings passed; other jobs were in progress/queued. No local full Vitest run claimed.
+- **Follow-up:** #181 records the exact blocker; #182 coerces progress event values; #183 records correction. Validate the fixed head before marking C-U3-7 complete.
+
+## Commit #181 — record mixed browser review implementation and exact-head CI blocker
+
+- **SHA:** [015f2111defca87a4ef18711eba24a07aaf321b3](https://github.com/silicon-valley-mafia/TDrive/commit/015f2111defca87a4ef18711eba24a07aaf321b3)
+- **Message:** U3: record mixed browser review implementation state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:15:49 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #180 implementation scope: File/data URI source references in a bounded in-memory map; URL/File/data URI entries share an appendable modal; confirmation routes selected items through existing queue/Activity; URL lists remain review-first in either setting; File/data URI can use immediate mode. Records tests for one-shot source ownership and data-URI cancellation without backend staging. Captures workflow 48321415193 on exact #180 head: frontend typecheck failed because URL progress event fields received at runtime are unknown and were passed to a numeric progress callback; lint, Vitest, frontend build and Go tests/vet were skipped. Generated bindings passed; Android/race/WebKit/static/Windows/Browser/Linux were running; Darwin/iOS queued.
+- **Root cause / motivation:** Mandatory rolling handover and exact-head CI record before more changes accumulate.
+- **Status:** **Documentation/CI evidence only; no product code fix.** C-U3-7 implementation remains unvalidated because typecheck blocked the main job.
+- **Classification:** CI evidence; session handover.
+- **Pros:** Separates implementation inventory from tests that actually ran; records the exact blocker.
+- **Cons / risks:** Main test/build stages were skipped; in-progress/queued jobs are not pass results.
+- **Tests / validation:** Run 48321415193 typecheck failure at transfers.ts:775; Generated bindings pass, other matrix jobs in progress/queued at snapshot.
+- **Follow-up:** #182 normalizes runtime progress values; #183 records fix and next batch count.
+
+## Commit #182 — normalize URL progress event values at the browser review boundary
+
+- **SHA:** [953cdafe981e7b7fc65d28777ec2654253b35cab](https://github.com/silicon-valley-mafia/TDrive/commit/953cdafe981e7b7fc65d28777ec2654253b35cab)
+- **Message:** C-U3-7: normalize browser URL progress event bytes [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:17:42 UTC
+- **Files:** frontend/src/modules/transfers.ts only.
+- **Code changes:** Changes the url_import_progress callback inside browserReviewItemToUpload to coerce received/total into nonnegative numbers using Math.max(0, Number(value) || 0) before calling the typed BrowserImportProgress callback. Keeps the same event subscription and finally unsubscription around ImportURLToDriveFS.
+- **Root cause / motivation:** #180 TypeScript compile failure: runtime event tuple fields are unknown but BrowserImportProgress expects numbers.
+- **Status:** **Type boundary correction implemented; no post-fix CI result yet in #183.**
+- **Classification:** TypeScript compile fix; runtime event validation.
+- **Pros:** Makes the event boundary explicit and prevents negative, NaN or nonnumeric values from reaching progress UI.
+- **Cons / risks:** Numeric strings are coerced; invalid values collapse to zero rather than erroring. This does not prove progress is monotonic or total semantics correct.
+- **Tests / validation:** No tests changed; skip-CI code commit 1/4 of the next batch. No new CI result in the source log through #183.
+- **Follow-up:** #183 records the correction; next code commit in the batch must be #4 and trigger the single CI run under owner rule.
+
+## Commit #183 — record progress-event typecheck correction and rolling state
+
+- **SHA:** [69ea5bacce59485ab69d6c7eeefc371966cedbec](https://github.com/silicon-valley-mafia/TDrive/commit/69ea5bacce59485ab69d6c7eeefc371966cedbec)
+- **Message:** U3: record progress event typecheck correction [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:18:19 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #180's exact-head typecheck failure, #182's numeric conversion and current source head #182. Sets the next action to inspect remaining review-session ownership/tests and validate the four-code-commit batch. Repeats that a passing result must not be claimed until the main job reaches Vitest and Go tests/vet.
+- **Root cause / motivation:** Rolling session state after the narrowly scoped TypeScript correction.
+- **Status:** **Documentation/CI handover only; no product code change.** The #182 fix is not yet validated by a later run.
+- **Classification:** CI evidence; session recovery.
+- **Pros:** Preserves the exact blocker, corrected head and CI cadence.
+- **Cons / risks:** C-U3-7 suite remains unverified after the compile repair. Later code changes in the current batch must be included in the one allowed CI-triggering commit.
+- **Tests / validation:** Run 48321415193 on #180 failed typecheck; #182 addresses it. No post-fix CI result in this log entry; historical workflow fetch returned no run objects in this audit.
+- **Follow-up:** Continue with #184. Owner budget: code commits #178, #180 and #182 are first three of current batch; next code commit is fourth and should trigger CI. Review-only commits use [skip ci].
