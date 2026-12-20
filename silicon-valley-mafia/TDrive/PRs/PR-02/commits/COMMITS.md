@@ -5706,3 +5706,189 @@ The earlier protocol did not fully specify how a change in reviewer priority sho
 - **Initial review snapshot:** at head c999a554 (152 commits), reviewer listed F1–F9 as OPEN and T1–T6 as OPEN. The directive then prioritized F1, F2, an explicit F3 decision, an F7 split proposal only, and T1/T3/T4. These statuses are historical and must not be projected onto the final PR without rechecking later rounds.
 - **CI execution:** no tests were run during this documentation audit. PR discussion's 12/12 success report remains author-reported pending direct Actions verification.
 - **No claim of PR completion:** commits 157–522 remain unaudited.
+
+
+---
+
+## 157 — d53eb21f3bd09dd4b265646b5efa36d328c4fa7a
+
+**Message:** F1: add Use default cache location [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 04:17:13 UTC  
+**Files:** frontend/bindings/TDrive/internal/app/app.ts, frontend/src/api/cache-location.ts, frontend/src/ui/chrome/ProfileMenu.dom.test.ts, frontend/src/ui/chrome/ProfileMenu.svelte, internal/app/cache_location.go, internal/app/cache_location_test.go.
+
+### Code changes
+
+**Backend reset operation**
+- Adds App.UseDefaultCacheLocation.
+- Rejects mobile-platform calls, resolves TDrive's persistent data directory, and inspects cache-location.json using Lstat.
+- Treats a missing preference as an idempotent success.
+- Requires an existing preference to be a regular file, then removes the directory entry with os.Remove. The comment explains that unlinking makes startup observe either the old complete preference or no preference, not a partially-written JSON file.
+- The platform default cache location takes effect after restart; active cache service objects retain their startup path.
+
+**Bindings and API**
+- Adds the generated Wails binding UseDefaultCacheLocation with call ID 2843505049.
+- Adds useDefaultCacheLocation in frontend/src/api/cache-location.ts and routes it through invokeBackend.
+
+**Profile-menu UI**
+- Adds a Use default location menu item with a stable ID, rotate/reset icon and desktop text.
+- Adds resetCacheLocation, which shares cacheBusy state, invokes the backend method and shows a success toast explaining that the default will be used after restart.
+- Adds a DOM assertion that the menu contains the new action.
+
+**Tests**
+- Adds TestUseDefaultCacheLocationRemovesPreference, which saves a custom preference, invokes reset, verifies the preference file is absent, reloads cache configuration and verifies no custom cache remains configured.
+- Adds TestUseDefaultCacheLocationIsIdempotent, which verifies reset succeeds when no preference exists.
+
+### Root cause / motivation
+The reviewer finding F1 says there was no supported path back from a custom cache to the OS default. Users otherwise had to locate and manually delete cache-location.json. This commit adds a backend reset method and a UI action.
+
+### Status
+**Basic reset operation and menu action implemented; reviewer check immediately identified three defects.** The backend reset and test exist, but the action was not yet fully correct across platform visibility, generated-binding comments and localization. Commit 158 records those defects; commit 160 fixes the assigned F1a items.
+
+### Classification
+**Feature completion / user-facing reset action + API binding + tests.**
+
+### Pros
+- Makes reset discoverable without manually editing/deleting the preference file.
+- Treats no existing preference as an idempotent success.
+- Removes the preference rather than writing a synthetic default path, preserving platform-specific default resolution.
+- Tests the persisted-preference removal and subsequent configuration reload.
+
+### Cons / risks / edge cases
+- The UI button was placed outside the desktop-only conditional, so it rendered on Android/iOS even though the backend rejected mobile calls; reviewer finding F1a1.
+- The new generated binding comment was attached to the wrong API function, while SelectCacheLocation lost its comment; reviewer finding F1a2.
+- The two new UI strings were absent from the desktop locale catalogs; reviewer finding F1a3.
+- The reset uses Lstat followed by os.Remove on the preference path; it does not pin the parent directory with os.Root. The file is in the per-user config directory, but replacement races are not addressed by this diff.
+- The success toast still reuses the generic Restart needed string; reviewer explicitly defers that copy issue to F6.
+- No tests were run during this documentation audit.
+
+---
+
+## 158 — 8683bfed826deb175eb96d29ebe79c8d75b8368c
+
+**Message:** review: F1 in-flight check, 3 defects (F1a) [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 04:19:24 UTC  
+**File:** .review/REVIEW.md.
+
+### Code changes
+Adds an in-flight reviewer check of commit d53eb21f, after reading its full diff. The reviewer explicitly confirms several implementation details:
+- The binding call ID 2843505049 matches the Wails FNV-1a hash for App.UseDefaultCacheLocation.
+- The cache-location config test helpers exist.
+- api.ts re-exports the cache-location API module.
+- The commit uses [skip ci] as required by the review protocol.
+
+The reviewer then opens three F1a defects:
+1. **Major — mobile UI visibility:** the Use default location button sits outside the !isMobilePlatform conditional and therefore renders on Android/iOS, although the backend rejects mobile calls. The existing mobile DOM test only checks that the custom cache-location button is absent; it does not check the new default button.
+2. **Minor — swapped generated-binding comments:** the SelectCacheLocation comment is attached above UseDefaultCacheLocation, and SelectCacheLocation has no comment. The reviewer asks for the comments to be moved to the correct functions and bindings regenerated instead of hand-edited.
+3. **Minor — missing localization:** the new Use default location label and restart explanation are absent from the desktop locale JSON catalogs.
+
+The reviewer notes that reusing Restart needed in the success toast is a later F6 copy concern, not an F1a blocker.
+
+### Root cause / motivation
+This is the reviewer's immediate inspection of the first F1 implementation. The review finds defects not covered by the initial reset test or the desktop DOM assertion and converts them into a specific follow-up item F1a.
+
+### Status
+**Three defects identified and assigned; no production or test files changed by this commit.** F1 is described as fixed but pending F1a; the reviewer says F1 will be marked VERIFIED after F1a. This commit does not mark it verified.
+
+### Classification
+**Reviewer code review / defect report.**
+
+### Pros
+- Confirms the binding ID and several setup assumptions instead of assuming the entire implementation is wrong.
+- Identifies the missing mobile assertion that allowed the UI defect through.
+- Separates a later toast-copy issue from the immediate F1a fixes.
+- Gives concrete file/line evidence and a clear follow-up order.
+
+### Cons / risks / edge cases
+- The review status is an intermediate snapshot; F1a remains pending in this commit.
+- These are reviewer findings, not test failures independently reproduced in this documentation audit.
+- No tests or CI were run by this documentation audit.
+
+---
+
+## 159 — 814a5df9f826f31f1928fc5c6aaffa3d5759e02f
+
+**Message:** review: F1 check at d53eb21f, 3 defects; directive puts F1a first [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 04:19:28 UTC  
+**File:** .review/DIRECTIVE.md.
+
+### Code changes
+Updates the reviewer-owned directive:
+- Changes its issued time and marks the previous 04:10 directive superseded.
+- Adds F1a as the first work item: fix all three defects identified in the in-flight review of d53eb21f before starting F2.
+- Marks F1 itself done but pending F1a.
+- Retains F2, F3 and the proposal-only F7 tasks after F1a, plus T1/T3/T4.
+- Preserves the two-workflow-run maximum for the round.
+
+### Root cause / motivation
+The reviewer found three defects in the first reset-action change and needed to pause the planned F2 work until those defects were corrected. This commit updates the directive so the agent cannot proceed to F2 while F1a is outstanding.
+
+### Status
+**Work order revised.** The first reset change remains pending reviewer verification; F1a becomes the top-priority item. No product code or tests change.
+
+### Classification
+**Reviewer directive update / task-priority correction.**
+
+### Pros
+- Keeps the assigned work aligned to the reviewer's latest findings.
+- Prevents F2 from starting before the mobile UI, generated-comment and localization issues are addressed.
+- Maintains the round's CI budget and other ordered tasks.
+
+### Cons / risks / edge cases
+- The directive is a time-specific snapshot and may be superseded by a later reviewer commit.
+- It does not resolve the F1a defects itself.
+- No tests or CI were run by this documentation audit.
+
+---
+
+## 160 — d2abe4d99aae05aa5292d6d6d909a2d73594d5d4
+
+**Message:** F1a: correct reset action availability and localization [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 04:33:34 UTC  
+**Files:** frontend/bindings/TDrive/internal/app/app.ts, frontend/src/ui/chrome/ProfileMenu.dom.test.ts, frontend/src/ui/chrome/ProfileMenu.svelte, 24 files under frontend/src/ui/i18n/catalogs/desktop/, internal/app/cache_location.go.
+
+### Code changes
+
+**Mobile-only visibility defect**
+- Moves the closing {/if} in ProfileMenu.svelte so the Use default location item is inside the same desktop-only conditional as the existing cache-location action.
+- Extends the mobile DOM test to assert both #profile-menu-cache-location and #profile-menu-cache-location-default are absent.
+
+**Generated-binding comment correction**
+- Removes the UseDefaultCacheLocation binding from its incorrect location near SelectCacheLocation and reinserts it in the generated API section next to the correct function group.
+- Moves the SelectCacheLocation doc comment back above SelectCacheLocation in internal/app/cache_location.go and leaves the UseDefaultCacheLocation comment above its own function.
+- The binding call ID remains 2843505049.
+
+**Localization**
+- Adds the two reset-action strings to 24 desktop locale JSON catalogs: ar, bn, de, es, fa, fr, he, hi, id, it, ja, ko, nl, pl, pt-BR, pt-PT, ru, th, tr, uk, ur, vi, zh-CN and zh-TW.
+
+### Root cause / motivation
+This commit implements the three F1a defects identified in commit 158 and prioritized by the updated directive in commit 159.
+
+### Status
+**All three reported F1a defects are addressed in the shown diff.** The mobile menu is desktop-gated, its absence is asserted in the mobile DOM test, generated API comments are restored to the right functions, and the strings are added to the desktop catalogs. The reviewer's explicit VERIFIED status is not changed in this commit itself, so do not infer reviewer verification from the agent's code commit alone.
+
+### Classification
+**Review-directed UI bug fix + generated-binding correction + localization + regression test.**
+
+### Pros
+- Prevents an unusable reset action from appearing on mobile platforms.
+- Makes the mobile DOM test cover both cache menu items.
+- Restores correct source comments and generated-binding comments.
+- Adds translations for the two new strings across the touched desktop locale catalogs.
+
+### Cons / risks / edge cases
+- The diff also changes unrelated existing translations in some locale files, with visible replacement-character/garbled-text edits in examples such as Thai, Ukrainian, Urdu and Traditional Chinese. These appear unrelated to adding the reset strings and should be reviewed as unintended localization churn.
+- The desktop-locale set contains 24 changed JSON files; the review note refers to 25 desktop catalogs, so the full catalog inventory should be checked before final UI sign-off.
+- F1a is agent-fixed in code but this commit alone does not constitute the reviewer's VERIFIED status or a passing CI run.
+- No tests were run during this documentation audit.
+
+---
+
+## Checkpoint after commit 160
+
+- **Diffs reviewed:** 160 / 522.
+- **Last audited SHA:** d2abe4d99aae05aa5292d6d6d909a2d73594d5d4.
+- **Next source commit:** retrieve from compare page 9; commit 160 is the final entry on compare page 8.
+- **Review-loop finding:** the first F1 reset action was implemented in commit 157, reviewed in 158, reprioritized in 159, and patched for the three F1a defects in 160. F1 is not marked reviewer-VERIFIED by the code commit itself.
+- **Localization caution:** commit 160 adds strings to 24 desktop locale JSON files but also changes unrelated existing translations in some files; the garbled-text edits are recorded as potential collateral damage.
+- **CI execution:** no tests were run during this documentation audit. The PR's author-reported 12/12 result remains unverified through direct Actions API.
+- **No claim of PR completion:** commits 161–522 remain unaudited.
