@@ -6241,3 +6241,379 @@ The reviewer requested evidence that the master merge was clean and retained the
 - **Master merge:** commit e8e140e6 is a two-parent merge with second parent d1f8b257; the reviewer marks it VERIFIED at commit 168 after checking the Settings privacy row, conflict markers, changed-file set and U+FFFD gate.
 - **CI execution:** this documentation audit did not run tests. Review notes state zero workflow runs used at the M verification checkpoint; this is source review metadata, not a run result from this audit.
 - **No claim of PR completion:** commits 169–522 remain unaudited.
+
+
+---
+
+## 169 — 3b5a4dc6f3d26ab6f64200ecb901f20aa3f16961
+
+**Message:** F6: move cache location into Settings and cover Storage actions  
+**Git author/date:** Deepesh J — 2026-12-08 06:08:36 UTC  
+**Files:** .review/AGENT-LOG.md; docs/screenshots/cache-location-menu-preview.svg (deleted); frontend/bindings/TDrive/internal/app/app.ts; frontend/e2e/settings.spec.ts; frontend/e2e/wails-mock.ts; frontend/src/api/cache-location.ts; frontend/src/ui/app/AppRoot.svelte; frontend/src/ui/chrome/ProfileMenu.dom.test.ts; frontend/src/ui/chrome/ProfileMenu.svelte; frontend/src/ui/i18n/catalogs/{asia,chinese,en,europe-mena,western-europe}.ts; frontend/src/ui/settings/SettingsWindow.svelte; frontend/src/ui/settings/settings-store.ts; frontend/src/ui/settings/settings-window.dom.test.ts; internal/app/cache_location.go; internal/app/cache_location_test.go.
+
+### Code changes
+
+**New native file-manager action**
+- Adds App.OpenCacheLocation. It rejects mobile platforms, resolves the active cache location, requires its directory to exist and be a directory, then launches the platform file manager:
+  - Windows: explorer.exe with the cache path as one argument.
+  - macOS: open with the cache path as one argument.
+  - Other desktop platforms: xdg-open with the cache path as one argument.
+- Uses exec.Command arguments directly, not a shell, so the selected path is not interpreted as shell syntax.
+- Adds the generated TypeScript binding and an API wrapper.
+
+**Settings → Storage**
+- Adds a desktop-only Storage settings section to SettingsWindow, backed by the SettingsSection union and a folder-cog icon.
+- Loads the active CacheLocation and any startup cache issue when the Storage section becomes visible.
+- Shows the active cache directory. Appends “(default)” when base is empty.
+- Adds Change… to call selectCacheLocation, Use default (only while a custom base is configured), and Open folder to launch the system file manager.
+- After a successful change/reset, shows an inline restart-required status.
+- Displays a warning row when GetCacheLocationStartupIssue returns a startup issue.
+- Removes the two cache-location actions, handlers, imports, busy state and DOM coverage from ProfileMenu.
+- Deletes the old SVG screenshot depicting the cache-location action in the profile menu.
+
+**Tests and E2E**
+- Adds SettingsWindow DOM tests for desktop visibility, current path and warning, hiding Use default for the OS default, Change/Use default/Open folder API behavior, restart status, and mobile exclusion.
+- Updates the Playwright Settings E2E test to open Storage, verify the current path, change it, confirm restart status, reset to default, and open the folder.
+- Extends the shared Wails E2E mock with defaults for all cache-location bridge methods.
+- Updates the profile-menu test to assert it contains only Settings, updates and logout.
+
+**Localization**
+- Adds the Storage section navigation key to the five grouped catalogs covering 25 Settings locales.
+- The content rows and some new AppRoot text remain English at this commit; the reviewer later moves all remaining localization into a dedicated Phase B after functional changes stabilize.
+
+**Agent log**
+- Proposes updated PR-body copy describing Settings → Storage, open-folder support, custom/default selection, recovery actions and restart semantics.
+- Claims the profile menu files are byte-identical to master and lists local static checks.
+- Explicitly says local Go/TypeScript test execution was BLOCKED because the session's connected repository runner supported Git operations only and DNS could not resolve github.com. These are agent-reported checks, not independently run in this documentation audit.
+
+### Root cause / motivation
+The owner promoted F6 to blocker: cache location belongs in the Settings window's Storage section, not the account/profile menu. This commit implements that move and adds the requested ability to inspect the active location and open it in the system file manager.
+
+### Status
+**F6 UI migration is structurally implemented in this commit.** ProfileMenu and its tests have the cache actions removed; Settings receives the Storage section and controls; the outdated profile-menu preview is deleted. The reviewer checks the first CI run and discovers four failed jobs, leading to commit 172's F6a corrections and a later localization phase.
+
+### Classification
+**Review-directed feature relocation + platform integration + Settings UI + DOM/E2E tests + localization.**
+
+### Pros
+- Places persistent cache configuration in the settings surface designated by the owner.
+- Displays the actual resolved cache path and distinguishes the OS default from a custom base.
+- Adds an explicit Open folder capability with direct process arguments and no shell interpolation.
+- Gives the unavailable-volume warning a stable place in Settings even after the startup notice is dismissed or the app is restarted.
+- Adds DOM and E2E coverage for the new Settings flow.
+- Restores the profile menu to the upstream master version and deletes the obsolete preview.
+
+### Cons / risks / edge cases
+- The OpenCacheLocation process is started and then Process.Release is called. The reviewer later flags that the child may not be reaped on Linux; commit 172 switches to a goroutine calling Wait.
+- The file-manager test compares command.Path to the bare executable name. exec.Command resolves it with LookPath, so Linux/macOS runners may see an absolute executable path; this caused a targeted race/test failure and is corrected in commit 172.
+- User-facing cache errors use %q for paths in several Go error paths, which doubles Windows backslashes. The reviewer flags and commit 172 fixes these.
+- New Settings content labels and the startup Open Settings action are not fully localized in this first F6 commit. The reviewer creates a build-first/translations-last phase plan.
+- The cache warning row renders the raw startup issue string, including Go error details, in Settings. F2a later separates the visible folder message from raw diagnostic details.
+- CI run 1 subsequently reports four failed jobs; the code commit itself is not a test pass.
+
+---
+
+## 170 — f7c60b69f57f078940ecd1bbcf44c214a786fa56
+
+**Message:** review: F6 at 3b5a4dc6, CI run 1 red (4 jobs), F6a defects + log corrections  
+**Git author/date:** Deepesh J — 2026-12-08 06:15:30 UTC  
+**File:** .review/REVIEW.md.
+
+### Code changes
+Records the first CI run for the F6 implementation:
+- Workflow run 47999804635: Android and static/vulnerability analysis passed.
+- Generated bindings, tests/frontend build, Windows Wails build (windows/amd64), and targeted race detector failed.
+- Linux/macOS builds, iOS, WebKit and browser-contract jobs were still running at the time of the review snapshot.
+
+The reviewer confirms:
+- ProfileMenu.svelte and ProfileMenu.dom.test.ts have blob SHAs identical to master.
+- The outdated profile-menu SVG preview is deleted.
+- Storage is filtered from mobile navigation and SettingsSection includes storage.
+- OpenCacheLocation's binding ID 3312916397 matches its FNV-1a method hash.
+- exec.Command passes the path as a direct argument, not through a shell.
+- The proposed PR-body paragraph is suitable for the owner to apply.
+
+The reviewer also corrects two inaccurate claims in the agent log:
+- Short SHAs 89e6560 and 768835b did not exist on the branch; F6 was one commit, 3b5a4dc6.
+- The merge from master was authored by the code agent/branch owner, not an external reviewer.
+
+Opens F6a as a blocker with four specific fixes:
+1. **Generated bindings:** Go doc-comment changes did not match the checked-in bindings. Regenerate bindings with the Wails generator rather than hand-editing.
+2. **Windows path formatting:** %q escapes path backslashes and causes a user-visible path with doubled backslashes. Use a plain path format in cache error messages.
+3. **Linux/macOS executable test:** the test assumes command.Path is the bare command name; exec.Command runs LookPath, so actual paths may be /usr/bin/open or /usr/bin/xdg-open. Compare filepath.Base(command.Args[0]) or args instead, and record the real failing lines.
+4. **Child process reaping:** Process.Release does not reap the file-manager process; use a goroutine calling command.Wait.
+
+Also requests F6b localization of AppRoot's Open Settings action; the Storage section's remaining hard-coded strings are placed on the later translation list.
+
+### Root cause / motivation
+The F6 implementation was pushed as the scheduled CI checkpoint. The reviewer inspected all four failures and separated real implementation/build issues from the agent log's inaccurate SHA/merge statements.
+
+### Status
+**F6 is structurally accepted but blocked by four CI failures.** The reviewer opens F6a and provides concrete corrections. CI run 1 is a real red workflow, not a green status.
+
+### Classification
+**CI review / defect triage / scope and evidence correction.**
+
+### Pros
+- Identifies failure causes instead of merely recording that four jobs are red.
+- Confirms important F6 properties such as master-identical profile menu, mobile section gating and no shell interpolation.
+- Corrects inaccurate provenance statements in the agent log.
+- Converts failures into bounded, reviewable fixes.
+
+### Cons / risks / edge cases
+- CI was incomplete at the time of review; several build/browser jobs were still running.
+- The review references generated bindings and tests that require actual CI/native toolchain verification.
+- The CI budget is now consumed for run 1; no immediate rerun is allowed.
+- No test suite was run during this documentation audit.
+
+---
+
+## 171 — 7130dfbb9beb19acc195583ab4c27cedf37081c6
+
+**Message:** review: directive, F6a (red CI) + F2a + F3 in parallel, one CI run on the 4th code commit  
+**Git author/date:** Deepesh J — 2026-12-08 06:15:34 UTC  
+**File:** .review/DIRECTIVE.md.
+
+### Code changes
+Supersedes the previous work order after the F6 red CI run:
+- Makes F6a the first blocker: regenerate bindings, fix path formatting, correct the executable test assertion, and reap the child process with Wait.
+- Adds F2a functional requirements: dismiss the notice, replace raw Go errors with a plain-English folder message with details/log fallback, and use valid design tokens.
+- Requires an explicit F3 decision among the reviewer's proposed marker policies before implementing it.
+- Allows F6b localization of AppRoot's Open Settings text.
+- Limits code work to a batch of up to four commits; commits 1–3 use [skip ci] and the fourth triggers CI. Do not rerun the first red workflow.
+- Defers F7 split proposal until CI is green and keeps T1/T3/T4 as wrap-up tasks.
+- Retains U+FFFD, gofmt and commit-SHA provenance gates.
+
+### Root cause / motivation
+The reviewer's F6a findings must be corrected, but the owner also wants F2a and F3 progressed without waiting for a separate review round. The directive provides a constrained batch and preserves the four-code-commit CI budget.
+
+### Status
+**Work order reprioritized; F6a, F2a and F3 become parallel Phase A tasks.** No product code or tests change.
+
+### Classification
+**Reviewer directive / task sequencing / CI budget update.**
+
+### Pros
+- Makes the first CI batch's red-job corrections explicit.
+- Enables functional remediation of F2a and F3 while keeping work within the CI budget.
+- Distinguishes functional changes from localization and end-of-round verification.
+
+### Cons / risks / edge cases
+- The directive is a snapshot; it is changed again by commit 173.
+- The [skip ci] and fourth-code-commit policy is process guidance, not automatic GitHub enforcement.
+- No tests or CI are run by this directive.
+
+---
+
+## 172 — 87c5d21d42bfd161925114f3990db999852a8ba0
+
+**Message:** F6a: fix cache path errors and process handling  
+**Git author/date:** Deepesh J — 2026-12-08 06:26:34 UTC  
+**Files:** .review/AGENT-LOG.md, backend/datadir/datadir.go, frontend/bindings/TDrive/internal/app/app.ts, internal/app/cache_location.go, internal/app/cache_location_test.go.
+
+### Code changes
+- Changes withCacheFolderError from %q to %s so Windows paths do not display with doubled backslashes.
+- Changes the OpenCacheLocation “not a directory” error, cache-folder-not-regular preference error and cache-volume-marker-not-regular error from %q to %s for the same user-facing path formatting issue.
+- Replaces command.Process.Release() with a goroutine that calls command.Wait(), allowing the file-manager child process to be reaped rather than left as a zombie.
+- Changes TestCacheLocationOpenCommandPassesSelectedPathAsSingleArgument to compare filepath.Base(command.Args[0]) with the expected executable name while retaining the one-argument path assertion.
+- Updates the checked-in generated comments for GetCacheLocationStartupIssue and UseDefaultCacheLocation to match the generator output reported in CI.
+- Adds the AGENT-LOG evidence with exact failing lines from the targeted race detector:
+  - darwin subtest reported /usr/bin/open rather than the bare name open.
+  - linux subtest reported /usr/bin/xdg-open rather than xdg-open.
+- The agent log says the Wails generator executable was unavailable in its Git-only environment; the binding comment changes were copied from CI's generated diff. The reviewer later accepts that as a one-off, pending the next CI run.
+
+### Root cause / motivation
+This commit addresses the four F6a defects opened by the reviewer: Windows path escaping in user-visible errors, incorrect executable path expectations in tests, child process reaping, and generated-binding comment drift.
+
+### Status
+**F6a a2–a4 fixed in code. F6a a1 accepted provisionally by the reviewer, pending CI verification.** The commit itself carries [skip ci] and provides no new workflow result.
+
+### Classification
+**Review-directed bug fix + process lifecycle correction + test correction + generated-binding synchronization.**
+
+### Pros
+- Prevents path formatting from doubling Windows separators in messages.
+- Ensures the launched file manager is waited/reaped asynchronously.
+- Makes the test portable across PATH resolution behavior.
+- Aligns generated binding comments with the expected Wails output.
+- Logs the actual test failure output rather than a guessed cause.
+
+### Cons / risks / edge cases
+- A goroutine calls Wait and intentionally ignores its error; launch is the user-visible operation, but a later child exit failure is not surfaced.
+- The bindings were hand-synchronized from CI output because the generator was unavailable locally; the reviewer explicitly requires the next CI run to verify them.
+- The test's direct argv/path assertion remains the key contract; no platform test was run in this audit.
+- No tests were run during this documentation audit.
+
+---
+
+## 173 — 308839316380a63a095306870101476b1d830160
+
+**Message:** review: directive, owner rule: build first, translations last  
+**Git author/date:** Deepesh J — 2026-12-08 06:34:42 UTC  
+**File:** .review/DIRECTIVE.md.
+
+### Code changes
+Replaces the prior “parallel” work order with three phases:
+
+**Phase A — functional work first**
+1. F6a: finish the four red-CI corrections, with the generated binding comments to be verified in CI.
+2. F2a functional changes only: dismissible notice, real design tokens, plain-English folder-only message with raw details behind Details/log.
+3. F3: document the chosen marker policy before implementing it.
+4. F4: route mount write staging through the configured cache or document why not; inventory other disk-heavy paths and their storage.
+5. F5: full logout must complete best-effort when the selected cache is missing and should clean the previous cache on logout/switch.
+
+**Phase B — translations**
+- Do not add any entries to frontend/src/ui/i18n/catalogs/** until Phase A is green and reviewer-verified.
+- Keep new UI text as English literals; continue using desktopText/translate wrappers where already present.
+- Maintain a Strings to localize list in AGENT-LOG.md with file/line references.
+- Later localize F6b, F2a notice strings and the whole backlog in one UTF-8-safe pass.
+
+**Phase C — wrap-up**
+- F7 split proposal only.
+- Run T1/T3/T4, then T2/T5, recording PASS/FAIL/BLOCKED.
+
+The directive also says not to work F8, F9 or T6 in this round, requires a clean U+FFFD scan and gofmt, and says never to hand-edit generated bindings.
+
+### Root cause / motivation
+The owner decides to stabilize all functional behavior before spending time on translations, because each later UI change would otherwise require repeated locale edits and increase the risk of UTF-8 corruption.
+
+### Status
+**Work sequence changed from parallel functional/localization work to build-first, translations-last.** No product code changes.
+
+### Classification
+**Reviewer directive / phase separation / localization process control.**
+
+### Pros
+- Reduces localization churn while the settings/recovery experience is still changing.
+- Makes the required F4 mount-stage inventory and F5 logout guarantee explicit.
+- Prevents hand-edited Wails bindings from becoming the norm.
+- Creates a controlled Phase B list for the affected user-facing strings.
+
+### Cons / risks / edge cases
+- The directive now includes F4 and F5, both wider than the originally assigned F1/F2/T1/T3/T4.
+- English literals temporarily remain in UI code until Phase B, so the feature is not fully localized during Phase A.
+- This is process instruction, not evidence that F3/F4/F5 have been fixed.
+
+---
+
+## 174 — e1945801d20e5fcd440baa6b29db0df754b35466
+
+**Message:** review: F6a check at 87c5d21d; owner plan change (build first, i18n last)  
+**Git author/date:** Deepesh J — 2026-12-08 06:35:05 UTC  
+**File:** .review/REVIEW.md.
+
+### Code changes
+Records the reviewer's check of F6a at commit 87c5d21d:
+- **a2 FIXED:** changed path-bearing user errors in the touched files from %q to %s.
+- **a3 FIXED:** the test now checks filepath.Base(command.Args[0]); the agent provided the actual failing output showing /usr/bin/open and /usr/bin/xdg-open.
+- **a4 FIXED:** the launcher now uses command.Wait in a goroutine instead of Process.Release.
+- **a1 ACCEPTED, pending CI:** the generated binding comments were manually synchronized from CI's generator diff because the Wails generator was not available in the Git-only environment. The reviewer accepts the one-off approach, but CI must validate it.
+- Marks the whole batch unverified until a future CI run.
+- Records the owner rule: build functional code first, translations last; Phase A includes F6a, F2a functional work, F3, F4 and F5; Phase B covers F6b/F2a i18n; Phase C covers F7 and test tasks.
+
+### Root cause / motivation
+The reviewer checks the F6a correction commit and formalizes the owner's sequencing decision. It distinguishes three actual code fixes from the generated-comment change that still needs CI evidence.
+
+### Status
+**F6a a2–a4 marked FIXED; a1 provisionally accepted pending CI.** Overall F6a is not marked fully verified because the batch CI is still outstanding.
+
+### Classification
+**Reviewer verification / owner plan change.**
+
+### Pros
+- Confirms the fixes against the actual code and test failure output.
+- Does not pretend the generated binding comments have been validated without the generator/CI.
+- Establishes one functional-first plan across the next remediation items.
+
+### Cons / risks / edge cases
+- The generated binding job can still fail on the checked-in comments.
+- The plan expands into F4/F5 and requires a larger cross-service/storage audit.
+- No tests were run during this documentation audit.
+
+---
+
+## 175 — d0b690e1efbc74f42f4b1d589be0e3fa2445fa32
+
+**Message:** F2a: make startup cache recovery notice actionable and dismissible  
+**Git author/date:** Deepesh J — 2026-12-08 06:42:28 UTC  
+**Files:** .review/AGENT-LOG.md, frontend/src/ui/app/AppRoot.dom.test.ts, frontend/src/ui/app/AppRoot.svelte.
+
+### Code changes
+- Makes the cache-location notice state more specific: unavailable state stores both a visible message and the full raw diagnostic details; restart state stores only its restart message.
+- Extracts the folder portion from the backend error string (the Cache folder … is unavailable: prefix) and displays a plain-English message such as “The cache folder /path/TDrive is unavailable.” If no parseable folder is available or it is the generic configured-cache phrase, displays “The configured cache folder is unavailable.”
+- Moves the raw Go error string into a collapsed HTML Details disclosure instead of displaying it as the main notice body.
+- Adds a dismiss button with an X icon to both unavailable and restart notice states; clicking it clears the notice.
+- Replaces unknown CSS variables with the actual Settings design tokens: --color-border-soft, --radius-md, --color-surface-1, --color-text, --color-text-muted, --space-*, --control-md, --type-xs and --focus-ring.
+- Adds DOM tests to dismiss an unavailable notice and to prove the raw diagnostic remains behind a closed Details section, recovery can transition to the restart state, and that restart notice is also dismissible.
+- Updates the agent log with the localization backlog and static check results. Go and Vitest execution remain BLOCKED in the Git-only environment; the reviewer requires the code commit batch to be verified by CI.
+
+### Root cause / motivation
+Commit 164's startup notice was always visible once an issue was captured, showed the raw Go error chain directly, and used a non-existent --fg token. The reviewer opened F2a1–F2a3; this commit addresses the three functional UI issues while leaving translations for Phase B.
+
+### Status
+**F2a functional implementation applied.** The notice can be dismissed in both states, raw diagnostics are placed behind Details, the visible message names the cache folder without the error chain, and the UI uses existing design tokens. Localization remains deliberately deferred.
+
+### Classification
+**UI accessibility/usability fix + privacy/error presentation hardening + DOM regression tests.**
+
+### Pros
+- Gives the user control to dismiss the recovery UI after taking note of the problem.
+- Avoids exposing raw Go error details as the primary user-facing text while retaining them for troubleshooting.
+- Uses existing design-system tokens instead of invented CSS variables.
+- Tests dismissal and restart-state transitions.
+
+### Cons / risks / edge cases
+- The visible English message still uses a literal string; the directive explicitly defers localization until Phase B.
+- The folder is parsed from a formatted error string, so any future change in the backend prefix/separator can cause a generic message or misparsed path. A structured error/DTO would be more robust.
+- The Details disclosure remains plain English and untranslated in Phase A.
+- The code uses a manually extracted path from a free-form error string rather than a structured location field.
+- No tests were run during this documentation audit.
+
+---
+
+## 176 — d0c8a756f57196ea6ee93135cf9ec30e7b22125d
+
+**Message:** review: owner rules, 10-minute commit heartbeat + reasoned early CI trigger  
+**Git author/date:** Deepesh J — 2026-12-08 06:46:03 UTC  
+**Files:** .review/DIRECTIVE.md, .review/README.md.
+
+### Code changes
+- Adds a commit-heartbeat policy for the code agent while State is GO: at least one commit every 10 minutes. If no code is ready, an AGENT-LOG-only commit with a timestamp, activity, completed work and blockers counts as the heartbeat but does not count toward the four-code-commit CI budget. No heartbeat applies in STOP or WAIT.
+- Adds a reasoned early-CI policy. CI can run before the fourth code commit only when a one-sentence CI-reason is included in the commit message and repeated in AGENT-LOG.md. Valid cases are changes verifiable only by CI (e.g. generated bindings or platform-specific builds), a red CI job blocking further work, or building on uncertain state.
+- An early CI run resets the four-code-commit counter; the reviewer can reject a weak reason and revoke the allowance.
+- Adds directive text that one early run is allowed because generated bindings can only be verified by CI, and includes the ten-minute heartbeat requirement.
+
+### Root cause / motivation
+The owner wants visible, regular branch progress while the reviewer is directing a live code loop, without using empty commits or pushing broken code. The new rule allows a justified early workflow when local validation is impossible or generated/platform-specific behavior cannot be checked offline.
+
+### Status
+**Review process expanded with heartbeat and early-CI rules.** No product code, test or workflow changes.
+
+### Classification
+**Review governance / CI budget and communication policy.**
+
+### Pros
+- Establishes a measurable cadence without requiring fake code commits.
+- Keeps review-only heartbeat commits separate from code-commit CI budget.
+- Requires an explicit reason for an early CI trigger and records it in both commit message and agent log.
+- Removes heartbeat requirements when the reviewer has stopped work.
+
+### Cons / risks / edge cases
+- The heartbeat policy applies to the historical code-agent/reviewer workflow, not to this documentation-only audit.
+- It is process documentation, not a GitHub Actions enforcement mechanism.
+- An early CI run still consumes a workflow slot and resets the code-commit counter.
+- No CI was triggered by this documentation audit.
+
+---
+
+## Checkpoint after commit 176
+
+- **Diffs reviewed:** 176 / 522.
+- **Last audited SHA:** d0c8a756f57196ea6ee93135cf9ec30e7b22125d.
+- **Next source commit:** 0595aa2147b82633b95650604b40be3bcb12b136 — reviewer checks F2a and records the missed commit-heartbeat gap.
+- **F6:** Storage settings migration is structurally implemented in commit 169; the old profile menu files are intended to match master exactly. The first CI run (47999804635) was red in generated bindings, tests/frontend, Windows Wails build and targeted race detector. F6a fixes path formatting, executable assertion and process reaping; generated binding comment sync is accepted provisionally pending CI.
+- **F2:** F2a now makes the startup notice dismissible, moves raw diagnostics into collapsed Details, renders a folder-only English sentence, and uses real Settings design tokens. The new strings remain unlocalized until Phase B.
+- **Owner work sequencing:** commit 173 changes the work plan to functional implementation first, translations last; Phase A now includes F6a, F2a functional pieces, F3, F4 mount write staging, F5 logout/old-cache cleanup. Phase B is localization. Phase C is split proposal and tests.
+- **Review process:** commit 176 adds a ten-minute heartbeat while GO and a reasoned early-CI exception, separate from the four-code-commit budget.
+- **Test execution:** no tests were run during this documentation audit. The source agent log says local Go/Vitest tests were blocked; first CI is confirmed red. Later CI results must be checked rather than assumed.
+- **No claim of PR completion:** commits 177–522 remain unaudited.
