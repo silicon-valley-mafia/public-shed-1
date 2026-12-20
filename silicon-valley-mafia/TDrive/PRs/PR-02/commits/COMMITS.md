@@ -13313,3 +13313,104 @@ extractArchiveToWorkspace validates that the path is still the expected real dir
 - **CI provenance:** direct GitHub Actions run/job lookup returned empty/404 for the cited run IDs in this session. CI outcomes are attributed to source .review/AGENT-LOG.md entries and commit messages, not independently retrieved Actions job data.
 - **Local verification:** no local Go tests, gofmt or frontend tests were run. The source requires Go 1.26.11; the available local Go remains 1.23.2.
 - **Repository boundary:** no TDrive source files or PR state were modified. Audit documentation only is written to public-shed-1.
+
+---
+
+### 413 — 516d514fb616d0e4985179a6b123090a6abdc9a7
+**Message:** test: cover archive workspace lifetime and fallback cleanup [skip ci]  
+Adds a two-archive RunImport regression. Both extracted files must upload; each workspace must be traced beneath the selected cache and remain alive through the shared tasks.flush; no tdrive-import-* workspace may remain afterward. The corrupt-after-preflight/raw-archive fallback case now also asserts workspace cleanup. Test-only W-B2 coverage.
+
+### 414 — bb3304f9e487fba21ee9213683a409d34b39a940
+**Message:** test: cover archive workspace cleanup on cancellation  
+Adds TestRunImportArchiveCancellationRemovesWorkspace. Cancellation from the folder-creation callback must return context.Canceled, send no extracted files, emit import_complete, and leave no archive workspace. Run 380 (48326956520) is reported on this exact head: Tests/frontend, Static, bindings, Browser, WebKit, Windows, Darwin, Android and targeted race PASS; Linux AppImage failed on external Ubuntu mirror package retrieval (404), iOS cancelled and Windows Store skipped. This evidence comes from the source agent log, not a retrieved Actions job object.
+
+### 415 — bd67560c8968d3db41d93dae21e6163e779f5299
+**Message:** test: require mountdav resume scratch to use selected cache [skip ci]  
+Adds test-first W-B3 contracts for selected-cache direct-child placement, 0700 mode, unavailable-volume fail-closed behavior, no OS-temp fallback, root-handle pinning after workspace rename/replacement, and leaving the workspace intact if its volume becomes unavailable. The test adapter still calls the old OS-temp constructor; production code is unchanged.
+
+### 416 — 12e1a36f3c9eeb446b77d5c2e7493870dc945212
+**Message:** W-B3: record session recovery and run 380 [skip ci]  
+Review-log-only checkpoint. Records run 380 W-B2 status and hands off the W-B3 implementation: create a selected-cache workspace, validate/open its parent root, route resume file operations through mountscratch.Store, and close/remove the owned workspace safely.
+
+### 417 — 4e0afb6dbc78a3735ea30d3d99e4cc1aaa0c3fba
+**Message:** W-B3: pin mountdav resume scratch to selected cache [skip ci]  
+Replaces OS-temp resume scratch with a randomized 0700 selected-cache workspace. mountscratch.Store receives ParentRoot/RootRelative and uses pinned os.Root operations for CreateExclusive/Open/Lstat/Remove. Writable server startup now fails closed on cache validation errors; intermediate and final assembled-file cleanup use the store. The resume store retains directory identity for close cleanup.
+
+### 418 — 8e60a8ffa7d3278a977a6c0ef6c967846d686fab
+**Message:** W-B3: test pinned resume cleanup paths [skip ci]  
+Adds intermediate and final-file cleanup regressions that detach the original workspace and create a replacement at its old path. Cleanup must operate on the pinned original root and preserve replacement contents. Updates cache-storage and transfers-and-mounts architecture docs.
+
+### 419 — 3c4e710239779d4cc3a289539e408865cead9377
+**Message:** test: verify writable mountdav startup fails closed  
+Adds startup integration coverage: invalid selected-volume marker means no writable server, listener, resume store or OS-temp fallback. Run 385 (48341846881) on this head is reported passing Tests/frontend, Static, Linux, Android, Browser and bindings, but Windows failed only on a POSIX permission assertion observing 0777. #420 adjusts that test.
+
+### 420 — 673607e62972f373348dd45229df829ee7a847e4
+**Message:** W-B3: guard POSIX workspace mode assertion on Windows [skip ci]  
+Test-only portability fix: skip the POSIX 0700 bitmask assertion on Windows while production continues requesting 0700. Run 388 on later #423 reports Windows PASS with this guard in the ancestry; not an exact #420 run.
+
+### 421 — 6b60eafd3018e515b807471fb9948419b043a2d2
+**Message:** W-B4: document and test source-local upload staging [skip ci]  
+Documents/tests the desktop encrypted-multipart exception: with a named local source and no custom cache override, upload parts stage beside the source. Explicit custom cache wins; mobile, unnamed-source or unavailable-source cases use selected cache. MaxPartBytes defaults to 1,900 MiB. Read-only-directory testing was noted as unreliable under privileged CI.
+
+### 422 — b5ea06bd58dcd4955733fda3c7bb3404ae3e19f1
+**Message:** W-B4: test fallback when source-local staging is unavailable [skip ci]  
+Adds a test with a named source whose parent directory has been deleted. stageUploadPart must fall back to selected cache, preserve bytes, clean up and not recreate the missing source directory. Does not supply deterministic permission-denied coverage.
+
+### 423 — c979884174b3a68d5e9e4b645b430102ce0b112d
+**Message:** W-01: measure small upload writes under default and custom cache  
+Adds real plaintext single-document Service.Upload scenarios under default and custom cache and checks metadata size, no cache/staging temp event, no unclassified write and no residual filesystem delta. Run 388 (48345813216) on this head reports Tests/frontend, Static, Browser, bindings, Android and Windows PASS; Linux, race, Darwin, WebKit, iOS and Windows Store were incomplete/cancelled.
+
+### 424 — 44c0630cdcf1663309f6f73eb8eff3a396e288e0
+**Message:** W-02: measure multipart upload writes under default and custom cache [skip ci]  
+Adds plaintext multipart Service.Upload measurement with durable part-size assertions and no unexpected cache/temp writes. Its initial fixture boundaries did not match the payload; #425 corrects the test fixture.
+
+### 425 — b09bce1fc58557e42bceab4523220259a52285cb
+**Message:** W-02: correct multipart fixture and part boundaries [skip ci]  
+Test-only repair: changes the payload to 13 bytes and expected part sizes to 4/4/4/1. No production behavior changes.
+
+### 426 — c389c08a7da9e1477d3bd92087e35e748fe8768c
+**Message:** W-03: measure encrypted upload ciphertext placement and size [skip ci]  
+Adds plain/encrypted single-part uploads under default/custom cache. Plain upload creates no ciphertext temp; encrypted upload creates one selected-cache ciphertext temp and checks TDE1 size (50-byte header + payload + 16-byte AEAD tag for the small fixture). Telemetry parsing now preserves quoted cache_dir. Does not exercise the encrypted multipart source-local route.
+
+### 427 — c44a359e28a26d2d9b544238877f9d7e6d8b4f99
+**Message:** W-04: verify low-memory upload does not spill to disk  
+Adds a Low-memory multipart plaintext Service.Upload test under default/custom cache. It applies the Low preset using simulated 8 GiB RAM, 256 MiB Go limit and 70% transient budget, and verifies exact part sizes plus no scratch writes. Run 389 (48347480564) is reported on this head with Tests/frontend, Static, race, Windows, Android and bindings PASS; several other platforms were cancelled/incomplete.
+
+### 428 — 77fe7faa73f8e134ff8e714c26dd23003b1c7220
+**Message:** W-04: sort write-path test imports [skip ci]  
+Import ordering only; no production or test behavior change.
+
+### 429 — 39f640e61ac5889bc33dc75aefab6c9086c65ba3
+**Message:** W-05: measure encrypted upload cancellation cleanup [skip ci]  
+Adds a cancellation-aware fake Telegram sender and exercises encrypted Service.Upload cancellation at 0/50/99%, under default and custom cache. Checks context cancellation, no accepted send or metadata, exact selected-cache ciphertext bytes/event, and no residual temp file.
+
+### 430 — 47d3b04b205d75f7a5c836b544bc5961ad265500
+**Message:** W-06: measure encrypted upload cleanup after Telegram failure [skip ci]  
+Injects definitive Telegram send failure after ciphertext staging under default/custom cache. Checks error identity, no accepted file or metadata, exact ciphertext telemetry and no leftover temp.
+
+### 431 — a10c30c30f59bd551307261433308ffe3175aee3
+**Message:** W-07: verify destination-local download cancellation cleanup  
+Adds real plain single-file download cancellation coverage at 0/50/99%, under default/custom cache. It checks no published destination, no leftover destination-local .tdrive-download-* sibling and exact telemetry bytes. Architecture docs explain that final output, ciphertext, parts and rollback backup intentionally sit beside destination for same-directory atomic rename. Encrypted and folder downloads remain untested. Run 391 (48349600678) on this head failed compilation because writepaths_test.go lacked the io import; #432 adds it.
+
+### 432 — e142e5f87696c5664637fd34c05337dc901b4ba6
+**Message:** W-05: import io for write-path cancellation fixtures [skip ci]  
+Adds the missing standard-library io import to the W-05/W-07 test wrappers. Test bodies and production code are unchanged. No post-fix workflow is recorded in this batch.
+
+---
+
+## Checkpoint after commit 432
+
+- **Audited:** 432 / 522 commits; 90 remain.
+- **Last audited source SHA:** e142e5f87696c5664637fd34c05337dc901b4ba6 (#432).
+- **Next source SHA:** a3ab948984604029d7272099e1eee0953b3c65a4 (#433, W-08 image-preview and in-memory video-range measurement).
+- **Batch:** 20 commits (#413–432); source compare order verified and all commit diffs inspected.
+- **W-B2:** #413/#414 add multi-archive-through-flush, raw-fallback cleanup and cancellation cleanup tests. Run 380 on exact #414 is reported core-green except external Linux AppImage package-mirror 404; iOS cancelled and Windows Store skipped. Extraction still uses path-based MkdirAll/OpenFile after one preflight identity check, so path/volume replacement during extraction remains an open verification gap.
+- **W-B3:** #415 adds test-first contracts; #417 adds selected-cache pinned-root mountdav I/O; #418 covers file cleanup after workspace-path replacement; #419 tests startup fail-closed; #420 guards the POSIX mode assertion on Windows. Run 385 exposed the Windows test-only permission-mask mismatch; run 388 on later #423 reports Windows PASS with the fix in ancestry. Broader platform closure remains pending.
+- **Directory cleanup identity:** RemoveCacheDirIfSame checks caller expected FileInfo, then delegates without passing that identity into the final remove helper. A replacement between those checks may be removed by root.RemoveAll. Existing tests only cover replacement before the API call. Treat as a low-probability TOCTOU hardening gap, not a demonstrated exploit. RemoveTempFile instead pins its parent root and verifies file identity before unlink.
+- **W-B4:** #421 documents/tests desktop named-source encrypted multipart staging when no custom cache override exists; #422 tests fallback when the source parent is missing. The privileged-runner read-only case is nondeterministic; an end-to-end encrypted multipart Service.Upload test remains desirable.
+- **W-01..W-04:** #423 adds plaintext single-file upload measurement; #424/#425 add/fix multipart fixture boundaries (13 bytes, 4/4/4/1); #426 adds plain/encrypted single-part ciphertext measurement; #427 adds Low-memory multipart no-spill; #428 sorts imports. Runs 388 and 389 report core/test gates passing on their respective heads, with several platform jobs incomplete/cancelled.
+- **W-05..W-07:** #429 measures encrypted upload cancellation; #430 Telegram failure cleanup; #431 plain single-file download cancellation and destination-local temp cleanup. Encrypted/folder download variants remain. Run 391 on #431 failed compile due missing io; #432 fixes the import, but no post-fix run is recorded.
+- **Harness limits:** file snapshots omit directory-only changes; 5 ms sampling can miss short-lived peaks; uninstrumented writes may evade telemetry. W-01..W-24/cache-writes inventory and Phase W/Phase Z remain incomplete.
+- **CI provenance:** historical Actions run/job retrieval returned empty/404; statuses above are attributed to commit-carried source agent-log records, not independently retrieved Actions payloads.
+- **Local verification:** no local Go tests, gofmt or frontend tests were run. Source wants Go 1.26.11; available local Go is 1.23.2.
+- **Repository boundary:** no TDrive source files or PR state were modified; audit updates are in public-shed-1 only.

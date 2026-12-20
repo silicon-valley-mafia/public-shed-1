@@ -17,7 +17,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | PR | Folder | Commit inventory | Diff audit | Documentation |
 |---:|---|---|---|---|
 | #1 | [PR-01/](PR-01/) | 35 | 35 | Complete |
-| #2 | [PR-02/](PR-02/) | 522 | 412 | In progress — commits 001–412 documented |
+| #2 | [PR-02/](PR-02/) | 522 | 432 | In progress — commits 001–432 documented |
 | #3 | [PR-03/](PR-03/) | Pending | Pending | Pending |
 | #4 | [PR-04/](PR-04/) | Pending | Pending | Pending |
 | #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
@@ -40,14 +40,12 @@ See [PROJECT-TRACKER.md](PROJECT-TRACKER.md) for the cross-session checkpoint an
 
 ## PR #2 audit update — 2026-12-21
 
-The detailed commit audit now covers **412 of 522 commits**. #367 fixes the missing `strings` import in the active-cache overlap check; reviewer run 48275836171 reports the required compile/static and test gates passing, including both D-R4-1 regression tests. #371 then fixes a Windows short-name/long-name identity edge using `os.SameFile`, and raises the macOS external-image preview test's budget to accommodate ImageIO's 16 MiB buffer.
+The detailed commit audit now covers **432 of 522 commits**. The audit has advanced through D-R4-3/D-R4-4 and the first Phase W write-path scenarios. W-B2 now has multiple-archive lifetime, raw-fallback and cancellation cleanup tests; its exact #414 run is reported core-green apart from an external Linux AppImage package-mirror 404. W-B3 moves mountdav resume scratch beneath the selected cache and pins chunk operations with os.Root; its first Windows run exposed a POSIX-mode test assumption, fixed in #420 and later reported passing on a subsequent head. W-B4 documents source-local encrypted multipart staging and fallback when the source directory disappears.
 
-The #371 head's run 48280084965 is recorded as passing Tests/frontend, static analysis, race, bindings, Browser, Android, Linux, Windows and macOS. WebKit and iOS were still queued; Windows Store sideload was skipped. These outcomes are attributed to the source agent log because direct workflow-run retrieval was unavailable in this audit.
+The W-harness now covers W-01 through W-07: plaintext single/multipart upload, encrypted ciphertext placement, Low-memory no-spill, encrypted cancellation, Telegram failure cleanup and destination-local plain download cancellation. The #431 W-07 test run failed to compile because the new test wrapper lacked an io import; #432 fixes that import, but no post-fix CI run is recorded. W-07 still lacks encrypted and folder-download variants. W-B2 extraction still uses path-based writes after a one-time workspace identity check, and RemoveCacheDirIfSame does not propagate the caller's expected child identity into its final removal check; both remain adversarial verification gaps.
 
-D-R4-1 remains closed for the tested cache overlap and same-root cases. D-R4-2 is closed in the source matrix after #376's missing-base fix and run 48284494808, with the caveat that an actual unmounted volume with a persistent mount-point directory is not tested. D-R4-3's five-file formatter guard is reported passing on run 48301164070, and its Windows test timeout adjustment passes the daemon/mount step. D-R4-4 moves the impossible-request check to admission time, preserving already-admitted waiters through later limit decreases; the cancelled test-first runs mean no pre-fix red was captured, but the post-fix tests are reported passing on run 48308381057.
+CI outcomes are attributed to source agent-log records because direct historical GitHub Actions job retrieval was unavailable. No local Go tests, gofmt or frontend tests were run; the source requires Go 1.26.11 while the available toolchain is 1.23.2. The W-harness's file-only snapshots and 5 ms sampling do not prove absence of every very short-lived or directory-only write. Phase W and Phase Z remain incomplete.
 
-Owner-directed Phase W (cache write-path identification) and Phase Z (rigorous final testing) were added. The initial write-path harness has only a narrow default/custom cache-temp smoke test. W-B1 moves video-thumbnail and Unix mpv workspaces into the selected cache and remains partial pending the broader W-09 inventory. W-B2 moves archive extraction into per-archive selected-cache workspaces, but #412 is not yet CI-verified; cancellation, workspace-replacement and path-swap tests remain outstanding. The write-path matrix, cache-writes architecture inventory, Phase Z, and broader V/X/Phase A/C work remain incomplete.
+The next unreviewed commit is **#433**, SHA a3ab948984604029d7272099e1eee0953b3c65a4 (W-08 image-preview/video-range measurement). There are **90 commits remaining** in PR #2.
 
-No local Go/Node tests or gofmt were run. The source requires Go 1.26.11; the available toolchain is 1.23.2. Phase R remains incomplete.
-
-The next unreviewed commit is **#413**, SHA `516d514fb616d0e4985179a6b123090a6abdc9a7`. There are **110 commits remaining** in PR #2. The source PR remains open, not draft and not merged. Source TDrive remains read-only.
+The source PR remains open, not draft and not merged. Source TDrive remains read-only.

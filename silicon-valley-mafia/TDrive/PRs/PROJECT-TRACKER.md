@@ -672,3 +672,21 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - **CI provenance:** direct Actions run/job retrieval returned empty/404 for the cited run IDs in this audit. Results are attributed to source .review/AGENT-LOG.md and reviewer records, not independently retrieved job payloads.
 - **Local verification:** no local Go tests, gofmt or frontend tests were run. Source requires Go 1.26.11; the available local Go remains 1.23.2.
 - **Repository boundary:** no TDrive source files or PR state were modified. Audit documentation only is written to public-shed-1.
+
+
+## PR #2 detailed-audit checkpoint — after commit 432 (2026-12-21)
+
+- **Audited:** 432 / 522 commits; 90 remain.
+- **Last audited source SHA:** e142e5f87696c5664637fd34c05337dc901b4ba6 (#432).
+- **Next source SHA:** a3ab948984604029d7272099e1eee0953b3c65a4 (#433, W-08 image-preview and in-memory video-range measurement).
+- **Batch:** 20 commits (#413–432); compare order verified and all commit diffs inspected.
+- **W-B2:** #413/#414 add multi-archive-through-flush, raw-fallback cleanup and cancellation cleanup. Run 380 on exact #414 is reported core-green except external Linux AppImage package-mirror 404; iOS cancelled and Windows Store skipped. Extraction still uses path-based MkdirAll/OpenFile after one preflight identity check, so path/volume replacement during extraction remains open.
+- **W-B3:** #415 adds test-first contracts; #417 adds selected-cache pinned-root mountdav I/O; #418 covers file cleanup after workspace-path replacement; #419 tests startup fail-closed; #420 guards the POSIX mode assertion on Windows. Run 385 exposed the Windows test-only permission-mask mismatch; run 388 on later #423 reports Windows PASS with the fix in ancestry. Broad platform closure remains pending.
+- **Directory cleanup identity:** RemoveCacheDirIfSame checks caller expected FileInfo, then delegates without passing that identity into the final remove helper. A replacement between those checks may be removed by root.RemoveAll. Existing tests only cover replacement before the API call. Treat as a low-probability TOCTOU hardening gap, not a demonstrated exploit. RemoveTempFile instead pins its parent root and verifies file identity before unlink.
+- **W-B4:** #421 documents/tests desktop named-source encrypted multipart staging when no custom cache override exists; #422 tests fallback when the source parent is missing. The privileged-runner read-only case is nondeterministic; an end-to-end encrypted multipart Service.Upload test remains desirable.
+- **W-01..W-04:** #423 adds plaintext single-file upload measurement; #424/#425 add/fix multipart fixture boundaries (13 bytes, 4/4/4/1); #426 adds plain/encrypted single-part ciphertext measurement; #427 adds Low-memory multipart no-spill; #428 sorts imports. Runs 388 and 389 report core/test gates passing on their respective heads, with several platform jobs incomplete/cancelled.
+- **W-05..W-07:** #429 measures encrypted upload cancellation; #430 Telegram failure cleanup; #431 plain single-file download cancellation and destination-local temp cleanup. Encrypted/folder download variants remain. Run 391 on #431 failed compile due missing io; #432 fixes the import, but no post-fix run is recorded.
+- **Harness limits:** file snapshots omit directory-only changes; 5 ms sampling can miss short-lived peaks; uninstrumented writes may evade telemetry. W-01..W-24/cache-writes inventory and Phase W/Phase Z remain incomplete.
+- **CI provenance:** historical Actions run/job retrieval returned empty/404; statuses above are attributed to commit-carried source agent-log records, not independently retrieved Actions payloads.
+- **Local verification:** no local Go tests, gofmt or frontend tests were run. Source wants Go 1.26.11; available local Go is 1.23.2.
+- **Repository boundary:** no TDrive source files or PR state were modified; audit updates are in public-shed-1 only.
