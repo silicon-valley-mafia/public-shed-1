@@ -467,3 +467,21 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - **CI/testing:** commit #288 records run 48108843535 in progress with macOS Wails, iOS and WebKit queued. This audit could not retrieve a completed workflow or commit-check result. No tests were run locally. Test additions are documented as source changes, not independently passing evidence.
 - **Source agent-log issue:** the earlier deletion/truncation problem at commit 265 remains unresolved through this checkpoint.
 - **Remaining work:** commits 293–522 remain unaudited (230 commits). Phase C and subsequent R2 review are not complete. Do not mark PR #2 complete.
+
+
+
+## PR #2 detailed-audit checkpoint — after commit 300
+
+- **Audited commits:** 300 / 522.
+- **Last audited source SHA:** 2e2bce10e50497464b910e950111d9e85519b40d (#300).
+- **Next source commit:** 0d0b824c9f0fedbe3338f692518670d465c660e8 (#301, feat: reserve memory before native and portable thumbnail decoding).
+- **Source PR:** #2 remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory remains 522 commits and 223 changed files.
+- **Destination commits this round:** #285–292 commit ledger destination commit d3d41893c246fcfa945ba969fd844723da173da9; analysis destination commit 758b0a7487e877e60fca1551914dfd2e5ca08932; index/tracker update aaf2a62609ac17868c443b5eee7dd04fb80f59dc; PR folders 03–05 and 07–18 scaffolded atomically in 4a6e2de9777b0a54eae4593012908ad7d9a195b7; #293–300 commit ledger destination commit b8dea8c6cadfdb6a1e93b174ea578a0ef054e086; PR analysis extended in f3045c36f26ff69dbb5c9830213c850d6916b9e2; index/tracker counters updated in 241c3f65d036f93e23f4607e702c42f54947ae24. This checkpoint append is a separate write.
+- **R2 progress:** In addition to the process reservation manager, shared media range cache, image/thumbnail and fMP4 paths, #297 reserves immutable photo upload snapshots before copying and #298 reserves each parallel Telegram download worker buffer or the sequential stream buffer.
+- **Newly reviewed fMP4 validation:** #294 validates non-negative, increasing, in-cap source ranges before source reservation and sample reads. #293/#295 supply missing errors imports for tests from #292/#294.
+- **New upload/download behavior:** #296 test-first introduces the optional photo snapshot admission contract; #297 implements it with a 30 MiB ceiling and skip-on-impossible-fit behavior; #298 charges download buffers to ProcessBudget and makes upload snapshot tests baseline-relative; #299 corrects the stream test writer interface; #300 adds missing memorylimit/io imports.
+- **Intermediate build states:** #296 tests refer to a helper not yet introduced until #297. #297 omitted the memorylimit import. #298's tests omitted io and memorylimit imports, and #299 fixed the test writer type; #300 completes the missing imports. Preserve this history in commit docs.
+- **Open implementation findings:** external OpenExternal sessions still omit SessionOptions.RangeCache; cache.get returns a slice without a lease, so eviction can release accounting while a reader still holds bytes; thumbnail generation reserves one decoded source surface while render can create a concurrent destination surface; fMP4 reserves only max(source range, estimated output), not their combined footprint; compatibility byte-slice wrappers release reservations before returning bytes. Parallel download admission is implemented but not directly covered by the new tests in #298.
+- **CI/testing:** #298 is the only commit in this batch without [skip ci], but push, pull-request and combined-status lookups returned no results. No Go tests were run locally. Added tests are documented as additions, not independently passing results.
+- **Source agent-log issue:** the append-only deletion/truncation problem from commit 265 remains unresolved at this checkpoint.
+- **Remaining work:** commits 301–522 remain unaudited (222 commits). PR #2 is not complete.
