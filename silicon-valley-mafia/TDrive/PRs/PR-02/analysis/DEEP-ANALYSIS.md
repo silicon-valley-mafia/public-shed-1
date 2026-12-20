@@ -337,3 +337,26 @@ The first implementation has three defects confirmed in the in-flight review: th
 The F1a localization patch also contains unrelated changes to existing translations. Several diffs visibly contain replacement-character/garbled text in existing strings (including examples in Thai, Ukrainian, Urdu and Traditional Chinese). This is a new defect, not an acceptable side effect of adding the reset strings. The next reviewer checkpoint (commit 161) calls it out as F1b, and the following work order requires restoring the corrupted strings before moving on.
 
 As of commit 160, the implementation has addressed the three F1a code-review findings in the source diff, but the reviewer has not yet recorded F1 VERIFIED. The separate localization regression also remains open until the F1b restoration is reviewed. The success toast's generic Restart needed wording remains deferred to F6 in the initial review.
+
+
+## Additional findings from commits 169–184
+
+The cache-location UI migration is implemented in a single large F6 commit, not the short placeholder SHAs that the agent log initially cited. The code adds a desktop-only Settings → Storage section with the active cache path, a default marker, Change, conditional Use default, and Open folder actions; changes apply after restart. ProfileMenu is restored to the merged master version and the old profile-menu screenshot is deleted. The Open folder bridge uses direct process arguments on Windows/macOS/Linux rather than a shell.
+
+The first CI run on the F6 head is explicitly red: run 47999804635 passed Android and static/vulnerability analysis, but failed generated bindings, tests/frontend build, the Windows Wails build and targeted race detector. The reviewer found concrete causes. Cache paths were formatted with %q, which doubles Windows backslashes; the process launch used Release rather than Wait; and the executable path test incorrectly assumed exec.Command.Path would be the bare command string after LookPath. These are corrected in F6a. The generated binding comments were copied from CI's generator diff because the Wails generator was unavailable in the Git-only local session, and the reviewer accepted that provisionally pending the next CI run.
+
+The owner then adopts a build-first, translations-last plan. Phase A handles functional changes (F6a/F2a/F3/F4/F5), Phase B performs one UTF-8-safe localization pass, and Phase C addresses the split proposal and tests. The directive specifically forbids adding translation catalog entries during Phase A and requires each new visible string to be recorded for Phase B.
+
+F2a now has a pinned backend error-string contract and a more reliable UI dismissal test. The frontend parses the cache-folder path from the backend's formatted error to generate a readable sentence, while placing the full diagnostic behind a collapsed Details disclosure. The Go test pins the exact wording using filepath.Join; the DOM test awaits Svelte's asynchronous dismissal update. This still couples the frontend to the error string format, so a structured error response would be more robust in a future refactor.
+
+The RAM-disk decision is deliberately fail-closed: a missing marker is not recreated merely because a directory is empty and writable. An unmounted removable volume can leave an empty, writable mount-point directory on the underlying disk; automatic marker recreation there would defeat the marker's purpose. A rebooted RAM disk must therefore be selected again, creating a new marker on the actual mounted filesystem. No marker-policy change is authorized by the recorded decision.
+
+F4 changes mount-controller writer setup to use datadir.CacheDir rather than os.UserCacheDir, so mounted writes follow the same selected/default cache and overlap validation as other services. However, one constructor change does not prove every large or disk-heavy path uses that root; the reviewer explicitly asks for an inventory of remaining storage paths.
+
+The review process also formalizes:
+- one commit heartbeat every ten minutes while State is GO, with review-only log commits permitted when no code is ready;
+- an early CI run only with a stated CI-reason and a duplicated reason in AGENT-LOG.md;
+- append-only agent logging, with corrections appended instead of editing prior history;
+- the four-code-commit CI budget, with review-only commits excluded.
+
+The source agent log marks the two F2a test follow-ups as implemented but TEST BLOCKED because Go/Vitest could not be run in its GitHub API-only session. The first F6 CI run remains red at this checkpoint; F6a's generated-binding sync still awaits the next CI result.
