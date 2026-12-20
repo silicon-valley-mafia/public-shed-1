@@ -9549,3 +9549,190 @@ Dead-code cleanup after writer rollback.
 - **R2:** aggregate memory reservations, cross-session range-cache LRU, image/thumbnail pixel reservations and bounded/charged/streamed fMP4 construction remain outstanding.
 - **No tests were run during this documentation audit.** Source test additions and partial CI states are not treated as passes.
 - **Commits 277–522 remain unaudited (246 commits).**
+
+## 277 — ec6214bbdc65f87e855b150acc1eefe6e8cc2c4f
+
+**Message:** i18n: translate memory limit maximum in German and Dutch [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 16:15:33 UTC  
+**Files:** frontend/src/ui/i18n/catalogs/desktop/de.json; frontend/src/ui/i18n/catalogs/desktop/nl.json.
+
+### Changes
+Replaces the last English fallback for the memory-setting maximum label:
+- German: “Maximum: {maximum} MiB” → “Obergrenze: {maximum} MiB”.
+- Dutch: “Maximum: {maximum} MiB” → “Bovengrens: {maximum} MiB”.
+
+### Localization audit correction
+A prior audit checkpoint incorrectly said the Vietnamese and Chinese catalogs were omitted. Exact source-blob comparisons between #263 and #264 show that vi.json, zh-CN.json and zh-TW.json already had translated memory-limit values in the #264 tree. The earlier first-pass changed-file listing was abbreviated and did not expose those three blob updates. The reviewer later confirms that all 18 memory-limit source strings were scanned across the 24 locale JSON catalogs and that German/Dutch “Maximum” were the only remaining English fallbacks. This commit resolves those final two string fallbacks. The separate Ukrainian U+FFFD defect from #264 remains.
+
+### Status
+Memory-setting translation coverage is complete across the 24 desktop locale catalogs after this commit, according to the reviewer’s catalog scan. The Ukrainian unrelated “Opening image…” replacement-character regression remains unresolved.
+
+### Classification
+Phase B localization completion / final English fallback corrections.
+
+---
+
+## 278 — a885dac5acef2ef8503e65169097ceccfa07cab2
+
+**Message:** fix: refresh cache notice labels with the active locale  
+**Git author/date:** Deepesh J — 2026-12-08 16:16:05 UTC  
+**Files:** frontend/src/ui/app/AppRoot.svelte; frontend/src/ui/app/AppRoot.dom.test.ts.
+
+### Changes
+Creates a single Svelte derived value keyed by the active desktop locale for the cache recovery notice's locale and labels: title, dismiss aria-label, Details, Choose again, Use default location and Open Settings. The notice section now receives the active lang, and its visible labels use the derived object rather than direct one-time desktopText() calls. The DOM test changes language to Hindi and asserts the displayed notice and action labels update.
+
+### Assessment
+Fixes a reactivity gap: the unavailable-folder message already re-derived with the active locale, but several heading/action labels were evaluated directly and could remain in the old language while the notice stayed mounted. The derived label bundle makes these labels respond to locale changes without storing translated text in mutable notice state.
+
+### Classification
+Svelte localization reactivity / cache recovery notice.
+
+---
+
+## 279 — 3f4be8b80689c6fee06f1c1bd0078d0eed1b2104
+
+**Message:** test: assert restored runtime limit and scoped notice actions  
+**Git author/date:** Deepesh J — 2026-12-08 16:18:15 UTC  
+**Files:** frontend/src/ui/app/AppRoot.dom.test.ts; internal/app/auth_startup_test.go.
+
+### Changes
+- Narrows the DOM test's dismiss and Open Settings selectors to controls inside .cache-location-notice, avoiding accidental matches elsewhere in the app shell.
+- Changes the failed-startup test to expect MaxInt64 after calling debug.SetMemoryLimit(-1) to retrieve the current setting. This addresses the immediate CI assertion but still hard-codes the runtime maximum; commit 283 later replaces it with a captured baseline.
+
+### Status
+Focused UI selector and runtime expectation corrections. At this point the test does not yet preserve an arbitrary pre-existing GOMEMLIMIT baseline; this is requested by the reviewer in 280 and fixed in 283.
+
+### Classification
+Regression-test correction / runtime-limit test hardening.
+
+---
+
+## 280 — 5435ef0c9dc2d51ef899fb8167de08ad52f0c458
+
+**Message:** review: R1-CI-2 notes from run 48102388719 [skip ci]  
+**Git author/date:** silicon-valley-mafia — 2026-12-08 16:19:41 UTC  
+**File:** .review/REVIEW.md.
+
+### Reviewer findings
+Records run 48102388719 and separates resolved defects from remaining work:
+- Resolved by preceding commits: frontend TS7053, German Maximum translation, AppRoot active-locale notice labels, unused random suffix helper, and the immediate MaxInt64 assertion correction.
+- Still open: targeted race on internal/app had a silent package-level FAIL with no failed-test marker or panic. The reviewer says the same package passed in PR #3 run 48088166739, so the issue is branch-specific, and asks for a verbose race run that identifies the last test.
+- The reviewer also notes that if appliedLimit <= 0 is ineffective because the no-limit reading returns MaxInt64 (> 0), and that hard-coding MaxInt64 breaks on systems with GOMEMLIMIT configured. It asks for a helper that returns and restores the real previous limit, then compares against that baseline.
+- The next push should batch those fixes.
+
+### Classification
+R1 reviewer checkpoint / remaining diagnostic race and runtime-baseline test requirements.
+
+---
+
+## 281 — 4aa12456a14110e082d0a12930406f35a926e990
+
+**Message:** docs: record R1 CI follow-up and validation state [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 16:20:10 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Completed CI run 48102388719
+The source log records the final job results for the run triggered by #274. It was not green:
+- Tests and frontend build: FAIL. Typecheck and lint passed, but Vitest had two failures: the German Maximum English fallback and the cache notice Open Settings label failing to update after switching to Hindi.
+- Static/vulnerability analysis: FAIL due to unused randomMemoryPreferenceSuffix (U1000) after #273 restored os.CreateTemp.
+- Wails Windows: FAIL at TestBackendConstructionFailureReleasesReadinessAndLock; #279 corrects the MaxInt64 expectation that follows a negative SetMemoryLimit query.
+- Browser contracts, Android and generated bindings: PASS.
+- Targeted race: cancelled by the follow-on workflow; its log had reached the same Go assertion failure.
+- Wails Linux/macOS, WebKit, iOS and Windows Store were cancelled/not fully verified.
+
+### Recorded corrections and workflow budget error
+The record attributes the two frontend failures to the remaining German/Dutch Maximum strings and non-reactive AppRoot action labels; #277 and #278 fix these. #276 removes the unused helper. #279 corrects the runtime assertion and scopes DOM selectors.
+
+The log discloses a CI budget mistake: #278 omitted [skip ci] and created run 48103826567; that run was cancelled when #279 triggered run 48104272784. The log reports no manual dispatch or rerun.
+
+### Classification
+R1 run 481023 full failure ledger / fixes / workflow-budget process error.
+
+---
+
+## 282 — 8069f58bbba7bfe0aeb8ff27df0a3164f9d42d79
+
+**Message:** docs: record R1 race and validation checkpoint [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 16:29:33 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Interim results: run 48104272784
+The log reports these completed jobs on head 3f4be8b8:
+- Tests/frontend build: PASS, including typecheck, lint, coverage tests, frontend build, Go tests and go vet.
+- Targeted race detector: PASS; log ends ok TDrive/internal/app 48.459s. The silent app-package failure did not reproduce, but this run was not verbose enough to identify the last test name.
+- Wails Windows, Android, Browser contracts, static/vulnerability analysis and Generated bindings: PASS.
+- Linux Wails: still in progress.
+- macOS Wails, iOS and WebKit media contracts: queued.
+
+The source does not claim a full workflow conclusion at this checkpoint.
+
+### Remaining requirements
+The note requests the runtime-baseline helper and the diagnostic race step: execute the remaining ./internal/... packages without TDrive/internal/app, then run go test -race -v -count=1 ./internal/app separately. It records a source scan finding no direct logout/Wails Quit call in the relevant startup tests. The workflow budget is reset from run 481042; no active run should be cancelled by a code push.
+
+### Classification
+Interim R1 CI successes / remaining test-baseline and race-diagnostic requirements.
+
+---
+
+## 283 — cb651825c2be7e480db074165cebda068231ca0c
+
+**Message:** test: preserve pre-existing Go memory limit baseline [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 16:31:41 UTC  
+**File:** internal/app/auth_startup_test.go.
+
+### Changes
+Changes preserveGoMemoryLimit(t) to return the previous runtime setting. It reads the value using debug.SetMemoryLimit(-1), immediately restores the previous value, registers a cleanup restore and returns the captured baseline. A new test sets a 256 MiB limit and verifies that the helper returns and preserves it.
+
+The successful startup test now checks that the applied limit is positive and below the previous value. The failed-startup test compares the current value with the captured baseline instead of hard-coding MaxInt64.
+
+### Assessment
+This is better than hard-coding the Go runtime default and avoids permanently discarding a pre-existing GOMEMLIMIT when the helper reads the old value. One test-boundary assumption remains: the successful-startup assertion requires the calculated app setting to be below the pre-existing value. If a test environment sets GOMEMLIMIT lower than the app's calculated Auto value, this assertion could fail even though the app applied its configured value. The workflow does not report that environment in this batch; treat this as an edge case to verify, not an observed failure.
+
+### Classification
+Process-global runtime test isolation / preserve environment-provided memory limit.
+
+---
+
+## 284 — 94a661daa5debbcd275f73194099b8395aa2d7a9
+
+**Message:** ci: isolate verbose internal app race diagnostics [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 16:31:59 UTC  
+**File:** .github/workflows/ci.yml.
+
+### Changes
+Reworks the targeted race step:
+- Splits the whitespace-delimited RACE_GO_PACKAGES patterns.
+- Expands ./internal/... with go list and excludes TDrive/internal/app from that group.
+- Runs the remaining race packages together.
+- Runs go test -race -v -count=1 ./internal/app separately so individual test names are visible if the app package exits silently again.
+
+### Assessment and limitation
+The pattern expansion isolates the app package while keeping it in the overall race job. The diagnostic app command is reached only if the preceding race command succeeds; with the default GitHub Actions Bash -e behavior, an unrelated earlier package failure stops the step before the app-specific verbose run. If the goal is to always collect app diagnostics even when another race package fails, preserve the first command's exit status while still running the second command, then fail the step with the saved status.
+
+This workflow change carries [skip ci] and is not validated by run 48104272784, which predates it. A later normal CI-triggering commit is required.
+
+### Classification
+Race CI diagnostic isolation / workflow change awaiting validation.
+
+---
+
+## Localization coverage correction
+
+The earlier audit said vi.json, zh-CN.json and zh-TW.json lacked the memory-setting strings. This was incorrect. Exact source-blob reads at commits #263 and #264 show the three catalogs changed from English fallback values to translated strings in the #264 resulting tree; all three contain translations through #277. The earlier inference came from an abbreviated changed-file list. Reviewer log #281 further says that the 18 memory-setting keys were checked across all 24 desktop JSON catalogs, with the German and Dutch Maximum values being the only remaining English fallbacks. Commit 277 fixes those two values, and the successful frontend run in #282 includes the all-catalog localization test. The Ukrainian U+FFFD change remains a separate confirmed defect.
+
+---
+
+## Checkpoint after commit 284
+
+- **Diffs reviewed:** 284 / 522.
+- **Last audited source SHA:** 94a661daa5debbcd275f73194099b8395aa2d7a9.
+- **Next source commit:** 65ca17168047a5b9f279b963c69d1b6d3110a6b4 (#285, docs: record R1 baseline fixes and R2 cache design).
+- **Source PR:** #2 remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- **R1 CI:** run 48102388719 is fully documented as RED with frontend Vitest, static analysis and Windows Wails failures; fixes landed in 276–279. Run 48104272784 reports passing frontend/Go tests, targeted app race, Windows Wails, Android, Browser, static analysis and generated bindings. Linux Wails was still in progress and macOS Wails/iOS/WebKit queued. No full-run conclusion was established in the interim record.
+- **Test baseline:** commit 283 captures and restores the prior Go soft limit rather than hard-coding MaxInt64. A pre-existing GOMEMLIMIT below the configured Auto setting remains an untested assertion edge.
+- **Race CI:** commit 284 adds a separate verbose app race run, but it is skipped if the preceding race-package group fails under Bash -e; this workflow revision has not yet been validated by CI.
+- **Localization:** all 24 locale catalogs contain translated values in commit 264's tree. German/Dutch Maximum fallbacks are corrected in 277. Ukrainian “Opening image…” U+FFFD remains a source regression.
+- **Source agent-log integrity:** commit 265's 158-line deletion and the literal truncation placeholder remain unresolved.
+- **R2:** aggregate reservation manager, cross-session range-cache LRU, image/thumbnail pixel reservations and fMP4 bounds/streaming are the next implementation queue.
+- **No tests were run during this documentation audit.** CI results above are sourced from the durable source handover, not rerun here.
+- **Commits 285–522 remain unaudited (238 commits).**
