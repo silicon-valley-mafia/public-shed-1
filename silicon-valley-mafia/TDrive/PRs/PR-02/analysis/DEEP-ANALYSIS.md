@@ -654,9 +654,9 @@ Commit 262 extends the Storage E2E mock with the GetMemoryLimit response and ass
 
 ### Phase B localization findings
 
-Commit 264 translates the memory-setting UI in 21 of 24 desktop locale JSON files and adds a Hindi AppRoot assertion for “Open Settings”. The locale directory contains 24 UI locale JSON files; vi.json, zh-CN.json and zh-TW.json are not modified, and the inspected memory-limit keys are absent from those files. It is therefore not a complete translation pass.
+Commit 264 translates the memory-setting UI across all 24 desktop locale catalogs and adds a Hindi AppRoot assertion for “Open Settings”. Correction from exact Git blob verification: vi.json, zh-CN.json and zh-TW.json contain translated values at the commit-264 tree; the first-pass changed-file listing was abbreviated and led to a mistaken omission finding. The only two remaining English memory-setting fallbacks were the German and Dutch “Maximum: {maximum} MiB” values, translated by commit 277.
 
-More importantly, the Ukrainian catalog changes the unrelated “Opening image…” value to `Початкове зоб��аження…`, introducing U+FFFD. This is a concrete source regression and violates commit 261's explicit no-replacement-character instruction. The original localized string is corrupted even though the memory-setting translation itself is the purpose of the commit. A follow-up should restore the existing Ukrainian string and complete the three missing locale files, then validate JSON and search the entire frontend source for U+FFFD.
+More importantly, the Ukrainian catalog changes the unrelated “Opening image…” value to `Початкове зоб��аження…`, introducing U+FFFD. This is a concrete source regression and violates commit 261's explicit no-replacement-character instruction. The original localized string is corrupted even though the memory-setting translation itself is the purpose of the commit. A follow-up should restore the existing Ukrainian string, validate JSON and search the entire frontend source for U+FFFD.
 
 ### Source audit-log integrity
 
@@ -673,7 +673,7 @@ These changes materially harden the read path against parent-path and entry repl
 ### State after commit 268
 
 - R1 code path is substantially wired, but the corrected-head CI status is not established as green from accessible evidence.
-- Phase B memory-setting localization is incomplete (21/24 catalogs) and contains a confirmed U+FFFD regression.
+- Phase B memory-setting values are present in all 24 desktop locale catalogs in the commit-264 tree; commit 277 fixes the only two remaining English fallback values in German and Dutch. The Ukrainian U+FFFD regression remains.
 - The source agent log has a confirmed append-only violation at commit 265.
 - The preference read path gains directory-rooted hardening and direct symlink test coverage.
 - R2 remains outstanding: no aggregate shared memory-reservation manager across uploads/downloads/previews/staging, no cross-session range-cache LRU cap, no pre-decode image/thumbnail pixel reservations, and no bounded/charged/streamed fMP4 segment construction.
@@ -711,7 +711,7 @@ The append-only breach from commit 265 is not repaired by commit 275. The source
 - The post-core startup-order correction is in place for GUI and daemon, and the frontend TypeScript typing fix is in place.
 - The R1 CI run following the correction has only partial results in the durable source log; no completed green result was retrievable.
 - Preference reads remain pinned to an opened directory root; write-side pinning was attempted and then rolled back. The final write path retains CreateTemp, explicit 0600, sync and replace.
-- Phase B remains incomplete: 21/24 desktop locale catalogs were translated in 264, three were omitted and Ukrainian contains an unrelated U+FFFD.
+- All 24 desktop locale catalogs contain translated memory-setting values in the commit-264 tree; German and Dutch Maximum labels are corrected by commit 277. The unrelated Ukrainian U+FFFD remains.
 - The source agent log retains the 265 deletion and a literal truncation marker.
 - R2 remains outstanding: aggregate reservation manager, cross-session media range-cache LRU cap, direct image/thumbnail pixel reservations, and bounded/charged/streamed fMP4 construction.
 - No tests were executed during this documentation audit.
