@@ -548,6 +548,23 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - CI: run 48161838268 was cancelled. #337 has zero checks/statuses and pending state; #338–340 are [skip ci]. No new test or CI pass is claimed. No local Go tests ran; Go 1.26.11 is required but only 1.23.2 is available.
 - Current PR API check on 2026-12-21: PR #2 remains open, not draft and not merged. Base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; head 192927422396f664a18aa0919a0d433321d1c8d7. Source repository remains read-only.
 
+## PR #2 detailed-audit checkpoint — after commit 348 (2026-12-21)
+
+- Audited: 348 / 522 commits; 174 remain.
+- Last audited source SHA: c830f926ea14464a67085188e0c5b9e1f6eeff87 (#348).
+- Next source SHA: 06c2f347001179a9a61b2d4012f6a86db456cb90 (#349, START-HERE standing rules and refreshed agent prompt).
+- #341 extends the Settings Use default predicate to include a runtime cache-location error even when the startup issue is empty, with a DOM test. Eleven malformed strings across fa/he/ja/ko/pl/uk catalogs are replaced by English fallbacks.
+- #342, #344 and #347 record owner workflow rules: at least one progress commit every 10 minutes, at most one CI-triggering code commit per 10-minute window, never [skip ci] on code, and continue independent work while CI runs.
+- #343 records that #339 had committed a literal truncation marker in backend/datadir/datadir_test.go: the file ended mid-statement and the next line contained the tool-output marker. The .review/AGENT-LOG.md file was also truncated.
+- #345 restores datadir_test.go to the original 90,015-byte, 82-test blob, moves TestPendingMountStagingKeepsCacheCleanupRecordUntilRecovery into a new backend/datadir/cache_cleanup_recovery_test.go, restores .review/AGENT-LOG.md byte-for-byte to its complete 5394bfb checkpoint and adds .review/AGENT-LOG-RECOVERED.md for later append records.
+- #346 records reviewer-reported run 48176650493 as all 11 jobs green, including iOS, macOS Darwin/ARM64 and WebKit. This audit could not independently retrieve the run; no check-runs/status entries were visible for #345. Attribute green status to the source reviewer log.
+- #348 adds process-budget reservations before allocation/read for TDE1 final/read chunks, plaintext/encrypted mount staging, staged-file hash verification, 1 MiB resumable-download worker/verification buffers, and desktop local poster/image decoding. Tests were added across crypto, mountwrite, file transfer and desktop thumbnail packages. Poster decoding shares the one local decode slot. Architecture docs were updated.
+- #348 caveat: staged-file hash verification reserves with context.Background because DiskStagingStore.Open has no context parameter; waiters cannot cancel that memory-budget wait. The process limit still does not cover external mpv, WebView, native codec or OS memory. Random-access reservations cover internal chunk scratch, not caller-owned dst.
+- CI: run 48171067920 on #341 is reviewer-reported as failing Go/race/static/Linux/Windows due to the truncation; #345 repair is reviewer-reported all-green. #348 has zero check-runs and pending combined status. No local Go/Vitest tests ran; repo requires Go 1.26.11 while available toolchain is 1.23.2.
+- Current PR API check on 2026-12-21: PR #2 remains open, not draft and not merged. Base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; head 192927422396f664a18aa0919a0d433321d1c8d7. Source repository remains read-only.
+
+
+
 
 
 
