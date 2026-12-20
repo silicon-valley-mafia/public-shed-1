@@ -291,3 +291,17 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - F2a follow-ups were recorded as implemented but test execution blocked in the agent log; no local tests were run in this documentation audit.
 - First F6 CI run 47999804635 remains red on four jobs; F6a corrections have not yet been validated by a later CI result at this checkpoint.
 - Commits 185–522 remain unaudited; do not mark PR #2 complete.
+
+
+## PR #2 detailed-audit checkpoint — after commit 208
+
+- Audited commit count: 208 / 522.
+- Last audited source SHA: f2df4839a224d193517497023a91c63881fcaadd.
+- Next source commit: 315e60287a94c221bf131f8ada25286a1921985b (docs: record CI run 263 job results).
+- Compare page 11 verified the next contiguous sequence: commits 209–220 begin with CI run 263 evidence, then tighten previous-cache cleanup root pinning, profile-specific root resolution, deduplication and journal-base validation.
+- Source PR remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; compare inventory remains 522 commits.
+- Commits 201–208 schedule current/prior cache roots before preference changes, add logout cleanup, correct the F4 mount-staging path and retain read/remove-only legacy staging for persisted mount-write records, isolate global test state, redesign cleanup as one bounded retry journal, and add tests for marker mismatch, same/active root, symlink child, unavailable volume, pending mount staging and five-attempt exhaustion.
+- The initial marker-test helper was incorrect in commit 203 and is corrected in commit 208. The first journal append bug (missing journal treated as error) is also fixed in commit 208.
+- F5 journal limitations at this checkpoint: file updates still use pathname-based config-dir operations; records are dropped after five failures even if old data remains; exact legacy staging recovery needs further end-to-end verification.
+- CI 259 was cancelled overall despite several successful jobs. Runs 260–263 were recorded as cancelled/queued after CI budget violations. Source agent reports native Go tests blocked locally; this audit did not run tests.
+- Commits 209–522 remain unaudited. Do not mark PR #2 complete.
