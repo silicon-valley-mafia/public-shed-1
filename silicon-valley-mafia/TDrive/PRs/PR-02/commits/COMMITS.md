@@ -5892,3 +5892,352 @@ This commit implements the three F1a defects identified in commit 158 and priori
 - **Localization caution:** commit 160 adds strings to 24 desktop locale JSON files but also changes unrelated existing translations in some files; the garbled-text edits are recorded as potential collateral damage.
 - **CI execution:** no tests were run during this documentation audit. The PR's author-reported 12/12 result remains unverified through direct Actions API.
 - **No claim of PR completion:** commits 161–522 remain unaudited.
+
+
+---
+
+## 161 — d8b7c9dc39677b3226926ae5bf28fdcbe1823777
+
+**Message:** review: F1a check at d2abe4d9, 3 defects fixed, new regression F1b (U+FFFD corruption) [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 04:50:05 UTC  
+**File:** .review/REVIEW.md.
+
+### Code changes
+Adds the reviewer's in-flight check of commit d2abe4d9:
+- Marks F1a1 VERIFIED: the default-location action is inside the desktop-only block and the mobile DOM test asserts the button is absent.
+- Marks F1a2 VERIFIED: the SelectCacheLocation and UseDefaultCacheLocation comments now sit above their respective Go functions and generated TypeScript bindings.
+- Marks F1a3 VERIFIED: both new strings are present in all 25 desktop catalogs.
+- Reopens F1 with a new blocker F1b: the localization patch corrupted 11 existing translations that were not requested to change, plus one of its new Persian strings, by replacing multibyte characters with U+FFFD.
+- Lists the 12 affected keys/files: Hebrew Enter fullscreen; Hindi Could not play audio; two Japanese entries; Korean review-failed-files string; Portuguese-Portugal Set an encryption password; Russian Opening text; Thai Selected items; Ukrainian Opening image; Urdu compatible-player error; Traditional Chinese Joined the drive; and the new Persian default-cache restart sentence.
+- Requires restoring the 11 existing values byte-for-byte from d53eb21f, rewriting the new Persian string cleanly, and providing proof that frontend/src contains no U+FFFD hits and that the diff from d53eb21f contains no removed localization lines.
+- Adds a process rule that non-ASCII catalog edits must use a UTF-8-safe insertion method and the replacement-character gate must be run before every push.
+
+### Root cause / motivation
+The reviewer's F1a verification discovered that the fix had repaired 11 pre-existing corrupted translations but had also introduced corruption into those same values while editing the localization JSON, and corrupted one new Persian translation. The reviewer treats this as a new blocker rather than accepting the functional UI fix alone.
+
+### Status
+**F1a1–F1a3 verified by the reviewer; new F1b blocker opened.** F1 is reopened until the translation regression is repaired. This review commit does not change product code or translations.
+
+### Classification
+**Reviewer verification + new localization integrity finding.**
+
+### Pros
+- Distinguishes verified parts of the UI fix from the newly introduced translation regression.
+- Gives exact keys/files and reproducible proof commands.
+- Establishes a preventive UTF-8 editing gate for later localization work.
+
+### Cons / risks / edge cases
+- The 12 corruptions are a new defect in the F1a patch; adding the strings is not sufficient until the original values are restored.
+- Reviewer status is a point-in-time result at commit d2abe4d9, not the final PR status.
+- No tests were run during this documentation audit.
+
+---
+
+## 162 — 5af6d310d8561bf6d538b74ac42caba9c3e68cf2
+
+**Message:** review: directive puts F1b (restore corrupted translations) before F2 [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 04:50:09 UTC  
+**File:** .review/DIRECTIVE.md.
+
+### Code changes
+- Supersedes the previous 04:25 directive with a new 04:55 work order.
+- Adds F1b as the first blocker: restore the 11 existing damaged translations and repair the new Persian string; paste both proof-command outputs into AGENT-LOG.md.
+- Explicitly says no other work is to proceed until F1b is pushed.
+- Marks F1 and F1a verified, pending F1b.
+- Keeps F2, F3, proposal-only F7 and T1/T3/T4 after the translation repair.
+- Makes the frontend U+FFFD grep a standing gate before every push touching non-ASCII files.
+- Retains the two-workflow-run cap for the round.
+
+### Root cause / motivation
+The reviewer has reopened F1 because of the newly detected localization corruption. The directive makes the translation restoration a hard prerequisite before continuing with the cache-unavailable startup notice.
+
+### Status
+**Reviewer priority updated; F1b is now mandatory before F2.** No product code or translations change.
+
+### Classification
+**Reviewer directive / work-order update.**
+
+### Pros
+- Prevents unrelated feature work from proceeding while a known localization regression remains.
+- Requires specific proof output, not just an assertion that strings were fixed.
+- Keeps F1/F1a verification separate from F1b.
+
+### Cons / risks / edge cases
+- The directive is a historical work-order snapshot; later directives supersede it.
+- No production code, tests or CI changes are made.
+- No tests were run during this documentation audit.
+
+---
+
+## 163 — 3f4dd9f9402c3ac975c42c17bbcfade6e0420d4c
+
+**Message:** F1b: restore corrupted desktop translations [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 05:10:58 UTC  
+**Files:** .review/AGENT-LOG.md, frontend/src/ui/i18n/catalogs/desktop/fa.json, he.json, hi.json, ja.json, ko.json, pt-PT.json, ru.json, th.json, uk.json, ur.json, zh-TW.json.
+
+### Code changes
+- Restores the 11 affected pre-existing translation values byte-for-byte from commit d53eb21f.
+- Re-inserts the two F1a strings in the restored catalogs without rewriting the surrounding existing multibyte values.
+- Rewrites the Persian restart sentence using JSON Unicode escapes so the new value can be inserted without rewriting other UTF-8 content in fa.json.
+- Appends an F1b agent-log entry documenting the restoration and the two proof commands:
+  - git grep -nP for U+FFFD under frontend/src returns no output (exit code 1, no matches).
+  - git diff d53eb21f across frontend/src/ui/i18n filtered for removed lines returns no output; the equivalent diff has zero removed lines and 48 added translation lines across 24 desktop catalogs.
+
+### Root cause / motivation
+Commit 160 had introduced U+FFFD replacement characters into 11 existing translation values and one new Persian value. The reviewer required restoration against the known-good pre-F1a commit and proof that no pre-existing localization line was removed.
+
+### Status
+**Agent records F1b restored and supplies the requested command outputs.** The later reviewer check in commit 165 independently marks F1b VERIFIED.
+
+### Classification
+**Localization regression fix + evidence log.**
+
+### Pros
+- Restores the exact prior values instead of attempting to retype translations.
+- Uses a targeted insertion approach for the new strings.
+- Records machine-checkable proof for both the replacement-character gate and zero removed localization lines.
+
+### Cons / risks / edge cases
+- The proof is recorded in the source agent log; it is not a test execution performed by this documentation audit.
+- The F1b changes fix the known 12 strings; the global U+FFFD scan is the broader guard against additional corruption.
+- No tests were run during this documentation audit.
+
+---
+
+## 164 — 9e66bf7117ebad8cd192de1263daf777603e947e
+
+**Message:** F2: report unavailable cache folders and provide recovery actions [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 05:23:08 UTC  
+**Files:** backend/datadir/datadir.go, backend/datadir/datadir_test.go, frontend/bindings/TDrive/internal/app/app.ts, frontend/src/api/cache-location.ts, frontend/src/ui/app/AppRoot.dom.test.ts, frontend/src/ui/app/AppRoot.svelte, 24 desktop locale JSON files, internal/app/app.go, internal/app/cache_location.go, internal/app/cache_location_test.go.
+
+### Code changes
+
+**Datadir error context**
+- Adds cacheFolderDescription to describe the selected TDrive cache path, a generic configured cache path, or the platform default.
+- Adds withCacheFolderError to wrap cache-operation failures with a user-readable folder context: Cache folder <path> is unavailable.
+- Changes CreateCacheTemp to named return values and wraps any returned error with the cache-folder context.
+- Adds tests that check an upload/scratch-cache failure names the selected folder.
+
+**App startup issue capture and API**
+- Adds cacheLocationStartupIssue to App, protected by backendStartupMu.
+- During ServiceStartup, captures any loadCacheLocation error into that field while retaining the existing startup warning log.
+- Adds GetCacheLocationStartupIssue, returning the captured startup issue or an empty string.
+- Changes loadCacheLocation error paths so missing/unreadable preferences, invalid selected roots, changed roots and marker validation failures identify the cache folder.
+- Adds the generated Wails binding and frontend API wrapper for GetCacheLocationStartupIssue.
+
+**Startup recovery notice**
+- In AppRoot.svelte, after lifecycle.start completes, desktop builds query GetCacheLocationStartupIssue. Mobile skips the query and desktop notice.
+- Adds an assertive alert for an unavailable folder, including the folder path and two actions: Choose again and Use default location.
+- Choose again invokes selectCacheLocation and changes the notice into a restart-required status when a new base is selected.
+- Use default invokes useDefaultCacheLocation and changes the notice into a restart-required status.
+- Both actions share a busy state and route errors through notifyAppError.
+- Adds a fixed-position notice with alert/status accessibility semantics and responsive action buttons.
+- Adds DOM tests for unavailable-cache notice contents, both recovery actions, restart messaging and mobile exclusion.
+
+**Localization**
+- Adds the three new UI strings to the 24 changed desktop locale JSON catalogs: Cache folder unavailable, Choose again, and Restart TDrive to use the selected cache location.
+
+### Root cause / motivation
+The reviewer finding F2 says that a missing selected cache volume causes upload/staging operations to fail without telling the user why or offering a way to recover. Startup previously only printed a warning. This commit carries the failure context to the UI and provides two recovery actions that do not require manually deleting the preference file.
+
+### Status
+**A visible startup recovery notice and both recovery actions are implemented in the changed app path.** The reviewer later marks F2 fixed with three F2a follow-ups: dismissibility, translated/sanitized error body, and correct design tokens. The notice body in this commit is the raw wrapped Go error string, so those follow-ups remain real issues.
+
+### Classification
+**User-facing recovery feature + backend error propagation + API binding + UI/DOM tests + localization.**
+
+### Pros
+- Replaces a console-only warning with a visible, accessible alert.
+- Gives the user both a reselect path and a return-to-default path.
+- Carries the cache folder context into CreateCacheTemp and startup validation failures.
+- Keeps mobile out of desktop-specific cache recovery UI.
+- Adds UI tests for the two recovery actions and restart state.
+
+### Cons / risks / edge cases
+- The notice cannot be dismissed in this implementation, including after it changes to the restart-required state; reviewer F2a1.
+- The body displays the raw Go error chain, which may include internal package names and filesystem details and is not translated. Reviewer F2a2 requires a folder-only translated sentence with raw diagnostics kept in a disclosure or log.
+- The CSS uses var(--fg, CanvasText), a token the reviewer says does not exist in the repository. Reviewer F2a3 asks for the actual design tokens.
+- The notice is queried after lifecycle.start completes; it is not proven by this diff to precede all other startup telemetry or future analytics disclosure. The later merged master adds an analytics notice system, so startup ordering needs review against the merged tree.
+- No tests were run during this documentation audit.
+
+---
+
+## 165 — 54df6ce97c57e738dfc6533f0cf323114f23cd2b
+
+**Message:** review: verify F1b + F2 at 9e66bf71; F6 promoted to blocker (move to Settings); merge master first [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 05:26:25 UTC  
+**File:** .review/REVIEW.md.
+
+### Code changes
+
+**F1b verification**
+- Marks F1b VERIFIED.
+- Records that the full-tree U+FFFD search at 9e66bf71 finds one result in backend/mountfs/names.go:175, a pre-existing intentional Go source literal also present at c999a554; frontend/src has zero hits.
+- Records that the comparison d53eb21f to 3f4dd9f9 shows zero removed localization lines.
+- Marks F1, F1a and F1b VERIFIED.
+
+**F2 review**
+- Marks F2 FIXED but opens three F2a follow-ups:
+  - a1: the notice cannot be dismissed, including the restart state; add a close button.
+  - a2: replace raw/untranslated Go error text with a translated sentence naming the folder only; retain raw diagnostics in a Details disclosure or log.
+  - a3: replace the unknown --fg CSS token with the design-system tokens already used by SettingsWindow.
+- Confirms the new binding ID matches the expected FNV-1a hash, startup issue is captured under backendStartupMu, CreateCacheTemp errors name the folder, mobile skips the notice, and both recovery buttons have DOM tests.
+
+**Owner decision and F6 promotion**
+- Records the owner decision to move cache location into a dedicated Settings → Storage section, not leave it in the profile menu.
+- Promotes F6 to a blocker.
+- Directs the branch to merge current origin/master first. The review says the fork's master is at d1f8b257 and contains newer upstream work including AppImage WebKit packaging, usage analytics and v2.4.0.
+- Specifies the Storage settings design and behavior: desktop-only Storage section; current cache path with a default suffix; Change button; Use default only for custom locations; inline restart status; show any startup cache issue in the section; remove both cache actions and related state/handlers from ProfileMenu; open Settings from the startup notice; add Settings DOM/E2E tests; delete the obsolete profile-menu SVG preview; propose new PR-body text in AGENT-LOG.md.
+- Requires UTF-8-safe localization edits and retains the U+FFFD gate.
+
+### Root cause / motivation
+The reviewer has verified the translation repair and inspected the new F2 implementation. The remaining F2a defects are small corrections, but the location controls living in the profile menu are now considered a blocker because the project has a Settings window and Storage is the appropriate place for persistent storage configuration. Master also needs to be merged before building on the newer Settings and analytics layout.
+
+### Status
+**F1/F1a/F1b marked VERIFIED; F2 marked FIXED with F2a OPEN; F6 promoted to blocker.** No code changes are made in this review commit.
+
+### Classification
+**Reviewer verification + follow-up findings + owner-directed scope change.**
+
+### Pros
+- Provides explicit evidence for the localization regression fix.
+- Separates F2 completion from its three remaining UI/UX follow-ups.
+- Converts the Storage placement decision into a concrete implementation spec.
+- Requires a clean merge from current master before Settings work.
+
+### Cons / risks / edge cases
+- F6's new Settings scope is larger than simply moving two menu buttons; it also requires desktop-only section registration, localization, current-path display, reset/change states, startup warning placement and DOM/E2E coverage.
+- The review references a historical fork-master/base divergence; the actual merge commit and parent SHAs are recorded in commit 167.
+- The directive is process/review content, not proof that the Settings migration was implemented.
+- No tests were run during this documentation audit.
+
+---
+
+## 166 — 7588e1b7df7a68d4135f0e250d169acebfba2530
+
+**Message:** review: directive, merge master, then move cache location into Settings (F6) [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 05:26:29 UTC  
+**File:** .review/DIRECTIVE.md.
+
+### Code changes
+Replaces the earlier F1/F2-first work order with a new directive:
+1. Merge origin/master d1f8b257 using a merge commit, not a rebase or force-push; record conflicts.
+2. Complete F6 by moving the cache location UI into a desktop-only Settings → Storage section, removing both ProfileMenu actions and making ProfileMenu identical to master's version; add tests and delete the obsolete SVG preview.
+3. Complete F2a: make the notice dismissible, replace raw errors with a translated sentence, use real design tokens, and add Open Settings.
+4. Make and document the F3 RAM-disk marker decision.
+5. Write the F7 split proposal only.
+6. Run T1/T3/T4 and report PASS/FAIL/BLOCKED.
+
+It also sets a two-run CI budget for the round, specifying one run after merge plus F6 and a final run at round end, and repeats the U+FFFD, gofmt and vitest gates before every push.
+
+### Root cause / motivation
+The owner has decided that F6 is the next blocker and the reviewer needs the branch synchronized with current master before implementation. The directive records the revised order and concrete verification gates.
+
+### Status
+**Work order superseded and reprioritized.** No product code or tests change.
+
+### Classification
+**Reviewer directive / scope and sequencing update.**
+
+### Pros
+- Makes the merge-before-F6 dependency explicit.
+- Defines the exact Settings migration and required tests.
+- Keeps F2a and F3 in the active round without allowing unrelated F4/F5/F8/F9 work.
+- Specifies CI and text-encoding verification gates.
+
+### Cons / risks / edge cases
+- This directive is a historical snapshot; later reviewer directives may change order and state.
+- It does not implement the Settings section or satisfy the verification tasks.
+- No tests or CI were run during this documentation audit.
+
+---
+
+## 167 — e8e140e690b38ae321fe06a0409931757ed0a4af
+
+**Message:** M: merge origin/master (d1f8b257) [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 05:37:50 UTC  
+**Merge parents:** 7588e1b7df7a68d4135f0e250d169acebfba2530 and d1f8b257f2aecebbbc2da542b2f4d17df86d3c24.  
+**Merge result:** 35 changed files reported, 5,598 additions and 99 deletions.
+
+### Code changes
+Merges the current fork origin/master commit d1f8b257 into the PR branch using a two-parent merge commit. The merge brings in upstream changes that are not part of the original configurable-cache implementation, including:
+- The v2.4.0 release notes and release workflow changes.
+- A new analytics subsystem: backend/analytics recorder, sender and state, backend/core analytics orchestration and analytics-notice tests.
+- Engine/daemon/service dispatch updates for the analytics disclosure/recording flow.
+- Transfer metrics instrumentation and tests, plus changes across upload/download/resumable transfer paths.
+- Personal-drive and shared-drive integration changes.
+- Linux AppImage runtime/launcher changes related to the WebKit/GLES packaging work.
+- Windows/macOS/iOS build metadata and installer/plist changes.
+
+The verified changed-file inventory at the merge commit includes:
+.github/release-notes/v2.4.0.md; .github/workflows/release.yml; .gitignore; README.md; backend/analytics/recorder.go, recorder_test.go, sender.go, state.go; backend/core/analytics.go, analytics_notice_test.go, engine.go; backend/daemon/server_dispatch.go; backend/media/server.go; backend/services/file/download.go, folder_download.go, resumable_download.go, resumable_download_run.go, resumable_run.go, service.go, transfer_metrics.go, transfer_metrics_test.go, upload.go, upload_backup.go; backend/services/personaldrive/service.go; build/README.md; build/config.yml; build/darwin/Info.dev.plist and Info.plist; build/ios/Info.dev.plist and Info.plist; build/linux/AppRun; build/windows/info.json; build/windows/installer/project.nsi and wails_tools.nsh; build/windows/store/README.md.
+
+### Root cause / motivation
+The reviewer directive asks to merge the latest master before implementing F6 because upstream has already changed the Settings window, added analytics disclosure/recording and updated the AppImage runtime. The PR branch must carry those changes forward rather than implementing Storage UI against an obsolete layout.
+
+### Status
+**Master merge commit created.** This is a branch synchronization event, not a cache-location feature commit. The second parent is the specified master SHA d1f8b257. Commit 168 records the reviewer's verification of the merge.
+
+### Classification
+**Merge integration / upstream synchronization.**
+
+### Pros
+- Brings the PR branch forward to the specified master commit without rebasing/rewriting history.
+- Includes the latest Settings and analytics work needed for the planned F6 UI change.
+- Preserves the reviewer-requested merge history and can be checked by parent SHA.
+
+### Cons / risks / edge cases
+- The merge adds substantial unrelated-to-cache source changes (analytics, transfer metrics, release/build packaging) that need to remain intact during later PR work.
+- The AppRoot/F2 notice now coexists with the newly merged analytics-notice system; startup notice ordering and disclosure sequencing require attention in later review.
+- A merge commit has no single linear patch that represents the full merge; the combined branch state and both parents are the relevant evidence.
+- The commit message contains [skip ci]; this merge itself provides no workflow result.
+
+---
+
+## 168 — cad7bd4d0c5ec8fcd6aceebd49559195b994bca2
+
+**Message:** review: M (merge master) verified at e8e140e6 [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 05:55:21 UTC  
+**File:** .review/REVIEW.md.
+
+### Code changes
+Adds the reviewer's M verification entry:
+- Confirms the merge comparison d1f8b257 → e8e140e6 has behind_by 0 and ahead_by 167.
+- Confirms the changed-file set is the PR branch's files plus .review files; no master-only file is spuriously modified, so work from upstream PRs #208, #209 and #210 was not reverted.
+- Checks that the merged SettingsWindow still contains the Usage privacy row from #209.
+- Confirms no conflict markers.
+- Confirms the U+FFFD scan has only the pre-existing match in backend/mountfs/names.go:175.
+- Records that zero CI runs have been used in the current round and instructs continuation with F6.
+
+### Root cause / motivation
+The reviewer requested evidence that the master merge was clean and retained the upstream Settings/analytics work before the cache-location UI is moved into Settings.
+
+### Status
+**Merge M marked VERIFIED by the reviewer.** This is verification of integration only; it does not verify F6 or the overall PR.
+
+### Classification
+**Merge verification / review evidence.**
+
+### Pros
+- Records the exact merge comparison and ahead/behind result.
+- Confirms the usage-privacy Settings row survived the merge.
+- Checks for conflict markers and localization replacement-character regressions.
+
+### Cons / risks / edge cases
+- The verification is limited to the merge state at e8e140e6.
+- It does not establish that subsequent F6 or F2a changes preserve master-only work.
+- No tests or CI were run during this documentation audit.
+
+---
+
+## Checkpoint after commit 168
+
+- **Diffs reviewed:** 168 / 522.
+- **Last audited SHA:** cad7bd4d0c5ec8fcd6aceebd49559195b994bca2.
+- **Next source commit:** retrieve from compare page 9; commit 168 is the eighth entry on that page.
+- **F1 status:** reviewer confirms F1, F1a and F1b VERIFIED after the corrupted translation values are restored; the reset toast's generic wording remains deferred to F6.
+- **F2 status:** implementation is marked FIXED with F2a OPEN: make the notice dismissible, translate/sanitize the body and use valid design tokens; add Open Settings after F6 is moved into Settings.
+- **F6 status:** promoted to blocker. The cache location UI must move to Settings → Storage, and the profile menu must be restored to the master's version.
+- **Master merge:** commit e8e140e6 is a two-parent merge with second parent d1f8b257; the reviewer marks it VERIFIED at commit 168 after checking the Settings privacy row, conflict markers, changed-file set and U+FFFD gate.
+- **CI execution:** this documentation audit did not run tests. Review notes state zero workflow runs used at the M verification checkpoint; this is source review metadata, not a run result from this audit.
+- **No claim of PR completion:** commits 169–522 remain unaudited.
