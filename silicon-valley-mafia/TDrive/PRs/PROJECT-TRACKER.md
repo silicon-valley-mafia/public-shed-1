@@ -305,3 +305,17 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - F5 journal limitations at this checkpoint: file updates still use pathname-based config-dir operations; records are dropped after five failures even if old data remains; exact legacy staging recovery needs further end-to-end verification.
 - CI 259 was cancelled overall despite several successful jobs. Runs 260–263 were recorded as cancelled/queued after CI budget violations. Source agent reports native Go tests blocked locally; this audit did not run tests.
 - Commits 209–522 remain unaudited. Do not mark PR #2 complete.
+
+
+## PR #2 detailed-audit checkpoint — after commit 216
+
+- Audited commit count: 216 / 522.
+- Last audited source SHA: d22ba2e05fb323db74a1d7b6fed503776c641ef6.
+- Next source commit: b87c57c0ac89c3e250e4b9a13fe40453e5555533 (reviewer check of the F5/F4/CI batch).
+- Source PR remains open/unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; compare inventory remains 522 commits.
+- Commits 209–213 record the run 263 compile failure and fixes: pin the old cache root as an os.Root, derive default cleanup roots from the profile-aware resolver, deduplicate journal records and reject relative bases.
+- Commit 214 records run 264 as cancelled overall with compile failures on its older head; commit 215 records eight successful run 265 jobs but cancelled macOS/iOS/WebKit jobs. Do not call either aggregate workflow fully green.
+- Commit 216 identifies F5-2a: cleanup must preserve the exact profile-specific cache directory leaf. Reconstructing Base/TDrive can delete another Windows profile's cache. F5-2b malformed-journal quarantine and F5-2c cross-process journal serialization are also assigned.
+- Agent's Phase A DONE note in commit 215 is explicitly superseded by reviewer commit 216: Phase A is not verified until these F5-2a/b/c issues and required platform checks are resolved.
+- Deep analysis records the cross-profile deletion risk and CI evidence distinctions.
+- No tests were run during this documentation audit. Commits 217–522 remain unaudited.
