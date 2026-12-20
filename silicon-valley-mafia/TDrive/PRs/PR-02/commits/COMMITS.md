@@ -1,27 +1,27 @@
 {
  "path": "silicon-valley-mafia/TDrive/PRs/PR-02/commits/COMMITS.md",
  "ref": "(default branch)",
- "size": 43278,
- "sha256": "19ef459fa97afdb4c95a4f131520a099680938ab8c3f667b6b9ea1f01d3745a7",
- "git_blob_sha": "d05541cd1b161f80e50eaa2ee4f1a7dcd41ca8b4",
- "github_blob_sha": "d05541cd1b161f80e50eaa2ee4f1a7dcd41ca8b4",
+ "size": 38524,
+ "sha256": "3c58b2a2a9816e77d39da98936a6d77f5adece53cacfb1f3b4ec4e6a41549f6f",
+ "git_blob_sha": "5be3158b3fcdb4c4bea7c84eb9967ea5b6368066",
+ "github_blob_sha": "5be3158b3fcdb4c4bea7c84eb9967ea5b6368066",
  "matches_github": true,
  "mime": "text/markdown",
  "is_text": true,
  "over_1mib": false,
  "slice": {
   "offset": 0,
-  "length": 43278,
-  "sha256": "19ef459fa97afdb4c95a4f131520a099680938ab8c3f667b6b9ea1f01d3745a7"
+  "length": 38524,
+  "sha256": "3c58b2a2a9816e77d39da98936a6d77f5adece53cacfb1f3b4ec4e6a41549f6f"
  },
- "content_note": "slice is 43278 bytes, over max_inline_bytes 30000; read it in slices: run the read_calls in order (or resources/read on resource_links[0].uri)",
+ "content_note": "slice is 38524 bytes, over max_inline_bytes 30000; read it in slices: run the read_calls in order (or resources/read on resource_links[0].uri)",
  "resource_links": [
   {
-   "uri": "github://silicon-valley-mafia/public-shed-1/silicon-valley-mafia/TDrive/PRs/PR-02/commits/COMMITS.md?offset=0&length=43278",
+   "uri": "github://silicon-valley-mafia/public-shed-1/silicon-valley-mafia/TDrive/PRs/PR-02/commits/COMMITS.md?offset=0&length=38524",
    "name": "COMMITS.md",
    "mimeType": "text/markdown",
-   "description": "silicon-valley-mafia/TDrive/PRs/PR-02/commits/COMMITS.md bytes 0-43277 of 43278",
-   "size": 43278
+   "description": "silicon-valley-mafia/TDrive/PRs/PR-02/commits/COMMITS.md bytes 0-38523 of 38524",
+   "size": 38524
   }
  ],
  "read_calls": [
@@ -42,7 +42,7 @@
     "repo": "public-shed-1",
     "path": "silicon-valley-mafia/TDrive/PRs/PR-02/commits/COMMITS.md",
     "offset": 30000,
-    "length": 13278
+    "length": 8524
    }
   }
  ],
@@ -51,598 +51,294 @@
 
 ---
 
-## 017 — 9c9b2297e457fe2387b664391777aa59d8e76410
+## 033 — ee1970a4039cc2827fb54246ea5432a2d58a0feb
 
-**Message:** fix: verify photo backup staging after writes [skip ci]  
-**Git author/date:** Deepesh J — 2026-12-01 03:00:46 UTC  
-**File:** internal/app/photo_backup_staging.go.
+**Message:** fix: remove updater payloads through pinned cache roots [skip ci]  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:18:29 UTC  
+**Files:** backend/updater/cache.go, backend/updater/cache_test.go, backend/updater/service.go, docs/architecture/cache-storage.md.
 
 ### Code changes
-
-- Makes removePhotoBackupCachePath treat a missing staging root (os.ErrNotExist from opening it) as an already-cleaned result. This makes cleanup tolerant of a resource directory whose parent has already disappeared.
-- Removes an extra selected-volume validation immediately before opening the output file. The output is opened relative to the already pinned staging root, so the descriptor-rooted open and root identity checks are the central path-safety boundary.
-- Captures output file metadata with output.Stat before closing it.
-- Includes outputStatErr in the joined staging error set, alongside copy, close and source-stat errors.
-- After the copy and close succeed, validates the custom cache volume again, Lstats the final destination, requires a regular file, and confirms os.SameFile against the open output file metadata.
-- On volume or file-identity failure, it invokes the safe cleanup callback and returns a contextual error rather than handing an unverified path to the caller.
+- Adds removeCacheFileWithValidator(dir, name, validate). It rejects empty, dot, dot-dot and non-basename names; opens the updater directory through openValidatedCacheRoot; checks the target with root.Lstat and requires a regular file; compares the opened-root entry with the public path using os.SameFile; revalidates the selected volume; checks entry identity again; and removes with root.Remove.
+- Replaces direct os.Remove calls in updater release resolution, transition to up-to-date state, checksum/verification failure cleanup, and successful installation cleanup with removeCacheFileWithValidator.
+- Adds TestRemoveCacheFileWithValidatorPinsRootAgainstPathReplacement. It replaces the public update-cache directory during validation, creates an unrelated file at the replacement path, and verifies the new replacement remains while the file beneath the original opened directory is removed.
+- Updates cache-storage documentation to include cached-payload deletion in the rooted updater lifecycle.
 
 ### Root cause / motivation
-
-The previous photo-backup commit rooted the output open and cleanup operations but did not verify the staged file's identity after the copy was complete. A path could still be replaced before the staged file is returned for later use. The commit message identifies post-write verification as the objective.
+Earlier commits rooted updater pruning and partial-download handling, but lifecycle cleanup of a cached release payload still called os.Remove on an absolute pathname. A volume swap could make cleanup target a replacement file outside the selected cache volume.
 
 ### Status
-
-**Post-write identity check added for the shown staging operation.** A successful return now requires a regular destination file that matches the file descriptor used for writing and, for a custom cache, a still-valid selected volume. Missing staging roots are treated as already removed during cleanup.
+**Rooted updater payload deletion implemented at the changed call sites.** The new helper constrains the entry name, pins the cache root, checks file identity and revalidates before deletion. The test covers a replaced cache-directory path.
 
 ### Classification
-
-**Bug fix + filesystem-safety hardening.**
+**Filesystem-safety bug fix + helper/API addition + regression test + documentation.**
 
 ### Pros
-
-- Verifies the final file after all writes rather than relying only on the initial open.
-- Detects a replaced or non-regular staged destination before publication to the caller.
-- Joins output-stat errors into the reported failure.
-- Makes cleanup idempotent when the staging root has already disappeared.
+- Unifies payload deletion under the opened-root approach.
+- Replaces four direct path-based cleanup sites in updater service flow.
+- Rejects path traversal and non-regular entries.
+- Tests that a replacement file at the former path is preserved.
 
 ### Cons / risks / edge cases
-
-- The diff does not add a new test in this commit; follow-up commit 018 adds explicit absent-root idempotency coverage.
-- Cleanup can be refused after volume loss, intentionally leaving an orphan instead of risking deletion on a different filesystem.
-- This is a targeted staging check; later diffs must be checked for how the staged file is consumed and published.
+- Call sites discard deletion errors, so cleanup may be deferred without a surfaced error.
+- The regression test skips Windows.
+- Other updater filesystem operations, including cached payload reads and installation handoff, still require separate review.
 
 ---
 
-## 018 — 1160d0650507a63ee956e7b10d5bc8a09dba0597
+## 034 — 8b84b9f749890740550cec8dd70e83ea8721a10a
 
-**Message:** test: keep photo backup cleanup idempotent [skip ci]  
-**Git author/date:** Deepesh J — 2026-12-01 03:02:37 UTC  
-**File:** internal/app/photo_backup_test.go.
+**Message:** fix: constrain cache temp cleanup and validation [skip ci]  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:20:42 UTC  
+**Files:** backend/datadir/datadir.go, backend/datadir/datadir_test.go.
 
 ### Code changes
-
-Adds TestRemovePhotoBackupCacheCleanupIsIdempotentWithoutStagingRoot. The test resolves the cache directory without creating the photo-backup staging child, then calls both resource-path cleanup and staging-root cleanup for paths that do not exist. Both helpers must return no error.
+- Changes ValidateCacheVolume to open the configured cache base with os.OpenRoot, stat the opened base handle, and delegate to validateCacheVolumeOnOpenBase.
+- Adds validateCacheVolumeOnOpenBase, which checks the configured path still identifies the opened base, validates the volume marker/cache root, and checks the base path identity again afterward.
+- Changes RemoveCacheTemp to resolve the current cache directory, calculate the temp file's relative path, and reject the file unless it is a direct child of the configured cache directory. It rejects dot, dot-dot, absolute paths, and nested/outside paths before opening the temp file's parent root for removal.
+- Adds TestValidateCacheVolumeRejectsReplacedBaseHandle. It opens a valid cache base, renames it, recreates a directory at the original path with a copied marker, and verifies that the open-base validator still rejects the replacement because it is not the same directory object.
+- Adds TestRemoveCacheTempRejectsFilesOutsideConfiguredCacheDirectory, ensuring cleanup refuses to remove a temp created in an unrelated directory and leaves its contents intact.
 
 ### Root cause / motivation
-
-Commit 017 changed cleanup so a missing staging root is treated as already removed. This test locks down that behavior and ensures repeated or late cleanup callbacks do not turn an already-absent cache subtree into an error.
+The shared volume validator previously checked the marker through a path without binding the entire validation operation to an opened selected-base directory. Also, RemoveCacheTemp accepted any file whose parent it could open and whose inode matched, even if that file was outside the TDrive cache directory. This commit constrains both the validation root and cleanup ownership boundary.
 
 ### Status
-
-**Test coverage added for the absent-root/idempotent-cleanup case.** This is a test-only commit; it does not change runtime behavior.
+**Both scoped gaps addressed in the changed code.** Volume validation is bound to the opened base directory, and the temp cleanup helper now rejects files outside the cache root or outside its direct-child ownership convention. The tests cover copied-marker base replacement and out-of-cache temp files.
 
 ### Classification
-
-**Regression test.**
+**Filesystem-safety fix + ownership-boundary hardening + regression tests.**
 
 ### Pros
-
-- Protects cleanup callbacks from failing when initialization, a previous cleanup, or another lifecycle event has already removed the staging root.
-- Exercises both resource staging cleanup and whole-root cleanup with no existing staging directory.
+- A copied marker cannot make a replacement directory appear to be the originally selected volume.
+- Prevents a caller from passing an arbitrary external temp file to RemoveCacheTemp and having it deleted.
+- Revalidates the selected base after marker/root checks.
 
 ### Cons / risks / edge cases
-
-- The test covers absence, not races where the root is replaced between validation and removal.
-- The test was inspected but not run during this documentation audit.
+- The direct-child constraint means callers must ensure CreateCacheTemp continues to create files directly under CacheDir; nested temp-file callers would now be rejected.
+- Cleanup errors remain best-effort at many callers, so rejected files may remain.
+- Tests were inspected but not executed in this documentation audit.
 
 ---
 
-## 019 — 6eab7698670c09e0fa3ab15e4963b386e0025350
+## 035 — e0628d4126d4396daf6b8189eb4a78825bf30bfd
 
-**Message:** test: verify photo backup staging cleanup  
-**Git author/date:** Deepesh J — 2026-12-01 03:03:33 UTC  
-**File:** internal/app/photo_backup_test.go.
+**Message:** fix: pin thumbnail cache writes to opened roots  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:23:24 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
 
 ### Code changes
+This is a broad thumbnail-cache filesystem rewrite.
 
-- Changes the staged-file test from a simple deferred cleanup call to t.Cleanup(cleanup), ensuring cleanup remains registered even if the test exits early.
-- Captures the temporary resource staging directory before cleanup.
-- Calls cleanup explicitly after verifying the staged snapshot contents.
-- Asserts the staging directory no longer exists after cleanup.
+**Opened-root setup and path validation**
+- Reworks openPinnedRoot through openCacheRoot(create). The method opens the cache parent, checks that the parent path still refers to the opened directory, revalidates the cache, optionally creates the thumbnail-root child relative to the parent, inspects the child, opens a nested root for it and checks inode identity.
+- Adds thumbnailRelativePath to reject paths that escape the thumbnail root.
+- Adds checkDirectoryOnRoot and checkEntryParentOnRoot to reject symlink/non-directory components beneath the opened root.
+- Adds helpers for opening and securely chmodding directories and files through handles, generating random temp names, removing files only when their identity matches, and updating timestamps only after validating entry identity.
+
+**Directory creation, reads, touches and cleanup**
+- Reworks ensureEntryDirectory to create shard directories relative to the opened thumbnail root rather than with absolute-path Mkdir calls.
+- Moves removal of obsolete/temp cache entries and empty directories to opened-root operations.
+- Changes GetLimited and Has so last-used timestamp updates operate through the pinned root and compare the expected file identity before Chtimes.
+- Changes startup/index initialization to apply directory permissions through the opened-root helper instead of chmodding arbitrary path strings.
+
+**Put/publish path**
+- Reworks Put to create and open the shard under an opened cache root, open the shard as a nested root, and confirm that its identity matches the observed shard.
+- Repairs directory permissions through opened handles.
+- Creates the temporary cache file with a random name and exclusive root-relative OpenFile call.
+- Writes and syncs the temp, checks its identity, publishes by root-relative Rename inside the shard root, and then checks the resulting entry before accounting it in the in-memory LRU/byte budget.
+- Cleanup after write, sync, validation or publication errors is performed relative to the same opened shard root and guarded by file identity.
+- Adds TestCacheOpenRootPinsDirectoryAgainstPathReplacement, verifying a file created through a pinned root remains in the relocated original directory instead of a replacement at the old path.
 
 ### Root cause / motivation
-
-The test previously verified that the staged file contained the expected snapshot but did not explicitly assert that the per-resource directory was removed. The commit adds a direct assertion for cleanup effectiveness.
+The cache's destructive operations had been progressively moved to opened roots, but thumbnail creation and several read/touch/cleanup operations still relied on absolute path resolution. A selected-volume change or shard-path replacement could redirect writes, chmod, timestamps or deletions to an unintended target. This commit extends opened-root confinement throughout the thumbnail cache.
 
 ### Status
-
-**Test coverage strengthened.** It proves the test expects the staging directory to be removed after the cleanup callback. Since cleanup is also registered through t.Cleanup, the callback may be invoked again when the test ends; this indirectly exercises repeated cleanup for the successful case.
+**Major thumbnail-cache path-safety hardening implemented.** Creation, shard setup, temporary-file creation, publication, timestamp updates and several cleanup paths now operate relative to opened roots with entry-identity checks. The history immediately follows with targeted corrections and tests; this commit should not be treated as the end of the thumbnail audit.
 
 ### Classification
-
-**Test improvement / cleanup regression test.**
+**Filesystem-safety bug fix + substantial refactor + regression test.**
 
 ### Pros
-
-- Tests resource-directory deletion, not only staged-file content.
-- Uses t.Cleanup so the fixture is cleaned even if an assertion fails before the explicit cleanup point.
-- Explicitly checks the post-cleanup filesystem state.
+- Extends opened-root operations across most thumbnail-cache filesystem mutations.
+- Rejects symlinked/non-directory shard path components.
+- Generates unpredictable temp names and uses exclusive file creation.
+- Checks inode identity before cleanup, timestamp changes, chmod and publication.
+- Separates the pinned cache root from nested shard roots.
+- Keeps LRU accounting based on the file that is actually present after publication, an important consideration for concurrent same-key writes.
 
 ### Cons / risks / edge cases
-
-- This tests the happy-path cleanup after a successful stage, not preservation after a volume change; that is covered by separate tests.
-- No production code is modified.
+- The patch is large and changes many cache lifecycle paths at once; regression surface is correspondingly broad.
+- The cache root must be created through the parent path and remain the same directory object; legitimate directory replacement now causes operations to fail rather than recover transparently.
+- Some cleanup and chmod operations are deliberately best-effort; failure can leave stale cache data or old permissions.
+- The temporary-file Name() compatibility contract is being tested separately by commit 032 for the datadir helper; this thumbnail-local helper has its own name/path handling.
+- The implementation still evolves in commits 036–040, including concurrent-write and symlink-parent edge cases.
 
 ---
 
-## 020 — 707f1d050639dfe98c31205cecce024543e31edb
+## 036 — 9c2b715a3a8810150fd5360f34029873523d2433
 
-**Message:** fix: pin thumbnail cache cleanup to opened roots [skip ci]  
-**Git author/date:** Deepesh J — 2026-12-01 03:05:29 UTC  
-**Files:** 2 — backend/thumbnail/cache.go and backend/thumbnail/cache_test.go.
+**Message:** fix: drop unused thumbnail cache path [skip ci]  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:24:08 UTC  
+**File:** backend/thumbnail/cache.go.
 
 ### Code changes
-
-- Adds Cache.openPinnedRoot, which checks the configured cache path, opens it with os.OpenRoot, compares opened-root metadata against the current path with os.SameFile, and revalidates the custom volume before returning the root.
-- Adds removeRelativeFile. Production deletion now checks that the absolute path names a regular file, opens the cache root, confirms that the relative entry is the same file, validates the cache again, then calls root.Remove. The replaceable removeFile hook is retained as a test-only failure injector.
-- Adds removeEmptyDirectory, which rejects unsafe relative names, checks directory metadata and identity against the opened root, and removes empty shard directories relative to that root.
-- Changes removeIfAvailable to compare the path entry with the root-relative entry and remove it using root.Remove instead of os.Remove on the absolute path.
-- Changes Cache.Clear to use a new removeCacheRoot helper instead of os.RemoveAll(c.dir). removeCacheRoot opens the cache parent, verifies its identity, checks the cache child and selected-volume validity, then calls root.RemoveAll on the child name.
-- Changes LRU eviction/startup index trimming to resolve the relative entry and use removeRelativeFile.
-- Changes removeLocked to use the new relative-file helper and relative empty-directory cleanup for shard parents.
-- Adds tests that simulate replacing a thumbnail cache directory path during orphan removal and Clear. The tests ensure files created at the replacement path are not deleted by operations pinned to the previously opened directory. Both race tests skip Windows.
+Changes GetLimited to bind the second return value of openEntryFile to the blank identifier rather than a local path variable that is no longer used after the path-safety rewrite.
 
 ### Root cause / motivation
-
-Thumbnail cache cleanup, LRU eviction, and Clear still had path-based destructive operations even though the other cache consumers were being converted to opened-root operations. The commit message explicitly targets pinning thumbnail cleanup to opened roots.
+The preceding refactor no longer needs the returned path at this call site. Keeping the variable would create an unused local and prevent compilation.
 
 ### Status
-
-**Root-relative cleanup and Clear implemented in the shown code paths.** The cache now pins the root for destructive operations and compares entry identity before removal. Two regression tests exercise directory replacement during orphan cleanup and Clear.
+**Build correction applied.** No cache behavior changes.
 
 ### Classification
-
-**Filesystem-safety bug fix + refactor + regression tests.**
+**Build fix / dead-local cleanup.**
 
 ### Pros
-
-- Reduces the risk that thumbnail eviction or Clear deletes data in a replacement mount-point directory.
-- Applies the opened-root approach to file deletion, empty shard-directory removal and whole-cache removal.
-- Preserves the test-only removal failure hook without keeping absolute-path deletion as the production default.
-- Adds targeted tests for two path-replacement scenarios.
+- Removes an unused binding introduced by the broader refactor.
+- Keeps the GetLimited call site consistent with the new opened-file handling.
 
 ### Cons / risks / edge cases
-
-- The new race tests skip Windows due to platform-specific directory rename behavior.
-- Some cleanup operations intentionally ignore removal failures; stale cache entries may remain and affect actual disk usage.
-- The change secures destructive operations in this cache package; all reads, writes, index rebuild paths and interactions with a changing volume still require review in later commits.
-- Clear resets in-memory index/accounting after the removal helper returns; the exact behavior on an error must be evaluated from the surrounding method and subsequent fixes.
+- No runtime behavior or tests are changed.
+- Does not establish that the preceding thumbnail rewrite compiles or passes the package tests; this is a narrow compile correction.
 
 ---
 
-## 021 — a7bbad66ed0754b2e2a46e57afcf557fd687a6cc
+## 037 — 66c9b65541ff242b412d5bcd1f114563b0917c6b
 
-**Message:** fix: add thumbnail cleanup imports [skip ci]  
-**Git author/date:** Deepesh J — 2026-12-01 03:05:53 UTC  
-**Files:** 2 — backend/thumbnail/cache.go and backend/thumbnail/cache_test.go.
+**Message:** test: cover thumbnail writes after cache path replacement [skip ci]  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:25:14 UTC  
+**Files:** backend/thumbnail/cache_test.go, docs/architecture/cache-storage.md.
 
 ### Code changes
-
-Adds fmt to the thumbnail cache package imports and runtime to the thumbnail cache test imports. No executable statements are changed.
-
-### Root cause / motivation
-
-Commit 020 introduced fmt.Errorf calls in cache.go and runtime.GOOS checks in tests, but those imports were not included in the same change. This commit supplies the missing imports needed by the new implementation and regression tests.
-
-### Status
-
-**Fixed for the missing import declarations.** This commit makes no behavioral change by itself.
-
-### Classification
-
-**Build fix / import correction.**
-
-### Pros
-
-- Completes the imports required by the previous rooted-cleanup implementation and tests.
-- Keeps the implementation and regression tests buildable at the source level.
-
-### Cons / risks / edge cases
-
-- No tests or product behavior are changed.
-- The commit diff does not establish that the package or repository compiles on all platforms.
-
----
-
-## 022 — 789a46f8dee0ee55b0850781c7b07a1b0d966599
-
-**Message:** docs: record rooted thumbnail cache cleanup [skip ci]  
-**Git author/date:** Deepesh J — 2026-12-01 03:06:48 UTC  
-**File:** docs/architecture/cache-storage.md.
-
-### Code changes
-
-Updates the architecture description to state that thumbnail cache eviction, crash-temp cleanup and Clear remove entries relative to opened directory roots after checking path and file identity. It explains that this prevents a late path resolution from redirecting destructive operations to the underlying mount-point directory after an unmount.
+- Adds TestCachePutRejectsReplacedParentBeforeWriting. The test makes the parent validator replace the TDrive cache parent at a specific validation call during Put.
+- Requires Put to return an error rather than succeeding after the parent path has changed.
+- Verifies that the replacement path does not receive a thumbnail root, while the original opened parent has the expected thumbnail directory.
+- Skips Windows because renaming an opened thumbnail-cache parent is not supported by the test setup.
+- Updates the cache-storage document to state that shard directories and entries are created, renamed, secured and timestamped relative to opened roots, and that setup must fail before publishing into a replacement path.
 
 ### Root cause / motivation
-
-Commit 020 introduced root-relative thumbnail cache cleanup. This documentation-only commit updates the architecture record so the described behavior matches the implementation.
-
-### Status
-
-**Documentation updated.** No code or tests change.
-
-### Classification
-
-**Documentation / architecture record.**
-
-### Pros
-
-- Captures the security rationale and scope of rooted thumbnail cleanup.
-- Makes the cache-storage documentation more specific about eviction, crash-temp cleanup and Clear.
-
-### Cons / risks / edge cases
-
-- Documentation does not independently prove the implementation works; the source and tests remain the evidence.
-- A docs-only commit does not change or repair runtime behavior.
-
----
-
-## 023 — bede60a20e511e0428647d1029ed88f3c78b57a7
-
-**Message:** test: cover rooted thumbnail LRU eviction  
-**Git author/date:** Deepesh J — 2026-12-01 03:07:28 UTC  
-**File:** backend/thumbnail/cache_test.go.
-
-### Code changes
-
-Adds TestCacheEvictionPinsRootAgainstPathReplacement. The test stores an entry, then injects a directory replacement during the validator call sequence: the original thumbnail directory is renamed away, a new directory is created at the old path, and an unrelated replacement file is written at the matching cache-entry path. It invokes removeLocked and verifies that the operation reports removal from the originally opened cache root while the replacement file at the re-created path remains unchanged. The test skips Windows because the directory rename scenario is not supported there.
-
-### Root cause / motivation
-
-Commit 020 added rooted deletion for thumbnail eviction and tests for orphan cleanup and Clear. This commit adds a specific regression test for the LRU/removeLocked path, which is a separate destructive operation.
+Commit 035 introduced opened-root thumbnail write handling. This test checks the more difficult case where the parent is replaced during Put setup, ensuring the cache does not publish into the replacement directory.
 
 ### Status
-
-**Test coverage added for the LRU eviction path.** The production code is unchanged. The test's expected behavior is that deletion remains anchored to the original opened cache directory and does not touch the replacement at the original pathname.
-
-### Classification
-
-**Regression test.**
-
-### Pros
-
-- Exercises the actual removeLocked path used by eviction rather than only the direct cleanup helper.
-- Simulates a replaced cache directory and asserts preservation of unrelated replacement data.
-- Complements the earlier tests for orphan cleanup and Clear.
-
-### Cons / risks / edge cases
-
-- Test skips Windows.
-- Does not cover every possible symlink, mount, or concurrent write sequence.
-- The test was inspected but not run during this documentation audit.
-
----
-
-## 024 — c718b5335d9c36b68f58ad2d8a781e90e220ed42
-
-**Message:** fix: pin updater partial downloads to cache root [skip ci]  
-**Git author/date:** Deepesh J — 2026-12-01 03:09:45 UTC  
-**Files:** 3 — backend/updater/download.go, backend/updater/download_test.go, docs/architecture/cache-storage.md.
-
-### Code changes
-
-- Adds openDownloadPartRooted, which opens the updater cache directory through openValidatedCacheRoot and retains the returned os.Root for the complete download operation.
-- Creates the partial file with root.OpenFile using O_CREATE, O_EXCL and mode 0600. It checks the open descriptor and root-relative path metadata, requiring regular-file types and os.SameFile identity, and validates the selected volume again after opening.
-- When a stale partial file already exists, it inspects it relative to the root, requires a regular file, rechecks identity and volume validity, then removes it with root.Remove before retrying exclusive creation.
-- Keeps openDownloadPart as a compatibility wrapper that calls the rooted helper and closes the root before returning the file descriptor. The main download implementation uses openDownloadPartRooted and retains the root for the transfer.
-- Changes downloadFileWithLimitsAndValidator to keep the root open, check that the opened partial file is regular, and perform error cleanup relative to the same root. Cleanup verifies the current root-relative name still identifies the originally opened file and validates the volume before removal.
-- Changes final publication from path-based os.Rename to root.Rename using the partial-file basename and destination basename, keeping rename inside the opened cache root.
-- Adds TestOpenDownloadPartPinsParentAgainstPathReplacement. It simulates the update parent directory being renamed and replaced during validation, writes through the rooted descriptor, and verifies that the replacement file at the original path remains unchanged while the payload is written under the originally opened directory.
-- Updates cache-storage documentation to describe rooted partial-file creation, stale-part removal, error cleanup and final publication.
-
-### Root cause / motivation
-
-Updater pruning had been moved to an opened root, but partial download creation, cleanup and publication still performed operations by absolute pathname. A mount-point path could be replaced during a long-running download, so a later write, delete or rename might target a different filesystem. The commit message explicitly extends the pinned-root design to partial downloads.
-
-### Status
-
-**Descriptor-rooted partial download lifecycle implemented in the main download path.** Creation, error cleanup and final rename now use the same opened cache root, with identity and volume checks around destructive operations. A path-replacement regression test is added.
+**Regression test added; no production implementation change.** The test requires Put to reject the replaced parent and preserve the replacement path. It was not run during this audit.
 
 ### Classification
-
-**Filesystem-safety bug fix + refactor + regression test + architecture documentation.**
-
-### Pros
-
-- Keeps the selected update-cache directory pinned across a long-running transfer.
-- Uses exclusive creation and owner-only mode for the partial file.
-- Avoids re-resolving the partial-file absolute path for cleanup and publication.
-- Verifies file identity before deleting the partial file after an error.
-- Adds a test simulating the cache parent being replaced during creation.
-
-### Cons / risks / edge cases
-
-- The new regression test skips Windows.
-- openDownloadPart remains as a wrapper that closes the root immediately; callers requiring the parent to remain pinned must use openDownloadPartRooted, as the main download path now does.
-- The helper assumes the destination is in the same cache directory as the part file; this is consistent with part being dest plus the partial suffix in the shown call path, but callers must preserve that assumption.
-- This is partial-download lifecycle hardening; cached-payload verification, install operations, and other updater filesystem behavior require separate audit.
-- The test was inspected but not executed during this documentation audit.
-
----
-
-## Checkpoint after commit 024
-
-- **Diffs reviewed:** 24 / 522.
-- **Last audited SHA:** c718b5335d9c36b68f58ad2d8a781e90e220ed42.
-- **Next commit SHA:** 798c7c9c3c9be1b330b27fd6
-
-- **CI execution:** not run by this documentation task. PR comments report a final 12/12 run on 4930f95; direct Actions verification remains pending.
-- **No claim of PR completion:** commits 25–522 remain unaudited.
-
-
----
-
-## 025 — 798c3f8d2c4f7bb4b6af7e2d119e336f47ad5fd6
-
-**Message:** fix: import filepath for rooted updater downloads [skip ci]  
-**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:11:10 UTC  
-**File:** backend/updater/download.go.
-
-### Code changes
-Adds the standard-library path/filepath import. The preceding rooted-download implementation uses filepath operations for cache-root-relative names, basenames and/or joining.
-
-### Root cause / motivation
-The preceding change introduced filepath references without adding the import. This commit supplies the missing dependency.
-
-### Status
-**Build correction applied for the missing import.** No behavior or tests are changed.
-
-### Classification
-**Build fix / import-only correction.**
+**Regression test + architecture documentation.**
 
 ### Pros
-- Completes the import list needed by the rooted updater download helper.
-- Keeps the implementation on the platform-aware filepath API.
-
-### Cons / risks / edge cases
-- No runtime logic is changed.
-- The commit message's [skip ci] means this commit itself does not provide CI verification.
-- The diff does not prove the earlier rooted-download implementation builds or passes tests.
-
----
-
-## 026 — e234da523ea615e346d0610e6bdca0e850f7398b
-
-**Message:** test: preserve replacement updater partial after unmount [skip ci]  
-**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:11:52 UTC  
-**File:** backend/updater/download_test.go.
-
-### Code changes
-Adds TestDownloadFileLeavesReplacementWhenVolumeDisappearsAfterOpen. The test starts an HTTP server that streams an update payload in two chunks and blocks before sending the second chunk. During the progress callback, it renames the directory holding the open updater cache root, creates a replacement directory at the original pathname, places unrelated partial-file content at the expected .part path, and marks the selected volume as unavailable.
-
-The test then releases the second chunk and expects the download to fail. It verifies two independent outcomes:
-- the replacement .part file in the new directory remains byte-for-byte equal to the unrelated replacement content;
-- the first chunk remains in the original opened directory, and no second chunk is written after the volume becomes unavailable.
-
-The test skips Windows because renaming an opened update directory is not supported in the test setup.
-
-### Root cause / motivation
-Commit 024 pinned the partial-download lifecycle to an opened cache root. This test exercises the dangerous mid-transfer case: the configured path changes after the partial file was opened but before the response body is fully consumed. The intended behavior is to stop writing and never clean up a different file now exposed at the old path.
-
-### Status
-**Regression scenario added; implementation unchanged.** The test expects a failed transfer, preservation of the replacement file and no further writes to the opened-root partial after volume loss. The test was inspected but not executed in this documentation audit.
-
-### Classification
-**Regression test / filesystem-safety contract.**
-
-### Pros
-- Exercises a long-running operation, rather than only a replacement before opening.
-- Checks both the underlying replacement path and the original opened directory.
-- Uses a blocked two-chunk HTTP response to deterministically create a volume-loss window.
+- Adds a deterministic path-replacement test for the complete Put entry point, not just the lower-level open-root primitive.
+- Verifies no thumbnail root is created under the replacement path.
+- Documents the write-path safety expectation.
 
 ### Cons / risks / edge cases
 - The test skips Windows.
-- It verifies one controlled directory-replacement interleaving, not every possible unmount or concurrent rename race.
-- Since it changes no production code, it cannot repair any failing implementation by itself.
-- The test's shared mounted and replacement-error variables are used across goroutine/callback execution; race-detector behavior is not established by inspection alone.
+- It exercises one validator-call interleaving and does not cover all concurrent replacement timing.
+- No implementation is changed in this commit.
 
 ---
 
-## 027 — bd149258cbcc3cc6943ce33eb7d6bd3e138b9a8d
+## 038 — c16a03793d4a49b63360f49525c8c5b93baf70a2
 
-**Message:** fix: pin updater cache directory creation to parent  
-**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:12:45 UTC  
-**Files:** backend/updater/cache.go, backend/updater/cache_test.go.
+**Message:** fix: preserve concurrent thumbnail cache writes [skip ci]  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:26:17 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
 
 ### Code changes
-- Reworks ensureCacheDirWithValidator to derive the parent and child name separately, then call openValidatedCacheRoot(parent, validate).
-- Creates the updates child using root.Mkdir(name, 0700) instead of absolute-path os.Mkdir.
-- Inspects the child through root.Lstat(name), requires it to be a directory, then checks the current absolute path still resolves to the same directory object with os.SameFile.
-- Revalidates the selected volume, applies directory permissions through the opened root, and validates again after chmod.
-- Adds TestEnsureCacheDirWithValidatorPinsParentAgainstPathReplacement. Its validator moves the parent directory after the root is opened and creates a replacement at the old path. The test checks that the opened parent receives the updates child and that the replacement parent is not modified.
+- In Put, changes the post-rename validation from requiring the published path to be the exact same inode as the current writer's temp file to requiring only that the final path is a regular file.
+- Changes TestCachePutRejectsReplacedParentBeforeWriting so it checks that the replacement cache path itself does not exist, rather than expecting a shard under that path to be absent. This matches the earlier failure point: parent replacement should prevent creation of the thumbnail root at the public path.
 
 ### Root cause / motivation
-The previous validator-aware implementation checked the parent path but then created the child by absolute path. If the parent was replaced after validation, creation or permission changes could affect a different directory. This commit pins the updater cache parent before creating the child.
+The commit message identifies concurrent thumbnail cache writes. When two writers publish the same cache key concurrently, one writer may rename its temp file into the destination and then observe that another writer has already replaced the destination with a different valid regular file. Strict SameFile equality incorrectly treats that expected concurrency as a publication failure even though the destination is still a valid cache entry.
 
 ### Status
-**Root-relative creation introduced, with an important test expectation corrected in commit 028.** The implementation detects that the public path no longer identifies the opened root and returns an error. The test in this commit initially expected success despite the path replacement; commit 028 changes that expectation to failure.
+**Concurrent same-key publication false rejection relaxed.** The final path must still be a regular file, but it no longer has to be the same inode as the current writer's temp file. The test expectation for parent replacement is also aligned with the actual operation's failure boundary.
 
 ### Classification
-**Filesystem-safety bug fix + refactor + regression test.**
+**Concurrency bug fix + regression-test correction.**
 
 ### Pros
-- Creates the updater child relative to an opened parent instead of re-resolving the parent path.
-- Checks directory identity before permission changes.
-- Adds a deterministic test for parent-path replacement.
+- Avoids treating another concurrent writer's valid publication as corruption.
+- Allows the LRU/accounting code to inspect the file actually present after rename rather than assuming it is always this writer's inode.
+- Keeps a regular-file type guard on the published entry.
 
 ### Cons / risks / edge cases
-- The test's original success expectation did not match the implementation's deliberate fail-closed path-identity check; the following commit fixes the assertion.
-- The patch's directory chmod is further hardened in commit 031.
-- The test skips Windows; the same replacement scenario is not covered there by this added test.
+- The post-rename check no longer proves the final entry is the exact file produced by this writer. It assumes that a regular file at the private cache key is acceptable, which is appropriate for a disposable cache but weaker than strict provenance.
+- External actors with write access to the private cache directory are outside the concurrency scenario and could still replace a regular file; privacy/permission boundaries remain important.
+- This commit's test changes are narrow; it does not add a dedicated two-writer stress test in the shown diff.
 
 ---
 
-## 028 — 1626cd272948a349d087df25de1537a50ced4ea1
+## 039 — 6ddf88202d4bd2f624d40fc246a934dbec29b858
 
-**Message:** test: expect cache path replacement to fail closed [skip ci]  
-**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:13:14 UTC  
-**File:** backend/updater/cache_test.go.
+**Message:** fix: preserve best-effort thumbnail directory permissions  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:26:59 UTC  
+**File:** backend/thumbnail/cache.go.
 
 ### Code changes
-Changes the expectation in TestEnsureCacheDirWithValidatorPinsParentAgainstPathReplacement: instead of expecting ensureCacheDirWithValidator to succeed, the test now requires an error when the cache path has been replaced during creation.
-
-The test continues to verify that the originally opened parent directory contains the updates child and that the replacement parent at the original pathname was not modified.
+Changes Put so chmodDirectoryOnRoot for the cache root, parent shard directory and leaf shard directory is best-effort again. Instead of returning early on chmod failure, the code ignores each chmod error and proceeds, matching the earlier behavior that attempted chmod but did not make inability to change a directory mode fatal.
 
 ### Root cause / motivation
-Commit 027's implementation deliberately checks that the original path still names the opened directory. The previous test expected success even though its validator replaced that path. This commit aligns the test with the intended fail-closed API contract: safe operations may have occurred under the pinned original root, but the caller must receive an error when the selected public path no longer refers to it.
+The handle-based chmod hardening in commit 035 changed permission repair from best-effort to mandatory. Some supported platforms/filesystems do not permit changing a directory's mode through an opened handle. The commit message explicitly restores the prior best-effort contract.
 
 ### Status
-**Test expectation corrected.** No production logic changes. The test now reflects the implementation's path-replacement rejection.
+**Compatibility behavior restored for permission repair.** A chmod failure no longer aborts Put. This does not prove directories always end up at the desired private mode; it explicitly accepts that some platforms may leave existing permissions unchanged.
 
 ### Classification
-**Test correction / regression-test fix.**
+**Platform-compatibility fix / behavior relaxation.**
 
 ### Pros
-- Prevents a false-positive test result from accepting a changed configured path.
-- Explicitly asserts the operation reports failure while preserving the original opened-root result and avoiding mutation of the replacement path.
+- Prevents thumbnail writes from failing solely because a platform rejects chmod through an opened directory handle.
+- Preserves the existing best-effort permission-repair behavior.
+- Retains the safe opened-handle target selection for chmod attempts.
 
 ### Cons / risks / edge cases
-- It does not add a new implementation guard.
-- The test still skips Windows and is not evidence of a passing test run in this audit.
+- Cache directories may remain with older or less restrictive modes if chmod fails.
+- The change favors availability over enforcing the requested mode at every write.
+- The actual permissions on each supported platform need to be validated independently; no tests are added here.
 
 ---
 
-## 029 — 030528c88b5167d3dd075b3d48b8c216d17eb167
+## 040 — 566b93e0eed2f0fac38633070ceadf5a6042216d
 
-**Message:** fix: pin custom cache directory creation to base  
-**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:14:19 UTC  
-**Files:** backend/datadir/datadir.go, backend/datadir/datadir_test.go.
+**Message:** fix: reject symlinked thumbnail cleanup parents [skip ci]  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:28:14 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
 
 ### Code changes
-- Changes custom CacheDir resolution to open the configured base with os.OpenRoot, stat the opened root, and verify the selected pathname still refers to that same directory via os.SameFile.
-- Adds validateCacheBaseHandle to compare the opened base metadata against os.Lstat(path).
-- Adds ensureCacheDirOnOpenBase, which performs marker/cache-root validation and creates the TDrive child with base.Mkdir relative to the opened base.
-- Uses base.Lstat to inspect the child, then checks the public path still identifies that same child.
-- Revalidates volume identity before and after creation and secures the child using an operation relative to the opened base.
-- Adds TestCacheDirRejectsReplacedBaseBeforeCreatingCacheChild, which opens the selected directory, renames it, recreates an empty directory at the original pathname, and verifies that the replacement does not receive a TDrive cache child.
+- Changes touchFileOnRoot to validate every parent component using checkEntryParentOnRoot before Lstat and Chtimes.
+- Changes removeRelativeFile to open the pinned cache root first, validate each parent path component, inspect the final entry relative to that root, validate the selected cache, compare entry identity, and remove with root.Remove.
+- Changes removeEmptyDirectory to validate each parent component through checkEntryParentOnRoot before inspecting and removing the target directory.
+- Adds TestCacheRemovalRejectsSymlinkedShardParent. The test creates an outside file, puts a symlink at a shard-parent component, calls removeRelativeFile, expects an error, and verifies the outside file's content remains unchanged.
+- Removes the tmp.Sync call from thumbnail Put before closing and publishing the cache temp file. The remainder of the write path still closes the temp and publishes it with a root-relative rename.
 
 ### Root cause / motivation
-Cache child creation still depended on absolute path operations after checking the selected base. A mount-point replacement between the check and Mkdir could redirect creation into the underlying filesystem. The commit pins the selected base and uses root-relative operations to create and inspect the cache child.
+The commit message identifies symlinked thumbnail cleanup parents. Earlier code checked the final file identity but could still traverse a symlink in an intermediate shard directory during timestamp or cleanup operations. The patch validates the parent chain on the opened root before those operations.
+
+The same diff also removes the explicit Sync call from thumbnail cache temp writes. The commit message does not separately explain this removal; it is therefore recorded as an observable durability/performance trade-off rather than assigning an unverified motivation.
 
 ### Status
-**Root-relative custom-cache child creation implemented, with later permission hardening still needed.** The new test asserts a replaced base is rejected and left without a TDrive child. Commit 031 further changes how the directory is opened and chmodded.
+**Intermediate-parent symlink rejection added for the changed thumbnail operations.** A regression test ensures a file outside the cache is not removed through a symlinked shard parent. The removal of Sync is an additional behavior change whose intent is not explained by the commit message.
 
 ### Classification
-**Filesystem-safety bug fix + refactor + regression test.**
+**Filesystem-safety bug fix + regression test + cache-write behavior change.**
 
 ### Pros
-- Prevents a path replacement from redirecting custom cache child creation.
-- Uses opened-root-relative Mkdir and Lstat.
-- Separates base identity validation from child creation.
-- Tests that a replacement directory is not modified.
+- Closes a gap where a safe final basename could still be reached through a symlinked parent component.
+- Applies parent-chain validation to timestamp changes, file deletion and empty-directory removal.
+- Uses an opened root for the operations and confirms the target entry before deletion.
+- Adds an outside-file preservation test.
 
 ### Cons / risks / edge cases
-- The opened-root strategy is used only for the custom cache override path; default OS cache resolution still uses the existing resolver.
-- Permission changes on the child receive additional handle-based hardening in commit 031.
-- The regression test validates one replacement sequence; it does not prove every mount or symlink race is closed.
+- The test skips Windows because creating directory symlinks may require elevated privileges.
+- The new helper needs to handle nested shard paths consistently; every parent component must remain a real directory and not a symlink.
+- Removing tmp.Sync reduces explicit durability of newly written thumbnails across sudden power loss or process/OS failure. Since thumbnails are disposable/regenerable this may be an acceptable trade-off, but the commit message does not establish that rationale.
+- This is a cache layer safety improvement; other services' symlink-parent behavior must be audited independently.
 
 ---
 
-## 030 — ab4471b23f594d4a6a402f97ede04fbe0902bd30
+## Checkpoint after commit 040
 
-**Message:** fix: create cache temp files relative to opened root [skip ci]  
-**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:15:14 UTC  
-**Files:** backend/datadir/datadir.go, backend/datadir/datadir_test.go.
-
-### Code changes
-- Adds crypto/rand and encoding/hex to create unpredictable temporary-file names.
-- Changes CreateCacheTemp to open the resolved cache directory with os.OpenRoot, compare the opened directory with the public path using os.SameFile, and revalidate the selected volume before creating a temp.
-- Adds createCacheTempOnRoot. It rejects patterns containing path separators, splits the pattern around the final *, generates a 16-byte random token, hex-encodes it, and attempts exclusive root-relative creation using root.OpenFile(O_CREATE|O_EXCL|O_RDWR, 0600). It retries name collisions up to 100 times.
-- After creation, checks the opened file and root-relative path are regular files and identify the same inode; revalidates the selected volume again before returning the file.
-- If post-create validation fails, it closes the descriptor and intentionally does not unlink via the former absolute pathname.
-- Adds TestCreateCacheTempUsesOpenedCacheDirectoryAfterPathReplacement, which renames an opened cache directory, creates a replacement at its old path, calls the root-relative helper and verifies the temp payload exists only in the relocated original directory.
-
-### Root cause / motivation
-Before this commit, CreateCacheTemp used os.CreateTemp(dir, pattern), which resolves the absolute path again at creation time. That could create a scratch file in a replacement directory if the selected volume changed after validation. This commit moves creation under the opened directory root.
-
-### Status
-**Root-relative temp creation implemented for the helper.** The new test exercises path replacement and verifies creation remains under the originally opened directory. Commit 032 adds a separate API-contract test that expects the returned os.File.Name() to be an absolute path; this commit's shown helper opens the file through a root-relative name, so that observable name contract must be verified against subsequent changes rather than assumed to pass.
-
-### Classification
-**Filesystem-safety bug fix + temp-file creation refactor + regression test.**
-
-### Pros
-- Avoids resolving the original cache path again to create a temp file.
-- Generates unpredictable names and uses exclusive creation.
-- Rejects path separators in the pattern.
-- Binds the file descriptor to the entry found beneath the opened root.
-- Adds a deterministic path-replacement test.
-
-### Cons / risks / edge cases
-- The helper has a bounded 100-attempt collision loop; unusually frequent collisions or RNG failure return an error.
-- The generated filename format preserves the prefix before the last asterisk and suffix after it; patterns with multiple asterisks should be understood by callers.
-- The returned os.File.Name() may expose a relative root name rather than the absolute path expected by existing callers; commit 032 explicitly tests the absolute-name contract, but this commit does not show an adaptation.
-- The code path uses os.Root APIs and must be checked against the Go toolchain minimum in the dependency history.
-
----
-
-## 031 — dc2a9d21edf4f2314c1537d9d65355dbd5e61d7a
-
-**Message:** fix: chmod cache directories through opened handles  
-**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:16:21 UTC  
-**Files:** backend/datadir/datadir.go, backend/updater/cache.go, backend/updater/cache_test.go.
-
-### Code changes
-- In ensureCacheDirOnOpenBase, opens the cache child through the already-opened base root, stats the handle, requires a directory and checks it is the same inode as the earlier root-relative metadata, then calls cacheDirFile.Chmod(0700) on the opened file handle. It explicitly closes the handle and returns errors from stat/chmod/close.
-- In updater ensureCacheDirWithValidator, opens the updates child relative to the pinned parent root, verifies that the opened handle is a directory and matches the earlier root-relative metadata, then calls directory.Chmod(0700) on that handle.
-- Adds TestEnsureCacheDirWithValidatorDoesNotChmodReplacementTarget. The test replaces the updates directory with a symlink to an outside directory during validation and expects the helper to fail. It then verifies the outside target remains at mode 0755.
-
-### Root cause / motivation
-Even after the parent directory was pinned, using a root-relative path for chmod could still interact with a child entry replaced between inspection and the permission change. Opening the directory itself and chmodding the opened handle ties the permission change to the verified directory object rather than resolving a name again.
-
-### Status
-**Handle-based permission changes added for the custom TDrive cache child and updater directory.** The new updater regression test asserts a symlink-replacement target is not chmodded. The patch does not add a separate test for the custom-cache child's chmod path.
-
-### Classification
-**Filesystem-safety bug fix + hardening + regression test.**
-
-### Pros
-- Moves chmod from name-based root operations to the opened directory handle.
-- Checks the opened child matches the previously inspected inode.
-- Preserves and checks close errors.
-- Adds a test that asserts an outside symlink target's permissions are unchanged.
-
-### Cons / risks / edge cases
-- The custom cache directory chmod path is changed but no new targeted test for its replacement race is included here.
-- The regression test skips Windows.
-- The change secures the directory chmod operation, not all later writes by every service; those are addressed through their own roots and validators.
-
----
-
-## 032 — 0905ae9a5f37b41d1f4dc4220d1282f4fbb80498
-
-**Message:** test: verify rooted cache temp names and cleanup [skip ci]  
-**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 03:17:30 UTC  
-**File:** backend/datadir/datadir_test.go.
-
-### Code changes
-Adds TestCreateCacheTempReturnsAbsoluteNameAndRemovesSafely. It configures a cache override, creates a cache temp, asserts tmp.Name() is an absolute path, writes data, removes it through RemoveCacheTemp, and asserts the path is absent afterward.
-
-### Root cause / motivation
-Commit 030 moved temporary-file creation to an opened root. Existing callers may pass the returned file handle into code that uses Name() to report, inspect or clean up the file. This test codifies the compatibility expectation that the returned file name remains an absolute path even though creation itself is root-relative.
-
-### Status
-**Test contract added; implementation outcome unverified at this commit.** This commit only changes the test. The preceding root-relative helper visibly returns the file opened with a relative name; unless the implementation preserves an absolute Name() elsewhere, the new assertion may expose a regression. Tests were not executed in this documentation audit; later commits must be checked for a corresponding fix or an intentional API-contract change.
-
-### Classification
-**Regression test / API compatibility contract.**
-
-### Pros
-- Documents an externally observable property of CreateCacheTemp that callers may rely on.
-- Checks the shared cleanup helper can still remove a temp created by the rooted path.
-
-### Cons / risks / edge cases
-- The test may fail against the immediately preceding implementation if os.Root.OpenFile leaves os.File.Name() as the relative name argument.
-- The test is skipped by CI due the commit's [skip ci] marker; it adds no run evidence by itself.
-- No production fix or test execution is included in this commit.
-
----
-
-## Checkpoint after commit 032
-
-- **Diffs reviewed:** 32 / 522.
-- **Last audited SHA:** 0905ae9a5f37b41d1f4dc4220d1282f4fbb80498.
-- **Next commit SHA:** ee1970a4039cc2827fb54246ea5432a2d58a0feb — remove updater payloads through pinned cache roots.
+- **Diffs reviewed:** 40 / 522.
+- **Last audited SHA:** 566b93e0eed2f0fac38633070ceadf5a6042216d.
+- **Next commit SHA:** 2a9c2d7bf1a5e2f7a9160ab18cd4c660a3c6cf0d (verify against compare page 3 before fetching).
 - **CI execution:** not run by this documentation task. PR discussion reports author-stated 12/12 success on 4930f95; direct Actions verification remains pending.
-- **No claim of PR completion:** commits 33–522 remain unaudited.
+- **No claim of PR completion:** commits 41–522 remain unaudited.

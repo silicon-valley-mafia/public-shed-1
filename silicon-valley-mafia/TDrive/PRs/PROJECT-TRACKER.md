@@ -94,3 +94,14 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - A potential contract issue is recorded at commit 032: the new test expects an absolute os.File.Name(), but commit 030 visibly changes creation to root.OpenFile with a basename and contains no shown conversion. Later implementation commits must establish whether this is fixed or intentionally changed.
 - The earlier next-commit typo has been corrected to the actual compare-inventory SHA.
 - CI author-claims and lack of test execution are unchanged. Commits 33–522 remain unaudited.
+
+
+## PR #2 detailed-audit checkpoint — after commit 040
+
+- Audited commit count: 40 / 522.
+- Last audited source SHA: 566b93e0eed2f0fac38633070ceadf5a6042216d.
+- Next SHA must be verified against compare page 3; do not rely on the provisional value in the commit log.
+- Commits 33–40 document opened-root updater payload deletion; opened-base volume validation and direct-child temp ownership; the broad thumbnail-cache opened-root refactor; a compile fix; Put path-replacement coverage; a concurrent same-key publication correction; best-effort directory chmod restoration; and symlinked thumbnail-parent rejection.
+- Commit 040 also removes explicit thumbnail temp-file Sync. Its motivation is not stated in the commit message; durability/performance impact is called out, not inferred.
+- No tests were run in this documentation audit. PR comment CI report remains author-provided and not independently verified by Actions.
+- Commits 41–522 remain unaudited.

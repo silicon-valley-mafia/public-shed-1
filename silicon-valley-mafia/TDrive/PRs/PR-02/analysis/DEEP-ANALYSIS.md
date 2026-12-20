@@ -140,3 +140,17 @@ The updater applies opened-root handling to more than pruning and streaming writ
 Commit 031 tightens a subtle permissions race: chmod is performed on an opened directory handle after checking its inode against the expected entry. This avoids chmodding an outside directory if a child path is replaced by a symlink between validation and the permission change.
 
 Commit 032 codifies that CreateCacheTemp must still return a file handle whose Name() is absolute. The immediately preceding helper uses root.OpenFile with a basename; the visible commit does not change production code. This is a potential compatibility regression until the later implementation is checked or the test contract is shown to pass. The outcome is therefore recorded as unverified rather than assumed fixed.
+
+
+## Additional findings from commits 33–40
+
+Updater payload deletion now joins pruning and partial-download handling under opened cache roots. The shared deletion helper constrains names to a single basename, checks regular-file type and identity, validates the selected volume, and removes relative to the opened root. The follow-up datadir change similarly pins volume validation to an opened selected-base directory and restricts RemoveCacheTemp to files directly owned by the TDrive cache directory.
+
+The thumbnail cache then receives a major rewrite. The opened-root model now covers root creation, shard creation, temp files, publish/rename, timestamps, chmod attempts, cleanup and path-component validation. Subsequent commits are important corrections rather than cosmetic follow-ups:
+- A dropped unused local repairs the immediate build.
+- A parent-replacement regression test exercises the public Put operation.
+- Concurrent same-key writes no longer require the final path to be the current writer's exact inode; regular-file validation remains. This avoids rejecting a valid entry published by another writer, but weakens producer identity checks.
+- Directory chmod returns to best-effort semantics for platform compatibility, so private modes are not guaranteed where chmod fails.
+- Intermediate symlinked shard parents are explicitly rejected for timestamp and cleanup operations.
+
+Commit 040 also removes thumbnail temp-file Sync. The diff shows this behavior change, but the commit message does not explain it. Since thumbnail data is disposable, the trade-off may be deliberate, but it is recorded as an unverified rationale and a reduction in explicit write durability.
