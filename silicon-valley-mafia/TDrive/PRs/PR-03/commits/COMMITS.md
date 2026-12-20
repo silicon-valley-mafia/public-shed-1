@@ -1391,3 +1391,126 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** The proposed fallback must be bounded, handle getAsFile returning null, preserve file count/size constraints, avoid duplicate files already exposed in files, and keep browser item access in the renderer. Platform tests remain essential.
 - **Tests / validation:** CI 48166167090 on #100: seven passes, Windows failed, four platform/package jobs cancelled. CI 48168568254 for #103 was active, not concluded. No claim that the Windows test fix passed.
 - **Follow-up:** Continue at #105; inspect reviewer direction about commit/CI cadence, then #106 for the browser-drop arbitration changes expected to address native/browser event races and the DataTransfer.items gap.
+
+
+## Commit #105 — establish owner-controlled CI cadence
+
+- **SHA:** [4d9f6402367d74e0ba4f8bd07cb7936b4ba6dfc5](https://github.com/silicon-valley-mafia/TDrive/commit/4d9f6402367d74e0ba4f8bd07cb7936b4ba6dfc5)
+- **Message:** `review: owner rule on commit and CI cadence [skip ci]`
+- **Author/date:** silicon-valley-mafia — 2026-12-08 21:57:14 UTC
+- **Files:** `.review/REVIEW.md` only.
+- **Code changes:** Adds an owner directive limiting CI-triggering code commits to at most one per ten minutes. It requires every code-changing commit to trigger CI and expressly prohibits using `[skip ci]` to hide code changes. The rationale is that every push queues an 11-job matrix, including three jobs that use scarce macOS runners, and older runs are not automatically cancelled.
+- **Root cause / motivation:** CI congestion and the need to batch related fixes rather than push multiple code changes back-to-back while older full matrices are still consuming runners.
+- **Status:** **Process policy introduced; no product issue fixed.**
+- **Classification:** Review/process; CI scheduling governance.
+- **Pros:** Makes CI capacity predictable, discourages fragmented pushes and prevents unvalidated code from being hidden behind skip directives.
+- **Cons / risks:** A batch may contain more than one logical fix and therefore be harder to isolate if the workflow fails. The ten-minute cadence is a scheduling rule, not a guarantee that any particular matrix finishes within ten minutes.
+- **Tests / validation:** Documentation-only change; no runtime tests.
+- **Follow-up:** #106 is a code commit and triggers the next run; subsequent repair work is batched according to this cadence.
+
+## Commit #106 — preserve browser File drops across native-drop arbitration
+
+- **SHA:** [ae1dd3399e86efab55b7a51383de5ca22427207b](https://github.com/silicon-valley-mafia/TDrive/commit/ae1dd3399e86efab55b7a51383de5ca22427207b)
+- **Message:** `U3: preserve browser drops across native arbitration`
+- **Author/date:** Deepesh J — 2026-12-08 22:00:13 UTC
+- **Files:** `frontend/src/modules/drop-overlay.dom.test.ts`, `drop-overlay.ts`, `drop-payload.test.ts`, `drop-payload.ts`, `native-file-drop-state.test.ts`, `native-file-drop-state.ts`, `transfers.dom.test.ts`, `transfers.ts`.
+- **Code changes:** Adds a fallback to read file-kind entries from `DataTransfer.items` when `DataTransfer.files` is empty, while preserving `DataTransfer.files` as the preferred source. String-kind items are ignored; expired, null or throwing `getAsFile()` items are skipped without preventing URL/HTML formats from being considered. The file scan is bounded to 21 candidates (20 accepted plus one sentinel used to signal the existing over-limit warning).
+  
+  Native/browser event arbitration is changed from a single replaceable fallback timer and one native marker to bounded collections: one 250 ms browser fallback timer per pending drop, and a 20-entry native Wails marker queue with a one-second matching window and coordinate matching. Matching notices are consumed once, so multiple closely spaced or out-of-order native/browser events do not overwrite each other. The delayed browser callback captures the current drive, destination folder and transfer-surface generation at the time of drop; if navigation or drive/view changes during the grace period, it refuses to retarget the staged bytes and shows a destination-changed warning. Browser File payloads enqueue directly into the existing serialized upload queue instead of going through the native-picker selection guard, which could reject a second quick drop.
+- **Root cause / motivation:** #104 found that the code used `DataTransfer.files` but did not directly fall back to file-kind `DataTransfer.items` when the file list was empty. The existing native/browser deduplication also had a single-timer/single-marker design that could lose events in rapid or out-of-order drops. Delayed callbacks previously risked using whichever destination was active when the timer fired rather than where the user dropped the file.
+- **Status:** **Major U3 interoperability and race-handling improvements implemented, with two newly exposed defects requiring follow-up.** The ESLint `prefer-const` rule rejects the single-assignment timer variable; #108 records this. The native marker is still registered before the native drop hit-test verifies the drop landed on `#file-list`; #109 identifies that it can leave a stale marker for an out-of-surface drop. #110 fixes both.
+- **Classification:** New interoperability support; race-condition fixes; resource bounding; destination-safety fix; frontend regression tests.
+- **Pros:** Covers browsers exposing files only through DataTransfer.items; bounds per-drop scan; supports multiple in-flight drop correlations; prevents destination retargeting; avoids selection-guard rejection of rapid browser File drops; preserves one-shot native event consumption.
+- **Cons / risks:** The 250 ms fallback window and 24-pixel/one-second coordinate matching remain heuristics; unusual display scaling, multi-monitor coordinates, browser scheduling or delayed native events can still cause duplicate/suppressed behavior. The timer collection is not yet explicitly capped in this commit, retaining closures/File references until their timers fire; #110 adds a cap. The callback's destination-generation guard must be cleared/checked correctly on teardown.
+- **Tests / validation:** Adds tests for file-kind items fallback and null/throwing item continuation, independent out-of-order native matches, two close browser drops retaining independent timers, dual drops reaching the queue, and navigation preventing destination retargeting. CI run `48171508574` was triggered for this exact head; the final state is captured in #111. No claim that all jobs passed.
+- **Follow-up:** #107 records design/CI notes; #108 documents the lint failure; #109 identifies stale native markers; #110 adds timer bounds and moves native marker registration after the hit-test.
+
+## Commit #107 — record DataTransfer.items support and CI run #48168568254 / #48171508574
+
+- **SHA:** [8a6778fdd223c68c9e9ba5e9481780756584a909](https://github.com/silicon-valley-mafia/TDrive/commit/8a6778fdd223c68c9e9ba5e9481780756584a909)
+- **Message:** `U3: log browser drop race fixes [skip ci]`
+- **Author/date:** Deepesh J — 2026-12-08 22:01:11 UTC
+- **Files:** `.review/AGENT-LOG.md` only.
+- **Code changes:** Adds the missing destination-changed warning to the localization backlog and records the full #106 implementation/evidence. It documents file-kind DataTransfer.items fallback, 21-entry scan bound, per-drop timers, bounded native marker queue, destination capture/generation guard, direct queue insertion and the new regression scenarios. It also records the preceding CI #48168568254 result for #103: frontend tests/build, browser contracts, generated bindings, race, static/vulnerability, Android, Linux and Windows passed; macOS Wails, iOS and standalone WebKit were cancelled; Windows Store package was skipped. The code-triggered run #48171508574 for #106 had eight jobs in progress and three platform jobs queued at the time of this log.
+- **Root cause / motivation:** Preserve the detailed design and test intent for the new browser drop arbitration, record localization work and close the earlier #103 validation snapshot accurately.
+- **Status:** **Documentation/evidence only; no product code changed.** The #103 test portability fix is supported by its completed core CI jobs, but its macOS/iOS/WebKit matrix was incomplete. The #106 run was still in progress/queued at this commit.
+- **Classification:** CI evidence; implementation notes; architecture/design documentation.
+- **Pros:** Records why the event collections and destination capture exist and preserves exact test scenarios so future regressions can be detected.
+- **Cons / risks:** The recorded #106 CI state is only a progress snapshot; it must not be treated as a green run. The destination-changed string remains to be added to translation catalogs, not just the review backlog.
+- **Tests / validation:** #48168568254 passed eight core jobs (frontend, browser, generated bindings, race, static, Android, Linux, Windows); Darwin/iOS/WebKit cancelled; Store skipped. #48171508574 had eight jobs in progress and macOS/iOS/WebKit queued at the snapshot.
+- **Follow-up:** #108 records that the first run failed lint; #109 adds a separate stale-marker finding; #110 includes both corrections and a new bounded timer test.
+
+## Commit #108 — record ESLint prefer-const failure
+
+- **SHA:** [e5afbb58d4403a4b5450e9da779444440a107ed5](https://github.com/silicon-valley-mafia/TDrive/commit/e5afbb58d4403a4b5450e9da779444440a107ed5)
+- **Message:** `U3: record frontend lint failure [skip ci]`
+- **Author/date:** Deepesh J — 2026-12-08 22:03:02 UTC
+- **Files:** `.review/AGENT-LOG.md` only.
+- **Code changes:** Records the exact first failure in run `48171508574`: the `Tests and frontend build` job passed TypeScript typecheck and Svelte diagnostics (zero errors/warnings), then stopped at `npm run lint` because `drop-overlay.ts:72:13` uses `let timer` even though the variable is assigned only once. ESLint requires `const timer = setTimeout(...)`, followed by adding that timer to the Set. The remaining browser, generated-binding, race, static, Android, Linux and Windows jobs were still active, while macOS/iOS/WebKit were queued.
+- **Root cause / motivation:** CI feedback on #106; the timer code needed a style-compliant declaration before the main job could proceed to Vitest and Go tests/vet.
+- **Status:** **CI defect documented; not fixed by this commit.** #110 makes the `const` correction while also applying the timer-cap and marker-order fixes.
+- **Classification:** CI evidence; lint failure diagnosis.
+- **Pros:** Identifies one deterministic lint failure and supplies the exact minimal correction; makes clear that no frontend tests or Go stages had run yet.
+- **Cons / risks:** A lint gate can block all downstream tests even when typecheck passes; the other concurrently running jobs do not validate the failed main test/frontend job.
+- **Tests / validation:** Run `48171508574` had TypeScript/Svelte checks pass but lint fail. Other seven jobs remained in progress and three platform jobs queued at this timestamp. No test assertion failure had yet been observed.
+- **Follow-up:** #109 identifies the stale native marker issue; #110 includes the lint correction and marker ordering fix under the CI cadence rule.
+
+## Commit #109 — identify stale native-drop markers from drops outside the import surface
+
+- **SHA:** [184359145b0994e471dd8cedc5a717f9fa382762](https://github.com/silicon-valley-mafia/TDrive/commit/184359145b0994e471dd8cedc5a717f9fa382762)
+- **Message:** `U3: record native drop marker finding [skip ci]`
+- **Author/date:** Deepesh J — 2026-12-08 22:06:21 UTC
+- **Files:** `.review/AGENT-LOG.md` only.
+- **Code changes:** Adds a targeted bug-hunt note: `activateFileDropEvents` called `noteNativeFileDrop(x, y)` before `document.elementFromPoint(x, y)` verified that the event landed on the file-list import surface. A native file drop on the sidebar or another non-import region could therefore leave a correlation marker which would later match nearby coordinates and suppress a legitimate browser File fallback.
+- **Root cause / motivation:** A second review of #106's native/browser arbitration traced marker creation independently from the later target-surface check. The existing one-shot correlation mechanism assumed every native drop notification was relevant to the file list.
+- **Status:** **Defect identified; no source fix in this commit.** #110 moves marker creation after the hit-test and adds a regression.
+- **Classification:** Bug-hunt documentation; native-event correctness; regression-test planning.
+- **Pros:** Identifies a subtle false-suppression path that is distinct from the multiple-timer race and DataTransfer.items fallback.
+- **Cons / risks:** Without a fix, an out-of-surface native drag can leave a stale marker and incorrectly cause a later valid browser File drop not to run its fallback.
+- **Tests / validation:** No code/tests changed. The note specifies a transfer test proving an outside-surface native drop leaves no consumable marker and asks tests to reset the correlator around each case.
+- **Follow-up:** #110 moves marker registration to after the file-list hit test and covers outside-surface drops.
+
+## Commit #110 — bound delayed browser fallback timers and register native markers only for accepted drops
+
+- **SHA:** [00cd938a8c48cfde17d6e3461448a5870f14f3db](https://github.com/silicon-valley-mafia/TDrive/commit/00cd938a8c48cfde17d6e3461448a5870f14f3db)
+- **Message:** `U3: bound delayed browser drop fallbacks`
+- **Author/date:** Deepesh J — 2026-12-08 22:10:25 UTC
+- **Files:** `frontend/src/modules/drop-overlay.dom.test.ts`, `frontend/src/modules/drop-overlay.ts`, `frontend/src/modules/transfers.dom.test.ts`, `frontend/src/modules/transfers.ts`.
+- **Code changes:** Replaces the single-assignment `let timer` with `const timer = setTimeout(...)`, fixing the exact ESLint `prefer-const` failure from #108. Adds an explicit maximum of ten outstanding 250 ms browser fallback timers; an additional drop while all ten slots are occupied is refused with a user-visible “Too many browser drops are waiting” warning. This bounds the number of retained pending timer closures/File references during a burst. In the native event handler, moves `noteNativeFileDrop(x, y)` after `elementFromPoint(x, y)` verifies that the drop actually targeted `#file-list`; a native drop on the sidebar or other non-import area no longer leaves a marker that might suppress a later valid browser File fallback. Adds tests for the ten-timer cap/visible overflow feedback and for outside-surface native drops leaving no marker; test setup/teardown resets the native correlator to prevent cross-test state leakage.
+- **Root cause / motivation:** Combines two independently identified defects: #108's lint failure on a mutable timer variable and #109's stale native marker from drops outside the import surface. It also addresses the resource-retention concern that #106 created one timer per pending drop without an explicit upper bound.
+- **Status:** **Source fixes and regressions added; validation pending in the evidence captured by #111.** The run triggered for this exact head was queued in the contemporaneous review log; no green result is inferred.
+- **Classification:** Bug fix; resource bound; native/browser event correctness; frontend tests.
+- **Pros:** Restores lint compatibility, prevents an unbounded number of pending browser File closures, gives clear feedback when the timer queue is full and ensures only native events over the intended file-list surface participate in duplicate arbitration.
+- **Cons / risks:** A hard ten-drop timer cap deliberately rejects subsequent browser drops during a burst; users must retry. The timer cap and 250 ms arbitration delay are UI-level limits and do not guarantee native event arrival. The coordinate/time heuristic remains platform-sensitive and still requires manual OS/WebView testing.
+- **Tests / validation:** Adds DOM coverage for timer maximum and warning, and transfer coverage for native drop outside file-list producing no marker. CI run `48173466630` was created for this code head with the 11-job matrix; at the #111 log snapshot it was queued. No passing result recorded here.
+- **Follow-up:** #111 documents the completed/partial state of run #48171508574 and queued run #48173466630; #112 requires the agent to keep working while CI runs rather than waiting idle.
+
+## Commit #111 — record CI #48171508574 final snapshot and queue run #48173466630
+
+- **SHA:** [413d13ecc715e7991569bdeba59f077ff28805fa](https://github.com/silicon-valley-mafia/TDrive/commit/413d13ecc715e7991569bdeba59f077ff28805fa)
+- **Message:** `U3: record bounded drop fallback correction [skip ci]`
+- **Author/date:** Deepesh J — 2026-12-08 22:10:49 UTC
+- **Files:** `.review/AGENT-LOG.md` only.
+- **Code changes:** Adds the timer-overflow warning to the localization backlog and records #110's timer-cap, const and marker-order changes. It updates the final snapshot of run `48171508574` on #106: generated bindings, Android, static/vulnerability analysis, race detector, browser contracts and Windows Wails passed; Tests/frontend failed at ESLint `prefer-const`; Linux Wails remained in progress; macOS Wails, iOS and standalone WebKit were queued. It also records exact-head run `48173466630` for #110 as created/queued with the full 11-job matrix.
+- **Root cause / motivation:** Keep CI state tied to the right immutable source SHA and ensure the #110 fix is tested by its own run rather than retroactively attributing it to #106's failed run.
+- **Status:** **CI evidence/documentation only; no code fix.** #106's frontend gate failed, and the #110 head had only a queued workflow at this point.
+- **Classification:** CI evidence; documentation; localization backlog.
+- **Pros:** Clearly separates passed jobs from failed/in-progress/queued ones; prevents the six completed successes from being reported as an all-green run.
+- **Cons / risks:** Linux had not finished, and three scarce platform jobs were queued; the run for #110 was not yet started/completed in the record. User-facing warning strings are listed for localization, not yet integrated into translation catalogs.
+- **Tests / validation:** Run `48171508574`: six named jobs passed (bindings, Android, static/vulnerability, race, browser and Windows), Tests/frontend failed at lint, Linux in progress, macOS/iOS/WebKit queued. Run `48173466630` for #110: 11 jobs queued at recording time.
+- **Follow-up:** #112 supplies an owner process instruction to continue code/review work in parallel with CI; next commits should check the actual final run results and complete localization.
+
+## Commit #112 — require continued work while CI runs
+
+- **SHA:** [8676b70a038d1fad61d45132674d1c184ee1ee17](https://github.com/silicon-valley-mafia/TDrive/commit/8676b70a038d1fad61d45132674d1c184ee1ee17)
+- **Message:** `review: owner rule, keep working while CI runs [skip ci]`
+- **Author/date:** silicon-valley-mafia — 2026-12-08 22:11:28 UTC
+- **Files:** `.review/REVIEW.md` only.
+- **Code changes:** Adds a second owner process rule: after pushing a code batch, the agent must continue working on the next item, tests, docs or review notes while CI executes; it must not idle waiting for the workflow. It combines this with the ten-minute CI cadence: push one batched code commit, continue local/review work, commit progress at least every ten minutes (skip-CI permitted only for notes), and do not push the next code-triggering commit before the ten-minute interval. If the workflow fails, include the fix in the next batched code push rather than rushing another push.
+- **Root cause / motivation:** The full 11-job matrix takes time and consumes scarce runners; agent time should be used for parallel review/documentation while it runs, while still respecting the owner's rate/capacity rule.
+- **Status:** **Process instruction only; no product issue fixed.**
+- **Classification:** Review/process; CI workflow governance.
+- **Pros:** Prevents wasted idle time and supports parallel progress on subsequent commit analysis, tests and notes without exceeding CI cadence.
+- **Cons / risks:** Requires disciplined separation of code changes from CI evidence; a later CI failure must be incorporated into the next allowed batch, and an agent must not infer pass/fail before the run reports it.
+- **Tests / validation:** Documentation-only commit; no runtime test.
+- **Follow-up:** Continue with commit #113 and later while periodically checking run `48173466630`; do not wait idle for CI and do not make a false-green claim.
