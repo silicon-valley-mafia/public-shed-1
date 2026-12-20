@@ -315,3 +315,14 @@ Windows junction support is then extended from overlap detection to cache owners
 Commit 144 is an empty Git commit: GitHub reports zero file changes and the same tree SHA as its parent. It is preserved in the commit record for history completeness, but it contributes no test assertion or code change. Commit 148 adds the architecture explanation for the Windows junction path and the no-fallback behavior.
 
 A remaining implementation-review point is canonicalExistingDirectory's fallback: it retains the absolute directory spelling whenever EvalSymlinks fails but os.Stat succeeds and identifies a directory. This is broader than checking for a junction-specific failure. The path is subsequently checked through opened-root identity and volume validation, but native Windows and failure-mode tests should continue to guard this compatibility branch.
+
+
+## Additional findings from commits 149–156
+
+The Windows junction work now covers a further path composition: an external file symlink whose resolved physical target is inside a selected cache reached through a junction. Commits 149–152 use identity-based containment on the resolved target and strengthen the Windows fixture so the cache root remains spelled through a junction parent while the file symlink points to the physical directory. These are test and implementation follow-ups to the earlier distinction between lexical containment and real filesystem identity.
+
+The history then adds a reviewer-owned process layer in .review. The initial Round 1 review is explicitly a historical snapshot at source head c999a554 (152 commits). It marks F1–F9 and T1–T6 OPEN and records blocker concerns about default-location reset, user-visible recovery from unavailable cache, and the RAM-disk marker lifecycle. Major concerns include mount write staging location, old-cache/logout behavior, UI placement/copy, and the PR's scope. The review also records CI coverage/cancellation questions and a default-Windows-path change it considers out of scope at that point.
+
+The first directive narrows work to F1, F2, an explicit F3 decision, a proposal-only treatment of F7, and test tasks T1/T3/T4. It defers F4/F5 code, F6/F8/F9 and other test tasks. Subsequent protocol commits establish a reviewer-owned GO/STOP/WAIT directive, require a fresh directive read before each push, disallow unassigned refactors/hardening/CI work, and limit agent-triggered workflows to one per four code commits. These are governance changes, not fixes for the product findings and not evidence that the assigned tests passed.
+
+This distinction is important when interpreting later commits: a review finding marked OPEN at the Round 1 snapshot is not a statement about the final PR head, and an agent-log FIXED claim is not equivalent to reviewer VERIFIED status. Later review rounds and their evidence must be traced independently.
