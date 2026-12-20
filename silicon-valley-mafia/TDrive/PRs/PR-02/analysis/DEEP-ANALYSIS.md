@@ -887,3 +887,66 @@ Verified limitations at this checkpoint:
 #298 is not marked [skip ci], unlike most surrounding commits. Nevertheless, the direct push-run, pull-request-run and combined commit-status queries in this audit returned no records for its SHA. No local Go tests were run. The tests added in #296/#298 and import repairs through #300 are therefore documented as source changes only; a green workflow is not asserted.
 
 At this point, the R2 plan has moved from media-only controls toward upload and download working sets, but still should not be described as a hard process-memory ceiling. Only explicitly integrated TDrive-managed allocations are reserved; untracked native, WebView, transport-internal and other unintegrated allocations remain outside this model.
+
+
+
+## Native/portable thumbnail and file-preview memory admission; synctest correction — commits 301–308
+
+This sequence broadens R2 beyond media streaming and transfers. Commit 301 brings native and portable local-thumbnail generation into the budget, #304 accounts for the overlapping buffers in file preview, and #303/#305–307 address a concrete test-process failure caused by mixing a process-global budget with Go testing/synctest bubbles. The sequence also records that the memory-budget work is expanding beyond the PR's original custom-cache-location scope and that Linux/Windows CI should be green before more feature additions.
+
+### Thumbnail working-set architecture (#301–302)
+
+The thumbnail paths now have two distinct admission layers.
+
+**Compressed source bytes.** For an ordinary named file on Apple/Android, a metadata-only native probe can obtain dimensions and send the path directly to ImageIO/BitmapFactory. That avoids copying the compressed original into Go memory. For reader-backed/decrypted sources, GenerateLocal knows the seekable source length, reserves for two compressed copies before ReadAll, verifies that the number of bytes read matches the measured length, and restores the reader's original position on return. The two-copy allowance reflects the raw Go snapshot and a possible JNI-owned copy.
+
+**Decoded pixel surface.** reservePixelSurface estimates one RGBA source surface as width × height × 4, applies a 200-million-pixel native admission ceiling, checks arithmetic overflow and reserves against ProcessBudget before the native sampler or Go decoder starts. Apple uses ImageIO metadata properties; Android uses BitmapFactory.Options.inJustDecodeBounds through a new JNI method. If native dimensions are unavailable, the path falls back to Go DecodeConfig and the portable decoder's platform-specific pixel limit. The portable path retains the 24 MP desktop ceiling and the 2 MP Android/iOS portable ceiling; the larger 200 MP limit is not a portable-Go decode limit.
+
+The refactor also introduces generateDecoded and generatePortableLocalReserved so callers that already own a pixel reservation do not reserve the same source again. Tests cover refusal when the budget cannot admit the decode, reader position restoration and the Apple sampled 25 MP source path.
+
+This improves coverage but does not represent an exact peak-memory cap. The four-byte-per-pixel reservation models the source surface; Go render can hold a destination RGBA image simultaneously, and native decoders/encoders can allocate additional surfaces and implementation-specific working memory. The prior #290 dual-surface undercount therefore remains a broader R2 limitation.
+
+#302 is an append-only implementation/CI report. It records run 48111887705 as red at the #292 head due to the Plan.Bytes Range/type mismatch and missing fMP4 test import; Android also reported a missing NDK android/log.h include whose cause was not identified. It records run 48113402929 as cancelled and run 48114686186 as in progress at its 17:09 UTC poll. The later #306 review note identifies a fatal test failure in the latter run, so the earlier in-progress snapshot must not be interpreted as a green result.
+
+### Upload-budget test isolation and preview working set (#303–304)
+
+#303 starts isolating upload snapshot tests from the process-global budget. The tests now use standalone NewBudget objects and pass them to reservePhotoSnapshotWithBudget. The helper rejects a nil budget and retains the existing optional-snapshot behavior: requests that can never fit return an unadmitted result, while temporary contention waits through Reserve. The production wrapper still selects ProcessBudget at this commit, so this is not yet sufficient for the RunImport photo-upload path running inside synctest; #307 adds an injectable Service seam.
+
+#304 extends ProcessBudget admission to PreviewFile. Before downloading a potentially large stored document, it checks stored/ciphertext and plaintext sizes and estimates the overlapping working set as two stored copies, two plaintext copies, base64 output and a fixed 1 MiB allowance. It uses TryReserve because preview is an optional presentation path and should not block indefinitely behind other reservations. The code also removes one redundant downloaded-byte copy by retaining the attempt buffer's byte slice directly.
+
+The helper tests cover its arithmetic, invalid/oversized sizes, successful reservation/release and refusal when a small independent budget cannot admit the estimate.
+
+There are two useful qualifications:
+- The reservation protects preview construction but is released when the withPreviewSession callback returns, while PreviewPayload.DataBase64 is returned afterward. Retention/serialization of the returned string, plus Wails/frontend copies, is outside this reservation lifetime.
+- TryReserve false does not distinguish an impossible request from temporary contention. Both are mapped to the existing errPreviewTooLarge path, so temporary budget pressure can be presented as a file-size failure. This is a non-waiting UX trade-off, not proof that the document itself exceeds the preview limit.
+
+### ProcessBudget and testing/synctest diagnosis (#305–307)
+
+Run 48114686186 exposed a fatal error when process-budget notification closed a channel created in a different synctest bubble. #305 attempts to address it by replacing the notification channel with sync.Cond and using context.AfterFunc to broadcast when a waiting context is cancelled. It also adds a test that changes ProcessBudget's limit inside a synctest bubble and restores it outside.
+
+That is not a correct general fix. #306 records the reviewer finding that sync.Cond.Wait is durably blocking and that waking a waiter inside a bubble from outside the bubble is also fatal. The test added by #305 does not actually prove safe cross-bubble waiter signalling. The review's rule is stricter: a Budget used in a synctest bubble must be created there and all of its waiter/signaller operations must remain inside that bubble. ProcessBudget must not be used by code running within such a bubble; inject a local Budget instead.
+
+#307 implements that rule in the affected paths:
+- The incorrect cross-bubble claim is removed from the Budget comments.
+- The old ProcessBudget boundary test is replaced by TestBudgetWaiterWakesInsideSynctestBubble, which creates the Budget and the waiter inside the bubble and releases the held reservation there.
+- File Service receives a test-only photoSnapshotBudget seam; photoSnapshotBudgetForUploads uses the injected Budget when present and otherwise falls back to ProcessBudget.
+- uploadSingleWithObserver now calls reservePhotoSnapshotWithBudget through that selector.
+- The affected RunImport synctest test, which uploads .jpg files and therefore enters the snapshot branch, injects a NewBudget created inside the bubble.
+
+The implementation is directionally correct for the identified test path, but #307 leaves the old reservePhotoSnapshot wrapper unused. #308 records the static analyzer finding U1000 against that wrapper on run 48117569582; #309 is the next commit and must be checked to confirm removal.
+
+### Reviewer scope and CI status (#306, #308)
+
+The #306 review note also raises a scope question: the PR is about custom cache location, while memory limits and memory-budget reservations have expanded substantially during a red CI period. The reviewer asks to pause additional feature work until Linux and Windows are green, then let the owner decide whether the memory work belongs in this PR or should be split. This is reviewer guidance captured in the repository's review artifact, not a PR state change.
+
+#308 records a source audit of synctest call paths in internal/app and backend/services/file. The source log says the inspected auth-startup tests do not reach ProcessBudget application, upload concurrency synctest tests use text files, the .jpg import test now injects its own budget, backup rendition tests use an independent worker budget, and upload/preview budget unit tests use NewBudget outside synctest. The recorded CI run 48117569582 had generated bindings success and static/vulnerability analysis failure on the unused wrapper; the other named Go/race/platform jobs were still in progress, with macOS/iOS/WebKit queued at the poll.
+
+Direct workflow-run and commit-status queries during this documentation audit returned no records for the #301 and #307 heads. No local Go, race, Apple or Android builds were run. The source agent/reviewer logs are retained as dated evidence, but no complete green CI matrix is established by commits 301–308.
+
+### Combined status after commit 308
+
+**R2 memory coverage: broader, still partial.** Native/portable thumbnails and file previews now reserve additional working sets. The synctest test-path issue has a targeted injection fix. The earlier external-session range-cache omission, cache read-lease gap, thumbnail concurrent surface accounting and fMP4 source-plus-output undercount remain open unless later commits explicitly repair them. Returned preview payload lifetime is another boundary not covered by the new reservation.
+
+**R1 CI: unresolved at this checkpoint.** Run 48117569582 reports a concrete static-analysis failure and has no completed Linux/Windows/race result in the available log. The reviewer has explicitly asked that further feature work stop until those platform jobs are green. The next commits must be audited both for their code effect and whether they close the stated CI blockers; a commit message saying “fix” is not proof.
+
+The next exact source commit is #309, b22ab22739da264521a31727773c7faa3af94886. At the end of #308, 214 PR #2 commits remain unaudited.
