@@ -1450,3 +1450,26 @@ Run 388 (48345813216) on #423 is reported passing Tests/frontend, Static, Browse
 The harness snapshots files but skips directory entries. Its 5 ms sampler can miss very short-lived files, and telemetry depends on explicit LogStagingWrite/LogTempFileWrite calls. Therefore a no-event/no-delta result is strong for instrumented and observable writes, but does not prove that every uninstrumented short-lived or directory-only write is absent. W-01..W-24, cache-writes inventory and Phase Z remain incomplete.
 
 W-B2 has improved lifecycle tests and reported core CI but remains partial pending root-relative extraction/path-swap coverage and full platform closure. W-B3 has sound pinned-root chunk I/O but retains the shared directory expected-identity race described above. W-B4 is documented and fallback-tested but should receive a full encrypted multipart service test. W-01..W-04 have reported core pass evidence on later heads; W-05..W-07 lack a post-#432 rerun after #431's missing-import failure. Phase W and Phase Z remain incomplete.
+
+
+## Update after commits 433–440 — Phase W write-path measurement
+
+### W-08: preview and in-memory video range cache
+#433 adds default/custom-cache coverage for image `PreviewFile` and a real `media.Service.Open` video-range endpoint. It checks exact PNG response bytes/MIME, a full 1 MiB video range, and no extra Telegram range reads on a repeated identical request. No disk deltas, removals, unknown paths or write events are expected. Thumbnail generation is disabled to isolate range/preview behavior. Run 397 showed the test had undercounted the initial transfer: the reader fetches a 256 KiB startup prefix and a 1 MiB aligned cache block (overlapping reads). #440 updates the expectation; this was a test assertion error, not a demonstrated production bug.
+
+### W-09: image and video thumbnail cache
+#434 adds image-thumbnail and video-frame selected-cache measurements, checking persisted payloads, cache hits, telemetry and peak bytes. #435 adds explicit video-thumbnail-workspace creation-event coverage. The video generator is injected deterministic test code, so this establishes service/cache placement and lifecycle accounting, not real mpv/native decoder interoperability. W-B1 workspace identity/race coverage remains separate.
+
+### W-10: rendition preparation
+#435 measures `PrepareRemoteRenditions` for plaintext/encrypted uploads under default/custom cache roots. It checks original/ciphertext staging size, published thumbnail/preview renditions and encryption flags, outbox drain, and an idempotent second pass with no second download. #436 repairs a test-only `Fatalf` vet mismatch. The test uses deterministic key injection and a fake Telegram client; it does not establish remote encryption interoperability. No post-fix exact-head green run is evidenced.
+
+### W-11: WebDAV PUT and mount staging coexistence
+#437 drives a 64 MiB chunked PUT through a local writable WebDAV server, real `mountadapter.Session` and disk-backed mount staging. At the upload handoff it checks a 64 MiB selected-cache PUT buffer and a 64 MiB per-drive staging file coexist, verifies remote-fake bytes/SHA-256 and cleanup. #438 adds deterministic peak sampling at that coexistence point and verifies the staged request digest. This measures test fixture disk writes, not external provider behavior or process RSS.
+
+### W-12: archive-import workspace
+#439 runs a two-entry ZIP through `Service.RunImport`, measuring workspace and extracted-file events/bytes under default/custom roots, the simultaneous extracted-byte peak, uploaded entries and workspace cleanup. #440 corrects the upload assertion to match by basename rather than relying on archive/tree-walk order. The small benign ZIP is not broad adversarial archive-security coverage.
+
+### Batch assessment and outstanding verification
+Run 394 (48356654073) on #435 exposed a `Fatalf` vet-format mismatch affecting Linux/Windows; #436 fixes the test call. Run 397 (48362189885) on #439 failed W-08 on Linux/Windows and W-12 on Linux; #440 fixes both assumptions. Source agent-log entries report generated bindings, Android and Static successful at the relevant snapshots, with other jobs still in progress/queued. GitHub check-runs and workflow-run lookups for #440 returned no records, so no post-fix green conclusion is justified.
+
+The write-path harness remains observational rather than a complete filesystem proof: directory-only changes are omitted from snapshots; the 5 ms sampler can miss short-lived files unless a deterministic sample hook captures the coexistence point; and uninstrumented writes may evade event classification. W-01–W-24 and Phase Z remain incomplete. No local Go, frontend or formatter tests were run during this audit.

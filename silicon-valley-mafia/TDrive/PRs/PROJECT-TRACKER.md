@@ -690,3 +690,20 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - **CI provenance:** historical Actions run/job retrieval returned empty/404; statuses above are attributed to commit-carried source agent-log records, not independently retrieved Actions payloads.
 - **Local verification:** no local Go tests, gofmt or frontend tests were run. Source wants Go 1.26.11; available local Go is 1.23.2.
 - **Repository boundary:** no TDrive source files or PR state were modified; audit updates are in public-shed-1 only.
+
+
+## PR #2 detailed-audit checkpoint — after commit 440 (2026-12-21)
+
+- **Audited:** 440 / 522 commits; 82 remain.
+- **Last audited source SHA:** 0bf0153a4cf6491d233d0df47a36a34fd25683ae (#440).
+- **Next source SHA:** bcd652ce25b402873b881e1308a9b4c2dd07e6a7 (#441, W-13 desktop photo-backup staging measurement).
+- **Batch:** 8 commits (#433–440). Commit order, author/date metadata and diffs were checked. The earlier saved handoff at #332 was stale; the persistent destination already documented through #432, so this batch resumes at #433 without duplicating #333–340.
+- **W-08:** #433 adds image preview and in-memory video range-cache no-disk-write checks. #440 corrects first-read accounting to 256 KiB startup prefix + 1 MiB aligned block and preserves the repeat-read cache-hit assertion.
+- **W-09:** #434 adds selected-cache image/video thumbnail persistence and cache-hit checks; #435 adds explicit video-thumbnail-workspace event coverage. The video frame generator is a test fake, not a real mpv decoder.
+- **W-10:** #435 measures rendition source staging for default/custom and plain/encrypted cases, sidecar publication, outbox drain and repeat no-op. #436 fixes a test-only vet formatting mismatch.
+- **W-11:** #437 tests a 64 MiB chunked WebDAV PUT and simultaneous 64 MiB mount staging file under the selected cache. #438 adds deterministic peak sampling at the coexistence point and checks the staged digest.
+- **W-12:** #439 measures two-file ZIP extraction and workspace cleanup in default/custom cache; #440 makes upload-file validation independent of tree-walk ordering.
+- **CI:** Run 394 on #435 exposed the Fatalf/vet mismatch on Linux/Windows; no post-#436 exact-head pass was retrieved. Run 397 on #439 failed W-08 on Linux/Windows and W-12 on Linux; #440 repairs those tests. Other gates were partly reported successful, with several jobs still running/queued. The check-runs and Actions lookup on #440 yielded no records, so these tests remain unverified by a post-fix green run.
+- **Harness limitations:** file snapshots omit directory-only changes; the 5 ms polling sampler can miss short-lived writes without a deterministic sample hook; uninstrumented writes may evade telemetry. W-01–W-24 and Phase Z remain incomplete.
+- **Local verification:** no local Go tests, gofmt or frontend tests were run. Source requires Go 1.26.11; the available local toolchain is 1.23.2.
+- **Repository boundary:** no TDrive source files, branches or PR state were modified. Audit updates are confined to public-shed-1.

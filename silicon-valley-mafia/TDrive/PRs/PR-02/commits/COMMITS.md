@@ -13414,3 +13414,130 @@ Adds the missing standard-library io import to the W-05/W-07 test wrappers. Test
 - **CI provenance:** historical Actions run/job retrieval returned empty/404; statuses above are attributed to commit-carried source agent-log records, not independently retrieved Actions payloads.
 - **Local verification:** no local Go tests, gofmt or frontend tests were run. Source wants Go 1.26.11; available local Go is 1.23.2.
 - **Repository boundary:** no TDrive source files or PR state were modified; audit updates are in public-shed-1 only.
+
+
+### 433 — a3ab948984604029d7272099e1eee0953b3c65a4
+**Message:** W-08: measure image preview and in-memory video range caching [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 16:50:47 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/a3ab948984604029d7272099e1eee0953b3c65a4  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/datadir/writepaths_test.go`.
+
+Adds `TestWritePathHarnessImagePreviewAndVideoRangeCacheDoNotWriteDisk` for default and custom cache roots. The test uploads a small PNG through the file service, calls `PreviewFile`, and checks decoded Base64 bytes and `image/png` MIME. It also opens a 1 MiB video with `media.Service` (video thumbnail generation intentionally disabled), fetches a full HTTP range, and counts Telegram `ReadDocumentRange` calls/bytes. The repeat request must reuse the in-memory range cache without additional Telegram reads. The harness expects no disk deltas, removals, unknown paths or write events.
+
+**Classification:** W-08 measurement coverage; test-only, no production behavior change.  
+**CI:** `[skip ci]`. Run 391 (48349600678) on earlier head `a10c30c` failed because the W-05/W-07 wrapper omitted the `io` import; #432 adds it, but that run does not validate #433.  
+**Limits:** This isolates preview/range caching, not thumbnail generation, eviction policy or concurrent range activity. The initial first-read byte expectation was corrected in #440: the reader fetches a 256 KiB startup prefix plus a 1 MiB aligned cache block.
+
+---
+
+### 434 — 1100dd0c2b179837563798622f80bec92a3ff207
+**Message:** W-09: measure image and video thumbnail cache writes [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 16:57:17 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/1100dd0c2b179837563798622f80bec92a3ff207  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/datadir/writepaths_test.go`.
+
+Adds `TestWritePathHarnessImageAndVideoThumbnailCachesUseSelectedCache` for default/custom roots. It exercises the file service's real `Thumbnail` method with a controlled Telegram thumbnail and a real `media.Service` configured with an injected deterministic video-frame generator. It checks exact image/frame payload sizes, one cache fill followed by cache-hit reuse, selected `thumbnails` paths, peak bytes and telemetry. The harness classifier now recognizes the `thumbnail` event component and the `thumbnails` root itself, fixing directory-creation events being labelled unknown. No production files change.
+
+**Classification:** W-09 cache-write measurement and cache-hit integration coverage; test/harness only.  
+**CI:** `[skip ci]`; exact-head validation not established. The source log's focused bug hunt says `thumbnail.Cache.GetLimited` rejects oversized entries and validates regular-file identity and complete read length; existing unit tests cover oversize and truncated/corrupt reads.  
+**Limits:** The video generator is test code, not mpv/native decoder interoperability. W-B1 workspace-race tests remain separate.
+
+---
+
+### 435 — 5de8b69bb07bd7055fbaefde818a959d78f883ab
+**Message:** W-10: measure rendition preparation source staging and cleanup  
+**Author/date:** Deepesh J — 2026-12-09 17:02:27 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/5de8b69bb07bd7055fbaefde818a959d78f883ab  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/datadir/writepaths_test.go`.
+
+Completes W-09 event coverage by asserting the video-thumbnail-workspace creation event. Adds `TestWritePathHarnessRenditionPreparationUsesSelectedCache` for default/custom cache x plaintext/encrypted source. It uploads a generated JPEG, invokes `PrepareRemoteRenditions`, and checks source staging bytes (original or ciphertext), published thumbnail/preview sidecars and matching encryption flags, drained rendition outbox, and that a second preparation is a no-op without another source download. Write telemetry and peak byte counts must match selected-cache paths; no unknown/residual file deltas are allowed.
+
+**Classification:** W-10 staging/sidecar measurement; test-only.  
+**CI:** This is batch code commit 4/4 and triggered run 394 (48356654073). The source agent log records a shared `Fatalf` format/argument mismatch in this commit affecting Linux/Windows vet/build jobs. Generated bindings passed; the logged statuses for other gates are mixed/in-progress, not a green run. #436 repairs the mismatch.  
+**Limits:** Test key and fake Telegram service validate local preparation semantics, not remote encryption interoperability or all corruption/retry paths.
+
+---
+
+### 436 — 0e2cc24ac1b84bd4baef4b3992a6d9edabb44c2e
+**Message:** W-10: fix rendition test diagnostic arguments [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 17:06:37 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/0e2cc24ac1b84bd4baef4b3992a6d9edabb44c2e  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/datadir/writepaths_test.go`.
+
+Removes one redundant literal argument from a `Fatalf` call in the new W-10 test. The format string has four operands, while the original call supplied five values. This is a diagnostic/vet repair only; assertions and production behavior are unchanged.
+
+**Classification:** CI/test compilation fix.  
+**CI:** `[skip ci]`, first commit in the next four-code-change cadence. No post-fix exact-head pass is recorded in the inspected evidence.
+
+---
+
+### 437 — 4fbb14db4c13aac602b41e18772e5ddf53c692c6
+**Message:** W-11: measure WebDAV PUT buffer and mount staging bytes [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 17:11:44 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/4fbb14db4c13aac602b41e18772e5ddf53c692c6  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/datadir/writepaths_test.go`.
+
+Adds `TestWritePathHarnessWebDAVPutAndMountStagingUseSelectedCache`. It creates a local writable WebDAV server, real `mountadapter.Session` and disk-backed `mountwrite.DiskStagingStore`, then sends a 64 MiB chunked PUT under default and custom cache configurations. At the hidden-upload handoff, the test checks that one 64 MiB `tdrive-mountdav-put-*` buffer and a 64 MiB per-drive mount staging file coexist beneath the selected cache. It also checks HTTP success, remote-received byte count and SHA-256, event classification, peak sizes, and cleanup.
+
+**Classification:** W-11 write-path integration measurement; no production code change.  
+**CI:** `[skip ci]`; exact-head validation pending. The local fixture uses a fake remote/resolver, not an external storage provider.  
+**Limit:** The first version checked coexistence but did not actually call the deterministic peak sampler at that handoff; #438 corrects this. This is disk accounting, not process RSS/native-memory accounting.
+
+---
+
+### 438 — 825b19035e5c2cb9c142a4b0f024092407444996
+**Message:** W-11: sample peak while PUT and mount staging coexist [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 17:14:34 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/825b19035e5c2cb9c142a4b0f024092407444996  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/datadir/writepaths_test.go`.
+
+Adds a sampler callback to the fake remote's `UploadHidden` path and invokes it after the test callback has proved the PUT buffer and staged object are simultaneously present. The harness injects `h.samplePeakBytes`, making peak measurement deterministic at the overlap point instead of relying only on the 5 ms sampler. It also replaces a redundant hash of the source fixture with a check that `request.StoredSHA256` matches the expected digest; the remote wrapper still hashes the actual staged bytes.
+
+**Classification:** Test measurement correction; production behavior unchanged.  
+**CI:** `[skip ci]`, third code-change commit in the cadence. Run 394 on the preceding W-10 head remained red on the shared vet-format error; exact W-11 validation was still pending.
+
+---
+
+### 439 — ebc0becb6be219351b0f961346aa47d12911d62c
+**Message:** W-12: measure archive import bytes under default and custom cache  
+**Author/date:** Deepesh J — 2026-12-09 17:28:57 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/ebc0becb6be219351b0f961346aa47d12911d62c  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/datadir/writepaths_test.go`.
+
+Adds `TestWritePathHarnessMeasuresArchiveImportDefaultAndCustom`, creating a two-entry ZIP and running the real `Service.RunImport` flow for default/custom cache roots. It classifies both `tdrive-import-*` workspaces and descendants, verifies workspace/extraction events and exact byte sizes, samples the combined extracted-file peak from the folder-creation callback after extraction, verifies both files are uploaded, and checks the temporary workspace is removed.
+
+**Classification:** W-12 archive-import write measurement; test-only.  
+**CI:** This was code commit 4/4 after #436 and triggered run 397 (48362189885). The next source-log update (#441) records W-08 and W-12 test failures on Linux, and W-08 on Windows. W-08's first-range expectation omitted the 256 KiB startup prefix; W-12 assumed send order matched ZIP/tree order. Generated bindings, Android and Static were reported successful at the snapshot; Browser, Tests and targeted race were still running, Darwin/iOS/WebKit queued. This is not a green run.  
+**Limits:** The two-entry small ZIP is normal-path coverage, not a substitute for archive traversal/symlink, decompression-bomb or cancellation testing already handled separately.
+
+---
+
+### 440 — 0bf0153a4cf6491d233d0df47a36a34fd25683ae
+**Message:** W-08/W-12: correct range accounting and archive upload assertions [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 17:33:41 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/0bf0153a4cf6491d233d0df47a36a34fd25683ae  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/datadir/writepaths_test.go`.
+
+Two test-only fixes. W-08 now expects exactly two initial remote range reads totalling 1 MiB + 256 KiB (1,310,720 bytes): the 256 KiB startup prefix plus the 1 MiB aligned cache block. The ranges overlap by design; an identical subsequent request must still hit the in-memory cache without extra Telegram reads. W-12 now maps expected entry basenames to sizes and checks sent files independent of enumeration order, rejecting unexpected, missing or incorrectly sized entries.
+
+**Classification:** Test expectation repair; no production behavior change.  
+**CI:** `[skip ci]`, first code-change commit in the next cadence. The source log on #441 records run 397's W-08/W-12 failures on #439. GitHub check-runs for #440 returned zero, and the Actions lookup by head returned no workflow runs during this audit. There is no post-fix pass to claim.  
+**Remaining:** W-08/W-12 are corrected but unverified after fix; W-09/W-10/W-11 also lack an evidenced exact-head green run. Phase W remains incomplete.
+
+---
+
+## Checkpoint after commit 440
+
+- **Audited:** 440 / 522 commits; 82 remain.
+- **Last audited source SHA:** 0bf0153a4cf6491d233d0df47a36a34fd25683ae (#440).
+- **Next source SHA:** bcd652ce25b402873b881e1308a9b4c2dd07e6a7 (#441, W-13 desktop photo-backup staging measurement).
+- **Batch:** 8 commits (#433–440). Compare order, author/date metadata and diffs were checked. The earlier saved handoff at #332 was stale; the persistent destination already documented through #432, so this batch resumes at #433 without duplicating #333–340.
+- **W-08:** #433 adds image-preview and in-memory video-range-cache disk-write checks. #440 corrects first-read accounting to the 256 KiB startup prefix plus 1 MiB aligned block and retains the repeat-read cache-hit assertion.
+- **W-09:** #434 adds selected-cache image/video thumbnail persistence and cache-hit checks; #435 adds explicit video-workspace creation telemetry. The video-frame generator is a test fake; W-B1 workspace-race checks remain separate.
+- **W-10:** #435 measures rendition-source staging for default/custom and plain/encrypted cases, sidecar publication, outbox drain and repeat no-op. #436 repairs a test-only vet-format argument mismatch.
+- **W-11:** #437 exercises a 64 MiB chunked WebDAV PUT through the local DAV/mountadapter/session/staging path; #438 makes simultaneous PUT-buffer/mount-stage peak sampling deterministic.
+- **W-12:** #439 measures two-file ZIP extraction workspace/file writes and cleanup; #440 removes the send-order assumption.
+- **CI:** Run 394 on #435 exposed a Fatalf/vet formatting error on Linux/Windows; #436 fixes it but no post-fix exact-head pass was retrieved. Run 397 on #439 failed W-08 on Linux/Windows and W-12 on Linux; #440 repairs those tests. Some other gates were reported successful while several jobs were still running/queued. The #440 check-runs and Actions lookup yielded no records; no green result is inferred.
+- **Harness boundary:** snapshots omit directory-only changes; the 5 ms sampler can miss short-lived files unless a deterministic hook is used; uninstrumented writes may evade telemetry. W-01–W-24 and Phase Z remain incomplete.
+- **Local verification:** No local Go tests, gofmt or frontend tests were run. The source requires Go 1.26.11; available Go is 1.23.2.
+- **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation is confined to public-shed-1.
