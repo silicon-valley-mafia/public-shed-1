@@ -17,7 +17,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | PR | Folder | Commit inventory | Diff audit | Documentation |
 |---:|---|---|---|---|
 | #1 | [PR-01/](PR-01/) | 35 | 35 | Complete |
-| #2 | [PR-02/](PR-02/) | 522 | 364 | In progress — commits 001–364 documented |
+| #2 | [PR-02/](PR-02/) | 522 | 372 | In progress — commits 001–372 documented |
 | #3 | [PR-03/](PR-03/) | Pending | Pending | Pending |
 | #4 | [PR-04/](PR-04/) | Pending | Pending | Pending |
 | #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
@@ -40,12 +40,12 @@ See [PROJECT-TRACKER.md](PROJECT-TRACKER.md) for the cross-session checkpoint an
 
 ## PR #2 audit update — 2026-12-21
 
-The detailed commit audit now covers **364 of 522 commits**. #359 closes the external Telegram image-viewer gap with a bounded preview fallback for oversized or over-budget originals, preserved source metadata, a visible preview indicator and coverage across all 24 desktop locales. #361 adds compressed-input, pixel-dimension and ProcessBudget checks to the native Windows seek-preview overlay.
+The detailed commit audit now covers **372 of 522 commits**. #367 fixes the missing `strings` import in the active-cache overlap check; reviewer run 48275836171 reports the required compile/static and test gates passing, including both D-R4-1 regression tests. #371 then fixes a Windows short-name/long-name identity edge using `os.SameFile`, and raises the macOS external-image preview test's budget to accommodate ImageIO's 16 MiB buffer.
 
-#363 introduces a 63-row requirements matrix: 26 rows were initially tested, while 37 remained untested, partial, missing or contradictory. It adds dedicated spec-verification and adversarial bug-hunt workstreams, with data-loss and recovery defects first. The four priority findings are active-cache overlap/data loss, offline-volume cleanup record loss, gofmt violations in five Go files, and waiting memory reservations failing when the limit is lowered.
+The #371 head's run 48280084965 is recorded as passing Tests/frontend, static analysis, race, bindings, Browser, Android, Linux, Windows and macOS. WebKit and iOS were still queued; Windows Store sideload was skipped. These outcomes are attributed to the source agent log because direct workflow-run retrieval was unavailable in this audit.
 
-#364 implements parent/child active-cache overlap checks in both cache selection and startup cleanup, with regression tests intended to protect active markers and staged mount-write data. However, it omits the strings import needed by strings.EqualFold. The subsequent reviewer record reports run 48273784230 failed compilation, so neither new D-R4-1 test ran on that head; the next code commit adds the missing import. Treat CL-10 as provisional until the corrected head passes CI.
+D-R4-1 is now closed for the tested cache overlap and same-root cases. D-R4-2 remains open: #372 only records preparation of a test-first offline-volume regression, not a production fix. D-R4-3 (gofmt) and D-R4-4 (waiters when the budget limit decreases) also remain open. The 63-row specification matrix and V/X bug-hunt work are not complete.
 
-The run results for #359 and #361 are attributed to source agent logs because the Actions endpoints did not expose the runs in this audit. No local Go/Node tests or gofmt were run. The source requires Go 1.26.11; the available toolchain is 1.23.2. Phase R and the new V/X verification work remain incomplete, with D-R4-2, D-R4-3 and D-R4-4 still open.
+No local Go/Node tests or gofmt were run. The source requires Go 1.26.11; the available toolchain is 1.23.2. Phase R remains incomplete.
 
-The next unreviewed commit is **#365**, SHA `896b8d727c21f8bd4bf6a7e5940b9b2cacd4c066`. There are **158 commits remaining** in PR #2. The source PR remains open, not draft and not merged. Source TDrive remains read-only.
+The next unreviewed commit is **#373**, SHA `05637594fade54eccbf59718ec6158923546a1f9`. There are **150 commits remaining** in PR #2. The source PR remains open, not draft and not merged. Source TDrive remains read-only.
