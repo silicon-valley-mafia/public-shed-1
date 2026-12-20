@@ -678,3 +678,40 @@ These changes materially harden the read path against parent-path and entry repl
 - The preference read path gains directory-rooted hardening and direct symlink test coverage.
 - R2 remains outstanding: no aggregate shared memory-reservation manager across uploads/downloads/previews/staging, no cross-session range-cache LRU cap, no pre-decode image/thumbnail pixel reservations, and no bounded/charged/streamed fMP4 segment construction.
 - No tests were executed during this documentation audit.
+
+## Commits 269–276: writer rollback, startup-order fix and partial R1 CI
+
+### Preference writer implementation churn
+
+Commit 269 attempts to mirror the directory-rooted read hardening from 267 by opening the preference directory with os.OpenRoot and creating a uniquely named temporary file through root.OpenFile. However, its patch inserts literal backslash-n text into the Go source and references rand/hex without imports. The committed source is therefore syntactically invalid. Commit 270 has zero changed files and does not fix it. Commit 271 adds crypto/rand and encoding/hex imports and converts the escaped sequence to normal Go lines, repairing compilation syntax.
+
+Commit 273 then removes os.OpenRoot/root.OpenFile and restores os.CreateTemp(dir, ...), path-based cleanup and the existing path-based replace helper. Explicit 0600 chmod, write, sync and close handling remain. Commit 276 removes the now-unused random suffix helper and its imports. Consequently, at commit 276 the preference reader is directory-rooted (267), but the preference writer is not: the intended write-side directory pinning from 269/271 was rolled back. The exact reason for the rollback is not present in the diff, so the audit records the implementation state without assuming motive. The standard temp-file flow preserves explicit restrictive permissions and atomic replacement, but it should not be described as having the same parent-directory pinning as the reader.
+
+### R1 CI failure and correction
+
+Commit 272 records run 48097039728 on head a1da1cfc. It names:
+- A frontend typecheck failure in desktop-copy.test.ts caused by indexing the locale catalog using a plain string (TS7053).
+- Targeted-race and Windows Wails jobs ending in bare FAIL for TDrive/internal/app, without a failed-test marker or panic.
+
+The later agent record notes SQLite initialization text during TestBackendConstructionFailureReleasesReadinessAndLock: “unable to open database file: out of memory (14)”, after the GUI had applied the Go runtime soft limit before core.New. The reviewer explicitly says the bare failure does not identify a conclusive failed test; this SQLite output is a plausible causal clue, not proof by itself.
+
+Commit 274 fixes both issues identified in the run:
+- GUI and daemon now apply the persisted memory limit after successful core.New, avoiding the limit constraining database/core bootstrap.
+- Startup tests preserve and restore the process-global Go memory limit; they assert successful startup applies a positive limit and failed core construction leaves the prior limit unchanged.
+- The frontend catalog test uses Readonly<Record<string, string>> for indexed locale messages, fixing TS7053.
+
+Commit 275 records run 48102388719 after commit 274. Frontend typecheck and lint are reported successful; frontend coverage, Go tests, targeted race, generated bindings, browser contracts, static analysis, Android and desktop builds were still running or queued. Local Go/Vitest/gofmt tests were unavailable. Attempts to retrieve the run and job details through GitHub Actions returned 404 in this audit, and the commit-level check lookup returned no checks. Therefore the source's partial CI status is documented, but a final green CI run is not established. R1 remains **awaiting independently verified full CI**.
+
+### Source agent-log corruption remains unresolved
+
+The append-only breach from commit 265 is not repaired by commit 275. The source .review/AGENT-LOG.md still contains the literal ...[29398 more characters cut] marker after an incomplete memory-limit paragraph. Commit 275 appends a new R1 section but does not restore the deleted historical content. This means the source review log has both a substantial history deletion and a visible truncation placeholder.
+
+### State after commit 276
+
+- The post-core startup-order correction is in place for GUI and daemon, and the frontend TypeScript typing fix is in place.
+- The R1 CI run following the correction has only partial results in the durable source log; no completed green result was retrievable.
+- Preference reads remain pinned to an opened directory root; write-side pinning was attempted and then rolled back. The final write path retains CreateTemp, explicit 0600, sync and replace.
+- Phase B remains incomplete: 21/24 desktop locale catalogs were translated in 264, three were omitted and Ukrainian contains an unrelated U+FFFD.
+- The source agent log retains the 265 deletion and a literal truncation marker.
+- R2 remains outstanding: aggregate reservation manager, cross-session media range-cache LRU cap, direct image/thumbnail pixel reservations, and bounded/charged/streamed fMP4 construction.
+- No tests were executed during this documentation audit.
