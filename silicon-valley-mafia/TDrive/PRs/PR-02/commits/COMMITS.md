@@ -10880,3 +10880,380 @@ No code/test changes. Run 48117569582 had one generated-bindings success and one
 - **CI/testing:** #302 records run 48111887705 red on fMP4 Range/type and missing-import compile failures; Android also reported missing android/log.h in the NDK environment, cause unverified. Run 48113402929 was cancelled. Run 48114686186 had a named fatal synctest failure. Run 48117569582 reported generated bindings success and static analysis failure; Go/race/Linux/Windows/Android/Browser jobs were still in progress and macOS/iOS/WebKit queued at the #308 poll. This audit's direct workflow/status lookups returned no records and no local tests were run.
 - **Reviewer scope feedback:** #306 asks to pause further memory-budget feature expansion until Linux and Windows CI are green and let the owner decide whether the memory work should be split from the PR's original custom-cache-location scope. This is recorded as reviewer guidance; no PR state or scope action was taken.
 - **Remaining PR #2 commits:** 309–522 remain unaudited (214 commits). Do not mark PR #2 complete.
+
+---
+
+## 309 — b22ab22739da264521a31727773c7faa3af94886
+
+**Message:** fix: remove unused photo snapshot reservation wrapper [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 17:29:43 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/b22ab22739da264521a31727773c7faa3af94886  
+**Files modified:**
+- backend/services/file/upload_single.go
+
+### Code changes
+Removes the obsolete `reservePhotoSnapshot(ctx, size)` wrapper. The deleted wrapper always supplied the global `memorylimit.ProcessBudget()` to `reservePhotoSnapshotWithBudget`. After #307, upload code calls the injectable helper through `photoSnapshotBudgetForUploads()`; that selector uses the test-injected Budget when present and ProcessBudget in production.
+
+No reservation arithmetic, upload control flow, size threshold or test behavior changes. This is dead-code removal only.
+
+### Root cause / motivation
+#308 recorded static analyzer U1000 because the call site had moved away from this unused wrapper. #309 removes the exact unused declaration.
+
+### Status
+**Resolved at source level; CI verification pending at this commit.** The production fallback remains. [skip ci]. #315 later records static/vulnerability analysis passing on a descendant containing this deletion.
+
+### Classification
+Static-analysis cleanup / dead-code removal.
+
+### Pros
+- Removes the exact symbol identified by U1000.
+- Preserves production ProcessBudget selection through the service helper.
+- Retains the injectable helper required for synctest isolation.
+
+### Cons / risks
+- No runtime behavior or tests change.
+- The static-analysis correction needs validation on a later CI head.
+
+### Tests / CI
+No tests changed. Later run 48134016311 on #314's descendant reports static/vulnerability analysis success; this is descendant validation, not a run triggered by #309.
+
+---
+
+## 310 — 5a520b00601f744f26cb5d9bfaeff5da7b474f0e
+
+**Message:** review: record R1 CI results and RAM budget scope [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 17:34:48 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/5a520b00601f744f26cb5d9bfaeff5da7b474f0e  
+**Files modified:**
+- .review/AGENT-LOG.md (documentation only)
+
+### Documentation changes
+Adds a run 48117569582 R1-CI-3 results summary for code head #307 (`267fbdfc`). The log records:
+- Tests/frontend, Go tests and vet: success.
+- Targeted race detector, including verbose `internal/app` race output: success.
+- Wails Linux and Windows: success.
+- Android, Browser frontend contracts and generated bindings: success.
+- Static/vulnerability analysis: failure only on U1000 for the unused `reservePhotoSnapshot` wrapper.
+- macOS Wails, iOS and WebKit: queued/not run at the recorded poll.
+
+The log distinguishes the tested #307 head from the later #309 wrapper removal; run 48117569582 does not validate #309.
+
+It inventories seven RAM-budget additions: process-wide Budget admission; aggregate media range LRU; direct-image/preview pixel reservations; thumbnail source/pixel reservations; bounded fMP4; optional photo upload snapshot; and download/preview reservations. It notes that the Go soft memory target is not an OS RSS hard cap and that WebView, mpv and native-codec allocations are not governed by this reservation system.
+
+Two remaining R2 issues are documented:
+1. RangeReader allocates fetch buffers before attempting the memory reservation, so active transfers are not admitted before allocation.
+2. fMP4 source-cluster bytes and encoded output coexist during remux, but the current code reserves only the larger estimate rather than their sum.
+
+### Root cause / motivation
+CI and design checkpoint after the synctest test-isolation change. It records the CI closeout, static-analysis defect, scope expansion and next two accounting fixes.
+
+### Status
+**CI closeout recorded for #307, with one static-analysis failure.** #309 repairs that finding in source, but not yet through a later CI result at this point. The two additional R2 defects remain open until #313.
+
+### Classification
+Documentation / CI status report / RAM-budget design inventory.
+
+### Pros
+- Separates successful jobs, the single reported failure and jobs not yet run.
+- Distinguishes Go soft memory guidance from external/native process memory.
+- Identifies concrete buffer-accounting gaps.
+
+### Cons / risks
+- The source agent log is implementation-team evidence, not an independently fetched Actions object in this audit.
+- The tested SHA predates #309.
+- The inventory does not itself change or validate implementation behavior.
+
+### Tests / CI
+No source or test changes. Run 48117569582 is recorded as green for the named Go/frontend, race, Linux, Windows, Android, Browser and bindings jobs, with static U1000 failing and macOS/iOS/WebKit not completed at the poll. No local tests were run in this documentation audit.
+
+---
+
+## 311 — 217b9b6a453b27c0310866aef8636f4de3492a0f
+
+**Message:** review: record R1-CI-3 Linux and Windows closeout [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 17:35:18 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/217b9b6a453b27c0310866aef8636f4de3492a0f  
+**Files modified:**
+- .review/AGENT-LOG.md (documentation only)
+
+### Documentation changes
+Adds a more explicit Linux/Windows closeout entry for run 48117569582, still testing #307 (`267fbdfc`). The log records Go tests/frontend and vet, targeted race (including verbose `internal/app`), Linux/Windows Wails, Android, Browser contracts and generated bindings as successful. Static/vulnerability analysis failed only on U1000 for `reservePhotoSnapshot`. macOS Wails, iOS and standalone WebKit media contracts were queued/not run at the recorded poll; Windows Store sideload was skipped.
+
+It documents that #309 removed the exact unused wrapper but still needs a later CI run. The scoped synctest audit says the JPEG `RunImport` test injects a bubble-local Budget; the other examined app/file synctest paths do not use ProcessBudget inside the bubble.
+
+The log repeats the seven RAM-budget additions and says no further memory feature work should proceed before validation and an owner scope decision.
+
+### Root cause / motivation
+Documentation-only consolidation of R1-CI-3 evidence and the RAM-budget scope question.
+
+### Status
+**Linux/Windows and targeted race recorded green on #307; platform matrix incomplete.** The only completed failure in the logged run is static U1000 on the tested parent. #309's correction exists in the descendant source but is not yet validated by this run.
+
+### Classification
+Documentation / CI closeout / synctest audit / scope inventory.
+
+### Pros
+- Identifies the tested code SHA and separates completed jobs from queued/skipped work.
+- Records verbose race success after the earlier synctest fatal.
+- Describes the bubble-local Budget injection used by the JPEG import test.
+
+### Cons / risks
+- The synctest scan is limited to the paths described; it does not prove no other package could misuse ProcessBudget across a bubble boundary.
+- U1000 remains valid for the tested #307 SHA.
+- No keep-or-split decision is present.
+
+### Tests / CI
+No source or tests changed. Run 48117569582 is documented as above, but was not independently retrieved through the Actions API in this audit. No local tests were run.
+
+---
+
+## 312 — 283d33dc2e9737395a1edd629683d07815b4b5c6
+
+**Message:** review: ask owner to confirm RAM budget scope [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 17:35:35 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/283d33dc2e9737395a1edd629683d07815b4b5c6  
+**Files modified:**
+- .review/AGENT-LOG.md (documentation only)
+
+### Documentation changes
+Appends an explicit owner decision request. It summarizes the R1-CI-3 evidence from run 48117569582 and notes that #309 removes the staticcheck wrapper, although that fix has not yet been validated by a later CI run.
+
+The owner is asked whether the RAM-budget feature should remain in this custom-cache-location PR or move to a dedicated PR. If retained, the log calls out two open defects:
+- Media range fetch buffers are allocated before their Budget reservation.
+- fMP4 source and output allocations are simultaneously live but are not charged as a combined working set.
+
+The log states that no branch surgery or PR retargeting will be performed by the agent.
+
+### Root cause / motivation
+The PR's original custom-cache-location scope has expanded into process-wide memory admission, media caching/decoding, remux, download, upload and preview behavior. This commit requests an owner decision rather than making one.
+
+### Status
+**Owner decision pending.** No source behavior, tests, workflow, PR state or branch topology changes.
+
+### Classification
+Documentation / owner decision request / scope governance.
+
+### Pros
+- Collects the memory-budget scope and two concrete defects at one decision point.
+- Preserves owner control over PR topology.
+
+### Cons / risks
+- No owner answer is recorded.
+- The two R2 defects remain until later code changes; the request is not a fix.
+
+### Tests / CI
+No code or tests changed. [skip ci]. No new CI evidence.
+
+---
+
+## 313 — f46e67662d89e85fb41e156693624a6a10ddec34
+
+**Message:** fix: account range and remux working sets  
+**Author/date:** Deepesh J — 2026-12-08 18:14:01 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/f46e67662d89e85fb41e156693624a6a10ddec34  
+**Files modified:**
+- .review/AGENT-LOG.md
+- backend/media/cache.go
+- backend/media/cache_test.go
+- backend/media/range_reader.go
+- backend/media/range_reader_test.go
+- backend/media/remux/fmp4.go
+- backend/media/remux/fmp4_test.go
+
+### Code changes
+Implements both R2 accounting gaps raised in #310/#312.
+
+**Range buffer admission before allocation.** Adds `blockCache.reserveTransient(ctx, size)`. For a cache with a Budget, it attempts reservation before allocation, evicts LRU resident entries to free capacity, and waits cancellably when other active work still holds the budget. An impossible request is rejected before the remote Telegram range call. `RangeReader.fetchSpan` reserves the full block before `make([]byte, limit)`, then releases the charge on cancellation or fetch failure.
+
+**Read leases and range-flight ownership.** Cache entries gain active-reader counts and an evicted flag. An idempotent `blockLease` holds the entry reference while a consumer copies bytes. LRU eviction removes the entry from the resident list but defers releasing its reservation until the final lease releases. Flights track waiter counts. On publication, the reservation transfers either to a cached entry with pre-counted waiter references or to the uncached flight until all waiters finish copying. The cache entry is published and the flight removed while holding the RangeReader lock to prevent a reader from missing both during publication.
+
+**Simultaneous fMP4 source/output accounting.** The remux path now reserves the full estimated encoded output separately from the already-held source-cluster reservation. Both reservations remain live through segment construction and HLS response writing; the existing handler releases the returned `EncodedSegment` after the write.
+
+**Regression tests and source log.** Adds tests for pre-allocation refusal without a remote request, LRU eviction to admit an active fetch, retaining a reservation while an evicted entry still has a reader, and refusing fMP4 when only `max(source, output)` would fit. An exact sum-of-source-and-output budget must pass and release to zero. The source log states local Go/Vitest execution was blocked because the repository requires Go 1.26.11 while the available runtime was Go 1.23.2.
+
+### Root cause / motivation
+The old range reader allocated a reusable fetch buffer before aggregate cache-budget admission, allowing concurrent in-flight buffers to bypass the budget. Cache eviction could also release a reservation while a consumer still held the returned slice. The fMP4 path retained source samples while creating encoded output but accounted for only the larger estimate instead of their combined live memory.
+
+### Status
+**Implemented; validation incomplete at this commit.** The source change addresses both accounting gaps. The original cancellation test is insufficient because it cancels the caller context before ReadStoredAt begins; #314 corrects it. The bytes-returning `block()` helper also releases its lease before returning its slice; #314 removes it and updates the consumer to hold a lease for the read. The no-budget cache configuration remains a fallback that skips ProcessBudget admission; production must supply the aggregate budgeted cache.
+
+### Classification
+Memory-accounting bug fix / cache lifetime and ownership change / regression tests.
+
+### Pros
+- Reserves the range buffer before allocation or remote I/O.
+- Keeps cache reservations charged until active readers release their leases.
+- Transfers reservation ownership to cache entries or in-flight consumers.
+- Charges fMP4 source and encoded output as simultaneously live working sets.
+- Adds tests for admission, leases, eviction and remux accounting.
+
+### Cons / risks
+- The original cancellation test only proves immediate cancellation; fixed in #314.
+- The `block()` helper returns bytes after releasing the lease; removed in #314.
+- Standalone cache instances without a Budget deliberately have no ProcessBudget guard. Production wiring must use the budgeted cache.
+- Native codecs, WebView and other allocations outside TDrive's integrated reservation paths remain outside this model.
+
+### Tests / CI
+Tests were added but not run locally. The source log records Go 1.23.2 against the repository's Go 1.26.11 requirement. The later log for run 48127747911 reports Go/frontend, race, static/vulnerability, bindings, Browser, Android, Linux and Windows successes on #313; macOS Wails, iOS and WebKit were cancelled and Windows Store sideload skipped. Run 48134016311 later records successful executed jobs on corrected descendant #314.
+
+---
+
+## 314 — 2ac18abac725c61e18b6cb1064c63bad46985b2e
+
+**Message:** test: exercise range budget cancellation  
+**Author/date:** Deepesh J — 2026-12-08 18:45:15 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/2ac18abac725c61e18b6cb1064c63bad46985b2e  
+**Files modified:**
+- .review/AGENT-LOG.md
+- backend/media/range_reader.go
+- backend/media/range_reader_test.go
+
+### Code/test changes
+Corrects two test and lifetime issues left by #313.
+
+1. The earlier cancellation test cancelled its caller context before invoking ReadStoredAt. The replacement reserves the whole Budget externally, starts a range fetch with live contexts, waits until the flight is in progress, verifies that it remains blocked without a remote range read, then cancels the RangeReader-owned context. It checks that the waiter returns `context.Canceled`, no remote call occurred, and the external reservation remains unchanged. This matches the shared-flight ownership model: cancelling one waiter should not abort a fetch that other waiters may need.
+2. The foreground/background-flight test now keeps its `blockLease` alive through byte comparison. The unsafe bytes-returning `block()` helper, which released the lease before returning the underlying slice, is removed.
+
+Comment-only trimming around flight helpers has no material algorithmic effect.
+
+### Root cause / motivation
+The first #313 cancellation test was a false-positive for the intended blocked-admission scenario. The bytes-returning helper also allowed a returned slice to be observed after its budget lease had been released. #314 models the real lifecycle and removes the unsafe helper contract.
+
+### Status
+**Test semantics corrected; descendant CI recorded successful for executed jobs.** The regression now exercises a live blocked flight and the test consumer reads while holding its lease. The source log says local Go 1.23.2 cannot run a repository requiring Go 1.26.11. #315 later records run 48134016311 on #314 with every executed job passing; macOS Darwin/ARM64 was cancelled for runner availability and Windows Store sideload skipped.
+
+### Classification
+Regression-test correction / cache lease lifetime correction in test usage.
+
+### Pros
+- Establishes that a live fetch blocks before remote I/O when budget admission is unavailable.
+- Exercises cancellation of the reader-owned shared flight.
+- Retains the lease until test code has finished inspecting bytes.
+- Removes the helper that could expose a slice beyond its reservation lifetime.
+
+### Cons / risks
+- The cancellation test cancels the RangeReader's context; it does not imply one waiter's cancellation should cancel a shared fetch.
+- The tests do not cover every possible interleaving among many waiters and eviction.
+
+### Tests / CI
+The source log records run 48127747911 on #313 with the named Go/frontend, race, static/vulnerability, bindings, Browser, Android, Linux and Windows jobs succeeding; macOS Wails, iOS and WebKit were cancelled, and Windows Store sideload skipped. #315 records run 48134016311 on #314 with every executed job successful. Direct retrieval of that later Actions run returned 404 in this audit, so this remains source-log evidence. No local Go tests were run.
+
+---
+
+## 315 — bf6fbbed16c405619ba271ff2044ed14b03f7039
+
+**Message:** review: CI check 2ac18aba, hold RAM-budget scope until owner decides [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-08 19:10:35 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/bf6fbbed16c405619ba271ff2044ed14b03f7039  
+**Files modified:**
+- .review/REVIEW.md (documentation only)
+
+### Documentation changes
+Adds a reviewer checkpoint for PR #2 head #314. The reviewer records workflow run 48134016311 as:
+- Tests/frontend and Go vet: success.
+- Targeted race detector, including verbose internal/app: success.
+- Static/vulnerability analysis, generated bindings, Browser contracts, WebKit media contracts, iOS, Android, Wails Linux and Wails Windows: success.
+- Wails macOS/arm64: cancelled because a macOS runner was unavailable.
+- Windows Store sideload: skipped.
+
+The reviewer says every executed job succeeded and reports no defect in the checked changes. The #313 range pre-admission, cache lease and fMP4 accounting fixes and the #314 cancellation test correction are accepted.
+
+The reviewer places a **HOLD** on further RAM-budget work and new Budget call sites until the owner answers the keep-or-split scope question from #312. Defect fixes and CI-red corrections remain allowed.
+
+### Root cause / motivation
+CI and scope governance: stabilize the expanded memory work before adding more feature surface to a PR originally about custom cache location.
+
+### Status
+**Executed CI jobs recorded successful; RAM-budget scope hold active.** This is not an all-platform green matrix: the macOS job was cancelled and Windows Store sideload skipped. The owner decision remains pending.
+
+### Classification
+Reviewer checkpoint / CI result / scope-control direction.
+
+### Pros
+- Records the successful executed-job matrix for #314.
+- Separates cancelled/skipped jobs from failures.
+- Preserves the range/remux fixes while limiting further scope growth.
+
+### Cons / risks
+- CI details come from the committed reviewer artifact; direct Actions retrieval for run 48134016311 returned 404 in this audit.
+- macOS packaging was not completed, and Windows Store sideload was skipped.
+- No owner keep-or-split answer is included.
+
+### Tests / CI
+No source or tests changed. The reviewer artifact records run 48134016311 on #314 as above. Direct workflow lookup returned 404 and commit workflow-run lookup returned no records in this audit; no local tests were run.
+
+---
+
+## 316 — ee03d361a28b86fa405d6c3a2a8a859e4901bd10
+
+**Message:** fix: pin mount staging to selected cache volume [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 19:19:42 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/ee03d361a28b86fa405d6c3a2a8a859e4901bd10  
+**Files modified:**
+- .review/AGENT-LOG.md
+- backend/datadir/datadir.go
+- backend/datadir/datadir_test.go
+- backend/mountadapter/constructor.go
+- backend/mountcontroller/writer.go
+- backend/mountscratch/store.go
+- backend/mountscratch/store_test.go
+- backend/mountwrite/coordinator.go
+- backend/mountwrite/coordinator_test.go
+- backend/mountwrite/staging.go
+- backend/mountwrite/staging_test.go
+
+### Code changes
+This is a Phase A F4 filesystem correctness fix, not a new RAM-budget feature.
+
+**Pin the selected cache directory.** Adds `datadir.OpenCacheDir()`. It opens the selected cache path as an `os.Root`, checks that the descriptor and path identify the same directory, validates the selected cache volume, rechecks identity and confirms the cache-selection settings did not change while opening. It fails closed when the cache is unavailable or the path/selection changes.
+
+**Open staging root relative to the pinned volume.** The mount controller passes the pinned cache root and relative `mount-staging/<driveID>` path through the adapter into DiskStagingStore/mountscratch. The scratch store opens or creates each relative component through the parent root, rejects symlink/non-directory components, verifies descriptor identity and applies private directory permissions.
+
+**Use the owned root for active staging I/O.** The Store owns the resulting child root and adds root-relative `CreateExclusive`, `Open`, `Lstat` and `Remove`, plus a display-path helper and idempotent `Close`. DiskStagingStore routes active staged-file creation/open/stat/removal through these methods. Absolute `StagedObject.Path` remains for display/recovery; legacy staging roots retain separate guarded compatibility handling.
+
+**Close only after operations drain.** `Coordinator.Close` drains active work and then closes the staging store once. This keeps the descriptor valid for in-flight writes and releases it on orderly shutdown.
+
+**Regression tests.** Adds checks for cache-root replacement, staging-root replacement, symlinked staging components, stage/open/remove through the pinned root, and coordinator close releasing the root. The source agent log states these tests were authored but not run because local Go 1.23.2 is below the repository's Go 1.26.11 requirement.
+
+### Root cause / motivation
+The writer previously resolved staging below the selected cache directory but the scratch store retained only an absolute pathname. If a removable cache volume disappeared, later pathname operations could resolve to the underlying directory at the mount point, allowing staging writes to land on the wrong filesystem. Pinning the directory descriptor and performing active operations relative to it prevents this path re-resolution.
+
+### Status
+**Partially resolved; source fix and tests present, CI validation pending.** Active staging operations now use the pinned child root and its lifetime is tied to coordinator drain. Display/recovery paths and guarded legacy compatibility operations remain path based by design. The tests are unexecuted and the commit is [skip ci].
+
+### Classification
+Filesystem race / removable-volume safety fix / descriptor-rooted I/O / lifecycle management.
+
+### Pros
+- Prevents active staging I/O from silently following a replaced mount-point pathname onto the underlying filesystem.
+- Rechecks selected-cache identity before and after volume validation.
+- Rejects symlinked components when opening the staging root.
+- Keeps the child root alive through active writes and closes it after drain.
+- Preserves guarded legacy staging recovery.
+
+### Cons / risks
+- Relies on orderly coordinator Close for explicit handle release; abrupt exit relies on OS descriptor cleanup.
+- `StagedObject.Path` remains for display/recovery, and legacy compatibility paths remain path based; neither should authorize active staging I/O.
+- The root-replacement test skips Windows because renaming an opened directory is unsupported there; symlink tests may skip if creation is unavailable.
+- No CI run validates this [skip ci] commit in the audited sequence.
+
+### Tests / CI
+Adds datadir, mountscratch, staging and coordinator lifecycle tests. They were not run locally; the source log records Go 1.23.2 versus required Go 1.26.11. [skip ci]. No CI result on #316 is established.
+
+---
+
+## Checkpoint after commit 316
+
+- **Diffs reviewed and documented:** 316 / 522.
+- **Last audited source SHA:** ee03d361a28b86fa405d6c3a2a8a859e4901bd10 (#316).
+- **Next source commit:** eeb4f5a20083a260d58dfc63eefd715f7600ca86 (#317, `fix: reject replaced staging root paths [skip ci]`).
+- **Remaining PR #2 commits:** 206 (317–522).
+- **R2 change since #308:** #313 pre-admits range fetch buffers, holds cache-entry reservations through active read leases and charges full fMP4 output in addition to the live source range. #314 corrects the range cancellation test so it waits on a live reader-owned fetch before cancellation and keeps the block lease alive while inspecting bytes.
+- **R2 CI evidence:** #314 records run 48127747911 on #313 with named Go/frontend, race, static, bindings, Browser, Android, Linux and Windows jobs passing; macOS Wails/iOS/WebKit were cancelled and Windows Store sideload skipped. #315 records run 48134016311 on #314 with every executed job passing, including iOS and WebKit; macOS Darwin/ARM64 was cancelled and Windows Store sideload skipped. Direct Actions retrieval of 48134016311 returned 404, so treat this as reviewer-log evidence, not an independently fetched workflow result.
+- **R1 closeout:** run 48117569582, tested on #307, recorded Go/frontend, race, Linux/Windows, Android, Browser and bindings success with static U1000 failure on the obsolete wrapper. #309 removed that wrapper, and #315 later records static analysis passing on the #314 descendant.
+- **Scope direction:** #312 asks the owner to keep or split RAM-budget work. #315 holds further RAM-budget features and Budget call sites until the owner answers; #316 is a Phase A mount-volume defect fix, not new RAM work.
+- **Mount staging:** #316 pins the selected cache root, routes active staging I/O through an owned child `os.Root`, rejects replaced/symlinked roots and closes the descriptor after coordinator drain. Tests are authored but not run; no CI result on #316 is established.
+- **Remaining R2 boundaries:** external `OpenExternal` sessions need verification for shared RangeCache wiring; native/WebView/codec allocations remain outside the Go Budget; thumbnail source/destination surfaces can overlap; and returned preview payload retention extends beyond its reservation. The specific active-cache-reader lease and fMP4 source-plus-output gaps are addressed by #313 at the inspected paths.
+- **Verification limits:** no local Go/Vitest tests were run in this documentation pass. The source log says the repository requires Go 1.26.11 while the available runtime is Go 1.23.2. Run 48134016311 was recorded in the reviewer file but could not be independently retrieved through the Actions API in this audit.
+- **Source PR #2:** remains open and unmerged at the recorded compare head. No PR state or branch topology was changed.
+

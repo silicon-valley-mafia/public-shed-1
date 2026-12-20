@@ -9,8 +9,8 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 - Destination: `silicon-valley-mafia/public-shed-1`, `main`, under `silicon-valley-mafia/TDrive/PRs/`.
 - Source: `silicon-valley-mafia/TDrive`, `master`; read-only.
 - Completed: PR #1 (35/35) and PR #6 (7/7).
-- Outstanding: PR #2 (214 commits remain), PR #3–#5 and PR #7–#18.
-- PR #2 is in progress: commits 1–308/522 diff-reviewed and documented; next commit b22ab22739da264521a31727773c7faa3af94886 (#309).
+- Outstanding: PR #2 (206 commits remain), PR #3–#5 and PR #7–#18.
+- PR #2 is in progress: commits 1–316/522 diff-reviewed and documented; next commit eeb4f5a20083a260d58dfc63eefd715f7600ca86 (#317).
 - For large histories, `GET /compare/{base}...{head}` paginates the complete compare commit series; the `pulls/{n}/commits` endpoint was capped at 250 records in tool responses. Prefer compare endpoint and verify returned sum equals `total_commits`.
 
 ## Completed PRs
@@ -34,7 +34,7 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 | PR | Head | GitHub compare total commits | Audit status |
 |---:|---|---:|---|
 | #1 | `727859742a5fb217bc80ed8018e73d85521413ee` | 35 | Complete |
-| #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 308/522 diff-audited; in progress |
+| #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 316/522 diff-audited; in progress |
 | #3 | `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` | 423 | Not started; compare endpoint works, 5 pages |
 | #4 | `8dbfdfc0ff83200c75b799e7d4a85e1d219cce59` | 1078 | Not started; compare endpoint verified 11 pages |
 | #5 | `44fd5662d66da797778df3a58a6f1a14f37856a1` | 423 | Not started; scratch timing baseline for #3 |
@@ -502,4 +502,21 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - **CI evidence:** #302 records run 48111887705 red for fMP4 Range/type and missing-import compile errors; Android also reports android/log.h absent from the NDK toolchain, cause unverified. Run 48113402929 was cancelled. Run 48114686186 has a reviewer-recorded fatal synctest failure. Run 48117569582 had generated bindings success and static-analysis failure; Go/race/Linux/Windows/Android/Browser jobs were in progress and macOS/iOS/WebKit queued at the #308 poll. Direct workflow/status lookups for #301/#307 returned no records in this audit. No local Go, race, Apple or Android builds were run.
 - **Reviewer scope direction:** #306 requests pausing additional memory-budget features until Linux and Windows CI are green, then letting the PR owner decide whether the memory work should be split from the original custom-cache-location scope. This is documented guidance only; no PR state or scope action was performed.
 - **Previously open memory findings:** external OpenExternal sessions still omit SessionOptions.RangeCache; cache.get returns slices without reservation leases; thumbnail source/destination surfaces can coexist under one reservation; fMP4 reserves max(source range, estimated output), not the combined simultaneous footprint; compatibility byte-slice wrappers release before returned data is no longer retained.
-- **Remaining work:** commits 309–522 remain unaudited (214 commits). PR #2 is not complete.
+- **Remaining work:** commits 317–522 remain unaudited (206 commits). PR #2 is not complete.
+
+## PR #2 detailed-audit checkpoint — after commit 316 (2026-12-20)
+
+- Audited: 316 / 522 commits; 206 remain.
+- Last audited source SHA: `ee03d361a28b86fa405d6c3a2a8a859e4901bd10` (#316).
+- Next source SHA: `eeb4f5a20083a260d58dfc63eefd715f7600ca86` (#317, reject replaced staging root paths).
+- Destination: `silicon-valley-mafia/public-shed-1`, under `silicon-valley-mafia/TDrive/PRs/`; source remains read-only.
+- #309 removes the unused photo-snapshot ProcessBudget wrapper that caused U1000 on the #307 tested head.
+- #310–312 record the R1 CI closeout, seven-area RAM-budget inventory and explicit owner request to keep or split the memory work.
+- #313 pre-admits RangeReader block buffers, holds cache reservations through active read leases/flight waiters, and reserves full fMP4 output in addition to source bytes.
+- #314 corrects the cancellation test to wait on a live blocked reader-owned flight and retains the block lease through byte comparison. #315 records run 48134016311 on #314: every executed job succeeded, including tests/frontend, race, static analysis, bindings, Browser, WebKit, iOS, Android, Linux and Windows; macOS Darwin/ARM64 was cancelled and Windows Store sideload skipped. Direct Actions lookup returned 404, so cite this as reviewer-log evidence only.
+- #315 imposes a hold on further RAM-budget features/call sites until the owner answers the keep-or-split question.
+- #316 pins selected-cache mount staging through `os.Root`, moves active staging I/O to root-relative operations, and closes the descriptor after coordinator drain. Tests are added but not run; the commit has [skip ci].
+- R2's identified range pre-admission, active cache reader lease and fMP4 source-plus-output issues are fixed at inspected call sites. Remaining boundaries include external-session shared RangeCache wiring, native/WebView/codec memory, overlapping thumbnail surfaces and preview payload retention after reservation release.
+- No local Go/Vitest tests were run. The source log states repository Go 1.26.11 is required while the available runtime was Go 1.23.2.
+- PR #2 remains open/unmerged; no PR state or branch-topology actions were performed.
+
