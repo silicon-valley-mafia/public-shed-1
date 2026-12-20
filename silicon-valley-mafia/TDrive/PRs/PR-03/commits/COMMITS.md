@@ -1271,3 +1271,123 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Latest workflow had not started/completed at the recorded snapshot. Cross-platform File drop delivery remains unproven by this CI note.
 - **Tests / validation:** Run 48159580871 had frontend coverage and Linux/Windows base64 classification failures; Android/static passed before cancellation. Run 48164098987 for #95 had all 11 jobs queued; no results.
 - **Follow-up:** Next commit #97 is dc87ea8d0ffc4baab66f1e9d146177e16aa31e21, “U3: record corrected drop fallback and CI state [skip ci]”. Inspect whether it updates the status of run 48164098987, then continue #98.
+
+## Commit #97 — record corrected fallback and updated CI queue state
+
+- **SHA:** [dc87ea8d0ffc4baab66f1e9d146177e16aa31e21](https://github.com/silicon-valley-mafia/TDrive/commit/dc87ea8d0ffc4baab66f1e9d146177e16aa31e21)
+- **Message:** U3: record corrected drop fallback and CI state [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 21:21:20 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records a source re-read at #95: the no-DOM HTML fallback now has normal JavaScript regex escapes, 64 KiB markup limit and 8 KiB src limit, and extracts only bounded image/video sources. Records generated methods and all eight mocks present. Reports that CI 48164098987 for #95 had generated-bindings job 147824155393 started, while the other ten jobs remained queued at the last inspection. Notes the current head after this docs-only commit and a reviewer GO state.
+- **Root cause / motivation:** Correct the #96 queue snapshot with later runner observations and verify that the source fixes are actually present in the branch.
+- **Status:** **Documentation only; no product change.** A started job is not a pass; the run still has no result in this commit.
+- **Classification:** CI evidence; source verification; documentation.
+- **Pros:** Preserves exact head/run correspondence and rechecks the regex fix in committed source rather than assuming #95 worked.
+- **Cons / risks:** No completed workflow result. The note describes PR as draft at this historical time; later current metadata can differ.
+- **Tests / validation:** Run 48164098987: generated bindings started; remaining ten jobs queued. No completed pass/fail.
+- **Follow-up:** #98/#100 fix binding comment-placement problems subsequently surfaced by generated-bindings freshness checks.
+
+## Commit #98 — remove displaced generated-binding comments
+
+- **SHA:** [fb10da75617504e3cc60e198d60a64748e13e0e4](https://github.com/silicon-valley-mafia/TDrive/commit/fb10da75617504e3cc60e198d60a64748e13e0e4)
+- **Message:** U3: restore generated binding comment placement
+- **Author/date:** Deepesh J — 2026-12-08 21:24:44 UTC
+- **Files:** frontend/bindings/TDrive/internal/app/app.ts only.
+- **Code changes:** Removes two generated documentation comment blocks that had become detached from their intended declarations when the new browser-file methods were inserted: the comment describing BeginURLImportBatch had been left immediately before BeginBrowserFileImport, and the ImportPaths comment had been left immediately before ImportBrowserFileToDriveFS. The four new method signatures/IDs are not changed.
+- **Root cause / motivation:** Generated Wails output is position-sensitive. Adding methods altered where pre-existing method comments must appear, and the generated-bindings comparison flagged the stale comment positions.
+- **Status:** **Incomplete correction.** This removes the misplaced comments but does not restore them above their actual methods; CI 48164919360 subsequently still failed generated bindings for those missing comments. #100 restores both blocks in their correct positions.
+- **Classification:** Generated-code correction; CI/build repair attempt.
+- **Pros:** Removes misleading comments from the wrong method declarations without changing executable binding code.
+- **Cons / risks:** The comments are removed rather than reattached to BeginURLImportBatch and ImportPaths, leaving generated output not yet equal to Wails output. No runtime impact, but CI freshness remains red.
+- **Tests / validation:** No tests or method IDs changed. The following CI run 48164919360 reports Generated bindings failed due these two missing comments.
+- **Follow-up:** #99 records the generated-binding failure; #100 restores both comment blocks and adds browser upload transfer tests.
+
+## Commit #99 — record generated-binding comment mismatch and targeted parser smoke test
+
+- **SHA:** [9565ed288029c50e64c1606d17f0afe6b8bf53d9](https://github.com/silicon-valley-mafia/TDrive/commit/9565ed288029c50e64c1606d17f0afe6b8bf53d9)
+- **Message:** U3: record generated binding correction [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 21:26:12 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a CI/research update: generated-bindings job in run 48164098987 failed because the BeginURLImportBatch and ImportPaths method documentation comments were not next to their declarations. It records #98 as the attempted correction, notes a targeted Node regex smoke test extracted both expected image/video source URLs, and records run 48164919360 for #98: Linux Wails was in progress and the other ten jobs queued. It also preserves the earlier run 48164098987 matrix: generated bindings failed, Android passed, browser/race/Linux/Windows/static were running, iOS/macOS/WebKit queued.
+- **Root cause / motivation:** Preserve the generator's exact failure reason and distinguish a targeted regex smoke test from the broader frontend suite.
+- **Status:** **Documentation only; generated binding remains unresolved at this point.** #100 restores the comments.
+- **Classification:** CI evidence; documentation; targeted test record.
+- **Pros:** Shows that the HTML regex had a positive narrow smoke test while keeping full Vitest/CI validation separate; points directly to the missing comment blocks.
+- **Cons / risks:** Node smoke test covers a single sample and cannot replace no-DOM Vitest/real WebView tests. Run 48164919360 is incomplete here.
+- **Tests / validation:** Node regex smoke test reportedly extracted two links. CI 48164919360: generated bindings on #98 later failed; Linux in progress, ten jobs queued at this snapshot. No complete passing workflow.
+- **Follow-up:** #100 restores method docs and adds UI tests to satisfy coverage and behavior requirements.
+
+## Commit #100 — restore generated binding docs and add browser-import transfer regressions
+
+- **SHA:** [f6d23f56abc091aa9fb077b148eaa96fe61bc8d1](https://github.com/silicon-valley-mafia/TDrive/commit/f6d23f56abc091aa9fb077b148eaa96fe61bc8d1)
+- **Message:** U3: restore binding docs and test browser uploads
+- **Author/date:** Deepesh J — 2026-12-08 21:31:19 UTC
+- **Files:** frontend/bindings/TDrive/internal/app/app.ts; frontend/src/modules/transfers.dom.test.ts.
+- **Code changes:** Restores the BeginURLImportBatch description immediately before that generated method and the ImportPaths description immediately before its declaration, aligning the generated binding comment placement with Wails output. Adds browser-import mocks to the transfer DOM suite and five transfer-level tests: browser File bytes enter the shared upload queue and Activity row; valid pasted image data URI follows the bounded browser staging path; unsupported data URI is rejected before creating an Activity; empty, over-20 and oversized browser selections are skipped without beginning an upload batch; and staging failure records a failed browser import while releasing its batch lease.
+- **Root cause / motivation:** #99 records the generated-bindings mismatch. #101 also records that the previous frontend suite passed all assertions but did not reach the global branch coverage threshold (79.78%); the added tests exercise new transfer branches and restore method docs to exact generated position.
+- **Status:** **Source/generated-output corrections and test coverage added; CI #48166167090 validates the code/coverage head but finds a Windows-only test portability failure.** The binding freshness and frontend coverage checks pass in that run.
+- **Classification:** Generated-code fix; test coverage expansion; U3 integration regression tests.
+- **Pros:** Aligns generator-owned comments and covers browser File/data URI end-to-end orchestration, unsupported inputs, item/size caps and lease cleanup after staging failure.
+- **Cons / risks:** The transfer suite mocks the lower-level chunk uploader, so it proves orchestration/Activity behavior, not actual Wails native drag delivery or byte transport (those are separately tested in browser-file-import.test.ts). It does not fix the Windows directory-mode assumption in the Go staging test that surfaces in CI.
+- **Tests / validation:** Five new DOM tests. CI 48166167090 on this exact head: tests/frontend, browser contracts, generated bindings, race, static/vulnerability, Android and Linux passed; Windows Wails failed due a test asserting POSIX 0700 directory permissions on Windows. macOS/iOS/WebKit/Store were cancelled at final snapshot.
+- **Follow-up:** #102 records the Windows test failure; #103 makes that assertion platform-aware and defers stage cleanup; #104 records the final matrix and a follow-up run.
+
+## Commit #101 — record CI #48164919360 and corrected-head workflow
+
+- **SHA:** [b5b0e47fa4031b3719b48a2f06c5a79c862657f1](https://github.com/silicon-valley-mafia/TDrive/commit/b5b0e47fa4031b3719b48a2f06c5a79c862657f1)
+- **Message:** U3: record combined repair and CI state [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 21:31:54 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records run 48164919360 on #98: Generated bindings failed because the two method comments were missing; Tests/frontend failed only the global branch-coverage threshold at 79.78% despite all 246 test files / 2,481 tests passing with no assertion failures. Linux/Windows Wails, browser, race, Android and static jobs were still running at this snapshot; iOS/macOS/WebKit queued. Records #100 as the repair: restores the comments and adds five transfer tests. Records corrected-head run 48166167090 for #100 as queued at 21:31:43 UTC.
+- **Root cause / motivation:** Provide a complete enough checkpoint for the #98 run and state why #100 was created before claiming validation.
+- **Status:** **CI evidence only; no code changed.** It records a real coverage-gate failure and generated-binding failure on #98, plus a newly queued workflow for #100. Later #102/#104 provide the final #100 matrix.
+- **Classification:** CI evidence; coverage diagnosis; documentation.
+- **Pros:** Separates test assertion status (all passed) from coverage-gate failure and keeps each run attached to the correct SHA.
+- **Cons / risks:** 79.78% is below the configured coverage gate, so the suite remains failed despite no assertion failures. Queued status is not a pass.
+- **Tests / validation:** Run 48164919360: 2,481 tests in 246 files passed, but coverage 79.78% failed; Generated bindings failed; other jobs were running/queued. Run 48166167090 for #100 was queued at the time.
+- **Follow-up:** #102 records final #100 results; #103 fixes the Windows-only test issue.
+
+## Commit #102 — record Windows staging-test mode assertion failure
+
+- **SHA:** [ce93d93c65f0ceb18c36e85667c3288a4600b2b0](https://github.com/silicon-valley-mafia/TDrive/commit/ce93d93c65f0ceb18c36e85667c3288a4600b2b0)
+- **Message:** U3: record Windows staging test failure [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 21:43:59 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records that run 48166167090 on #100 passed tests/frontend, browser contracts, generated bindings, race, static/vulnerability, Android and Linux. Windows Wails failed in a Go test because TestBrowserFileImportStoreStagesOrderedChunksAndCleans expected os.FileMode.Perm() == 0700; Windows reports 0777 because the API does not expose POSIX mode bits. The later TempDir cleanup warning is collateral: fatal assertion happened while the stage was still open, before takeComplete/cleanup. It notes the existing datadir test uses inherited per-user ACL semantics on Windows and proposes using the same exception plus defer store.abort(token).
+- **Root cause / motivation:** Diagnose the remaining failure in the completed #100 CI matrix without attributing the platform's mode representation to a production permission defect.
+- **Status:** **Test portability problem identified; not fixed in this documentation commit.** #103 fixes both the assertion and test cleanup.
+- **Classification:** CI evidence; Windows portability diagnosis; documentation.
+- **Pros:** Correctly distinguishes a test assertion mismatch from an observed production privacy failure and explains the collateral tempdir warning.
+- **Cons / risks:** Until corrected, Windows CI remains red and the failing test leaks its stage on fatal early exit. POSIX permission bits are not a portable assertion on Windows; platform ACL semantics need to be reflected in tests.
+- **Tests / validation:** Run 48166167090 on #100: seven job groups passed (Tests/frontend, browser, bindings, race, static, Android, Linux), Windows Wails failed; macOS/iOS/WebKit/Store cancelled. No code changed.
+- **Follow-up:** #103 skips the POSIX mode check on Windows and defers abort immediately after stage creation; #104 records the run's final matrix.
+
+## Commit #103 — make browser staging test portable on Windows and ensure cleanup on failure
+
+- **SHA:** [084eb7c4cfba9982130f23bb0e776454a469ca3f](https://github.com/silicon-valley-mafia/TDrive/commit/084eb7c4cfba9982130f23bb0e776454a469ca3f)
+- **Message:** U3: make staging test portable on Windows
+- **Author/date:** Deepesh J — 2026-12-08 21:44:14 UTC
+- **Files:** internal/app/browser_file_import_test.go only.
+- **Code changes:** Imports runtime, adds defer store.abort(token) immediately after a stage is created, and only asserts the staging directory's POSIX 0700 permission bits when GOOS is not Windows. The comment explains Windows relies on inherited per-user ACLs and os.FileMode does not expose the POSIX directory mode semantics there.
+- **Root cause / motivation:** Fixes #102's Windows-only Go test failure; also prevents stage files remaining open/left in TempDir when a fatal test assertion returns early.
+- **Status:** **Test fix implemented; new CI run 48168568254 is active per #104 but no final result is recorded in that commit.** It fixes the test expectation rather than weakening production file creation permissions.
+- **Classification:** Test portability fix; test cleanup hardening.
+- **Pros:** Aligns the assertion with Windows ACL semantics and guarantees stage cleanup on any early exit, reducing noisy TempDir cleanup warnings.
+- **Cons / risks:** Windows-specific directory privacy now relies on inherited per-user ACLs as used by the existing datadir implementation; this test no longer checks a numeric mode bit on Windows, so platform ACL validation is indirectly inherited from the parent-cache contract.
+- **Tests / validation:** Test-only change; no new tests. A subsequent run is required to prove Windows and the rest of the matrix pass.
+- **Follow-up:** #104 records the final #100 matrix and identifies an additional DataTransfer.items fallback gap; the next code commits should address it and confirm run 48168568254.
+
+## Commit #104 — record CI #48166167090 final matrix and identify DataTransfer.items gap
+
+- **SHA:** [4873a21d9b27ec4a03bb85e6d352e66b73d983c4](https://github.com/silicon-valley-mafia/TDrive/commit/4873a21d9b27ec4a03bb85e6d352e66b73d983c4)
+- **Message:** U3: record final CI matrix and research delta [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 21:49:59 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records final workflow 48166167090 on #100: Tests/frontend, browser contracts, generated bindings, race, static/vulnerability, Android and Linux passed; Windows Wails failed the POSIX directory mode assertion; macOS, iOS, WebKit and Windows Store were cancelled. It records corrected-head workflow 48168568254 for #103 as active, without a final matrix. It also re-reads proposal files and identifies a new U3 gap: implementation handles native paths, DataTransfer.files, URI-list/Firefox URL/HTML media sources, bounded image/video data URLs and unsupported feedback, but does not inspect DataTransfer.items as a fallback when files is empty. The note specifies a bounded defensive file-kind items fallback and regression tests. It confirms input/contenteditable targets remain excluded, no background clipboard polling/arbitrary scraping is used, and platform delivery still requires manual testing.
+- **Root cause / motivation:** Preserve the exact final CI state and compare actual implementation with the full browser intake proposal, including the distinct DataTransfer.items API rather than assuming it is interchangeable with DataTransfer.files.
+- **Status:** **CI/documentation only; no product fix.** The Windows test failure remained on the tested #100 head, #103 is pending validation, and the DataTransfer.items gap is newly identified for later implementation.
+- **Classification:** CI evidence; architecture/research delta; implementation gap analysis.
+- **Pros:** Gives correct job-level validation and catches a real interoperability gap that might occur when the DataTransfer.files list is empty but items contains file-kind entries.
+- **Cons / risks:** The proposed fallback must be bounded, handle getAsFile returning null, preserve file count/size constraints, avoid duplicate files already exposed in files, and keep browser item access in the renderer. Platform tests remain essential.
+- **Tests / validation:** CI 48166167090 on #100: seven passes, Windows failed, four platform/package jobs cancelled. CI 48168568254 for #103 was active, not concluded. No claim that the Windows test fix passed.
+- **Follow-up:** Continue at #105; inspect reviewer direction about commit/CI cadence, then #106 for the browser-drop arbitration changes expected to address native/browser event races and the DataTransfer.items gap.
