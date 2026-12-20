@@ -249,3 +249,18 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Deep analysis now records the upload fallback distinction and the potential breadth of canonicalExistingDirectory's EvalSymlinks fallback.
 - No tests were run during this documentation audit. PR discussion's 12/12 success report remains author-reported pending direct Actions verification.
 - Commits 149–522 remain unaudited; do not mark PR #2 complete.
+
+
+## PR #2 detailed-audit checkpoint — after commit 156
+
+- Audited commit count: 156 / 522.
+- Last audited source SHA: 0fd443f39da12e73fcbe8dd4803b9dd2f023b19c.
+- Next source commit: d53eb21f3bd09dd4b265646b5efa36d328c4fa7a (F1: add Use default cache location).
+- Source PR remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; compare inventory remains 522 commits.
+- Commits 149–152 extend Windows junction identity classification to file-symlink targets and test the physical path under a junction ancestor.
+- Commits 153–156 introduce reviewer-owned process documents: Round 1 review findings F1–F9, test tasks T1–T6, the four-code-commit CI budget, an ordered GO directive, and GO/STOP/WAIT authority rules.
+- The Round 1 review is a historical snapshot at commit c999a554 (152 commits): all F1–F9 and T1–T6 were OPEN at that moment. Do not infer final status from those initial labels; follow the later agent logs, review rounds and CI evidence.
+- The commit log documents commit 144 as a verified empty commit with the same tree as its parent.
+- Deep analysis now distinguishes implementation changes from review governance and records the historical initial review state.
+- No tests were run during this documentation audit. PR discussion's 12/12 success report remains author-reported pending direct Actions verification.
+- Commits 157–522 remain unaudited; do not mark PR #2 complete.
