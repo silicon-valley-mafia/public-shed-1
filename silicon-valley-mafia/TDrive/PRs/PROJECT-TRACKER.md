@@ -116,3 +116,14 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - The installer still ultimately receives a path after verification in the code reviewed so far. Keep the installer handoff race as an open audit question until later commits resolve or explicitly accept it.
 - No tests were run in this audit. Author-reported PR CI remains unverified through the Actions API.
 - Commits 49–522 remain unaudited.
+
+
+## PR #2 detailed-audit checkpoint — after commit 056
+
+- Audited commit count: 56 / 522.
+- Last audited source SHA: ca563f117c660e7df4fc685edf9769b8ded53e19.
+- Next source commit from compare page 3: 7690ab93eeecdd059b9e1bc879466dd197e60a13.
+- Commits 49–56 cover canonicalized cache-root comparisons for path aliases; ownership-aware cleanup for source-local fallback temps; migration of encrypted and multipart cleanup call sites; returning cleanup errors; cache symlink escape rejection; external-path classification order; CI cancellation of superseded PR runs; and thumbnail descriptor closure/index preservation on transient volume loss.
+- Owner-aware cleanup semantics are now distinct: RemoveCacheTemp is cache-only/direct-child; RemoveTempFile can remove external source-local scratch and only requires selected-volume validation when the file is cache-owned. Follow later call sites to see whether returned cleanup errors are handled or intentionally ignored.
+- No tests were run in this audit. The author-reported PR CI remains unverified through the Actions API.
+- Commits 57–522 remain unaudited.

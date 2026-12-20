@@ -163,3 +163,14 @@ The thumbnail changes now validate intermediate shard components before chmod, o
 The upload integration exposes a second important invariant: a cache-owned source must not enter a resumable-upload path that reopens by absolute pathname. Commits 045–046 propagate an ownership flag and force cache-owned files through the descriptor-retaining streaming path, while external files keep normal resumable eligibility. Commit 047 tests the two symlink directions to prevent an escaping cache symlink from being classified as an ordinary external source.
 
 Updater payload verification receives the same opened-root treatment in commit 048: name confinement, regular-file checks, descriptor/path identity, selected-volume validation around the read, and a final entry recheck. The remaining audit question is the time-of-check/time-of-use gap between final verification and the platform installer opening the payload by path; do not mark installer handoff fully protected until later commits or platform APIs establish that.
+
+
+## Additional findings from commits 49–56
+
+Path ownership classification has evolved through several refinements. Commit 049 canonicalizes the cache root so symlink aliases such as macOS /var and /private/var compare consistently. Commit 054 then changes evaluation order: first classify the requested source, and only canonicalize the cache root when an existing source path must be compared. This preserves ordinary external uploads even when TDrive's cache directory has not yet been created.
+
+The temp cleanup API now distinguishes cache-owned from source-local fallback files. RemoveTempFile pins the parent directory and checks file identity for both; it requires selected-volume validation only when the path is actually cache-owned. RemoveCacheTemp remains the stricter cache-only direct-child function. The source-local upload paths are migrated to the owner-aware helper. The later error-return change makes failures visible at the helper boundary, though individual deferred call sites still need review for whether they consume the returned error.
+
+The upload ownership rule is now explicit: a cache-owned file is opened beneath a pinned cache root and must not enter resumable upload if that path reopens the source by pathname. An external source can still use the ordinary path/resumable path. Symlink classification is asymmetric by design: external symlink into cache is cache-owned; in-cache symlink escaping cache must fail closed.
+
+The CI workflow adds concurrency cancellation for stale PR runs, trading historical-run completeness for faster feedback on the newest head. Finally, thumbnail Get/Has behavior is corrected for temporary volume loss: open descriptors close on all post-open returns, and a transient validation failure no longer discards an otherwise-existing cache index entry.
