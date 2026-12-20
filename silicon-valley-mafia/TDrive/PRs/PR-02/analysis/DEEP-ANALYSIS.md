@@ -209,3 +209,14 @@ Source-local cleanup now accepts a symlinked parent directory when the path reso
 The cache preference CI follow-ups distinguish the oversize error from other invalid-size cases and restore a small test helper that was removed too early while tests still referenced it.
 
 Commit 080 significantly tightens thumbnail-cache accounting and admission control. Cleanup failures are no longer silently swallowed during index construction. Undeletable stale temp files are counted as overflow bytes/entries, and non-ENOENT traversal failures prevent the cache from committing a partial index. While the index is uninitialized or dirty, Put admission is blocked. This is an availability trade-off: a permission or filesystem read error can temporarily block writes, but the cache will not knowingly exceed its budget based on incomplete disk accounting.
+
+
+## Additional findings from commits 81–88
+
+The index-scan tests are made more representative and comprehensive: the unreadable directory fixture now uses a real cache shard, and the scanner explicitly distinguishes a missing cache root (empty cache) from a missing descendant shard (incomplete index). A descendant ENOENT now leaves the index dirty and blocks admission until a full scan is successful.
+
+The live Put path now marks the index dirty whenever a newly created temp cannot be identified or safely removed. This connects failed write cleanup to the overflow accounting introduced in commit 080, so volume loss cannot leave an unaccounted temp while subsequent cache writes continue.
+
+Commit 083 serializes thumbnail publication and eviction with one cache mutex. It holds the lock across final validation, rename, timestamp/mode work, and index/accounting mutation. This closes the race where an eviction could validate an older generation and unlink the pathname after a concurrent writer had replaced it. The trade-off is more mutex contention because filesystem and validator operations are performed in the critical section. Commit 084 removes the earlier test that encoded the old “refuse eviction while replacement is unindexed” behavior and keeps the new serialization test.
+
+The main thumbnail read helper is then moved to the same opened-root model as mutation paths. It opens the shard entry relative to a pinned root, verifies regular-file and inode identity, and avoids reopening an absolute pathname after parent checks. The test synchronization point for stale-entry invalidation moves to match the new validator-call sequence, and the architecture page documents both rooted reads and complete-scan/index recovery.

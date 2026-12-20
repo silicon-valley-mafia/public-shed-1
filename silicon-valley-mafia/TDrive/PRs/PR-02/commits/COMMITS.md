@@ -2995,3 +2995,274 @@ The thumbnail index could previously treat cleanup failures and directory traver
 - **Next commit SHA:** d78700ffc8bf798332e58372ff03604975a931cf — hide a real thumbnail shard during index scan.
 - **CI execution:** not run by this documentation task. PR discussion reports author-stated 12/12 success on 4930f95; direct Actions verification remains pending.
 - **No claim of PR completion:** commits 81–522 remain unaudited.
+
+
+---
+
+## 081 — d78700ffc8bf798332e58372ff03604975a931cf
+
+**Message:** test: hide a real thumbnail shard during index scan  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 10:04:47 UTC  
+**File:** backend/thumbnail/cache_test.go.
+
+### Code changes
+Changes TestCacheDoesNotCommitPartialIndexAfterTraversalError so the unreadable directory is the actual first shard component used by cacheRelativeName("hidden"), rather than an unrelated directory named zz-unreadable. It derives the first shard component from the real cache-relative path and places the hidden entry beneath the normal sharded structure.
+
+### Root cause / motivation
+Commit 080 added a test for an incomplete thumbnail index scan, but the fixture hid an arbitrary directory rather than a real cache shard. That did not prove the exact case where a shard containing cache entries becomes unreadable and causes the cache walk to omit real entries.
+
+### Status
+**Test fixture made representative of the production shard layout.** No production code changes. The test now exercises an unreadable real shard path.
+
+### Classification
+**Regression-test correction.**
+
+### Pros
+- Tests the real sharded cache layout instead of an unrelated directory.
+- Better demonstrates that a hidden shard cannot be silently omitted from accounting.
+
+### Cons / risks / edge cases
+- The test still uses permission changes to simulate unreadability and can skip when the current process can read mode-000 directories.
+- No production behavior changes.
+
+---
+
+## 082 — 3621c5895f5905d1ef0511a375b52a6a35ff522b
+
+**Message:** fix: account for cache temps after volume loss  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 10:46:27 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go, docs/architecture/cache-storage.md.
+
+### Code changes
+- In Put, if the newly created temp file cannot be statted, marks the index dirty before returning because the file may exist but its identity is not known well enough for safe cleanup.
+- Replaces the void removeTemp closure with discardTemp returning an error. It closes the handle and attempts identity-checked removal relative to the opened shard root.
+- If temp deletion fails for a reason other than ENOENT, marks the cache index dirty. This prevents future writes from being admitted using accounting that omits a temp file that may still occupy disk.
+- Changes write, close, volume-validation, identity-check and rename failure branches to return errors.Join(originalError, discardTempError), preserving both the original failure and cleanup failure.
+- Adds TestCacheReindexesWhenTempCleanupFailsDuringVolumeLoss. The test replaces the selected cache directory while a temp is present, marks the volume unavailable, verifies Put fails and indexDirty is set, verifies the orphan temp remains on the relocated selected volume, restores that same volume, then checks the next read rebuilds the index, cleans the orphan and restores accurate Usage.
+- Extends cache-storage documentation to describe staging update bytes from a pinned cache root into an install-target-side temp and to distinguish integrity failure from retryable local staging failure.
+
+### Root cause / motivation
+Commit 080 made index construction count stale temps that could not be removed, but the live Put error paths could still fail to remove a just-created temp after volume loss without marking the index dirty. That left a file on disk that was not part of the cache accounting. This commit makes live write-failure cleanup participate in the same dirty-index/overflow recovery policy.
+
+### Status
+**Live temp-cleanup failures now invalidate cache accounting and trigger a rebuild.** Temp cleanup errors are retained with the original write error; a failed deletion marks indexDirty, and later access retries initialization once the selected volume is restored.
+
+### Classification
+**Cache accounting bug fix + error propagation + regression test + architecture documentation.**
+
+### Pros
+- Prevents a failed temp cleanup from leaving unaccounted disk usage.
+- Marks unknown temp identity and failed deletion as reasons to rebuild the index.
+- Preserves both write and cleanup errors with errors.Join.
+- Tests the full volume-loss, retained-temp and remount/recovery sequence.
+
+### Cons / risks / edge cases
+- A temp file that cannot be cleaned blocks normal admission while the index is dirty; this is an availability trade-off for correct capacity accounting.
+- If the selected volume never returns, the cache cannot rebuild and new writes remain blocked.
+- The test skips Windows because the scenario renames an open cache directory.
+- The architecture-document update also records updater install staging; that text documents earlier updater behavior, not a new updater implementation in this commit.
+
+---
+
+## 083 — 71935cd9d1f5dd9515f5da65091fdf3a8514ec67
+
+**Message:** fix: serialize thumbnail publication with eviction  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 10:56:27 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
+
+### Code changes
+- Moves the thumbnail cache mutex acquisition to before the final pre-publication volume check and rename.
+- Keeps the mutex held across rename, post-rename entry checks, file chmod/timestamp operations, selected-volume revalidation, and the corresponding LRU/index mutation.
+- On failures after publication begins, sets indexDirty and forgets the in-memory entry while still under the mutex before unlocking.
+- Adjusts pending-byte accounting only after the rename has succeeded and the file has been checked.
+- Adds TestCacheEvictionCannotRemoveConcurrentUnindexedReplacement. It orchestrates two Put operations and an eviction callback: the old indexed file remains present while eviction holds the mutex; a concurrent replacement cannot publish until eviction releases the critical section. Once both operations finish, the new shared value and the competing value must both be retrievable.
+
+### Root cause / motivation
+Commit 065 stored file identity in index entries and commit 082 improved temp accounting, but a remaining race existed between eviction's identity check and the corresponding unlink: another Put could publish a new generation under the same pathname after eviction checked the old generation but before it removed the name. Publication and index update therefore need to be serialized with eviction under the same mutex.
+
+### Status
+**Publication and eviction are serialized around the critical section.** The rename and associated index transition now occur while holding the same cache mutex used by eviction. The new test checks that a replacement cannot publish while eviction is paused after its identity check.
+
+### Classification
+**Concurrency bug fix + synchronization redesign + regression test.**
+
+### Pros
+- Closes the gap between checking an old cache entry and unlinking the name after a concurrent replacement.
+- Makes disk publication and index/accounting transition part of one serialized operation.
+- Keeps reservation accounting consistent around the rename.
+- Adds a deterministic two-writer/eviction interleaving test.
+
+### Cons / risks / edge cases
+- Holding the global cache mutex across filesystem operations and validator calls can increase contention and latency for unrelated cache keys.
+- Validator callbacks and test seams must not re-enter cache methods that need the same mutex, or deadlock may result.
+- Error paths after rename must continue to set indexDirty and keep index state consistent before unlocking.
+- The test uses timed synchronization as a bounded deadlock guard; it does not replace race-detector or stress testing.
+
+---
+
+## 084 — cc0c8e3e39a698689ed35adc481a14c607c95bb1
+
+**Message:** test: remove obsolete thumbnail eviction race test  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 11:29:38 UTC  
+**File:** backend/thumbnail/cache_test.go.
+
+### Code changes
+Deletes the earlier TestCacheEvictionDoesNotRemoveConcurrentUnindexedReplacement. That test expected the competing Put to fail with ErrCacheFull while the replacement was present on disk but not yet entered into the index. Commit 083 introduces a different serialization contract and a more direct test, TestCacheEvictionCannotRemoveConcurrentUnindexedReplacement, which blocks eviction and verifies publication cannot proceed during the critical section.
+
+### Root cause / motivation
+The old test encoded the previous implementation's behavior (refuse eviction because file identity does not match the older index entry). After commit 083, publication is serialized against eviction instead; the old test's expected timing/result is obsolete.
+
+### Status
+**Obsolete test removed after replacement coverage was added.** No production code changes. The replacement race remains covered by the newer serialized interleaving test.
+
+### Classification
+**Test maintenance / obsolete regression-test removal.**
+
+### Pros
+- Removes a test whose expected behavior no longer matches the synchronization design.
+- Avoids retaining overlapping tests for different concurrency strategies.
+
+### Cons / risks / edge cases
+- Removing the old test is safe only if the new test fully covers the intended guarantee; maintainers should keep TestCacheEvictionCannotRemoveConcurrentUnindexedReplacement intact.
+- No production behavior or test execution results are added.
+
+---
+
+## 085 — 34a7207e5aa5660be84ee0c6230ad67cfdb5df64
+
+**Message:** fix: reject incomplete thumbnail shard scans  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 11:33:39 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
+
+### Code changes
+- Tightens ensureInitLocked's WalkDir error handling. An ENOENT is treated as an empty cache only when the missing path is the configured cache root itself.
+- A missing descendant path (for example, a shard disappearing while WalkDir attempts to descend) is now returned as a traversal error; the index remains dirty/uninitialized and admission remains blocked.
+- Adds TestCacheDoesNotCommitIndexWhenShardDisappearsDuringWalk. It creates a real sharded entry, replaces its first shard directory during the cache validator callback at a controlled point in WalkDir, requires Put to fail with ErrCacheFull because the index scan did not complete, restores the shard, and verifies the existing on-disk entry is subsequently found.
+
+### Root cause / motivation
+Commit 080 treated any ENOENT during WalkDir as an expected concurrent deletion. That is too broad: if a descendant shard disappears while the walk is trying to enter it, WalkDir may skip that subtree, causing entries still present on the relocated selected filesystem to be omitted from the rebuilt index. Only a missing cache root should represent an empty cache; a missing descendant makes the scan incomplete.
+
+### Status
+**Descendant-shard ENOENT no longer results in a committed partial index.** Only the cache root itself may be treated as an empty cache. A regression test simulates a shard moving during WalkDir and confirms the original entry is recoverable after the shard is restored.
+
+### Classification
+**Cache correctness bug fix + traversal error-semantics refinement + regression test.**
+
+### Pros
+- Prevents entries in a disappearing shard from being hidden from the index.
+- Preserves the distinction between “cache root is absent” and “one subtree was skipped.”
+- Keeps write admission blocked until a complete scan can be performed.
+- Tests shard disappearance during traversal, complementing the unreadable-directory case.
+
+### Cons / risks / edge cases
+- A transient missing descendant can temporarily block writes even if the directory returns shortly afterward; the next access must retry the full scan.
+- The test relies on a validator-call count to trigger the replacement, so unrelated changes to check ordering may require updating the fixture.
+- The test does not simulate every filesystem-specific WalkDir error or physical unmount behavior.
+
+---
+
+## 086 — f858b03b186cf7b11fb8388d37c5b04c1952d6e2
+
+**Message:** fix: read thumbnails through pinned cache roots  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 14:20:04 UTC  
+**Files:** backend/thumbnail/cache.go, backend/thumbnail/cache_test.go.
+
+### Code changes
+- Rewrites openEntryFile to open the thumbnail cache root with openPinnedRoot and defer closing it.
+- Validates every parent component under the root with checkEntryParentOnRoot, inspects the final entry using root.Lstat, requires a regular file and opens it with root.Open rather than os.Open on the absolute path.
+- Stats the opened descriptor, then rechecks the named entry relative to the same root and requires both metadata objects to refer to the same regular file.
+- Returns the absolute display/path value only after the read descriptor has been pinned to the rooted file.
+- Adds TestCacheGetRejectsSymlinkedShardParent. It moves the real shard aside, places a symlink at the original shard path pointing to an unrelated directory with a same-named file, calls Get and requires a miss, then verifies both the external file and original cached file remain unchanged.
+- The test skips Windows where directory symlink creation may require elevated privileges.
+
+### Root cause / motivation
+The thumbnail cache had hardened writes, timestamp changes and deletions with opened roots, but openEntryFile still validated a path and then used os.Open on the absolute path. A shard could be replaced with a symlink after parent validation and redirect the read outside the selected cache. The commit message explicitly brings reads onto the pinned-root model.
+
+### Status
+**Thumbnail file reads now use a pinned root and reject symlinked shard parents.** The helper opens and verifies the file relative to one opened root. The regression test checks an outside same-named file is not read and neither external nor original data is modified.
+
+### Classification
+**Filesystem-safety bug fix + read-path refactor + regression test.**
+
+### Pros
+- Removes the final absolute-path open from the main thumbnail entry-read helper.
+- Checks every parent component and the final file beneath one pinned root.
+- Verifies opened-file identity both before and after the open.
+- Adds a test for an intermediate symlink redirect to an external directory.
+
+### Cons / risks / edge cases
+- The test skips Windows in this setup.
+- The function still returns an absolute pathname alongside the descriptor for consumers/diagnostics; callers must use the returned file descriptor for bytes rather than reopen the path.
+- Cache-root replacement correctly makes the read fail closed, which may reduce availability during mount churn.
+
+---
+
+## 087 — 82204bbec19a9646853fc3e1297ff45d9f8e4887
+
+**Message:** test: pause thumbnail lookup at stale-entry cleanup  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 14:28:14 UTC  
+**File:** backend/thumbnail/cache_test.go.
+
+### Code changes
+Updates the validator-call pause point in TestCacheDoesNotForgetConcurrentReplacementAfterLookupFailure:
+- GetLimited now pauses at the sixth validation call, after opening/validating the pinned root and observing the missing path but before stale-index cleanup acquires the index lock.
+- Has pauses at the fifth validation call, its corresponding post-lookup cleanup boundary.
+- Adds comments explaining the different validation sequence for the two code paths.
+
+### Root cause / motivation
+Commit 086 changes thumbnail reads to pin the root before opening/validating the entry. This adds validator calls before stale-entry cleanup, so the older concurrency test's pause count no longer aligns with the point it intended to hold. The test must pause at the new cleanup boundary to keep exercising the same stale-lookup-versus-concurrent-Put race.
+
+### Status
+**Test synchronization point updated for the new read path.** No production code changes.
+
+### Classification
+**Regression-test maintenance.**
+
+### Pros
+- Keeps the concurrency test focused on the actual stale-entry cleanup boundary after the root-pinning refactor.
+- Documents the different validator-call sequences for GetLimited and Has.
+
+### Cons / risks / edge cases
+- Exact call-count synchronization is coupled to implementation detail and can become brittle as validation steps evolve.
+- No runtime behavior change and no test execution result is included.
+
+---
+
+## 088 — cba49a388fd615f13799698a3a76ecefde21b1e5
+
+**Message:** docs: describe pinned thumbnail reads and index recovery  
+**Git author/date:** GitHub account silicon-valley-mafia — 2026-12-01 14:28:51 UTC  
+**File:** docs/architecture/cache-storage.md.
+
+### Code changes
+Updates the cache-storage architecture documentation to state that thumbnail reads pin the selected cache root and open sharded entries relative to the same handle. It describes checking the opened file identity against the entry named inside that root and explains that a symlinked shard cannot redirect a read outside the selected cache.
+
+It also documents thumbnail index reconstruction as a bounded scan that is committed only after traversal completes. A disappearing shard or other traversal error leaves the index dirty and blocks new writes until a complete retry succeeds.
+
+### Root cause / motivation
+The implementation now pins reads and refuses to commit incomplete scans. The documentation previously described rooted thumbnail writes, rename, chmod and timestamp updates, but did not yet describe the read path and index-recovery contract.
+
+### Status
+**Architecture documentation brought into line with the implementation through commit 087.** No code behavior changes.
+
+### Classification
+**Documentation / architecture record.**
+
+### Pros
+- Documents the security boundary for thumbnail reads.
+- Explains why incomplete index scans block admission.
+- Makes the retry/recovery behavior discoverable for future maintainers.
+
+### Cons / risks / edge cases
+- Documentation accuracy depends on the implementation continuing to preserve these invariants.
+- No tests or runtime code are changed.
+
+---
+
+## Checkpoint after commit 088
+
+- **Diffs reviewed:** 88 / 522.
+- **Last audited SHA:** cba49a388fd615f13799698a3a76ecefde21b1e5.
+- **Next commit SHA:** 3c5e314a4b379abcbd0204603bab78110d84e3af — preserve thumbnail index on unsafe shard paths.
+- **CI execution:** not run by this documentation task. PR discussion reports author-stated 12/12 success on 4930f95; direct Actions verification remains pending.
+- **No claim of PR completion:** commits 89–522 remain unaudited.

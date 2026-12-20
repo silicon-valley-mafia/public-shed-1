@@ -162,3 +162,15 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - The 1–72 commit documentation was restored from earlier verified Git blobs and validated as 72 sequential unique entries before this append. The current commit log now contains entries 001–080.
 - No tests were run during this documentation audit. Author-reported PR CI remains pending independent Actions verification.
 - Commits 81–522 remain unaudited.
+
+
+## PR #2 detailed-audit checkpoint — after commit 088
+
+- Audited commit count: 88 / 522.
+- Last audited source SHA: cba49a388fd615f13799698a3a76ecefde21b1e5.
+- Next source commit from compare page 5: 3c5e314a4b379abcbd0204603bab78110d84e3af.
+- Commits 81–88 cover a real-shard unreadable-scan fixture; marking thumbnail indexes dirty when temp cleanup fails after volume loss; serializing thumbnail publication and eviction under one mutex; removing the now-obsolete earlier eviction-race test; rejecting descendant-shard ENOENT as an incomplete scan; opening thumbnail reads relative to pinned cache roots; updating stale-lookup test timing; and documenting read/index-recovery invariants.
+- The global cache mutex now covers filesystem work in the thumbnail publication critical section. This closes the checked-old-entry/unlink-after-replacement race but increases contention and requires care that validators/test hooks do not re-enter cache methods.
+- The cache scan now treats only a missing cache root as an empty cache; missing descendants leave the index dirty and write admission blocked.
+- No tests were run during this documentation audit. Author-reported PR CI remains pending independent Actions verification.
+- Commits 89–522 remain unaudited.
