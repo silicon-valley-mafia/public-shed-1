@@ -123,3 +123,31 @@ Accordingly, the 8 GiB quota and its token lifecycle are implemented in source a
 - Next: #81, `04d61526eb9fe4d58f6bc53a8cbda383c28819d3` — “D: record U2 research delta and Wails drop delivery [skip ci]”.
 - Remaining: 343 of 423 commits.
 - PR #3 remains audit-in-progress; inspect every subsequent diff and exact CI result before any completion claim.
+
+
+## Audit update — commits #81–#88 (checkpoint 2026-12-21)
+
+### New implementation changes
+
+**Opaque physical staging names.** #82 resolves the earlier design deviation recorded in #42/#60/#69/#81. URL downloads now use a generated `payload-*` physical basename inside the private staging directory. A separate display-name parameter flows through `UploadWithFailuresNamed`, upload options, Telegram-visible filename metadata, failure observer labels and projection metadata. The existing upload API delegates to the named variant so existing callers retain prior behavior. #83 adds the missing `fmt` import needed by the new validation path. CI #310 against #82 failed the Linux/Windows/Android library build because `fmt` was undefined; #83 was skip-CI, so it has not yet been proven green.
+
+**Browser payload classification and URL routing.** #85 introduces a typed classifier with precedence `DataTransfer.files` → `text/uri-list` → Firefox `text/x-moz-url` → HTML `img`/`video` sources → plain text. It validates absolute HTTP(S) URLs, rejects embedded credentials and non-HTTP schemes, extracts multiple media sources and explicitly reports blob-only/empty payloads. #86 wires URL lists and HTML image/video paste through the existing URL parser, destination capture, Activity and upload queue; it only accepts the event over the file-list surface and avoids inputs/contenteditable controls.
+
+**Image/video `data:` URI import.** #87 adds a Go streaming decoder for image/* and video/* `data:` URIs, supporting strict base64 and percent-encoded payloads. It generates safe display names and opaque `payload-*` files, streams decoded data in bounded chunks, enforces a 32 MiB decoded ceiling, the regular per-file cap, the free-space reserve and the backend 8 GiB batch `ConsumeBytes` accounting. Partial files are removed on invalid input, cancellation or quota/storage errors. The app dispatches `data:` strings to this decoder, and the frontend sends accepted data URIs through the same queue. #88 adds an early total encoded-string cap (`32 MiB × 3 + 512 bytes`) before parsing/decoding, repairs test syntax and filters plain-text dragover so random text does not display the import overlay.
+
+### Remaining browser intake gaps
+
+The new code does **not** complete the original browser file-drop requirement. `readDropPayload` returns `{kind:'files'}` when `DataTransfer.files` is populated, but the current drop handler only acts on URL, data-URI and blob-unsupported outcomes; no code in #85–#88 converts those browser `File` objects to the upload service. `blob:` URL payloads are explicitly rejected because browser object URLs are renderer-origin scoped and cannot be fetched by the Go backend as ordinary URLs. The supported cases at this point are HTTP(S) links in browser drag formats, HTML image/video `src` URLs, and inline image/video data URIs. A true File/Blob byte handoff is still missing.
+
+Also, a frontend classifier/handler is only useful if the platform exposes the drag payload. The earlier pinned Wails GTK3 investigation says Linux may consume `text/uri-list` at the native level and only forward local `file://` paths; WKWebView behavior remains to be manually checked. Windows WebView2 source evidence is more promising but still not equivalent to a real app/browser test. Therefore U3 is **partially implemented, cross-platform delivery unverified**, not complete.
+
+### Validation and open integration risk
+
+CI #310 on #82 failed Linux, Windows and Android library compilation because the named upload validator used `fmt.Errorf` without importing `fmt`; #83 adds that import, but there is no later passing CI result in commits #81–#88. #84 records that generated bindings passed on #82, while frontend/race/static/browser jobs were in progress and macOS/iOS/WebKit queued at that time. #85–#88 are marked `[skip ci]` or no exact successful CI result is recorded in this range. The next CI run must verify the named uploader, the Go data URI decoder, the frontend classifier and handlers, generated bindings, and U2's budget/queue/progress regressions.
+
+### Current checkpoint
+
+- Last audited commit: #88, `9343d04104f3c77fd7f95b19cf7b51abf24882be`.
+- Next commit: #89, `a2ce8a9d982cc8fcaf08f20886e384f0ea67c0e5` — “U3: accept browser drops and bound data URI parsing [skip ci]”.
+- Remaining: 335 of 423 commits.
+- PR #3 remains open, unmerged and audit-in-progress. Source TDrive remains unchanged.
