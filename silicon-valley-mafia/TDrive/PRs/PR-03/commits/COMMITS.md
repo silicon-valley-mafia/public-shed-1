@@ -182,3 +182,124 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - Last documented: #24 `e5d7cf71040bda7abd0c63f6aa289f170552a1a5`.
 - Next: #25 `a7a332642aeccbad9bc8550f55c8679b1eb39ad6` (“U1: record active CI progress [skip ci]”).
 - Remaining: 399 commits. Continue with actual diffs and identify later fixes/regressions; do not mark the PR complete until all 423 commits are documented.
+
+
+## Commit #25 — record CI #281 progress and Vitest mock gap
+
+- **SHA:** [`a7a332642aeccbad9bc8550f55c8679b1eb39ad6`](https://github.com/silicon-valley-mafia/TDrive/commit/a7a332642aeccbad9bc8550f55c8679b1eb39ad6)
+- **Message:** `U1: record active CI progress [skip ci]`
+- **Author/date:** Deepesh J — 2026-12-08 13:56:58 UTC
+- **Files:** `.review/AGENT-LOG.md` only.
+- **Code changes:** Adds a CI progress note for run `48073624908` (#281). It records successful generated bindings, browser contracts, race, static/vulnerability, Android, Windows Wails/installer and Linux Wails build stages; Linux AppImage smoke was still running at the recorded time. The frontend job passed typecheck/lint but Vitest coverage failed: eight test files (48 tests) failed mock-export validation because their mocked Wails app module lacked the new `ImportURLToDriveFS` export; 2,297 tests passed. WebKit, Darwin and iOS were still queued in that snapshot.
+- **Root cause / motivation:** Preserve the first CI results after removing the unused modal import (#24), and identify why otherwise unrelated tests failed after adding a new generated app binding.
+- **Status:** **Evidence only; no code defect fixed.** Identifies a test-fixture contract mismatch.
+- **Classification:** CI evidence; review documentation.
+- **Pros:** Separates the actual failing test setup from the already-passing product/build jobs and avoids blaming unrelated tests.
+- **Cons / risks:** Snapshot contains jobs still running/queued; they are not pass/fail evidence. The eight mock factories remain deficient until #26.
+- **Tests / validation:** Source review log reports 2,297 passing tests and 48 failures across eight files. No test was executed by this documentation audit.
+- **Follow-up:** #26 adds no-op exports to the eight mocks; #27 records the next CI result.
+
+## Commit #26 — add the new Wails export to eight Vitest mocks
+
+- **SHA:** [`e74c613fe13cca1ea650956ca5a8b2d1df2073fd`](https://github.com/silicon-valley-mafia/TDrive/commit/e74c613fe13cca1ea650956ca5a8b2d1df2073fd)
+- **Message:** `U1: add URL import export to Vitest binding mocks`
+- **Author/date:** Deepesh J — 2026-12-08 13:59:40 UTC
+- **Files:** `.review/AGENT-LOG.md`; `frontend/src/api.media.test.ts`; `frontend/src/main.dom.test.ts`; `frontend/src/modules/modals/delete.dom.test.ts`; `frontend/src/modules/transfers.android-folder.dom.test.ts`; `frontend/src/modules/transfers.dom.test.ts`; `frontend/src/modules/transfers.download-destination.dom.test.ts`; `frontend/src/modules/transfers.download.dom.test.ts`; `frontend/src/modules/updates.dom.test.ts`.
+- **Code changes:** Adds `ImportURLToDriveFS: vi.fn()` to the eight mocked Wails app-binding module factories. No production implementation changes. The review log records the preceding CI failure and checks that none of the affected tests actually invokes URL import, so the no-op is a shape-compatible stub.
+- **Root cause / motivation:** The production API wrapper now imports a new generated method; Vitest's strict module-mock export validation makes unrelated tests fail if their mock factory does not expose the same module contract.
+- **Status:** **Test-fixture defect addressed in source; validated by the following CI record.** Run #282 later records the frontend test/build job passing on this commit.
+- **Classification:** Test maintenance; build/test integration fix.
+- **Pros:** Restores compatibility of existing mock factories with the expanded Wails binding surface without changing test behavior.
+- **Cons / risks:** A no-op mock only proves module shape. It does not test the actual URL-import path; dedicated URL-import tests remain necessary.
+- **Tests / validation:** Run `48076234809` (#282) is later recorded with Tests and frontend build passed. Darwin and iOS were cancelled; WebKit passed. No local suite was run here.
+- **Follow-up:** #27 records CI #282; #29 adds explicit URL cancellation outcome tests.
+
+## Commit #27 — record CI run #282
+
+- **SHA:** [`6fc494c9827371a23a869508f80f81ce76e526aa`](https://github.com/silicon-valley-mafia/TDrive/commit/6fc494c9827371a23a869508f80f81ce76e526aa)
+- **Message:** `U1: record run 48076234809 results [skip ci]`
+- **Author/date:** Deepesh J — 2026-12-08 14:33:36 UTC
+- **Files:** `.review/AGENT-LOG.md` only.
+- **Code changes:** Appends the job matrix for run #282 on the #26 head: generated bindings, WebKit media, static/vulnerability analysis, frontend tests/build, browser contracts, race detector, Windows Wails/installer, Linux Wails/AppImage and Android passed. Darwin Wails and iOS were cancelled; Windows Store sideload was skipped by workflow conditions.
+- **Root cause / motivation:** Preserve the next CI result after mock-export fixes and distinguish platform cancellation from successful execution.
+- **Status:** **Test-fixture issue from #25/#26 validated as fixed by the recorded frontend pass; platform validation remains incomplete.** The workflow's overall conclusion remained failure because Darwin and iOS were cancelled.
+- **Classification:** CI evidence; documentation.
+- **Pros:** Establishes that all nine completed jobs passed and that frontend tests/build did pass after the mock changes.
+- **Cons / risks:** A cancelled job is not a pass and does not establish that the Darwin or iOS build works. Windows Store packaging was conditionally skipped.
+- **Tests / validation:** Source log reports nine executed job groups passed, two platform jobs cancelled, one conditional skip. No jobs were rerun during this audit.
+- **Follow-up:** #28 records reviewer instruction F6; #29 supplies the next code change with CI enabled.
+
+## Commit #28 — reviewer refuses to treat cancelled platforms as green
+
+- **SHA:** [`59b57170b12900e73e6705487cfa696bfb874620`](https://github.com/silicon-valley-mafia/TDrive/commit/59b57170b12900e73e6705487cfa696bfb874620)
+- **Message:** `review: U1 CI check at e74c613f`
+- **Author/date:** Deepesh J — 2026-12-08 14:34:10 UTC
+- **Files:** `.review/REVIEW.md` only.
+- **Code changes:** Adds reviewer check of run #282, acknowledging that all jobs that ran passed, but marking Darwin and iOS as unresolved because both were cancelled after long macOS-runner queues. Requires a real later result, either a targeted rerun or a subsequent natural CI run. Reiterates that only bookkeeping commits should use `[skip ci]`; code commits must trigger CI.
+- **Root cause / motivation:** Prevent false-green reporting caused by reading the aggregate run status or successful subset without accounting for cancelled matrix jobs.
+- **Status:** **Review/verification requirement recorded; no product behavior fixed.**
+- **Classification:** Review documentation; CI governance.
+- **Pros:** Correctly treats cancellation as unknown evidence, not success, and makes outstanding platform coverage explicit.
+- **Cons / risks:** Shared macOS runner capacity can delay validation; continuing without a completed platform run leaves release confidence incomplete.
+- **Tests / validation:** No source code changed. It references run #282's statuses.
+- **Follow-up:** Later CI results must explicitly settle Darwin/iOS; do not infer they passed from other platform jobs.
+
+## Commit #29 — normalize cancellation in URL-import failure results
+
+- **SHA:** [`3b48b866eec7eed84233893633cc649a7cce7732`](https://github.com/silicon-valley-mafia/TDrive/commit/3b48b866eec7eed84233893633cc649a7cce7732)
+- **Message:** `U1: normalize canceled URL import outcomes`
+- **Author/date:** Deepesh J — 2026-12-08 14:34:57 UTC
+- **Files:** `.review/AGENT-LOG.md`; `frontend/src/modules/transfers.ts`; new `frontend/src/modules/url-import-outcomes.ts`; new `frontend/src/modules/url-import-outcomes.test.ts`.
+- **Code changes:** Adds `normalizeURLImportFailures(failures, operationCanceled)`. When the enclosing URL-import operation reports cancellation, it converts a backend `not_sent` result into `canceled` and sets `retryable:false`. It deliberately preserves `outcome_unknown` and all other failure codes. The URL batch invokes this normalization when the operation envelope is not OK. Adds unit tests for canceled acquisition, ambiguous upload outcome and normal retryable pre-send failure.
+- **Root cause / motivation:** Cancellation during URL acquisition returns operation-level code `canceled`, while the backend's generic pre-send failure list labels the item `not_sent` and retryable. The Activity store therefore treated the cancelled row as a failed file and counted it in the batch failure notification.
+- **Status:** **Targeted classification defect fixed in source; subsequent CI validates this commit's test/build path.** It does not solve the separate per-row cancellation control-flow problem documented in #30/#31.
+- **Classification:** Bug fix; failure-state normalization; unit tests.
+- **Pros:** Makes canceled acquisition display consistently as canceled, removes misleading retry affordance and preserves the important distinction between known-not-sent and uncertain Telegram outcomes.
+- **Cons / risks:** It depends on the enclosing operation accurately identifying cancellation; a bridge rejection remains outcome-unknown and must not be rewritten as canceled without proof.
+- **Tests / validation:** Adds three focused Vitest tests. CI run #284 (recorded in #32's review log) reports Tests/frontend and other Linux/Windows/Android jobs passing on this commit. WebKit, Darwin and iOS were cancelled, so that workflow as a whole was not fully green. No local tests were run here.
+- **Follow-up:** #30 and #31 discover deeper per-row cancel and event-ID bugs; #32 implements those fixes.
+
+## Commit #30 — discover per-item cancellation does not cancel URL acquisition
+
+- **SHA:** [`0b78849bef118fb5c7f8178af886f8e6a68523e2`](https://github.com/silicon-valley-mafia/TDrive/commit/0b78849bef118fb5c7f8178af886f8e6a68523e2)
+- **Message:** `U1: record per-item URL cancellation finding [skip ci]`
+- **Author/date:** Deepesh J — 2026-12-08 14:40:07 UTC
+- **Files:** `.review/AGENT-LOG.md` only.
+- **Code changes:** Adds a bug-hunt finding after tracing Activity row cancel controls. Normal non-Android row cancellation calls `cancelSingleUpload(file.index)`; the URL import downloader instead runs under the app-level `uploadTransfer` context canceled by `App.CancelUpload`. Each one-file URL upload also starts service upload IDs from zero. Queued Activity rows could be marked canceled in the UI while the sequential URL loop ignored that state and still fetched/uploaded the URL.
+- **Root cause / motivation:** URL import reuses the app-level single-transfer cancellation context and uploader API, while generic per-file cancellation assumes stable per-file service upload IDs. Those assumptions do not align for one-at-a-time URL calls.
+- **Status:** **Defect identified and documented; not fixed by this commit.** The log explicitly calls for an active index and canceled-index set, a current-request cancellation path and queued-item skipping.
+- **Classification:** Bug-hunt documentation; defect analysis.
+- **Pros:** Identifies a user-visible cancellation flaw before it is mistaken for a normal per-file uploader issue.
+- **Cons / risks:** Until fixed, canceling a queued URL row can still cause a network fetch/upload; active fetch cancellation can also be ineffective.
+- **Tests / validation:** No tests changed. The record cites source tracing and asks for frontend regression tests.
+- **Follow-up:** #31 adds the upload event-ID and result-envelope detail; #32 contains the implementation and tests.
+
+## Commit #31 — trace URL upload event identity and successful-envelope cancellation
+
+- **SHA:** [`e5060f0152b531126dc1d9ac76723ee3c54dfaef`](https://github.com/silicon-valley-mafia/TDrive/commit/e5060f0152b531126dc1d9ac76723ee3c54dfaef)
+- **Message:** `U1: detail per-item URL cancellation paths [skip ci]`
+- **Author/date:** Deepesh J — 2026-12-08 14:45:56 UTC
+- **Files:** `.review/AGENT-LOG.md` only.
+- **Code changes:** Expands #30's diagnosis with three concrete details: (1) generic upload start/progress/complete/error events are mapped by numeric upload ID, but each URL call uploads a single source with default `idOffset=0`, so sequential URL items all emit ID zero and can update Activity row zero; (2) only `App.CancelUpload()` cancels the context covering both download and upload, whereas `CancelUploadByID` only reaches the backend upload service; and (3) a canceled upload can return an OK operation envelope with a `Failures[]` entry coded `canceled`, so the URL loop must inspect structured failures even when `result.ok` is true.
+- **Root cause / motivation:** Deep source tracing of transfer event subscriptions, upload ID assignment, app cancellation and failure observer semantics after #30.
+- **Status:** **Defect analysis only; implementation remains pending until #32.**
+- **Classification:** Bug-hunt documentation; event-flow analysis; regression-test planning.
+- **Pros:** Gives a specific causal explanation for wrong-row Activity updates and canceled uploads being incorrectly displayed as successful.
+- **Cons / risks:** Without event attribution by active URL index and structured failure inspection, progress/cancel UI can lie about which URL is active or complete.
+- **Tests / validation:** Specifies regression scenarios: cancel a queued URL without backend call, cancel active download but continue next, cancellation during upload even when envelope is OK, prevent later events mutating first row, and global cancellation halts remaining items.
+- **Follow-up:** #32 implements active-index routing, per-item cancellation and tests.
+
+## Commit #32 — implement per-item URL cancellation and event routing
+
+- **SHA:** [`6e752b2f7f56599b9b2ddfc149aae301aa25d958`](https://github.com/silicon-valley-mafia/TDrive/commit/6e752b2f7f56599b9b2ddfc149aae301aa25d958)
+- **Message:** `U1: fix per-item URL import cancellation`
+- **Author/date:** Deepesh J — 2026-12-08 14:58:30 UTC
+- **Files:** `.review/AGENT-LOG.md`; `frontend/src/modules/transfers.dom.test.ts`; `frontend/src/modules/transfers.ts`.
+- **Code changes:** Adds a dedicated active URL-batch run object containing the Activity ID, active item index and canceled-index set. Per-row cancellation now routes to the app-level `cancelUpload()` when the selected row is the active URL request, because that context spans fetch and upload; a queued URL is marked canceled and skipped when the sequential loop reaches it. It keeps whole-batch cancel semantics separate. The upload loop now checks structured `failures` on both OK and failed operation envelopes, avoiding false success when an upload returns `ok:true` plus a canceled failure. Generic upload start/progress/complete/accepted/error events are attributed to the current active URL Activity row instead of assuming the repeated service ID `0) maps to row zero; generic error events are ignored during the URL batch because the structured result is authoritative. Adds frontend DOM regression tests for queued-item skip, active-item cancellation followed by next-item processing, cancellation during upload with an OK envelope, whole-batch cancellation and later URL event attribution.
+- **Root cause / motivation:** Fixes the two related defects documented in #30/#31: row cancel was not coupled to acquisition's app-level context, and generic upload events used a per-call ID that restarts at zero for every URL.
+- **Status:** **Source-level fix and regression tests added; post-fix CI validation not yet established in this commit range.** The CI summary embedded in this commit's log is run #284 on #29, not #32; it cannot validate this new code. The next natural CI run must include #32.
+- **Classification:** Bug fix; UI/cancellation behavior; event-routing correction; regression tests.
+- **Pros:** Makes queued cancellation meaningful, can stop an active fetch, preserves serial processing of remaining URLs and avoids row-zero progress corruption. Inspecting structured failures catches canceled uploads hidden by a successful operation envelope.
+- **Cons / risks:** Uses the global app upload cancellation slot for active URL cancellation, so correctness depends on URL imports remaining serialized and owning that slot. The dedicated global state must be cleared in every exit/disposal path; later commits should be checked for stale run state, surface-generation early return, cancellation-race and notification behavior. The tests use mocked bridge responses; real backend cancellation behavior still depends on CI/integration coverage.
+- **Tests / validation:** Adds multiple DOM tests covering the specific scenarios; no test result after this commit is present in commits #1–32. The log records run #284 on #29: generated bindings, frontend tests/build, browser, static/vulnerability, race, Android, Linux and Windows passed; WebKit, Darwin and iOS were cancelled, and the overall workflow was failure due to those cancellations.
+- **Follow-up:** Verify #32 with the next CI-triggering code commit; inspect activeURLImportRun cleanup and lifecycle in later commits.
