@@ -1127,6 +1127,62 @@ No run is visible for #337 in this audit: commit workflow lookup returns no runs
 
 The next exact source commit is #341, f845e81bc37a04dbeddae46918d1f77336a6871d. At the end of #340, 182 of the 522 PR #2 commits remain unaudited.
 
+### Runtime cache-volume reset and locale fallback (#341)
+
+#341 completes the Settings recovery path begun in #338. The **Use default** row is now shown when a selected base exists, a startup cache-location issue exists, or the live cache-location lookup has an error. Its new DOM test covers the runtime-only error case: `getCacheLocation` rejects, `getCacheLocationStartupIssue` resolves empty, and the user can still reset the cache to the OS default. The test checks the error, Unavailable path, reset API call and restart status.
+
+The same commit replaces 11 malformed/replacement-character translations with English fallback strings across fa/he/ja/ko/pl/uk. This removes mojibake but leaves those keys in English rather than supplying corrected translations. The commit does not add a translation-specific test.
+
+### Owner cadence and CI workflow policy (#342, #344, #347)
+
+These review-only commits record three operational constraints: make a progress commit at least every 10 minutes while working; batch code changes so there is at most one CI-triggering push per 10-minute window; and never use `[skip ci]` for code. #344 adds the instruction to keep working on independent tasks while CI is running rather than waiting idle. These are owner workflow rules, not product behavior changes.
+
+### Accidental source truncation, restoration and CI closeout (#343–346)
+
+#343 documents the true #339 failure mode. The test file contained the literal truncation output: line 1683 ended at `base := fil`, and line 1684 contained `...[32751 more characters cut]`. This made the Go test package syntactically invalid; run 48171067920 on #341 is reported to have failed Tests/frontend, targeted race, static analysis, Linux and Windows build lanes at the parse error. The source reviewer also found a second truncation in `.review/AGENT-LOG.md`, whose RAM-budget section stopped mid-sentence and contained `...[29398 more characters cut]`. Earlier [skip ci] code/test commits had prevented this from being discovered by CI.
+
+#345 repairs the damage:
+- The large `backend/datadir/datadir_test.go` is restored to the complete 90,015-byte blob (`bd245fdd`), with the prior 82 Test* functions and no truncation marker.
+- The intended new recovery regression is moved to a dedicated 2,808-byte file, `backend/datadir/cache_cleanup_recovery_test.go`. It retains `TestPendingMountStagingKeepsCacheCleanupRecordUntilRecovery` and verifies that repeated cleanup attempts preserve the journal and old staging root while a staged file exists; after simulated recovery removes the staging file, the old cache and journal can be cleaned.
+- `.review/AGENT-LOG.md` is restored byte-for-byte to the complete 84,082-byte checkpoint at `5394bfb7`. Subsequent records are preserved in the new `.review/AGENT-LOG-RECOVERED.md` companion (37 lines), rather than being lost with the old cut-off append.
+
+Parent/child tree inspection confirms that #344 had the truncated test blob and no recovery-test file, while #345 has the original test blob and new focused test file. The commit-details/compare files listing surfaced only the new recovered-log companion, so the restoration conclusion is based on exact tree entries and blob reads at the #345 SHA.
+
+#346 records reviewer-reported run 48176650493 on #345 as **all 11 jobs green**, including Tests/frontend, targeted race, static analysis, generated bindings, Browser contracts, Linux, Windows, Android, iOS, Darwin/arm64 and WebKit. This is the first reviewer-reported complete macOS coverage on this PR. Direct workflow/check API queries in this audit could not retrieve that run (zero check-runs, pending status); treat the green outcome as source-reviewer evidence rather than an independently read Actions result.
+
+### Additional process reminder (#347)
+
+#347 repeats the owner's 10-minute commit cadence, 10-minute interval between CI-triggering code pushes, no `[skip ci]` on code, and instruction to continue parallel work during CI. No product code or test changes.
+
+### Concurrent memory-budget coverage (#348)
+
+#348 broadens the process-wide working-set budget to previously unreserved buffers:
+
+**Random-access TDE1 decryption.** The decryptor retains the shared process budget. Open-time final-chunk authentication reserves the exact ciphertext/tag length before storage access; each `ReadAt` reserves one reusable maximum 64 KiB + 16-byte chunk buffer before storage I/O. Clones share the budget pointer. Added tests cover denied final-chunk reservation, denied read-chunk reservation before storage access, and cancellation while waiting.
+
+**Mount-write staging.** Plaintext staging reserves its 256 KiB copy buffer before reading. Encrypted staging reserves two TDE1 chunk surfaces (131,104 bytes total) before `EncryptStream` reads the source. Staged-file hash verification reserves a 256 KiB buffer before scanning. Three tests verify the plaintext, encrypted and hash paths refuse admission before the relevant read.
+
+**Resumable downloads.** Each worker reserves its 1 MiB range-read buffer before allocation and holds it for that worker's loop. Checkpoint-block revalidation reserves one 1 MiB buffer for its verification pass. Three tests verify refusal before allocation, release after use and cancellation while waiting.
+
+**Desktop posters and local previews.** The public `GenerateVideoPoster` wrapper already holds the single `localDecodeSlot`; the new `generateLocalUnderSlot` helper reuses the local image pipeline without trying to reacquire that semaphore. mpv's poster frame remains on disk and is opened as a regular file with an Lstat/opened-file identity check. The local decoder checks source size and reserves the pixel/working set before it reads/copies or decodes the frame. Tests cover skipping empty/non-regular entries, JPEG output and oversized-frame rejection before reading.
+
+Three architecture documents describe the new reservation boundaries. The tests are present in crypto, mountwrite, resumable-download and desktop-poster packages, but they were not run locally.
+
+**Caveat:** `verifyOpenedStagedFile` reserves with `context.Background()` because `DiskStagingStore.Open` has no context parameter. If the budget is temporarily occupied, this operation waits for release but the caller cannot cancel that wait. This is an API-level cancellation limitation; no deadlock was reproduced. The process budget also remains an admission limit for TDrive-managed buffers, not an OS/RSS hard cap: mpv, WebView and native decoder/codec memory can use additional memory. The random-access reservation covers internal scratch, not the caller-owned destination slice.
+
+### Combined assessment after commit 348
+
+**Cache recovery:** the #339 truncation is repaired by #345. The 35 original regression tests are restored, the mount-staging cleanup test survives separately, and the main/recovered agent-log history is preserved. #346 records an all-green 11-job CI run, including macOS, but that CI result is sourced from reviewer notes because the run is not retrievable through the available Actions endpoints.
+
+**Settings recovery:** #341 now exposes Use default for both startup issues and runtime errors. Eleven malformed locale values fall back to English.
+
+**Memory budget:** #348 closes several concrete unreserved-buffer gaps and adds pre-admission/cancellation tests. The remaining noted boundary is uncancellable waiting in staged-file hash verification because Open has no context; external native/child-process memory remains outside the managed limit.
+
+**CI/testing:** run 48171067920 on #341 failed on the truncated source test file; the file was restored in #345. Reviewer notes report all 11 jobs green on #345. #348 has zero check-runs and pending combined status at this audit; no test pass is claimed for the new memory-budget changes. No local Go/Vitest tests were run. Repository Go 1.26.11 is required; the available local toolchain is 1.23.2.
+
+The next exact source commit is #349, 06c2f347001179a9a61b2d4012f6a86db456cb90. At the end of #348, 174 of the 522 PR #2 commits remain unaudited.
+
+
 
 
 
