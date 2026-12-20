@@ -545,3 +545,124 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** This is still not the final workflow result; Linux remained in progress. A cancelled macOS job does not validate the macOS target.
 - **Tests / validation:** Source log reports eight completed successful jobs in the prior matrix plus iOS successful; macOS cancelled; Linux in progress. No local tests run here.
 - **Follow-up:** Continue with #49 and later CI records to establish Linux final status and any subsequent macOS run/result.
+
+
+## Commit #49 — record final CI #292 result
+
+- **SHA:** [d3fc60224f4ff56225ec3981ce05f2bb1f988c22](https://github.com/silicon-valley-mafia/TDrive/commit/d3fc60224f4ff56225ec3981ce05f2bb1f988c22)
+- **Message:** U1: record CI run 292 final results [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 16:39:42 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the final matrix for workflow 48102973808 on commit #41: race, browser, static/vulnerability, generated bindings, Windows, WebKit, tests/frontend (including Go tests/vet), Linux, Android and iOS passed. Darwin/macOS Wails was cancelled; Windows Store package was skipped under the draft-PR condition. Overall workflow result is failure because macOS was cancelled, with no other executed job failure.
+- **Root cause / motivation:** Close out the #292 progress record after iOS and Linux completed and distinguish the remaining macOS cancellation.
+- **Status:** **Most U1 checks validated, macOS remains unverified.** Do not describe CI #292 as fully green or U1 as done.
+- **Classification:** CI evidence; documentation.
+- **Pros:** Provides a complete per-job result and confirms Linux and iOS are successful for this run.
+- **Cons / risks:** The only remaining platform job, macOS, was cancelled; it did not compile/package successfully or unsuccessfully.
+- **Tests / validation:** Run #292 passed ten completed job groups (race, browser, static/vulnerability, bindings, Windows, WebKit, frontend/Go, Linux, Android, iOS); Darwin cancelled; Store skipped. No local tests in this audit.
+- **Follow-up:** #50 requests a targeted requeue of only the macOS job; later security commits add another CI run.
+
+## Commit #50 — request a targeted macOS retry
+
+- **SHA:** [7e1647cceaf8e690447ee0bf08eec78896a53074](https://github.com/silicon-valley-mafia/TDrive/commit/7e1647cceaf8e690447ee0bf08eec78896a53074)
+- **Message:** review: F6 note, macOS job re-queued on run 48102973808 [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-08 16:40:10 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Adds F6/F7 update stating run #292 passed all jobs that ran other than the cancelled Darwin Wails build; explicitly lists race, tests, static, bindings, browser/WebKit, Linux/Windows/Android and iOS as passing. States the reviewer re-queued only the macOS job on the same workflow run, avoiding a new commit/push.
+- **Root cause / motivation:** F6 required real macOS validation; the previous cancellation was infrastructure/queue-related, not an observed code failure.
+- **Status:** **Verification action requested; no product code fixed.** At this point the macOS retry has been re-queued but has no result in this commit.
+- **Classification:** Review/process; CI coordination.
+- **Pros:** Targets only the missing platform result instead of rerunning all successful jobs.
+- **Cons / risks:** A re-queued job is not a pass until it completes; shared runner capacity could still cancel or delay it.
+- **Tests / validation:** References #292 results and re-queue action. Does not provide a completed macOS job result.
+- **Follow-up:** Later run records must explicitly state whether Darwin completed.
+
+## Commit #51 — identify Azure WireServer as an SSRF target
+
+- **SHA:** [cb175db3cf943961001c8db6e179ae29c38bbac1](https://github.com/silicon-valley-mafia/TDrive/commit/cb175db3cf943961001c8db6e179ae29c38bbac1)
+- **Message:** U1: record Azure WireServer SSRF address [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 16:45:09 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Documents a source-level SSRF review finding: downloader policy checks global-unicast/private/link-local and several IANA blocks, but permits 168.63.129.16 because Go classifies it as global unicast and it is absent from the manual deny list. The note identifies it as Azure WireServer/platform virtual IP used for VM-agent, DNS, DHCP and health-probe services, and notes that an Azure-hosted TDrive instance could reach it using a literal IP or a resolving hostname. Requires adding the /32 deny, policy test and dial-time resolver regression.
+- **Root cause / motivation:** Threat-model review found a cloud-platform service address outside ordinary RFC1918/link-local blocks.
+- **Status:** **Security defect identified; not fixed by this documentation commit.** #53 adds the deny.
+- **Classification:** Security bug-hunt; SSRF threat-model documentation.
+- **Pros:** Extends the SSRF model beyond conventional private IP ranges to cloud-infrastructure control-plane endpoints.
+- **Cons / risks:** Until fixed, an instance running inside Azure may be able to request the WireServer address; whether any additional network layer blocks it is not assumed.
+- **Tests / validation:** No tests changed. The note cites Microsoft documentation and specifies a dial-time rejection test.
+- **Follow-up:** #53 explicitly blocks the address and adds resolver/policy tests.
+
+## Commit #52 — identify IPv6 special-purpose and transition-address SSRF gaps
+
+- **SHA:** [c9dd7fc734f1e4bf952efe53153c0f3f478d3a00](https://github.com/silicon-valley-mafia/TDrive/commit/c9dd7fc734f1e4bf952efe53153c0f3f478d3a00)
+- **Message:** U1: record IPv6 special-purpose SSRF gaps [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 16:48:40 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records a second destination-policy review against IANA IPv6 registries and Go netip classification. Finds that IsGlobalUnicast may return true for special-use IPv6 values not covered by the existing deny list, including documentation, former 6bone, SRv6 SID, discard-only, 6to4 with embedded loopback/private IPv4 and NAT64 embedding link-local metadata. It explicitly distinguishes globally reachable well-known NAT64 64:ff9b::/96 (which should not be blanket-blocked) from local-use NAT64 64:ff9b:1::/48. Proposes a 2000::/3 gate, rejection of special/reserved blocks, 6to4 rejection and embedded IPv4 policy checking for the well-known NAT64 prefix.
+- **Root cause / motivation:** IsGlobalUnicast and a manually maintained prefix list alone do not guarantee that special-purpose or transition IPv6 ranges cannot tunnel to private IPv4 destinations.
+- **Status:** **Security gaps identified; not fixed in this commit.** #53 implements the proposed policy.
+- **Classification:** Security audit; SSRF analysis; documentation.
+- **Pros:** Prevents tunnel/translation mechanisms from bypassing IPv4 address restrictions while preserving valid public NAT64 connectivity.
+- **Cons / risks:** Registry policy is complex and evolves; prefix changes and Go toolchain classification should be verified against the pinned project toolchain. A too-broad NAT64 deny would break IPv6-only public downloads.
+- **Tests / validation:** No tests changed here. Calls for table-driven tests covering rejected private embedded addresses and accepted public NAT64.
+- **Follow-up:** #53 implements and tests IPv4/IPv6 separation and NAT64 behavior.
+
+## Commit #53 — harden IPv4/IPv6 destination policy, Azure and NAT64 handling
+
+- **SHA:** [75da4a2b82ded682665660d5e797974ec2bf6a1a](https://github.com/silicon-valley-mafia/TDrive/commit/75da4a2b82ded682665660d5e797974ec2bf6a1a)
+- **Message:** U1: harden IPv4 and IPv6 destination policy
+- **Author/date:** Deepesh J — 2026-12-08 16:59:12 UTC
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go; backend/services/file/url_download_test.go.
+- **Code changes:** Splits the destination policy into IPv4 and IPv6 checks. Explicitly denies Azure WireServer 168.63.129.16/32. Requires native IPv6 addresses to be in 2000::/3 and rejects special/reserved ranges including 6to4 2002::/16, 2d00::/8, 2e00::/7 and 3000::/4 alongside existing documentation/protocol-assignment exclusions. Preserves well-known NAT64 64:ff9b::/96 by extracting the embedded IPv4 address and passing it through the IPv4 policy; a private/link-local/CGNAT/Azure destination is denied after translation, while a public embedded IPv4 remains allowed. Adds policy cases for Azure, private IPv4-mapped IPv6, discard-only, 6bone/documentation/SRv6, 6to4, private NAT64, local-use NAT64 and reserved blocks; adds a positive public NAT64 download test. The dial-time fake-resolver test asserts blocked addresses are rejected before dialing.
+- **Root cause / motivation:** Fixes the specific Azure WireServer and IPv6 transition/special-use bypasses documented in #51/#52.
+- **Status:** **Source-level SSRF policy fix implemented; validation pending at commit time.** CI run #298 later reports tests/frontend and several checks passing, while its platform jobs were still active/queued in the recorded progress snapshots.
+- **Classification:** Security fix; SSRF hardening; regression tests.
+- **Pros:** Closes known cloud-platform and IPv6 translation bypasses while preserving public NAT64 use. Maintains one dial-time policy gate for resolved destinations.
+- **Cons / risks:** IANA registries and IPv6 address classifications require ongoing review; the source log calls for checking against pinned Go 1.26.11 because local toolchain was older. The policy is still code-based prefix maintenance, not an external live registry.
+- **Tests / validation:** Expands TestPublicInternetIPPolicy and TestURLDownloaderRejectsUnsafeDNSAnswersAtDial; adds TestURLDownloaderAllowsPublicWellKnownNAT64Destination. The log states no local Go tests were run due Go 1.23.2 versus required 1.26.11; CI is the validation source.
+- **Follow-up:** #54 and #56 record CI #298 progress; #55 records a separate U2 progress-reporting gap.
+
+## Commit #54 — record CI #298 progress after SSRF hardening
+
+- **SHA:** [9770f5447d08e5f6b0baad12ff87eee442701ee6](https://github.com/silicon-valley-mafia/TDrive/commit/9770f5447d08e5f6b0baad12ff87eee442701ee6)
+- **Message:** U1: record CI 298 progress [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 17:08:41 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records workflow 48112722782 on #53. Android, generated bindings, static/vulnerability, race and frontend/Go tests passed. Browser contracts, Linux and Windows were in progress; Darwin, WebKit and iOS queued. No failures were present in that snapshot.
+- **Root cause / motivation:** Capture validation status after the IPv4/IPv6 policy code push.
+- **Status:** **CI evidence only; workflow incomplete.** It does not establish all platforms or full U1 completion.
+- **Classification:** CI evidence; documentation.
+- **Pros:** Shows key Go tests/race/static jobs already successful after SSRF policy changes.
+- **Cons / risks:** In-progress and queued jobs are not successful results. A later job can still fail or be cancelled.
+- **Tests / validation:** Job state is from GitHub Actions. No local tests in this audit.
+- **Follow-up:** #56 updates completed/in-progress platform jobs; later final matrix must settle Darwin, WebKit and iOS.
+
+## Commit #55 — identify aggregate upload progress gap during Telegram send
+
+- **SHA:** [0f0a75d1ab59e7e89e7d03754ca14e9d4676fb51](https://github.com/silicon-valley-mafia/TDrive/commit/0f0a75d1ab59e7e89e7d03754ca14e9d4676fb51)
+- **Message:** U2: record aggregate upload progress gap [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 17:13:11 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds another transfer-progress finding. URL-specific aggregate progress is updated from url_import_progress only during HTTP acquisition. Once the backend begins Telegram upload, generic upload_progress updates the current Activity file then returns early when ActiveURLImportRun exists; it does not update the aggregate bell row. Therefore the aggregate progress bar can stall near the end of the download phase while the actual Telegram send continues. Requires a two-stage aggregate-progress model with monotonic completed bytes/item counts plus upload-stage percentage, and a regression that emits final download progress followed by partial/100% upload progress before resolving the bridge.
+- **Root cause / motivation:** The U2 progress audit (#45) examined only acquisition bytes and item-count metadata; this commit follows the event flow into Telegram upload and finds the second phase is missing from aggregate updates.
+- **Status:** **Defect identified; not fixed by this commit.** #55 is a review-log finding only.
+- **Classification:** Bug-hunt documentation; UX/progress correctness.
+- **Pros:** Extends the investigation across both HTTP download and Telegram upload stages rather than declaring aggregate progress fixed after the first stage.
+- **Cons / risks:** Users may see a stalled overall progress bar despite active upload; simply adding two percentages risks regressing or double-counting progress unless the model tracks phase and item weights.
+- **Tests / validation:** No tests changed. Specifies a regression for the active second URL with download completion then upload progress events.
+- **Follow-up:** Audit later U2 implementation commits for separate cumulative byte/item counts and monotonic progress across both stages.
+
+## Commit #56 — update CI #298 platform progress
+
+- **SHA:** [7b673e34b76790eb8d96128d6acbae0e197b5935](https://github.com/silicon-valley-mafia/TDrive/commit/7b673e34b76790eb8d96128d6acbae0e197b5935)
+- **Message:** U1: record CI 298 platform progress [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 17:24:06 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Updates workflow 48112722782: browser contracts, Android, generated bindings, static/vulnerability, race, Go/frontend tests, Linux and Windows completed successfully. WebKit media contracts were cancelled; Darwin Wails was still in progress; iOS was queued. The macOS job's native biometric, daemon/mount/folder-download tests, platform vet, CLI build/smoke, media runtime, cache invalidation and signing-isolation steps had passed at the time of the progress snapshot.
+- **Root cause / motivation:** Preserve the changing platform matrix after the #54 snapshot.
+- **Status:** **Evidence only; workflow incomplete.** WebKit is cancelled (not passed), Darwin still active and iOS queued. U1 remains open in this record.
+- **Classification:** CI evidence; documentation.
+- **Pros:** Provides detail on macOS checks already passed while clearly preserving final job state as in progress; records WebKit cancellation separately.
+- **Cons / risks:** A progress snapshot is not a final result; iOS was still queued and WebKit cancelled. A passed macOS sub-step list does not equal a completed macOS build job.
+- **Tests / validation:** GitHub Actions results as recorded by source review log. No local run here.
+- **Follow-up:** Continue with #57; obtain the final Darwin/iOS/WebKit status and inspect any fixes required by the matrix.
