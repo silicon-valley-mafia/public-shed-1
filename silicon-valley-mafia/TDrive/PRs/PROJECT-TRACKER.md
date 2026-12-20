@@ -277,3 +277,17 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - F1 is not yet marked reviewer-VERIFIED based solely on the code commit. The next review round must be read for reviewer status and F1b restoration.
 - No tests were run during this documentation audit. The PR's author-reported 12/12 result remains unverified via direct Actions API.
 - Commits 161–522 remain unaudited; do not mark PR #2 complete.
+
+
+## PR #2 detailed-audit checkpoint — after commit 184
+
+- Audited commit count: 184 / 522.
+- Last audited source SHA: 70aa21981bbd6e18512f3850de722bbe18e4793b.
+- Next source commit: 0176c44209d2b7575f9aad7e879b0b7f5137aede (docs: clarify RAM disk cache recovery and staging).
+- Source PR remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; compare inventory remains 522 commits.
+- Commits 177–184 record the reviewer check of F2a and two follow-ups; the updated directive; the exact cache-folder error-format test; a Svelte DOM wait fix; agent-log completion and F3 fail-closed policy decisions; and F4 mount-writer staging through datadir.CacheDir.
+- F3 decision: retain marker validation; do not recreate a missing marker on an empty writable path. A rebooted RAM disk must be selected again to establish a marker on the actual mounted filesystem.
+- F4: mount writer now uses the central cache resolver rather than os.UserCacheDir. A complete inventory of all disk-heavy paths remains to be checked.
+- F2a follow-ups were recorded as implemented but test execution blocked in the agent log; no local tests were run in this documentation audit.
+- First F6 CI run 47999804635 remains red on four jobs; F6a corrections have not yet been validated by a later CI result at this checkpoint.
+- Commits 185–522 remain unaudited; do not mark PR #2 complete.
