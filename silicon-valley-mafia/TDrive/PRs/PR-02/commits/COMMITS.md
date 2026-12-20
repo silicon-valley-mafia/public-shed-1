@@ -9285,14 +9285,14 @@ Reviewer CI requirement / test-validation gate.
 
 **Message:** i18n: translate memory limit settings [skip ci]  
 **Git author/date:** Deepesh J — 2026-12-08 14:40:23 UTC  
-**Files:** frontend/src/ui/app/AppRoot.dom.test.ts and 21 desktop locale JSON catalogs.
+**Files:** frontend/src/ui/app/AppRoot.dom.test.ts and all 24 desktop locale JSON catalogs (the initial commit-file listing was abbreviated).
 
 ### Changes
 Adds a DOM assertion that the AppRoot “Open Settings” action uses the Hindi translation. Translates memory-limit strings across the 24 desktop locale catalogs. A subsequent exact-blob check at this commit confirms that Vietnamese, Simplified Chinese and Traditional Chinese also contain translated values in the resulting tree; the initial audit misread an abbreviated changed-file listing. German and Dutch still retain the English fallback for the Maximum label; commit 277 corrects those two values.
 
 ### Findings
 - Correction from exact source-blob verification: vi.json, zh-CN.json and zh-TW.json already contain translated memory-limit values at commit 264. The earlier conclusion that those three catalogs were omitted was based on an abbreviated changed-file listing and was incorrect. The only English memory-limit fallback values identified by the full 24-catalog scan were the German and Dutch Maximum strings, corrected in commit 277.
-- The Ukrainian catalog also changes the unrelated “Opening image…” value from valid text to `Початкове зоб��аження…`, which contains U+FFFD. This contradicts the no-replacement-character rule recorded in commit 261 and regresses an existing translation.
+- Commit 264 introduces U+FFFD into six unrelated existing translations: fa.json (Persian Telegram folder-search copy), he.json (Hebrew “Enter fullscreen”), ja.json (Japanese playlist label), ko.json (Korean “Retry started”), pl.json (Polish empty-file warning), and uk.json (Ukrainian “Opening image…”). Parent #263 contains no U+FFFD in any of these six files, confirming that all six regressions were introduced by #264. This violates the no-replacement-character rule recorded in commit 261.
 - The initial GitHub changed-file listing returned 22 visible entries and did not expose all translated catalog blobs; direct source-blob comparison against the parent establishes the translated vi/zh-CN/zh-TW values in the commit-264 tree. The Ukrainian U+FFFD regression remains. This documentation audit did not run JSON validation or frontend tests.
 
 ### Status
