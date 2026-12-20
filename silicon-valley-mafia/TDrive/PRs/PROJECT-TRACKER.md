@@ -723,3 +723,18 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - **CI:** Run 398 (48364679105) on #443 failed Tests/frontend, Static, Linux and Windows because W-15 omitted `bytes`; #444 fixes the import. Run 399 (48366084536) on #447 had three Windows path-comparison failures; the reviewer/agent log records the other named core gates as successful at the snapshot. Direct Actions job retrieval returned 404, so statuses are attributed to source reviewer/agent-log records. No exact-head CI run is recorded for #448.
 - **Local verification:** no local Go tests, gofmt or frontend tests were run. Source requires Go 1.26.11; available Go is 1.23.2.
 - **Repository boundary:** no TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
+
+
+## PR #2 detailed-audit checkpoint — after commit 456 (2026-12-21)
+
+- **Audited:** 456 / 522 commits; 66 remain.
+- **Last audited source SHA:** 9baf24f5f130a7bae3d8b394c3525b092ddaa482 (#456).
+- **Next source SHA:** 554993ea67c1ea2b839b40a366dd2fddc40ca7e6 (#457, W-18 canonicalize selected cache base paths).
+- **Batch:** 8 commits (#449–456); compare order, author/date and diffs inspected.
+- **W-20:** #449 adds five owned scratch-temp prefixes, persists the selected custom cache marker/preference, simulates restart and runs the same `CleanupCacheTemps` routine used by `core.New`. The five owned files must be removed while `foreign.keep`, marker and preference survive. The restart is an in-process state reset/reload, not a separate daemon launch.
+- **W-18 Windows tests:** #450 records run 399's three Windows path-spelling assertion failures. #451 adds an `os.SameFile` helper but initially gives it the wrong return type; #452 fixes the helper and triggers run 401. #453 changes the W-20 post-restart assertion to directory identity.
+- **W-18 product defect:** #454 shows `CacheDir()` itself returns different path strings for the same directory before and after persisted reload (short 8.3 spelling from process-local setter; canonical long spelling after reload). This may affect pending cleanup comparisons and risks misclassifying the active cache as a previous cache. #455 records the new defect and priority. #456 adds a test-first regression requiring exact path spelling stability and safe consumption of a pending cleanup record for the active cache. No product fix is included through #456.
+- **CI:** Run 399 (48366084536) on #447 was Windows-red on three 8.3/long-name comparisons, with other major gates reported passing at the reviewer snapshot. Run 401 (48371667802) on #452 reports Tests/frontend, Static, Generated bindings and Android passing; Windows failed the W-20 path-spelling assertion; Linux, Race and Browser were still in progress at the last agent-log poll. Reviewer confirms the daemon tests passed after #452 while the remaining W-20 failure exposed the product inconsistency. #456 is `[skip ci]`; its stronger regression has no exact-head CI validation. Direct Actions job retrieval returned 404, so results are attributed to source review/agent-log records.
+- **W-18 status:** open at #456. The next range contains the product-side cache-base canonicalization and path-identity changes.
+- **Local verification:** no local Go tests, compile, gofmt or frontend tests were run. Source requires Go 1.26.11; available Go is 1.23.2.
+- **Repository boundary:** no TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.

@@ -13674,3 +13674,138 @@ Adds `TestWritePathHarnessCustomCacheFullStopsEncryptedUploadWithoutFallback`. I
 - **CI:** Run 398 (48364679105) on #443 failed Tests/frontend, Static, Linux and Windows due a missing `bytes` import; #444 fixes it. Run 399 (48366084536) on #447 reports Windows red on three path-spelling comparisons; Tests/frontend, Static, race, Linux, Browser, bindings and Android were recorded as successful. The Actions job endpoint was unavailable in this audit, so these outcomes are attributed to source reviewer/agent-log records. No exact-head run is recorded for #448.
 - **Local verification:** No local Go tests, gofmt or frontend tests were run. Source requires Go 1.26.11; available Go is 1.23.2.
 - **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation is confined to public-shed-1.
+
+
+### 449 — ec80d96e84110bf119fee1be52de7d99939ac497
+**Message:** W-20: verify restart cleanup removes only owned cache temps [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 17:53:48 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/ec80d96e84110bf119fee1be52de7d99939ac497  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/datadir/writepaths_test.go`.
+
+Adds `TestWritePathHarnessCrashRestartCleansOnlyOwnedCacheTemps`. The test creates five real cache temp artifacts under the selected custom cache using owned filename prefixes for rendition source, upload ciphertext, upload part, encryption ciphertext and WebDAV PUT buffer. It records write events/category/bytes, persists the custom cache base and volume marker, and adds an unrelated `foreign.keep` file. It then clears the process-local cache selection, reloads the persisted custom preference (the same loader used at startup), and calls `datadir.CleanupCacheTemps`, the cleanup routine invoked from `core.New`.
+
+The test requires all five TDrive-owned scratch files to be removed, while `foreign.keep` remains byte-for-byte unchanged; the only final new entries should be the volume marker, preference file and foreign file. It validates each of the five write events against exact bytes/category and rejects unknown events or residual files. The path classifier now treats otherwise-unrecognized files beneath the selected cache as category `other`, so unrelated cache content is accounted for rather than marked unknown.
+
+**Classification:** W-20 crash/restart orphan cleanup measurement; test/harness only.  
+**CI:** `[skip ci]`. Run 399 (48366084536) on the earlier W-18 head was still reported active/incomplete at the source-log snapshot; it does not validate this new test.  
+**Limit:** The restart is simulated in-process by clearing the datadir override and reloading persisted state. It does not kill and relaunch the daemon. The test exercises the same `CleanupCacheTemps` routine used during engine startup, but not the entire cold-start sequence.
+
+---
+
+### 450 — 3c306c2b3d19beb92be5d77d20133719779bd082
+**Message:** review: W-18 Windows CI failure is a short-name test defect [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 18:01:22 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/3c306c2b3d19beb92be5d77d20133719779bd082  
+**Files:** `.review/REVIEW.md` only.
+
+Records reviewer analysis of run 399 (48366084536), triggered on #447. Three Windows assertions failed in `backend/daemon/cache_location_test.go`: shared-preference startup, default-to-custom restart, and custom-to-default restart. The actual path was spelled with `runneradmin`, while the expected path used `RUNNER~1`; both names identify the same directory because the Windows runner's temporary root used an 8.3 short-name path, while the product's persisted-load path had been canonicalized to the long spelling.
+
+The reviewer classified these three failures as test defects at that point, recommending directory-identity comparison with `os.SameFile` (or canonicalized paths) instead of comparing cleaned strings. The same run's other major gates were recorded as passing: Tests/frontend, Static, race, Linux, Browser, Generated bindings and Android. Windows was red; Darwin/iOS/WebKit were queued or cancelled at the recorded snapshot.
+
+**Classification:** Reviewer-only CI diagnosis; no source behavior changes.  
+**CI provenance:** These details come from the commit-carried review note; direct Actions job retrieval is unavailable in this audit.  
+**Follow-up:** The later W-20 restart assertion showed that the same spelling difference was not purely test-generated: `CacheDir()` itself returned different strings before and after persisted reload. That product-level finding is recorded in #454 and supersedes the initial test-only diagnosis for the broader cache-path issue.
+
+---
+
+### 451 — 62054e68d0ffd4bab00a6e5450e919a2aadb173b
+**Message:** W-18: compare daemon cache directories by identity [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 18:12:29 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/62054e68d0ffd4bab00a6e5450e919a2aadb173b  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/daemon/cache_location_test.go`.
+
+Adds a helper intended to compare two paths as directories using `os.Stat`, `IsDir` and `os.SameFile`, then changes seven assertions across the three daemon cache preference/transition tests to call it. This removes the assumption that two equivalent Windows path spellings must be textually identical. The change is test-only.
+
+**Classification:** W-18 Windows path-alias test correction.  
+**CI:** `[skip ci]`. Post-push inspection found the helper returned no value even though its seven call sites used it as a boolean expression. #452 repairs that compile error. No production cache-path behavior changed in #451.
+
+---
+
+### 452 — 41e8df447e7e06d886e552053bd4bd0234f6289f
+**Message:** W-18: return directory identity result from test helper  
+**Author/date:** Deepesh J — 2026-12-09 18:15:39 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/41e8df447e7e06d886e552053bd4bd0234f6289f  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/daemon/cache_location_test.go`.
+
+Repairs #451's helper contract: `sameDirectory(t, got, want) bool` now validates both paths with `os.Stat`, requires both to be directories, and returns `os.SameFile`. All seven daemon test assertions use the boolean result. This resolves the helper's compile-time mismatch without changing product code.
+
+**Classification:** Test-only compile repair.  
+**CI:** This is the fourth code commit of the cadence and triggered run 401 (48371667802) on this exact head. The source log records Tests/frontend, Static, Generated bindings and Android passing; Windows failed only the W-20 restart path-spelling assertion. Race, Browser and Linux were still running at the last recorded poll; Darwin/iOS/WebKit were queued. The reviewer subsequently confirmed the daemon cache-location tests themselves were green and localized the remaining Windows failure to the W-20 write-path assertion. No all-platform green result is established.
+
+---
+
+### 453 — 5e8b6121d66b6381f5e32bca39744dfbd580c3e6
+**Message:** W-20: compare restarted cache root by directory identity [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 18:22:12 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/5e8b6121d66b6381f5e32bca39744dfbd580c3e6  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/datadir/writepaths_test.go`.
+
+Changes the post-restart cache-root assertion in `TestWritePathHarnessCrashRestartCleansOnlyOwnedCacheTemps` from cleaned-string equality to directory identity. It stats both `selectedAfterRestart` and the harness's `h.selectedCache`, requires both to be directories, then compares them with `os.SameFile`. Diagnostics now include both stat errors and the expected path.
+
+**Classification:** Test-only Windows alias repair; no product behavior change.  
+**CI:** `[skip ci]`. Run 401 (48371667802) on the parent #452 head had Windows failing this assertion; Tests/frontend, Static, bindings and Android passed at the recorded snapshot, while Race, Browser and Linux were still in progress.  
+**Important qualification:** This removes the test failure but does not make `CacheDir()` path spelling stable. The next reviewer note establishes that the product API itself returned different path strings for the same directory across selection and reload.
+
+---
+
+### 454 — 618a12fc24e7e6f44e81524a6532a024aee018f8
+**Message:** review: W-18 follow-up - CacheDir() spelling differs before/after restart (product) [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 18:22:51 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/618a12fc24e7e6f44e81524a6532a024aee018f8  
+**Files:** `.review/REVIEW.md` only.
+
+Escalates the remaining W-20 failure from a test-only path alias to a **product-level consistency defect**. The reviewer inspected the source and found that `h.selectedCache` was itself the result of `datadir.CacheDir()` after process-local `SetCache(customBase)`, so the short 8.3 spelling was produced by the product. After clearing the override and reloading the persisted `cache-location.json`, `CacheDir()` returned the canonical long spelling for the same folder.
+
+The requested product work is:
+1. Canonicalize non-empty bases in `SetCache` and `SetCustomCache` consistently with persisted preference loading, without creating a missing base.
+2. Audit product cache-root string comparisons: pending-cleanup records versus active cache, `RemoveCacheDirIfSame`, prefix checks and other equality/overlap logic must handle equivalent aliases safely.
+3. Add a Windows regression using the short-name `t.TempDir()` path, schedule that cache as a previous cleanup target, reload the persisted preference, require stable `CacheDir()` spelling and prove that the active cache is not removed.
+
+The note emphasizes a safety consequence: a cleanup record written with one spelling must not be treated as a different directory from the active cache after reload, or a currently selected cache could be deleted as “previous”.
+
+**Classification:** Reviewer-found product defect; W-18 remains unresolved at this commit.  
+**CI:** Run 401 (48371667802) had already shown the W-20 Windows assertion failure. The reviewer says the daemon-package tests passed with #452's directory identity helper, but the W-20 failure exposes the product inconsistency. No product fix is included here.
+
+---
+
+### 455 — 7c063b76868a90fb8cd77b1b178181d325231af4
+**Message:** W-18: record cache path spelling defect [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:27:08 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/7c063b76868a90fb8cd77b1b178181d325231af4  
+**Files:** `.review/AGENT-LOG.md` only.
+
+Records the 18:25 UTC reviewer finding as the active W-18 defect and resets the priority: the product's process-local setters preserve caller spelling, while persisted reload canonicalizes it. The source log records run 401 on #452: Tests/frontend, Static, Generated bindings and Android passed; Windows failed the W-20 post-restart path-spelling assertion; Race, Browser and Linux were still in progress at the last poll, with Darwin/iOS/WebKit queued. The entry sets the next action as a test-first regression: schedule the selected cache using the original caller spelling, reload the persisted preference, require stable `CacheDir()` spelling, and ensure pending cleanup recognizes that the target is still active.
+
+**Classification:** Audit/reviewer handoff only; no code change.  
+**Status:** W-18 product defect remains open.
+
+---
+
+### 456 — 9baf24f5f130a7bae3d8b394c3525b092ddaa482
+**Message:** W-18: test cache path stability across restart [skip ci]  
+**Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:31:11 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/9baf24f5f130a7bae3d8b394c3525b092ddaa482  
+**Files:** `.review/AGENT-LOG.md`, `backend/datadir/writepaths_test.go`.
+
+Extends `TestWritePathHarnessCrashRestartCleansOnlyOwnedCacheTemps` with the W-18 test-first regression. Before the simulated restart, it schedules the currently selected custom cache as a previous cleanup target using the original `h.customCacheBase` caller spelling and the selected cache's `TDrive` child name. It verifies that the pending-cleanup journal exists, clears the process-local override, reloads the persisted cache preference, and then requires `CacheDir()` to return exactly the same cleaned spelling it returned before reload.
+
+The test additionally requires the cleanup journal to be removed after reload, demonstrating that startup recognized the journal target as the active cache alias and did not treat it as a previous cache to delete. The surrounding W-20 assertions still verify that owned temp prefixes are cleaned and `foreign.keep` survives.
+
+**Classification:** Test-first regression for a product path-identity defect; no production fix in this commit.  
+**CI:** `[skip ci]`. The regression has not yet been validated by a run on this head. Product canonicalization and identity-aware comparison changes begin in the following commit range (#457 onward).
+
+---
+
+## Checkpoint after commit 456
+
+- **Audited:** 456 / 522 commits; 66 remain.
+- **Last audited source SHA:** 9baf24f5f130a7bae3d8b394c3525b092ddaa482 (#456).
+- **Next source SHA:** 554993ea67c1ea2b839b40a366dd2fddc40ca7e6 (#457, W-18 canonicalize selected cache base paths).
+- **Batch:** 8 commits (#449–456); compare ordering, commit metadata and commit diffs inspected.
+- **W-20:** #449 adds five owned orphan-temp cases and proves startup `CleanupCacheTemps` removes those while preserving `foreign.keep`, the marker and preference. The test simulates restart in-process; it does not launch a new daemon process.
+- **W-18 Windows test repair:** #450 records three Windows 8.3-vs-long-path comparison failures from run 399. #451 adds an `os.SameFile` helper but initially gives it the wrong return type; #452 corrects the helper and triggers run 401. #453 changes the W-20 post-restart assertion to directory identity.
+- **W-18 product finding:** #454 establishes that `CacheDir()` itself changes spelling across selection and persisted reload, so the issue is not just a brittle test. It also identifies potential consequences for pending-cache cleanup comparisons. #455 records this defect and priority in the source agent log. #456 adds a test-first regression requiring stable spelling and requiring a cleanup journal entry for the active cache to be consumed without deleting it.
+- **CI:** Run 399 (48366084536) on #447 had three Windows daemon-test failures from 8.3-vs-long path string comparisons; reviewer notes report other major gates passing at the snapshot. Run 401 (48371667802) on #452 reports Tests/frontend, Static, Generated bindings and Android passing, with Windows failing the W-20 cache-spelling assertion; Linux, Race and Browser were still in progress at the last log snapshot. Reviewer confirms daemon tests passed after #452's helper, but W-20 exposed the product inconsistency. Direct job retrieval returned 404; evidence is attributed to source reviewer/agent logs. #456 is `[skip ci]`; no exact-head validation of the new regression is recorded.
+- **W-18 status:** unresolved at #456. The next range contains the product-side canonicalization and alias-aware equality work; this batch does not claim the defect fixed.
+- **Local verification:** no local Go tests, compile, gofmt or frontend tests were run. Source requires Go 1.26.11; available Go is 1.23.2.
+- **Repository boundary:** no TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.

@@ -17,7 +17,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | PR | Folder | Commit inventory | Diff audit | Documentation |
 |---:|---|---|---|---|
 | #1 | [PR-01/](PR-01/) | 35 | 35 | Complete |
-| #2 | [PR-02/](PR-02/) | 522 | 448 | In progress — commits 001–448 documented |
+| #2 | [PR-02/](PR-02/) | 522 | 456 | In progress — commits 001–456 documented |
 | #3 | [PR-03/](PR-03/) | Pending | Pending | Pending |
 | #4 | [PR-04/](PR-04/) | Pending | Pending | Pending |
 | #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
@@ -40,14 +40,14 @@ See [PROJECT-TRACKER.md](PROJECT-TRACKER.md) for the cross-session checkpoint an
 
 ## PR #2 audit update — 2026-12-21
 
-The detailed commit audit now covers **448 of 522 commits**. Phase W has advanced through W-19. W-13 tests desktop photo-backup staging under default/custom roots, including the private resource directory, exact bytes, telemetry and cleanup; #444 corrects the fixture so its source is outside TMPDIR. W-14 tests daemon loading of the shared marker-backed cache preference. W-15/W-16 exercise default-to-custom and custom-to-default transitions, preserving pre-existing cache files. W-17 verifies the daemon warns on a missing selected volume while later cache access fails closed. W-18 tests read-only custom roots (non-Windows), and W-19 injects ENOSPC at encrypted-ciphertext temp creation to verify upload aborts before Telegram send.
+The detailed commit audit now covers **456 of 522 commits**. Phase W has advanced through W-20. #449 adds a crash/restart cache-temp cleanup scenario covering five TDrive-owned scratch prefixes and verifies that startup cleanup removes those artifacts while preserving unrelated cache data, the volume marker and the persisted preference. The restart is simulated by resetting package state and reloading configuration in-process, not by launching a new daemon.
 
-Run 398 on #443 failed because the new W-15 test omitted a bytes import; #444 fixes it. Run 399 on #447 reports Windows failures in W-14/W-15/W-16 because string comparisons treated a Windows 8.3 short path and the canonical long path as different directories; major Tests/frontend, Static, race, Linux, Browser, bindings and Android gates were reported passing at the review snapshot. Later reviewer analysis after #448 found that the same path-spelling mismatch also exposed a product inconsistency in CacheDir across selection and persisted reload; the subsequent W-18 follow-up commits address canonicalization and identity-aware equality. That fix is not in the 441–448 range. W-19 uses an injected ENOSPC hook, not a physically full filesystem.
+W-18 was initially treated as a Windows 8.3 path-comparison test issue after run 399. #451/#452 replace string assertions with directory identity checks, and #453 makes the W-20 assertion use os.SameFile. The reviewer then identified a product-level defect: CacheDir() itself returns the caller's short path before restart and a canonical long path after persisted reload. #455 records that issue; #456 adds a test-first regression for stable CacheDir() spelling and safe handling of a pending cleanup target that aliases the active cache. The product fix is not in this batch; it begins at #457.
 
-The daemon restart checks reset and reload package state within one test process, rather than launching a new daemon. The missing-volume test deletes the selected base, and does not cover every unmount topology where the mount-point directory remains. The write-path harness's previously documented snapshot/telemetry limits remain. W-20–W-24 and Phase Z are still pending. No local Go tests, gofmt or frontend tests were run; the source requires Go 1.26.11 while the available toolchain is 1.23.2.
+Run 401 on #452 reports Tests/frontend, Static, Generated bindings and Android passing, while Windows failed the W-20 spelling assertion; Linux, Race and Browser were still running at the last agent-log snapshot. #453 adjusts the test, but #456's stronger regression is marked [skip ci] and has no exact-head validation yet. W-18 must therefore remain open at this checkpoint. Direct Actions job retrieval returned 404; statuses are attributed to source reviewer/agent-log entries. No local Go tests, compile, gofmt or frontend tests were run; the source requires Go 1.26.11 while the available toolchain is 1.23.2. The write-path snapshot/telemetry boundaries already documented remain relevant. W-21–W-24 and Phase Z are still to be audited.
 
-CI details are attributed to source agent-log/reviewer notes because direct workflow job retrieval returned 404. The exact #448 head has no verified CI run. The source PR remains open/not draft/not merged; TDrive source was not modified by this audit.
+The source PR remains open/not draft/not merged. Source TDrive was not modified by this documentation audit.
 
-The next unreviewed commit is **#449**, SHA ec80d96e84110bf119fee1be52de7d99939ac497 (W-20 restart cleanup removes only owned cache temps). There are **74 commits remaining** in PR #2.
+The next unreviewed commit is **#457**, SHA 554993ea67c1ea2b839b40a366dd2fddc40ca7e6 (W-18 canonicalize selected cache base paths). There are **66 commits remaining** in PR #2.
 
 The source PR remains open, not draft and not merged. Source TDrive remains read-only.
