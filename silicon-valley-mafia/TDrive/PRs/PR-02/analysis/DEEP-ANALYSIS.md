@@ -220,3 +220,14 @@ The live Put path now marks the index dirty whenever a newly created temp cannot
 Commit 083 serializes thumbnail publication and eviction with one cache mutex. It holds the lock across final validation, rename, timestamp/mode work, and index/accounting mutation. This closes the race where an eviction could validate an older generation and unlink the pathname after a concurrent writer had replaced it. The trade-off is more mutex contention because filesystem and validator operations are performed in the critical section. Commit 084 removes the earlier test that encoded the old “refuse eviction while replacement is unindexed” behavior and keeps the new serialization test.
 
 The main thumbnail read helper is then moved to the same opened-root model as mutation paths. It opens the shard entry relative to a pinned root, verifies regular-file and inode identity, and avoids reopening an absolute pathname after parent checks. The test synchronization point for stale-entry invalidation moves to match the new validator-call sequence, and the architecture page documents both rooted reads and complete-scan/index recovery.
+
+
+## Additional findings from commits 89–96
+
+The thumbnail cache now preserves index records through unsafe path failures: Has forgets an entry only when a pinned root confirms ENOENT. Symlinked parents, permission failures and non-regular replacements return a miss but retain the index so the original shard can be restored and rediscovered.
+
+Read correctness is tightened in two stages. Commit 090 rejects short reads by requiring the byte count to equal the file size observed from the opened descriptor; transient read errors no longer evict the index. Commit 092 then binds both hit acceptance and LRU recency to the exact file identity recorded in the index. A same-path regular-file replacement is rejected, and an old descriptor cannot make a newer generation MRU.
+
+Index construction gains a final volume validation after WalkDir and immediately before committing the in-memory index. This closes the small gap where the selected volume could disappear after the last walk callback but before the index became authoritative. The companion test initially injected the failure one validator call too late and is corrected in commit 094.
+
+The remaining commits in this range adjust the AppImage smoke builder's network setup. Apt metadata update now retries transient errors but rejects partial package indexes. Buildx uses a per-run docker-container builder, allows the host network entitlement, and attaches the builder container to host networking for package installation. The final smoke image is still executed with network disabled. This improves build reliability but reduces network isolation for the temporary builder phase.
