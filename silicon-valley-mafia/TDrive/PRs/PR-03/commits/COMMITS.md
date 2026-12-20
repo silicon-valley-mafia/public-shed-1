@@ -666,3 +666,124 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** A progress snapshot is not a final result; iOS was still queued and WebKit cancelled. A passed macOS sub-step list does not equal a completed macOS build job.
 - **Tests / validation:** GitHub Actions results as recorded by source review log. No local run here.
 - **Follow-up:** Continue with #57; obtain the final Darwin/iOS/WebKit status and inspect any fixes required by the matrix.
+
+
+## Commit #57 — identify missing Windows console device aliases
+
+- **SHA:** [38375580a2329305a5127057308d4e6099f531c5](https://github.com/silicon-valley-mafia/TDrive/commit/38375580a2329305a5127057308d4e6099f531c5)
+- **Message:** U1: record Windows console filename aliases [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 17:25:47 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a Windows filename-sanitizer finding: the current reserved-name list handles ordinary CON/PRN/AUX/NUL, COM/LPT digit names and superscript variants, but omits CONIN$ and CONOUT$. Cites Microsoft's lower-level RtlIsDosDeviceName_U list and recommends reserving both stems plus extension forms, with a Windows filesystem create test.
+- **Root cause / motivation:** A follow-up Win32 filename audit found device aliases beyond the common reserved-name page.
+- **Status:** **Potential Windows filesystem defect identified; no source fix in this commit.** #58 adds both aliases and a create-file test.
+- **Classification:** Security/portability bug-hunt; documentation.
+- **Pros:** Extends the untrusted Content-Disposition filename threat model to DOS device namespace behavior.
+- **Cons / risks:** Needs Windows runner validation because path handling may differ from Unix; the cited low-level name resolver does not alone prove every file API's behavior.
+- **Tests / validation:** No tests changed here; it specifies expected tests for bare and extension forms.
+- **Follow-up:** #58 prefixes CONIN$/CONOUT$ and verifies actual staging-basename creation.
+
+## Commit #58 — reserve CONIN$ and CONOUT$ and record CI #298 final result
+
+- **SHA:** [ada9c924c2d9792b1614d2059838dc23cae6ee29](https://github.com/silicon-valley-mafia/TDrive/commit/ada9c924c2d9792b1614d2059838dc23cae6ee29)
+- **Message:** U1: reserve Windows console device filenames
+- **Author/date:** Deepesh J — 2026-12-08 17:33:04 UTC
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go; backend/services/file/url_download_test.go.
+- **Code changes:** Adds CONIN$ and CONOUT$ to the reserved filename stem switch, reusing the existing underscore-prefix path. Adds tests for both bare names and extension forms, asserts expected sanitization and creates each sanitized filename with exclusive file creation. The review log also records final CI #298 for commit #53: browser, Android, Darwin/macOS Wails, generated bindings, static/vulnerability, race, Linux, frontend/Go tests and Windows passed; WebKit and iOS were cancelled; Store package skipped. The macOS Wails app build and macOS media bundle validation completed successfully.
+- **Root cause / motivation:** Fixes #57's Windows device namespace gap and documents the results of CI #298 after earlier platform jobs had been pending.
+- **Status:** **Filename source fix implemented; the test fixture later causes a Go syntax error.** The CI results logged here validate the earlier #53 head, not this new #58 patch. CI #298 does close the macOS job for its tested head, but WebKit/iOS are still cancelled.
+- **Classification:** Bug fix; Windows portability/security hardening; tests; CI evidence.
+- **Pros:** Prevents special console device aliases from being used as physical staging filenames and adds a Windows-compatible file creation test.
+- **Cons / risks:** One test string literal is escaped incorrectly in the actual patch (double backslash before quotes), causing the Go test file not to parse in later CI #302/#303. The product sanitizer change itself is not implicated by that parser failure.
+- **Tests / validation:** Adds TestSafeURLDownloadFilenamePrefixesWindowsConsoleAliases for bare and extension variants. No local Go result claimed. The appended CI #298 results apply to commit #53: Darwin passed, iOS and WebKit cancelled; they do not validate the #58 change.
+- **Follow-up:** #59 finds a separate long-extension truncation gap; #61 fixes it, but CI #302/#303 are blocked by the malformed test literal until #64.
+
+## Commit #59 — identify filename extension truncation bypass
+
+- **SHA:** [de804b67b30cdb48c99be3eb0e62ee78da010c3b](https://github.com/silicon-valley-mafia/TDrive/commit/de804b67b30cdb48c99be3eb0e62ee78da010c3b)
+- **Message:** U1: record filename extension length edge [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 17:35:31 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Documents a bug in the 180-byte sanitized filename cap. Current code truncates only the basename while retaining filepath.Ext(name). When the extension alone exceeds 180 bytes, basename becomes empty; utf8.DecodeLastRuneInString("") returns width zero, the loop exits and the overlong extension is returned.
+- **Root cause / motivation:** Boundary audit of untrusted Content-Disposition names revealed the code assumed the extension would be shorter than the entire cap.
+- **Status:** **Defect found; no source fix in this commit.**
+- **Classification:** Bug-hunt documentation; filename validation.
+- **Pros:** Identifies a concrete cap bypass with a deterministic Unicode test case.
+- **Cons / risks:** An oversized single path component may fail at staging creation or behave inconsistently across filesystems/platforms.
+- **Tests / validation:** No test changed here; proposes a long Unicode extension test asserting <=180 bytes and valid UTF-8.
+- **Follow-up:** #61 truncates complete Unicode runes from basename and then extension until the total limit is met.
+
+## Commit #60 — reconcile proposal requirements and pinned Wails drop behavior
+
+- **SHA:** [8996ac2071f5c4faf72b677603aa27b748e46dc4](https://github.com/silicon-valley-mafia/TDrive/commit/8996ac2071f5c4faf72b677603aa27b748e46dc4)
+- **Message:** D: record proposal research and Wails drop routing [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 17:49:32 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds direct proposal-package research and a detailed five-stage browser payload priority: native paths; real DataTransfer.files bytes; URI-list/Mozilla URL/HTML image/video source routed through URL importer; bounded data URL decode (proposal 32 MiB cap); unsupported feedback for blob-only/empty payloads. Confirms Wails beta.22 source routing: Windows WebView2 keeps non-file HTML5 drop events available in source; macOS WKWebView native overlay only registers filename pasteboard types and URL/HTML fall-through remains a question; Linux GTK3 claims text/uri-list and converts only file:// values, so HTTPS browser drags can be silently consumed. Notes TDrive's app-level native file drop forwards paths only. Asks owner/reviewer to decide whether a narrow Wails patch/fork is in scope. Also reconciles proposal scope: draft docs disagree on five phases vs Phase 6, so current reviewer directive governs; community transfer budgets/concurrency proposals are not automatically PR requirements; opaque physical filenames are recommended by proposal but current path-based uploader needs staged basename for Telegram-visible name.
+- **Root cause / motivation:** Ensure the product scope and browser behavior are based on direct proposal reads and pinned Wails code rather than assumptions or draft-doc inconsistencies.
+- **Status:** **Research and design delta only; no production code fixed.** Linux URL-only webpage drag remains a concrete integration blocker; macOS URL/HTML path remains unverified.
+- **Classification:** Architecture/design documentation; platform research; open-decision request.
+- **Pros:** Prevents scope creep into media tools, channel monitoring or separate upload scheduler; clarifies the Resolve → Acquire → Upload boundary and avoids claiming universal browser support.
+- **Cons / risks:** The proposal package is explicitly draft; a Wails fork adds maintenance burden; a paste-only fallback does not satisfy original browser drag requirement. The physical staging basename remains a documented deviation from opaque app-generated names.
+- **Tests / validation:** No code tests changed. Defines platform manual tests for Chrome/Edge, Chrome/Safari and Chrome/Firefox across OSes; CI #302 snapshot recorded in the same review log had test/race/static/Linux/Windows failures caused by a Go parser error in an earlier test fixture.
+- **Follow-up:** Resolve browser-drop scope after manual platform verification; #61 fixes a filename-size issue; #62 identifies URL input-length limits; #64 fixes the test compile error.
+
+## Commit #61 — enforce the 180-byte filename limit across basename and extension
+
+- **SHA:** [742abaee4c3b9d7ca3ed5aab5ddb6822d11ba095](https://github.com/silicon-valley-mafia/TDrive/commit/742abaee4c3b9d7ca3ed5aab5ddb6822d11ba095)
+- **Message:** U1: enforce URL filename byte limit
+- **Author/date:** Deepesh J — 2026-12-08 17:54:50 UTC
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go; backend/services/file/url_download_test.go.
+- **Code changes:** Changes safeURLDownloadFilename truncation to remove complete UTF-8 runes from the basename first, then from the extension if the basename is exhausted, until the combined name is <=180 bytes. Adds unicode/utf8 import and TestSafeURLDownloadFilenameCapsLongExtensions using a long multibyte extension, checking both byte limit and valid UTF-8. Also appends final CI #302 accounting: frontend/browser, Android, generated bindings, iOS succeeded; macOS and WebKit cancelled; tests/frontend, static, race, Linux and Windows failed from a syntax error in the console-alias test fixture (two backslashes before quote). Staticcheck's unrelated U1000 messages are secondary to the parser failure.
+- **Root cause / motivation:** Fixes the extension-only truncation bypass from #59 and records why the recent CI run is red before another push.
+- **Status:** **Filename cap fix implemented; overall CI still blocked by a separate test compile regression from #58.** The CI failures are not evidence that the truncation logic itself is wrong; compilation prevents relevant tests from running.
+- **Classification:** Bug fix; input/path hardening; Unicode-safe boundary; regression test; CI evidence.
+- **Pros:** Enforces total filename component byte size even with a very long extension and preserves UTF-8 validity.
+- **Cons / risks:** The loop still needs careful tests for unusual filepath.Ext behavior and extension-only values, but the specific oversized extension gap is addressed. A malformed neighboring test fixture blocks validation.
+- **Tests / validation:** Adds a focused Unicode extension test. CI #302: iOS/browser/Android/bindings passed; macOS/WebKit cancelled; test/frontend, static, race, Linux, Windows failed due Go parser error at url_download_test.go line 425/426. No local Go tests claimed.
+- **Follow-up:** #62 logs an unbounded URL input length issue; #63 makes the syntax fix blocking; #64 corrects the malformed string literal.
+
+## Commit #62 — identify missing URL text-length limits and record CI #303 failure
+
+- **SHA:** [4ca537ee484410828b703cb16f9a03b2df1d912a](https://github.com/silicon-valley-mafia/TDrive/commit/4ca537ee484410828b703cb16f9a03b2df1d912a)
+- **Message:** U1: record URL input length boundary [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 18:04:49 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Documents that backend URL downloader accepts rawURL without a byte-length cap before trim/parse; frontend parser splits the full textarea, processes every line and retains invalid strings, while the 20-valid-item cap does not bound invalid paste size or an individual huge URL. Proposes an 8 KiB per-URL cap plus aggregate text cap, rejecting early backend-side and summarizing oversized invalid input instead of retaining it. Also records CI #303 (run 48123966530) on #61: frontend/browser, Android and generated bindings passed, but Tests/frontend, race, static, Linux and Windows failed due the still-malformed console-alias test fixture; macOS/WebKit/iOS were queued in the snapshot.
+- **Root cause / motivation:** Separate resource-exhaustion/input-size review after download/file byte limits were established; URL strings and invalid pasted lines are a different memory/transport boundary.
+- **Status:** **URL-input length issue identified; not fixed by this commit.** The compile regression is also still present at this point and blocks CI validation.
+- **Classification:** Bug-hunt documentation; input validation/security; CI evidence.
+- **Pros:** Recognizes that body byte limits, item count and free-space reserve do not constrain untrusted URL text length or invalid-line retention.
+- **Cons / risks:** An oversized URL can still consume frontend memory and be passed over the Wails bridge to parsing; arbitrary invalid paste can be retained for display.
+- **Tests / validation:** No code tests changed. Proposed Go and Vitest tests for per-line and aggregate input caps. CI #303 results are historical status and are not a pass.
+- **Follow-up:** #63 blocks further U1 changes on the Go parser error; #64 fixes that syntax issue. Later commits must be checked to see whether URL text-size caps were implemented.
+
+## Commit #63 — reviewer marks malformed test fixture as blocking F8
+
+- **SHA:** [d680d75084dcd554073445b82dc9c4b50a785d06](https://github.com/silicon-valley-mafia/TDrive/commit/d680d75084dcd554073445b82dc9c4b50a785d06)
+- **Message:** review: F8 test file compile error [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-08 18:08:26 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Adds F8 blocking review note. Explains that the Go string in TestSafeURLDownloadFilenamePrefixesWindowsConsoleAliases contains two backslashes before an embedded quote; Go interprets the first pair as a literal backslash and the next quote terminates the string, causing parser errors. Requires copying the known-good literal from the existing superscript-device test, fixing it in one small code commit with CI enabled, and not doing other U1 work until tests/build pass. Also warns to read the first compile error because one syntax error cascaded into five job failures in two runs.
+- **Root cause / motivation:** Repeated CI failure #302/#303 had the same source parser error; reviewer isolates and elevates it over feature work.
+- **Status:** **Process review only; compile defect remains unresolved until #64.**
+- **Classification:** Review/CI blocker; documentation.
+- **Pros:** Correctly attributes several job failures to one syntax issue instead of treating them as multiple independent regressions; narrows the next change.
+- **Cons / risks:** U1 work is paused until this test compiles; platform jobs may remain queued/cancelled but must be accurately reported.
+- **Tests / validation:** No code changed; cites exact source line and required corrected form.
+- **Follow-up:** #64 fixes only the malformed literal and triggers CI.
+
+## Commit #64 — fix the Windows console-alias test string literal
+
+- **SHA:** [281face36d9df89649678b1901d9a5d95a35bff5](https://github.com/silicon-valley-mafia/TDrive/commit/281face36d9df89649678b1901d9a5d95a35bff5)
+- **Message:** U1: fix Windows console alias test literal
+- **Author/date:** Deepesh J — 2026-12-08 18:10:13 UTC
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download_test.go.
+- **Code changes:** Replaces the malformed Content-Disposition format string in TestSafeURLDownloadFilenamePrefixesWindowsConsoleAliases with the same valid Go escaped-quote literal used by the superscript alias test. Appends the exact correction note and states that no other U1 implementation work will begin until this CI-triggering code commit's tests/build are green.
+- **Root cause / motivation:** Resolves F8 from #63 and the parser failures in CI #302/#303.
+- **Status:** **Source syntax regression fixed; post-fix CI verification not yet available in this commit.**
+- **Classification:** Test-only bug fix; compile/build repair.
+- **Pros:** Restores valid parsing of the Go test file, allowing tests/static/race/Linux/Windows jobs to run rather than failing at package setup.
+- **Cons / risks:** This corrects only the quoted string; it does not by itself prove the new console alias file creation works on Windows or validate the long-extension change. All pending CI jobs still need results.
+- **Tests / validation:** No local Go tests claimed. The commit is intended to trigger CI without [skip ci]; verify the resulting workflow rather than inferring success from the one-line syntax correction.
+- **Follow-up:** Inspect the next CI run for post-F8 test/frontend, race, static, Linux/Windows, iOS, macOS and WebKit outcomes; then continue with commit #65.
