@@ -9736,3 +9736,409 @@ The earlier audit said vi.json, zh-CN.json and zh-TW.json lacked the memory-sett
 - **R2:** aggregate reservation manager, cross-session range-cache LRU, image/thumbnail pixel reservations and fMP4 bounds/streaming are the next implementation queue.
 - **No tests were run during this documentation audit.** CI results above are sourced from the durable source handover, not rerun here.
 - **Commits 285–522 remain unaudited (238 commits).**
+
+
+
+## 285 — 65ca17168047a5b9f279b963c69d1b6d3110a6b4
+
+**Message:** docs: record R1 baseline fixes and R2 cache design [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 16:34:29 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/65ca17168047a5b9f279b963c69d1b6d3110a6b4  
+**Files:** .review/AGENT-LOG.md (documentation only).
+
+### Code / documentation changes
+This commit appends an R1-CI-2 implementation checkpoint and the proposed R2 aggregate-media-cache design to the source agent log. It records two code commits already made after run 481042: #283 preserves and restores the pre-existing Go runtime memory limit in startup tests; #284 splits the targeted race workflow so the remaining internal packages run separately from a verbose internal/app race invocation.
+
+The log states that run 48104272784 had passing interim job groups for tests/frontend build, targeted race, Linux and Windows Wails, Android, browser contracts, static/vulnerability analysis and generated bindings. WebKit, macOS Wails and iOS were still queued. It explicitly avoids treating the run as a completed overall green result.
+
+The R2 design section records the observed pre-change structure:
+- Every new media session constructed its own blockCache.
+- Video/audio sessions used a 64 MiB local cache and image sessions an 8 MiB local cache.
+- The playback RangeReader and the session thumbnail reader shared that session-local cache.
+- Media Service owns the session server and therefore provides a natural service/account ownership boundary for one aggregate cache.
+
+The proposed implementation is one shared LRU byte cap for all sessions owned by a Media Service, passed through SessionOptions and retained until Service shutdown. An individual Session.Close must not clear the shared cache. The plan also preserves no-read-ahead for image sessions and calls for cross-session eviction, concurrency, shutdown, encrypted/protected-session, oversized-entry and account-isolation tests. The log cautions that a range-cache cap alone does not establish a whole-process memory limit.
+
+### Root cause / motivation
+This is a handover/design-record commit, not a code fix. Its purpose is to preserve the R1 evidence and define a concrete R2 architecture before implementing the shared cache and memory admission controls. The motivation is explicit in the appended design; the precise decision to use Media Service as the shared-cache owner is an architectural proposal supported by the source ownership model.
+
+### Status
+**Documentation checkpoint complete; implementation not changed by this commit.** It does not itself fix the per-session cache multiplication or add any memory reservations. R1 has useful interim passing evidence, but the three queued platform jobs prevent a full-matrix conclusion in the recorded snapshot.
+
+### Classification
+Documentation / architecture decision / CI handover.
+
+### Pros
+- Establishes the service lifetime as the cache lifetime and prevents a session from accidentally clearing data still used by other sessions.
+- Enumerates practical concurrency, cache-pressure, shutdown and account-isolation cases before implementation.
+- Separates a service-local cache cap from the broader process-wide memory-budget objective.
+
+### Cons / risks
+- The design remains a plan until later code commits wire it through every relevant session constructor.
+- The CI status is an author-maintained snapshot; queued jobs are not passes.
+- The design notes assume that the Media Service boundary captures all session creation paths; later inspection finds the external-media constructor still creates a session without the shared RangeCache option (#291). This is an integration gap, not a defect introduced by this documentation-only commit.
+
+### Tests / CI
+No code or tests changed. No local test execution is represented. The log records interim run 48104272784 and clearly leaves WebKit, macOS Wails and iOS unresolved.
+
+---
+
+## 286 — 2a0f03c14ca3e0cc349841f759d8bba32728033f
+
+**Message:** feat: add process-wide memory reservation budget [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 16:36:10 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/2a0f03c14ca3e0cc349841f759d8bba32728033f  
+**Files added/modified:**
+- backend/memorylimit/budget.go (new)
+- backend/memorylimit/budget_test.go (new)
+- backend/memorylimit/limit.go (modified)
+
+### Code changes
+Introduces a mutex-protected admission budget for transient TDrive-managed working sets.
+
+The new Budget stores a byte limit, the currently reserved byte count and a change-notification channel. It exposes:
+- NewBudget for independent budgets and tests.
+- ProcessBudget for a package-level singleton used as the application process budget.
+- Limit and Used for synchronized observation.
+- SetLimit to change the ceiling and wake waiters.
+- TryReserve for immediate, non-blocking admission.
+- Reserve for context-cancellable waiting admission.
+- Reservation.Release, guarded by sync.Once so repeated release calls do not decrement usage twice.
+
+A request larger than the current total limit returns ErrReservationTooLarge immediately. A request that would fit in the total limit but not in the remaining capacity waits for a release or limit change, or returns the context error. Lowering the limit does not discard existing reservations; new admissions are expected to wait until usage falls below the new ceiling.
+
+The process singleton starts with 70% of the desktop fallback memory value. Apply now sets the Go runtime soft memory limit to the full validated effective limit and sets ProcessBudget to 70% of that byte value. The comments describe the remaining 30% as headroom for runtime metadata and allocations not admitted through the budget. WebView, mpv and native decoders are explicitly outside both controls.
+
+The new tests cover immediate admission/refusal, usage accounting, repeated release, context timeout, impossible requests, waking after limit increases, concurrent reservations, peak usage and leak-free release.
+
+### Root cause / motivation
+The R2 plan in #285 calls for one process-level admission mechanism so independent consumers can share a single ceiling instead of each assuming that its local cache or allocation allowance is available. This commit creates that mechanism and ties its ceiling to the same effective memory preference used by the Go runtime. The diff does not yet wire real media, image or thumbnail consumers into the budget; that integration begins in subsequent commits.
+
+### Status
+**Partially implemented.** The reservation primitive and the Apply-to-budget connection are present. At this commit, no media range-cache, image decode, thumbnail or fMP4 call site is yet reserving against ProcessBudget, so this is infrastructure rather than end-to-end memory protection.
+
+There is also an unsigned-underflow defect in the first implementation: TryReserve compares against limit-used without first handling used greater than limit. Reserve uses the same subtraction. If SetLimit lowers the ceiling below already-held reservations, limit-used wraps as uint64 and may make a new reservation appear to fit. Commit #287 adds the missing used-greater-than-limit guards and a regression test; this commit must therefore be read as the initial implementation, not the final corrected budget logic.
+
+### Classification
+New feature / shared infrastructure / tests.
+
+### Pros
+- Gives different subsystems one common accounting domain instead of unrelated per-feature limits.
+- Separates immediate admission from waiting admission and provides context cancellation.
+- Makes Release idempotent, reducing accidental double-decrement risk.
+- Preserves existing reservations when a setting is lowered rather than silently invalidating live owners.
+- Aligns the admission ceiling with the selected effective memory preference and reserves headroom below the Go soft limit.
+
+### Cons / risks
+- Correctness depends on every consumer reserving before allocation and releasing on every success, error, cancellation and shutdown path.
+- The singleton is process-local; it is not shared across separate OS processes. The source design relies on processlock to ensure GUI and daemon do not concurrently own the same account data directory.
+- No FIFO/fairness policy is implemented for waiters. Repeated small reservations can potentially overtake a large waiter; no fairness guarantee is documented or tested.
+- Existing reservations can temporarily exceed a newly lowered limit. This is intentional, but all new admissions must correctly reject or wait until usage falls.
+- The initial subtraction-underflow bug described above is corrected only in #287.
+- The 70% rule is an accounting policy, not a hard physical-memory cap. The Go runtime limit is soft, and native/WebView allocations remain outside it.
+
+### Tests / CI
+Adds unit and stress tests, but their presence does not prove execution. The commit carries [skip ci]. No local tests were run in this documentation audit.
+
+---
+
+## 287 — d682179c583f28a657a54661be5377cea55ba74f
+
+**Message:** feat: share and budget media range cache  
+**Author/date:** Deepesh J — 2026-12-08 16:40:15 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/d682179c583f28a657a54661be5377cea55ba74f  
+**Files modified:**
+- backend/media/cache.go
+- backend/media/cache_test.go
+- backend/media/raw_drive.go
+- backend/media/service.go
+- backend/media/session.go
+- backend/media/session_cache_test.go
+- backend/memorylimit/budget.go
+- backend/memorylimit/budget_test.go
+- backend/memorylimit/limit_test.go
+
+### Code changes
+This is the first consumer integration of the process-wide budget.
+
+**Budget correction.** TryReserve and Reserve now explicitly reject admission while used exceeds the lowered limit before subtracting used from limit. A regression test lowers a budget below its current reservation, verifies TryReserve refuses, verifies a waiter remains blocked, releases the old reservation and verifies the waiter can then proceed. This fixes the unsigned-underflow issue introduced in #286.
+
+**Budget-aware block cache.** blockCache gains an optional memorylimit.Budget pointer and a closed flag. Each cacheEntry can own a Reservation. The old constructor delegates to a new budget-aware constructor. A cache hit refuses after closure. On put, an existing key is removed, the local byte cap is enforced through LRU eviction, and the cache attempts TryReserve for the new block. If the global budget refuses, it evicts its own least-recently-used entries and retries; if it still cannot reserve, it declines to retain the new block. Removing an entry releases its reservation. clear marks the cache permanently closed, evicts all entries and releases all reservations.
+
+**Service-level sharing.** Media Service creates one budget-aware cache using defaultRangeCacheBytes (64 MiB) and ProcessBudget. The normal Service.open path and raw-drive open path pass that same cache through SessionOptions.RangeCache. newSession uses the supplied shared cache when present; otherwise it retains its old per-session cache behavior. The image session's no-read-ahead configuration remains unchanged. Service.Close closes the server/sessions and then clears the shared cache.
+
+**Regression tests.** Added tests cover cross-session LRU behavior, cache admission yielding to transient reservations, release on cache clear, refusal of writes after close, and two sessions using the same supplied cache. The Apply test now verifies the 70% budget tracks the validated effective limit and that an invalid zero setting does not mutate either limit.
+
+### Root cause / motivation
+#285 documents the problem: independent media sessions each had their own cache ceiling, allowing aggregate cache residency to grow with the number of sessions. The process-wide budget from #286 was not useful to range-cache memory until entries actually acquired and released reservations. This commit joins those two layers and moves ordinary service-owned sessions to one 64 MiB aggregate LRU. The stated design intentionally keeps cache lifetime with the Service, not with an individual session.
+
+### Status
+**Partially resolved.** The standard Media Service open path and raw-drive open path share the 64 MiB aggregate cache and charge resident blocks against ProcessBudget. The underflow correction also resolves the budget-limit-decrease bug from #286.
+
+The integration is not complete across every constructor. The external-media path inspected in #291 calls newSession with Context and EnableVideoThumbnails but does not pass SessionOptions.RangeCache. It therefore retains the fallback per-session cache and is not covered by the service-owned aggregate LRU. This is an observable constructor-path omission in the reviewed sequence.
+
+A further accounting caveat exists for concurrent reads: blockCache.get returns the cached byte slice after releasing the cache mutex. An active RangeReader.fetch can retain that slice while another cache operation evicts the entry and releases its reservation. The backing bytes remain referenced by the active caller even though the cache reservation has been returned. The implementation accounts cache residency, not outstanding read leases. The added tests verify residency/LRU totals but do not exercise an active read racing with eviction.
+
+### Classification
+New feature / memory-accounting integration / cache architecture improvement / bug fix for #286.
+
+### Pros
+- Replaces per-session cache multiplication with one Service-owned LRU limit for the normal and raw-drive session paths.
+- Charges cached blocks to the same process budget used by future image, thumbnail and remux consumers.
+- Allows transient work to displace cache entries instead of allowing cache residency to starve admitted transient work.
+- Ensures individual session closure does not clear a shared cache; the Service owns final teardown.
+- Preserves the existing standalone-session fallback for direct tests and callers that do not provide a shared cache.
+- Adds explicit lifecycle and cross-session tests.
+
+### Cons / risks
+- The external-media constructor remains outside the shared cache path at #291, so the aggregate-cache guarantee is incomplete.
+- A returned cache slice has no pin/lease protecting its reservation while a caller is still consuming it. Eviction can free accounting before the last reference is no longer live.
+- The cache lock is held while entering the budget lock. No reverse lock path is visible in this change, but this lock-order assumption should remain explicit as more consumers are integrated.
+- A cache that cannot acquire budget may evict its own contents and still fail to cache the new block. This preserves the memory ceiling but can reduce hit rate under sustained transient pressure.
+- The tests establish logic in the diff, not successful race-detector execution.
+
+### Tests / CI
+The source agent log in #288 says this fourth code commit after run 481042 triggered run 48108843535. At the logged poll, eight job groups were in progress and WebKit, macOS Wails and iOS were queued. Later direct workflow/status lookups in this audit returned no run/check records; a completed CI conclusion could not be independently established. No local Go or race tests were run here.
+
+---
+
+## 288 — 4266234d0372767501a1dcef5e3ccfa40198fbbe
+
+**Message:** docs: record R2 aggregate media cache implementation [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 16:42:18 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/4266234d0372767501a1dcef5e3ccfa40198fbbe  
+**Files:** .review/AGENT-LOG.md (documentation only).
+
+### Code / documentation changes
+Appends a detailed implementation and validation checkpoint for #287. It records the process budget API, 70% Apply integration, Service-owned 64 MiB range cache, reservation ownership for cached blocks, LRU eviction, the closed-cache lifecycle and tests. It also records the unsigned-underflow correction to Reserve/TryReserve and the lower-limit regression test.
+
+The new audit table covers cross-session residency, playback/thumbnail cache sharing, image no-read-ahead, budget pressure, lowered limits, shutdown, account scope, oversized blocks and lock ordering. It explicitly states that local Go/gofmt execution was unavailable in the GitHub-API-only environment.
+
+The log records run 48108843535 at the then-current head. Generated bindings, Android, targeted race, static/vulnerability analysis, Windows Wails, tests/frontend, Linux Wails and Browser contracts were in progress; macOS Wails, iOS and WebKit were queued. It does not call any of these jobs passed at that poll.
+
+### Root cause / motivation
+Preserve the R2 integration facts and the CI trigger/poll state immediately after the shared-cache code commit. This is an audit/handover commit, not a new implementation.
+
+### Status
+**Documentation checkpoint complete; no runtime behavior changed.** The log is useful evidence of what the author believed had landed and what had been submitted to CI. Its assertions must still be checked against the actual diffs; the later external-media constructor audit exposes a coverage gap not called out in this log.
+
+### Classification
+Documentation / CI tracking / audit log.
+
+### Pros
+- Records the exact commit that triggered CI and distinguishes in-progress jobs from completed jobs.
+- Enumerates cache lifecycle and lock-order assumptions, making later review easier.
+- Calls out the limitation of API-only validation and does not claim local tests.
+
+### Cons / risks
+- A source-agent log is not independent verification of the implementation or CI.
+- Its test matrix is a snapshot, not a durable final result.
+- The audit table's broad phrase “every normal and raw-drive session” should not be generalized to external sessions; #291 shows a separate constructor still omits RangeCache.
+
+### Tests / CI
+No code changed. Run 48108843535 was in progress at the logged poll. The current audit could not retrieve a completed run conclusion or associated commit checks. No local tests were run.
+
+---
+
+## 289 — 220f142527467abc4227ed4c39d4f50c5741b14d
+
+**Message:** feat: reserve memory for direct image display  
+**Author/date:** Deepesh J — 2026-12-08 16:47:44 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/220f142527467abc4227ed4c39d4f50c5741b14d  
+**Files modified:**
+- backend/media/image_admission.go
+- backend/media/image_preview.go
+- backend/media/image_preview_test.go
+- backend/media/session.go
+- backend/media/types.go
+
+### Code changes
+The image admission helper now returns MIME type plus an estimated decoded-pixel byte count. A new imagePixelReservationBytes helper validates positive dimensions, checks uint64 multiplication overflow and estimates an RGBA surface at four bytes per pixel.
+
+The viewer-image path now tries to reserve that estimate from ProcessBudget before allowing the original image to be served. If the original image is too large or its pixel reservation is refused, an explicit preview-enabled open may load a resized preview. The preview is validated as JPEG, checked against the preview edge/byte limits, assigned its own decoded-pixel estimate and admitted through a separate reservation. A failed preview reservation clears the preview bytes and returns ErrImageMemoryBudget. Context cancellation after reservation also releases the reservation and clears the preview.
+
+Session gains an imageReservation field. Session.Close detaches and releases that reservation after clearing the session-owned preview data. The new error distinguishes memory-budget refusal from unsupported/invalid images and image-size refusal.
+
+The new test constrains ProcessBudget, supplies an image whose original dimensions need more than the available budget and a small JPEG preview that fits, then verifies the preview is published with a reservation and that closing the session releases it.
+
+### Root cause / motivation
+The image admission flow already enforced metadata and pixel-size limits, but those limits did not coordinate decoded-image working sets with other process consumers. The R2 budget added in #286 can only arbitrate competing work when the image viewer participates. The commit also defines a lower-memory preview fallback for an image that is valid but too expensive to display at original dimensions. The rationale is inferred from the code and the #285 R2 design; the commit subject itself does not provide a separate incident description.
+
+### Status
+**Partially resolved.** Viewer-image opens now reserve a 4-byte-per-pixel estimate for the original surface or, when explicitly permitted, a smaller preview surface. The session retains the chosen reservation until close. The preview-generation decode itself is not budgeted by this commit's thumbnail generator; #290 adds a reservation around thumbnail decoding and closes that separate gap for the Generate path.
+
+The reservation is an admission/accounting estimate. It does not directly cap allocations inside a WebView or native image decoder; the R1 memory-limit design explicitly excludes those external runtimes.
+
+### Classification
+New feature / memory-admission improvement / error-path handling / regression test.
+
+### Pros
+- Prevents opening an original image when the process budget cannot admit its estimated RGBA surface.
+- Provides a bounded preview alternative instead of making every memory-pressure case a hard failure.
+- Uses overflow-safe pixel-byte arithmetic and distinct error classification.
+- Ties the reservation to Session lifetime and tests release on close.
+- Keeps original file identity and metadata separate from the preview bytes served for viewing.
+
+### Cons / risks
+- Four bytes per pixel is an estimate, not a measurement of every decoder's peak allocations or format-specific temporary buffers.
+- The reservation models a decoded surface in the Go process budget; browser/WebView/native decoder memory is outside the Go soft limit and cannot be guaranteed by this token.
+- Holding the reservation until Session.Close is conservative and may retain budget while the viewer is idle.
+- Preview generation is a separate allocation path; the decode step is not budgeted by this commit itself and requires the follow-up in #290.
+- Fallback is gated by allowPreview. An open that does not opt into preview still fails when the original surface cannot be admitted.
+
+### Tests / CI
+Adds a focused preview-fallback/reservation-lifecycle test. The test is evidence of intended behavior, not proof it passed. No local tests were run in this audit; no completed CI result was independently verified for this commit.
+
+---
+
+## 290 — 496528d6fc8d51fbafd67e46d5f7fb8888f998dc
+
+**Message:** feat: reserve thumbnail decode surfaces [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 16:50:06 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/496528d6fc8d51fbafd67e46d5f7fb8888f998dc  
+**Files modified:**
+- backend/thumbnail/generate.go
+- backend/thumbnail/generate_test.go
+
+### Code changes
+Thumbnail.Generate now uses image.DecodeConfig first, validates positive dimensions and applies the existing 24-million-pixel decompression-bomb guard using division rather than an unchecked width-times-height product. It calculates the pixel count in uint64, checks multiplication by four for overflow, and calls ProcessBudget.TryReserve for the estimated RGBA source surface before image.Decode. Failure returns the new ErrMemoryBudgetExceeded without running the full decode. A defer releases the reservation on all return paths.
+
+Tests cover three cases: a header-only 1024×1024 PNG rejected under a 1 MiB budget before full decode; a valid header with missing image data that passes DecodeConfig but fails full decode and releases its reservation; and successful decode/thumbnail generation releasing the reservation afterward.
+
+### Root cause / motivation
+#289 introduced a preview fallback that can invoke thumbnail generation when original-image admission is refused. Without a reservation around the thumbnail decoder, the fallback could itself perform a large unaccounted full decode. This commit extends the same process admission policy into the thumbnail generation function. The relationship to #289 is established by sequence and shared call path; no separate issue statement is included in this commit.
+
+### Status
+**Partially resolved.** The full-resolution source decode performed by Thumbnail.Generate now requires a reservation and releases it on failure or success. The accounting estimates one RGBA surface, whereas render allocates a destination RGBA image while the decoded source image remains live. The destination is no larger in pixel count than the source, but both buffers can coexist; for sources at or below the maximum edge they can be the same dimensions. The current reservation therefore does not explicitly account for both simultaneous image surfaces or JPEG output/encoder overhead. It is an improvement over unreserved decode, not an exact peak-heap bound.
+
+### Classification
+Memory-accounting improvement / bug prevention / tests.
+
+### Pros
+- Rejects an over-budget decode before allocating the full decoded image.
+- Keeps the existing decompression-bomb pixel guard and makes multiplication overflow-safe.
+- Uses defer for reservation release on all function exits.
+- Covers both decode error and successful generation release behavior.
+
+### Cons / risks
+- One 4-byte-per-pixel reservation does not represent the simultaneous source plus destination RGBA allocations in render.
+- JPEG encoder buffers and other decode/transform overhead are not separately charged.
+- TryReserve is non-blocking: under pressure thumbnail generation fails with ErrMemoryBudgetExceeded rather than waiting for capacity.
+- Tests exercise refusal and release semantics but do not measure actual peak memory or concurrent thumbnail pressure.
+
+### Tests / CI
+Adds refusal, failed-decode release and successful-generation release tests. The commit carries [skip ci]. No local tests were run here.
+
+---
+
+## 291 — 38fa785d29cdeb174fd09a4fcb19d2f15bef6704
+
+**Message:** fix: reserve external image decode surfaces [skip ci]  
+**Author/date:** Deepesh J — 2026-12-08 16:51:52 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/38fa785d29cdeb174fd09a4fcb19d2f15bef6704  
+**Files modified:**
+- backend/media/external.go
+- backend/media/external_access_test.go
+
+### Code changes
+The external-media image-open path now imports memorylimit and uses the updated admitImage return value. After constructing the external Session, it validates image metadata and obtains the estimated decoded pixel bytes. It then calls ProcessBudget.TryReserve. If reservation fails, it closes the unpublished Session and returns ErrImageMemoryBudget. On success it stores the reservation on session.imageReservation before publishing the session. The Session.Close behavior added in #289 releases it.
+
+The new test builds a fake Telegram source with a JPEG fixture, opens it through OpenExternal, verifies a reservation is held while the session is active, closes the session and verifies the image reservation is released, then closes the Service and checks the remaining process-budget usage returns to baseline.
+
+### Root cause / motivation
+The direct viewer-image path was budgeted in #289, but external media opens use a separate OpenExternal constructor and therefore bypassed the viewer admission function. This commit applies the same pixel estimate and reservation to external image sessions. The commit subject and code support that path-specific gap as the motivation.
+
+### Status
+**Resolved for external-image pixel admission; broader external-session accounting remains partial.** External images now reserve their estimated decoded surface and release it with the Session. This path is intentionally strict: it does not invoke the preview fallback used by the ordinary viewer-image path, so insufficient budget rejects the external image.
+
+A related integration gap remains: this OpenExternal implementation calls newSession with Context and EnableVideoThumbnails but does not pass SessionOptions.RangeCache. It therefore continues to receive newSession's fallback per-session range cache instead of the Service-owned aggregate cache added in #287. This observation is specific to the code at this commit; later commits may address it and must be checked in the remaining PR audit.
+
+### Classification
+Bug fix / feature parity / memory-accounting integration / regression test.
+
+### Pros
+- Closes the separate external-image open path that would otherwise bypass decoded-pixel admission.
+- Closes an unpublished Session on budget refusal, avoiding a leaked session/server registration.
+- Reuses the same pixel-size calculation and Session.Close release mechanism instead of creating a second accounting implementation.
+- Tests reservation lifetime through external-media open and close.
+
+### Cons / risks
+- External image open has no reduced-preview fallback; it fails closed when the original surface cannot be admitted.
+- External sessions still omit the shared range-cache option at this point, so the #287 aggregate cache coverage does not extend to this constructor.
+- As with the ordinary viewer path, four bytes per pixel is a proxy; external/browser decoder allocations are not directly controlled by the Go budget.
+- The test uses one fake external image and does not cover concurrent external opens or a budget-refusal/publish-failure race in a broader integration setup.
+
+### Tests / CI
+Adds a targeted external image reservation-lifecycle test. The commit carries [skip ci]. No local tests were run in this audit.
+
+---
+
+## 292 — b458d1c9cab80fa6ca95e105155890758414f074
+
+**Message:** feat: cap and budget fMP4 media segments  
+**Author/date:** Deepesh J — 2026-12-08 16:55:01 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/b458d1c9cab80fa6ca95e105155890758414f074  
+**Files modified:**
+- backend/media/hls.go
+- backend/media/remux/fmp4.go
+- backend/media/remux/fmp4_test.go
+- backend/media/remux/stream.go
+
+### Code changes
+This commit adds bounded, budget-aware fragmented-MP4 segment construction and routes HLS delivery through the budget-owning API.
+
+**Segment bounds and errors.** Introduces a 64 MiB maximum media-segment estimate, a fixed 4 KiB overhead allowance and 64 bytes per sample for box overhead. ErrSegmentTooLarge distinguishes segments exceeding the supported size from ErrMemoryBudgetExceeded, which identifies a process-budget refusal.
+
+**Owned encoded result.** EncodedSegment holds the output byte slice and the set of memory reservations associated with it. Release returns those reservations exactly once using sync.Once. The caller is required to release after the bytes have been written to the consumer.
+
+**Budgeted encoding.** MediaSegmentBudgeted uses the process budget. Its internal helper can accept a reservation already covering a source cluster range. It counts sample payload bytes, checks sample-size-field and uint64 overflow, adds fixed/per-sample overhead, and rejects an estimate above 64 MiB. It reserves an additional amount only when the estimated output is greater than the sourceBytes amount already reserved. A limitedSegmentBuffer pre-grows to the estimate and rejects any write that would exceed that estimate, so mp4ff cannot grow this output buffer past the admitted bound.
+
+The legacy MediaSegment API remains and wraps MediaSegmentBudgeted, but releases the reservation before returning the byte slice. Stream.Segment similarly wraps SegmentBudgeted and releases before returning []byte. The explicit budget-owning Stream.SegmentBudgeted path reserves the source cluster range before reading samples, checks the planned range against the 64 MiB maximum, releases on read/empty-sample errors, and passes the source reservation into the encoder.
+
+**HLS integration.** The HLS handler calls SegmentBudgeted, defers EncodedSegment.Release, and writes segment.Data. ErrSegmentTooLarge maps to HTTP 413; ErrMemoryBudgetExceeded maps to HTTP 503. This keeps the explicit reservation alive through the actual HLS write call.
+
+**Tests.** Adds tests for the segment estimator's hard cap, a successful budgeted segment retaining its reservation until Release, refusal under an insufficient budget without leaking reservations, and the limited writer rejecting output beyond its admitted size.
+
+### Root cause / motivation
+The earlier R2 budget work covers caches and image working sets, but HLS remuxing can simultaneously hold source sample bytes and a newly encoded output buffer. The new path aims to bound a segment and reject it before uncontrolled buffer growth, while retaining the admission token through HTTP delivery. The motivation is inferred from this R2 memory-safety sequence and the code; the commit message itself does not describe a specific incident.
+
+### Status
+**Partially resolved; an important accounting gap remains in this implementation.** The segment-size cap and limited output writer bound the encoded buffer to the computed estimate, and the HLS path retains its reservation through writing. However, when a sourceReservation exists, the code treats sourceBytes as already reserved and reserves only max(0, estimatedBytes - sourceBytes). Source sample data and the encoded output buffer coexist during muxing. Accounting only the larger of the two values does not account for their combined live footprint. In the common case where the encoded estimate is no larger than the source range, the output buffer is allocated without an additional reservation. The added tests verify that some bytes are reserved and released; they do not assert that source plus output bytes are both charged.
+
+The compatibility wrappers also release their reservations before returning []byte. HLS uses the explicit ownership API correctly, but other callers of MediaSegment or Stream.Segment can retain returned output after the reservation has already been released. This is a compatibility trade-off that means those wrappers do not provide reservation ownership for the returned slice.
+
+### Classification
+New feature / memory-safety improvement / API extension / error handling / tests.
+
+### Pros
+- Establishes a hard 64 MiB estimated segment bound and checks sample-size and arithmetic overflow.
+- Prevents the output bytes.Buffer from growing beyond the estimate.
+- Provides a release-once object so HLS can hold budget ownership through the write.
+- Converts memory pressure and size refusal into distinct HTTP responses.
+- Keeps old byte-slice APIs available while giving streaming callers an explicit ownership API.
+- Adds targeted tests for limit enforcement and release behavior.
+
+### Cons / risks
+- Source-plus-output peak memory is under-accounted when the source reservation is passed: the code reserves a maximum, not the sum of simultaneously live source and encoded buffers.
+- Legacy MediaSegment and Stream.Segment wrappers release before their returned bytes cease to exist; callers that retain those slices are no longer represented in ProcessBudget.
+- The estimated fixed/per-sample box overhead is conservative by design but still an estimate. The limited writer fails closed if it is insufficient, which can reject a segment rather than dynamically growing under a new reservation.
+- The 64 MiB estimate is per segment; other concurrently active consumers still compete for the same global budget, so a segment may return 503 even when it is within the size cap.
+- Tests do not cover simultaneous source/output accounting, multiple concurrent HLS segment requests, a limit change during remux, or legacy-wrapper retention.
+
+### Tests / CI
+Adds estimator, reservation-lifetime, refusal/no-leak and hard-writer-limit tests. No local tests were run in this documentation audit. The Actions run recorded in #288 was still in progress at the time of its poll; later commit-level workflow/check lookups exposed no independently verifiable completed run for #292. Do not report this feature as CI-green based on these sources alone.
+
+---
+
+## Checkpoint after commit 292
+
+- **Diffs reviewed and documented:** 292 / 522.
+- **Last audited source SHA:** b458d1c9cab80fa6ca95e105155890758414f074.
+- **Next source commit:** 8df0de20924b9f0652018dc649734f7e5ca9e266 (#293, fix: import errors in fMP4 budget tests [skip ci]).
+- **Source PR:** #2 remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory remains 522 commits and 223 changed files.
+- **R2 process budget:** #286 introduces the process-local Budget/Reservation API and ties it to 70% of the effective memory setting. #287 fixes unsigned underflow when existing usage exceeds a lowered limit. The process budget is infrastructure, not a hard physical-memory ceiling; Go's runtime limit is soft and WebView/native decoders remain outside it.
+- **Range cache:** #287 moves the normal Media Service and raw-drive session paths to one service-owned 64 MiB aggregate LRU, with per-entry reservations and service-shutdown cleanup. The external-media path at #291 still omits SessionOptions.RangeCache, and active RangeReader reads do not pin an entry reservation after cache.get returns its byte slice.
+- **Image / thumbnail:** #289 reserves estimated pixel bytes for original image display or an explicitly allowed preview; #290 adds pre-decode admission to Thumbnail.Generate; #291 applies image reservation to external Telegram media. These estimate a four-byte-per-pixel surface; the thumbnail renderer can hold source and destination surfaces concurrently, so the single reservation is not a full peak-working-set bound. External image opens reject on budget pressure rather than using the viewer preview fallback.
+- **fMP4:** #292 adds a 64 MiB estimated segment cap, a limited output buffer, source-range admission and a reservation-owning encoded result used by HLS. The source-plus-output footprint is under-accounted when both coexist; legacy byte-slice wrappers release before the returned bytes leave the caller's ownership.
+- **CI / tests:** #288 records run 48108843535 as in progress with several jobs queued. The current audit could not independently retrieve a completed run or commit checks. No tests were executed locally during this documentation session. Added tests are documented as additions, not independently passing results.
+- **Outstanding PR #2 commits:** 293–522 remain unaudited (230 commits). Do not mark PR #2 complete.
