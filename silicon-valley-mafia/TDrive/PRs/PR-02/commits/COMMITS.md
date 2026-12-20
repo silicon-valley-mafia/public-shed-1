@@ -5106,3 +5106,291 @@ The diagnostics previously labelled destination-side downloads as generic outsid
 - **Observability finding:** successful staging events are now genuinely opt-in; failures remain logged with path-safe error classes. Download destination staging is distinguished from source-local upload and TDrive cache storage.
 - **CI execution:** no tests were run during this documentation audit. PR discussion's 12/12 success report remains author-reported pending direct Actions verification.
 - **No claim of PR completion:** commits 141–522 remain unaudited.
+
+
+---
+
+## 141 — 0de35ebfa717864c2e1b05d72556986f0e12dd08
+
+**Message:** test: cover destination-local staging classifications  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 12:24:02 UTC  
+**Files:** backend/datadir/datadir_test.go, backend/services/file/download_file.go, backend/services/file/download_staging.go.
+
+### Code changes
+- Extends the telemetry classification test so one destination-local temp file is logged under each supported download component: download-final, download-ciphertext, download-part and folder-download-workspace.
+- Adds a staging-write failure event when replaceDownloadedFile fails after the final temporary file has been verified and closed.
+- Corrects the import ordering in download_staging.go so the standard-library filepath package is grouped before the TDrive datadir package.
+
+### Root cause / motivation
+Commit 140 introduced destination_local as a distinct telemetry classification. This commit tests each component label that is supposed to use it, and adds the previously missing final-publication failure event so a failed rename/replace is visible in the trace.
+
+### Status
+**Destination-local classification coverage expanded and final publication failure logging completed in the changed path.** No download-placement semantics are changed.
+
+### Classification
+**Observability regression-test improvement + failure-path instrumentation + import formatting.**
+
+### Pros
+- Tests all four named destination-local staging components rather than only download-final.
+- Records a failure when final publication/replace fails after the temp file has been prepared.
+- Corrects the touched import grouping.
+
+### Cons / risks / edge cases
+- The test uses one external temp path with each component label; it checks classifier behavior, not four independent end-to-end download implementations.
+- The logging event remains metadata-only and does not change the atomic replacement contract.
+- No tests were run during this documentation audit.
+
+---
+
+## 142 — ed0296614a8e76ba2e518e7354ca0eec8415c3a4
+
+**Message:** fix: prevent upload fallback when cache preference is unavailable  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 20:59:07 UTC  
+**Files:** backend/datadir/datadir.go, backend/datadir/datadir_test.go, backend/services/file/service_cache_location_test.go.
+
+### Code changes
+- Changes OpenCacheFile so that when cacheUnavailable is set it returns ErrCacheUnavailable rather than ErrPathOutsideCache.
+- Adds a comment explaining that an unavailable persisted preference means the active cache root cannot be trusted. Returning ErrPathOutsideCache would cause the upload adapter to treat the path as external and call os.Open.
+- Changes the direct OpenCacheFile test expectation to ErrCacheUnavailable.
+- Adds TestOpenUploadSourceDoesNotFallBackWhenCachePreferenceIsUnavailable. It creates an existing source path, makes the cache preference unavailable, calls openUploadSource, and asserts that no file is returned, the source is not marked cache-owned, ErrCacheUnavailable is propagated, and the existing file is not modified.
+
+### Root cause / motivation
+openUploadSource intentionally falls back to ordinary os.Open only for ErrPathOutsideCache. An unavailable preference does not establish that a candidate path is external: it may be beneath a cache whose selected volume has disappeared and whose mount-point path now resolves elsewhere. Returning the outside-cache sentinel therefore opened a fallback path that could bypass the fail-closed preference state.
+
+### Status
+**Unavailable preference state now propagates as a distinct non-fallback error through cache-source opening.** The new upload test covers the case where an existing path would otherwise be opened by the fallback.
+
+### Classification
+**Filesystem-safety bug fix + upload fallback correction + regression tests.**
+
+### Pros
+- Prevents a missing/unreadable cache preference from being interpreted as proof that a candidate source is external.
+- Preserves the intentional external-file fallback when the cache root is trusted and the path is genuinely outside.
+- Makes the error distinction explicit at the datadir/upload boundary.
+
+### Cons / risks / edge cases
+- Ordinary external uploads are also rejected while the preference state is unavailable, because the application cannot safely establish whether the path is cache-owned. This is a deliberate fail-closed availability trade-off.
+- Callers must continue to special-case only ErrPathOutsideCache for external fallback and propagate ErrCacheUnavailable.
+- No tests were run during this documentation audit.
+
+---
+
+## 143 — 3bcc4f732b4f0c6970d16d52697589895a31f6d6
+
+**Message:** fix: reject uploads with untrusted cache identity  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 21:01:07 UTC  
+**Files:** backend/datadir/datadir.go, backend/services/file/service_cache_location_test.go.
+
+### Code changes
+- Expands OpenCacheFile's early trust check to snapshot cacheOverride, cacheMarker and cacheMarkerRequired under the datadir lock.
+- Returns ErrCacheUnavailable not only when cacheUnavailable is true, but also when a custom marker is required and the marker token is empty.
+- Refactors TestOpenUploadSourceDoesNotFallBackWhenCachePreferenceIsUnavailable into table-driven subtests covering both an unavailable preference directory and an untrusted preference marker.
+- The marker case configures a custom cache with an empty marker token; both cases require upload source opening to fail without returning a file or falling back to os.Open.
+
+### Root cause / motivation
+Commit 142 addresses the explicit unavailable state, but an untrusted custom-cache preference can also be represented as a selected-volume override whose marker token is missing. Without checking that condition before path classification, the upload adapter could still classify an arbitrary candidate path as external and open it by absolute pathname.
+
+### Status
+**Early cache-source trust validation now covers both unavailable preference state and a missing required marker token.** The table-driven test covers both configurations.
+
+### Classification
+**Filesystem/cache-identity hardening + regression-test expansion.**
+
+### Pros
+- Covers the marker-required but marker-empty state in addition to the generic unavailable flag.
+- Prevents fallback to os.Open when the selected cache's volume identity cannot be established.
+- Keeps the rule at the shared datadir boundary instead of duplicating it in upload callers.
+
+### Cons / risks / edge cases
+- The early guard checks the empty-marker/unavailable states; the later full ValidateCacheVolume call is still required to detect a non-empty but mismatched marker.
+- Ordinary external uploads remain unavailable while the cache preference is untrusted.
+- No tests were run during this documentation audit.
+
+---
+
+## 144 — 800e4c4141cae6c5f291fcff4ba3a41dbe12bcfd
+
+**Message:** test: distinguish external and unavailable cache errors  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 21:03:55 UTC  
+**Changed files:** none.  
+**GitHub commit stats:** 0 additions, 0 deletions, 0 total changes.  
+**Tree:** db526eae622ea38584564bec718840d1a62bd669 — identical to its parent commit 3bcc4f732b4f0c6970d16d52697589895a31f6d6.
+
+### Code changes
+No source or test files changed. GitHub reports an empty file list and zero additions/deletions; the tree SHA is identical to the parent.
+
+### Root cause / motivation
+The commit message says it concerns distinguishing external and unavailable cache errors, but the committed tree contains no corresponding diff. The surrounding implementation/test changes are present in commits 142–143 and the corrective assertion changes are in commit 145. This commit itself must be treated as an empty history entry, not as a test change.
+
+### Status
+**No tree change.** The subject expresses intended test work, but the commit does not modify the repository contents.
+
+### Classification
+**Empty commit / no-op history entry.**
+
+### Pros
+- Preserves the attempted work item in the commit history for audit completeness.
+
+### Cons / risks / edge cases
+- No test assertion, source code or documentation was changed by this commit.
+- Do not count this commit as added test coverage.
+- No tests were run during this documentation audit.
+
+---
+
+## 145 — 536f0018dfa0bdef52cf3195f1cacfa5fe1e2810
+
+**Message:** test: correct cache path classification assertions  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 21:53:24 UTC  
+**File:** backend/datadir/datadir_test.go.
+
+### Code changes
+Corrects two OpenCacheFile test expectations:
+- TestOpenCacheFileReportsOutsidePath now expects ErrPathOutsideCache for a trusted cache configuration and a genuinely unrelated external path.
+- TestOpenCacheFileDoesNotUseDefaultCacheWhenPreferenceIsUnavailable expects ErrCacheUnavailable when the persisted preference cannot be trusted and the default cache must not be inferred.
+
+### Root cause / motivation
+Commit 142 changed one existing assertion to ErrCacheUnavailable while introducing a new test for the unavailable-preference case. The outside-path test is a different scenario and must continue to return ErrPathOutsideCache. This follow-up separates the two contracts correctly: trusted cache + genuinely outside file → external fallback sentinel; unavailable cache preference → non-fallback error.
+
+### Status
+**The two error-class expectations are corrected to match their distinct states.** No production code changes.
+
+### Classification
+**Regression-test assertion correction.**
+
+### Pros
+- Restores the intended external-path classification contract.
+- Retains the fail-closed expectation for unavailable preference state.
+- Makes the distinction between the two sentinel errors explicit in tests.
+
+### Cons / risks / edge cases
+- Test-only correction; it does not change runtime behavior.
+- Full upload-level behavior still depends on callers falling back only for ErrPathOutsideCache.
+- No tests were run during this documentation audit.
+
+---
+
+## 146 — 7809a8806f17381d265b21f5f86dc395305a55c0
+
+**Message:** fix: classify cache paths through Windows junctions  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 21:55:40 UTC  
+**Files:** backend/datadir/cache_location.go, backend/datadir/datadir.go, backend/datadir/datadir_test.go.
+
+### Code changes
+
+**Filesystem-identity ownership classifier**
+- Adds relativePathByIdentity(root, path). It obtains absolute spellings, records existing directory-prefix identities through existingPathIdentities, and compares matching os.FileInfo values with os.SameFile.
+- For a shared directory identity, it compares the suffix from that directory to the root and candidate path, accepting only a non-empty relative descendant path. Unrelated paths that merely share a higher-level ancestor remain outside.
+- Changes OpenCacheFile to invoke this identity-based classifier when lexical and EvalSymlinks-based classification cannot establish that an alias is inside the cache.
+- Changes relativeToCacheDir to use the same identity-based fallback, so cache cleanup and upload-source classification agree.
+
+**Centralized untrusted-preference state**
+- Adds cacheLocationUntrusted, which returns true when the cache preference is unavailable or when a required custom-volume marker token is empty.
+- Reuses this helper in OpenCacheFile, relativeToCacheDir and RemoveTempFile, avoiding duplicated trust-state tests.
+- When a cache location is untrusted, RemoveTempFile returns ErrCacheUnavailable and leaves the file in place rather than resolving an old/default cache path.
+
+**Regression tests**
+- Adds TestOpenCacheFileTreatsWindowsJunctionToCacheAsCacheOwned. It opens a cache file through an external Windows directory junction and verifies that the descriptor reads the cache-owned payload and the relative ownership classifier reports the correct child.
+- Adds TestRemoveTempFileLeavesCacheFileWhenPreferenceMarkerIsUntrusted. It creates a cache temp, removes trust in the marker state, runs cleanup and verifies the temp remains untouched while ErrCacheUnavailable is returned.
+
+### Root cause / motivation
+filepath.EvalSymlinks can leave Windows directory-junction spelling unchanged, so a path through an external junction into the selected cache may fail ordinary lexical/resolved-path containment. That would misclassify a cache-owned file as external and could trigger an unsafe os.Open fallback. Cleanup also needs one shared definition of an untrusted preference so it cannot infer or delete from a different cache root.
+
+### Status
+**Windows junction-based cache ownership is recognized through shared directory identity, and untrusted preference state is centralized across opening/classification/cleanup.** The tests cover both junction ownership and cleanup refusal when the selected marker state is untrusted.
+
+### Classification
+**Filesystem alias-detection fix + fail-closed state refactor + regression tests.**
+
+### Pros
+- Complements PathsOverlap with a descendant classifier rather than only a boolean overlap check.
+- Supports cache-owned source files reached through external junction aliases.
+- Prevents such aliases from being misclassified as external and falling back to os.Open.
+- Makes source opening, path ownership and cleanup consult one untrusted-state helper.
+- Preserves cache temp data if the required marker is no longer trusted.
+
+### Cons / risks / edge cases
+- Identity classification considers existing ancestor directory objects and lexical suffix relationships; the test suite must continue to cover junctions and nested paths to prevent false positives or false negatives.
+- A junction alias is accepted only if it resolves to a descendant under the same opened-root identity; a symlink inside the cache that resolves outside must still be rejected.
+- Windows-specific junction test coverage requires a native Windows runner and may skip if junction creation fails.
+- No tests were run during this documentation audit.
+
+---
+
+## 147 — ba247592275d9010f693ecaa82c7f0de71c0dbf0
+
+**Message:** fix: resolve cache roots through Windows junction aliases  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 21:57:02 UTC  
+**File:** backend/datadir/datadir.go.
+
+### Code changes
+- Adds canonicalExistingDirectory(path). It obtains an absolute path and first attempts filepath.EvalSymlinks. If that fails, it checks os.Stat; when the path still exists as a directory, it retains the cleaned absolute spelling rather than rejecting it. This supports Windows directory junctions that EvalSymlinks leaves unresolved.
+- Changes OpenCacheFile so a candidate source's EvalSymlinks error is retained separately. It resolves the active cache root through canonicalExistingDirectory, and for paths not already classified inside it uses relativePathByIdentity to recognize a junction alias.
+- Preserves the error for a lexically-inside candidate whose path cannot be resolved, rather than treating an unresolved in-cache path as external.
+- Changes the active cache-root canonicalization in OpenCacheFile to use canonicalExistingDirectory as well.
+
+### Root cause / motivation
+Commit 146 adds identity-based ownership, but opening the cache root itself still required EvalSymlinks to succeed. On Windows, EvalSymlinks may return a path spelling that still contains a directory junction or fail to provide a canonical target spelling even though the directory exists. The cache root needs to remain openable so the later identity classifier can compare its actual directory object.
+
+### Status
+**Existing cache directories are now accepted for root opening when EvalSymlinks cannot resolve their spelling but os.Stat confirms the path is a directory.** The subsequent opened-root identity and cache-volume checks remain responsible for proving that the candidate belongs to the selected cache.
+
+### Classification
+**Windows junction compatibility fix / cache-root canonicalization.**
+
+### Pros
+- Supports opening an existing cache root through a Windows junction spelling.
+- Separates unresolved candidate-file paths from unresolved-but-existing cache directory roots.
+- Keeps identity-based relative-path classification in the opening path.
+
+### Cons / risks / edge cases
+- canonicalExistingDirectory falls back to the absolute spelling whenever EvalSymlinks fails but os.Stat reports an existing directory. That is broader than a Windows-junction-specific error check; permission or other resolution failures that still allow Stat should be understood and covered by native tests.
+- The caller must continue checking the opened root against the active cache path and selected-volume marker; retaining the spelling alone is not proof of identity.
+- No tests are added in this commit, and no tests were run during this documentation audit.
+
+---
+
+## 148 — 8947ec853892587ec32136b27e8e85b1aa273801
+
+**Message:** docs: explain cache ownership through Windows junctions  
+**Git author/date:** silicon-valley-mafia — 2026-12-02 21:58:45 UTC  
+**File:** docs/architecture/cache-storage.md.
+
+### Code changes
+Updates the cache architecture documentation to explain that:
+- File uploads can consume cache-owned staged sources through opened descriptors.
+- Windows directory junctions may not be resolved by filepath.EvalSymlinks, so ownership is also checked by opened directory identity.
+- An untrusted cache preference or missing volume identity is not evidence that a candidate source is external and cannot trigger the os.Open fallback.
+- The test inventory now includes Windows junction aliases and untrusted-preference cleanup, alongside the previously documented cache path, upload, thumbnail and updater cases.
+
+### Root cause / motivation
+The identity-based Windows junction handling and untrusted-preference behavior were implemented in commits 142–147. The architecture page needed to explain why lexical/resolved path comparison alone is insufficient and how the upload fallback is constrained.
+
+### Status
+**Architecture documentation updated.** No runtime behavior or tests change.
+
+### Classification
+**Documentation / architecture clarification.**
+
+### Pros
+- Explains the Windows junction exception to ordinary EvalSymlinks-based ownership.
+- Documents the relationship between untrusted preference state and upload fallback.
+- Updates the high-level test inventory to include junction and preference-untrusted scenarios.
+
+### Cons / risks / edge cases
+- Documentation must remain aligned with the implementation if Windows junction resolution or cache ownership rules change.
+- The page summarizes test coverage; it does not provide evidence that the tests were executed successfully in this audit.
+- No tests were run during this documentation audit.
+
+---
+
+## Checkpoint after commit 148
+
+- **Diffs reviewed:** 148 / 522.
+- **Last audited SHA:** 8947ec853892587ec32136b27e8e85b1aa273801.
+- **Next source commit:** retrieve from compare page 8; commit 148 is the eighth entry on that page.
+- **Metadata:** commit 144 was independently checked through the GitHub commit API: zero additions/deletions, empty file list, and a tree SHA identical to its parent. It is documented as an empty commit, not as a test change.
+- **Cross-commit finding:** cache ownership now recognizes Windows junction aliases through directory identity. Cache-unavailable and empty required-marker states are not classified as external. The architecture explains why upload must not fall back to os.Open under an untrusted cache state.
+- **Potential edge case:** canonicalExistingDirectory retains an existing directory's absolute spelling when EvalSymlinks fails; this is needed for Windows junctions but is broader than checking a junction-specific failure reason. The opened-root identity/volume checks remain critical.
+- **CI execution:** no tests were run during this documentation audit. PR discussion's 12/12 result remains author-reported pending direct Actions verification.
+- **No claim of PR completion:** commits 149–522 remain unaudited.
