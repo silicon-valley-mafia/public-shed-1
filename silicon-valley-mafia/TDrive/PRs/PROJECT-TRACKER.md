@@ -333,3 +333,16 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - F5-2c: a package-level mutex protects read-modify-write across goroutines within one process; cross-process safety relies on the application invariant that GUI and CLI daemon cannot own the same data directory simultaneously.
 - The reviewer’s F5-2a/b/c findings are not marked verified merely because the agent commits landed; further review and CI evidence are required.
 - No tests were run during this documentation audit. Commits 221–522 remain unaudited.
+
+
+## PR #2 detailed-audit checkpoint — after commit 228
+
+- Audited commit count: 228 / 522.
+- Last audited source SHA: 67fa4e7049b1dd1afe28cc616af2e2a7a83a0734.
+- Next source SHA: retrieve compare page 12, commit index 8 (the ninth entry in that page); do not infer it from a partial result.
+- Source PR remains open/unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; compare inventory remains 522 commits.
+- Commits 221–228 conclude the F5 journal review loop: exact profile-specific cache leaf, malformed-journal quarantine, in-process journal serialization, reviewer check, WAIT/GO handover, CI evidence and Phase A verification.
+- Commit 228 records Phase A VERIFIED after nine successful job groups; iOS and WebKit were still queued in that snapshot. Do not mark those jobs passed.
+- The exact subjects and changed-file metadata for review/log-only commits 221, 222, 224 and 225 remain explicitly flagged for re-fetch before final PR sign-off.
+- F5-2c uses a process-local mutex and relies on GUI/CLI single-owner semantics; this is not a cross-process file lock.
+- No tests were run during this documentation audit. Commits 229–522 remain unaudited.
