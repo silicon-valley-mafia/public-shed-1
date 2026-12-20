@@ -85,3 +85,41 @@ Thus U1 is substantially implemented, but the exact post-#24 state is not fully 
 - **Next commit:** #25, `a7a332642aeccbad9bc8550f55c8679b1eb39ad6` — “U1: record active CI progress [skip ci]”.
 - **Remaining:** 399 commits.
 - Continue in base-to-head order; distinguish source-code changes from tests, documentation, review metadata and CI evidence.
+
+
+## Audit update — commits #25–#80 (checkpoint 2026-12-21)
+
+The commit-by-commit companion file now covers #1–#80 of the 423-commit PR history. The initial architecture and scope summary above remains the baseline; this section records how implementation and open risks evolved after #24.
+
+### Implementation evolution after #24
+
+**Transfer lifecycle and cancellation.** #29 normalizes cancellation outcomes without rewriting ambiguous send results. #30/#31 identify that URL fetch uses the app-level transfer cancellation context while per-file controls target ordinary upload IDs; each URL upload also emits generic ID 0, and an OK operation envelope can still carry a canceled failure. #32 adds active-index cancellation, queued-item skipping, URL-batch event routing and nested-failure inspection. #41 fences detached runs during dashboard teardown and improves error classification for 404/410 and 413. #38/#39 drain all tracked transfer generations before logout/cache cleanup and engine shutdown, including a concurrent caller joining an existing drain.
+
+**Storage and resource limits.** #36 preserves 1 GiB free cache headroom using platform-specific statfs/free-space APIs; #37 rechecks before each 128 KiB write, narrowing the race with other processes consuming disk. #68 adds 8 KiB per-URL and 163,860-byte aggregate paste text limits, bounds invalid diagnostics and rejects overlong values before parsing/bridge work. #75 adds the missing backend 8 GiB cumulative URL-batch download budget: a random 32-hex batch capability is created by BeginURLImportBatch; each downloaded chunk is charged before staging; a batch token cannot overlap another active batch; the token expires after 24 hours idle; and EndURLImportBatch releases it. This is separate from the 2 GB per-file cap and 1 GiB free-space reserve.
+
+**SSRF and filename hardening.** #51–#53 identify and close the Azure WireServer 168.63.129.16 exception and IPv6 special/transition-address bypasses, including policy-checking the IPv4 address embedded in well-known NAT64. #57/#58 add Windows CONIN$/CONOUT$ aliases. #59/#61 fix an extension-only filename truncation case, enforcing the 180-byte UTF-8-safe cap even when the extension itself is oversized. CI #302/#303 exposed a malformed test string introduced in #58; #63 records it as a blocking test-file parser issue, and #64 corrects it. #62/#68 close the separate unbounded raw URL text input issue.
+
+**U2 queue and progress.** #45/#55 document that counts were being passed as byte values and aggregate progress stalled once Telegram upload began. #71 adds cumulative acquired bytes, separate itemsDone/itemsTotal and a monotonic per-item two-stage progress convention: acquisition 0–50%, Telegram upload 50–100%. #72 corrects the test to expect an overall failed Activity when any URL failed, even if later items complete. #73 adds typed queue-full rejection and a visible warning without creating a phantom Activity. #75 adds backend aggregate budget enforcement. #76 fixes a lease/queue ordering race by awaiting EndURLImportBatch before waking the next queued batch. #77 adds generated binding exports and the updated import signature; #78/#79 add the new exports to all affected Vitest mocks and adjust the lease lifecycle test to expect a separate token for each queued batch.
+
+### Validation evolution and current status
+
+The source review log records that CI #304 passed test/frontend, Go tests/vet, race, static/vulnerability, generated bindings, browser, Android, Linux and Windows after the #64 parser correction; macOS and iOS were cancelled and WebKit queued. CI #306 passed core test/frontend, Go test/vet, race, static, binding, browser, Linux/Windows/Android checks after #68 URL text caps; macOS/iOS/WebKit remained queued.
+
+CI #307 on #71 had 2,452 passing tests and one failing test assertion: the test expected the overall Activity to be done after one failed and one successful URL, contrary to the intended partial-failure semantics. #72 fixes that test expectation. CI #308 on #75 failed generated bindings and frontend coverage because the generated Begin/End lease methods and test mocks had not been synchronized. CI #309 on #76 failed at the same front-end coverage boundary: seven mock factories lacked both new methods, and a teardown test still expected one lease instead of two. Typecheck/lint passed, and other completed Linux/Windows/Android/browser/static/race jobs passed in the snapshots; Darwin/iOS/WebKit remained queued. #77–#79 supply the generated binding and missing mocks, but **there is no later passing CI result recorded by commit #80**.
+
+Accordingly, the 8 GiB quota and its token lifecycle are implemented in source and have targeted Go tests, but this checkpoint does not establish that those tests ran. The queue-capacity and aggregate-progress changes also await a passing post-fix frontend suite. Do not mark U2 complete yet. macOS/iOS/WebKit coverage is still unresolved in the latest cited CI snapshots.
+
+### Design and remaining requirements
+
+- The 8 GiB budget is charged on bytes downloaded before staging; it does not limit archive expansion or all later storage growth. The backend mutex is held across the individual URL's acquisition and Telegram upload. This enforces the single active token/accounting model but lengthens the lock lifetime; EndURLImportBatch must run on all batch exits.
+- #76 fixes the discovered race where the next session queue item could wake before EndURLImportBatch released the prior token. Keep testing that End-before-next-Begin invariant for normal completion, cancellation and dashboard teardown.
+- The remote filename remains the physical staged basename within a private per-transfer directory. This remains a documented deviation from the proposal's opaque physical staging-name recommendation, retained because the existing path-based uploader derives the remote displayed name from the path.
+- Browser-originated File/Blob, URL/HTML and clipboard payload acquisition is still not implemented by #80. The pinned Wails beta.22 source review records Windows non-file HTML5 drop handling as plausible, macOS WKWebView as requiring runtime confirmation, and Linux GTK3 as consuming text/uri-list while forwarding only file:// paths. A Wails patch/fork versus explicit in-app paste gesture remains an unresolved scope decision. No cross-platform webpage image/video drop completion claim is justified.
+- The 8 GiB aggregate quota is now in code; older 8 GiB “proposed/missing” observations in #45/#69 are historical and superseded by #75. Preserve the chronology rather than rewriting the original findings.
+
+### Next checkpoint
+
+- Last audited: #80, `57edbd7aaf362acb6f96d49e8bc9e4434f8d5255`.
+- Next: #81, `04d61526eb9fe4d58f6bc53a8cbda383c28819d3` — “D: record U2 research delta and Wails drop delivery [skip ci]”.
+- Remaining: 343 of 423 commits.
+- PR #3 remains audit-in-progress; inspect every subsequent diff and exact CI result before any completion claim.
