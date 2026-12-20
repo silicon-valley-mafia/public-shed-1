@@ -197,3 +197,16 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - The unavailable-cache state is deliberately different from an absent preference: absent preference may use platform default; an unavailable/unsafe preference must not fall back.
 - No tests were run during this documentation audit. Author-reported 12/12 PR CI remains unverified through Actions.
 - Commits 113–522 remain unaudited.
+
+
+## PR #2 detailed-audit checkpoint — after commit 120
+
+- Audited commit count: 120 / 522.
+- Last audited source SHA: e16237180ea9c60bf8bcd6d22c3b3bb38da565a1.
+- Next source commit from compare page 7: 4393ff2a30af28b4dfa523ac40190beda10d9099 (fix: scope native photo staging to iOS).
+- The source PR remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; compare inventory remains 522 commits.
+- Commits 113–120 cover a filesystem-inode-reuse test correction; disabling thumbnail disk caching when the default cache root is unavailable; default-cache/persistent-data overlap rejection; canonicalizing a longest existing path prefix for missing-child symlink aliases; correction of the symlink test target; native auth logout fixture/CI updates; updater fail-closed behavior on default-cache conflicts; and macOS-specific cache-path symlink test setup.
+- Metadata for commits 109–112 was rechecked and corrected in COMMITS.md. Exact subjects and file paths are now recorded.
+- Deep analysis was extended with the default-cache boundary and missing-child symlink findings.
+- No tests were run during this documentation audit. The PR discussion's 12/12 green claim remains author-reported pending direct Actions verification.
+- Commits 121–522 remain unaudited; do not mark PR #2 complete.
