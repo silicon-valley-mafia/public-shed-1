@@ -434,3 +434,21 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - R1 startup ordering has been corrected in source but remains awaiting full independently verified CI. R2 reservations, media LRU, image/thumbnail pixel admission and fMP4 segment caps/streaming remain outstanding.
 - No tests were run during this documentation audit. Source test additions and partial CI results are not treated as passing.
 - Commits 277–522 remain unaudited (246 commits).
+
+## PR #2 detailed-audit checkpoint — after commit 284
+
+- Audited commit count: 284 / 522.
+- Last audited source SHA: 94a661daa5debbcd275f73194099b8395aa2d7a9.
+- Next source commit: 65ca17168047a5b9f279b963c69d1b6d3110a6b4 (#285, docs: record R1 baseline fixes and R2 cache design).
+- Source PR #2 remains open/unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- **Localization correction:** exact source-blob comparisons establish that all 24 desktop locale catalogs contain translated memory-setting values in the commit-264 tree. The earlier 21/24 conclusion came from an abbreviated changed-file listing; vi/zh-CN/zh-TW were not actually missing. German and Dutch Maximum were the only English fallbacks, corrected in 277. The Ukrainian unrelated “Opening image…” U+FFFD defect remains.
+- Commit 278 makes the cache recovery notice labels reactive to the active desktop locale and adds lang metadata. Commit 279 scopes DOM selectors to the notice.
+- Run 48102388719 is documented as RED: Vitest failed two locale tests, static analysis failed on an unused helper, and Windows Wails failed at TestBackendConstructionFailureReleasesReadinessAndLock due to a bad expected runtime limit. Browser, Android and generated bindings passed; targeted race and other platform jobs were cancelled/not fully verified. Fixes landed in 276–279.
+- Run 48104272784 interim status in 282: frontend/Go tests, targeted app race, Windows Wails, Android, Browser, static/vulnerability analysis and generated bindings passed. Linux Wails was still in progress; macOS Wails, iOS and WebKit queued. No completed full-matrix verdict is recorded.
+- Commit 283 changes the runtime-limit test helper to capture/restore the actual prior setting, with a test for a pre-existing 256 MiB GOMEMLIMIT. The successful-startup assertion still assumes the configured Auto value is below the previous value; a lower pre-existing GOMEMLIMIT could make that assertion too strict.
+- Commit 284 separates the verbose internal/app race test from the rest of the internal race package set. Under Bash -e, an earlier failure in the other packages will short-circuit the verbose app diagnostic; the workflow revision has not yet been CI-validated because it carries [skip ci].
+- Source agent-log integrity remains unresolved: commit 265 deleted 158 lines despite the append-only rule, and the literal truncation placeholder remains.
+- R1 has passed its principal frontend/Go/app-race/Windows checks on the interim run 481042 head, but the full platform matrix and post-283/284 changes are not yet verified green.
+- R2 begins next: aggregate reservation manager, cross-session range-cache LRU, image/thumbnail pixel reservations and bounded/charged/streamed fMP4 segments.
+- No tests were run during this documentation audit. Reported CI results are taken from the source agent/reviewer logs, not rerun here.
+- Commits 285–522 remain unaudited (238 commits).
