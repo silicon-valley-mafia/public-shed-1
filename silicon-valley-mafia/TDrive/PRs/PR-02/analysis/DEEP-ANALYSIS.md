@@ -776,3 +776,64 @@ There is a sequencing limitation in the workflow: GitHub's default Bash runner u
 - The source agent-log deletion from 265 and literal truncation marker remain unresolved.
 - R2 starts next: aggregate reservation manager, cross-session media range-cache LRU, image/thumbnail pixel reservations and bounded/charged/streamed fMP4 segments.
 - No tests were executed by this documentation audit.
+
+
+
+## R2 memory admission and media working-set implementation — commits 285–292
+
+Commits 285–292 move PR #2 from R1 memory-preference/startup work into the first substantive R2 memory-admission implementation. The sequence adds a process-local reservation budget, integrates it with ordinary media range caching, reserves decoded image and thumbnail surfaces, and bounds fragmented-MP4 segment construction. The direction is coherent: introduce one accounting primitive, then make important transient and retained byte consumers participate. The implementation is not yet a complete peak-memory bound; the remaining limitations are enumerated below.
+
+### Architecture and ownership model
+
+**Process budget (#286–287).** The memorylimit.ProcessBudget() singleton is process-local. Apply sets its ceiling to 70% of the configured effective memory limit while the Go runtime soft memory limit receives the full setting. The remaining 30% is described as headroom for runtime metadata and allocations not admitted through the budget. This is an admission policy, not a hard cap on resident memory. The Go soft limit is advisory to the runtime and does not account for WebView, mpv or native decoder memory.
+
+The Budget API has a useful separation of concerns:
+- TryReserve offers immediate, non-blocking admission for consumers that can fail, skip or fall back.
+- Reserve waits for capacity with context cancellation.
+- SetLimit wakes waiters when the memory preference changes.
+- A Reservation is released once even when multiple cleanup paths call Release.
+
+The first implementation in #286 has an unsigned-underflow defect if the budget is lowered below existing usage: limit-used wraps. Commit #287 adds an explicit used-greater-than-limit check to both immediate and blocking admission, and a regression test. Existing reservations remain valid after a reduction; new work must wait until usage falls below the new ceiling. GUI and daemon do not share the singleton across processes; the design relies on the existing processlock rule that only one process owns a data directory at a time.
+
+**Range cache (#287–288).** The ordinary Media Service now owns one budget-aware 64 MiB LRU range cache, passed through SessionOptions to regular and raw-drive sessions. Each resident entry holds a reservation; LRU eviction, replacement and service shutdown release it. Cache admission uses TryReserve, evicts its own least-recently-used entries under global pressure, then declines retention if capacity is still unavailable. A cache is marked closed and rejects late writes after Service shutdown. The session's playback and thumbnail range readers continue to share the same cache. Image sessions keep read-ahead disabled. Direct sessions constructed without a Service-provided cache retain the prior per-session fallback.
+
+The service lifetime is an appropriate owner for cross-session cache residency and avoids clearing shared entries when one session closes. The test sequence in #287 exercises cross-session LRU, displacement by transient reservations, release on clear and reuse of a supplied cache by multiple sessions.
+
+**Image and thumbnail surfaces (#289–291).** The viewer image path estimates an RGBA surface at four bytes per pixel, with dimension and integer-overflow checks, then calls TryReserve before publishing the image session. When the original surface cannot be admitted, the normal viewer path may use a bounded JPEG preview if that caller explicitly allows preview. The chosen reservation is stored on the Session and released during Session.Close. The thumbnail generator now DecodeConfig-checks dimensions and the existing 24 MP guard before reserving the estimated source surface and performing full decode. It releases the reservation on success and error. The separate OpenExternal path also reserves external Telegram image surfaces and releases the token with the Session; it rejects on memory pressure rather than using the normal viewer preview fallback.
+
+**fMP4 segments (#292).** The remux path estimates payload plus fixed/per-sample box overhead, caps the estimate at 64 MiB and pre-grows a limited output buffer that refuses writes beyond the estimate. Stream.SegmentBudgeted reserves the source cluster range before sample loading and returns an EncodedSegment whose reservation remains live until Release. The HLS handler uses this API correctly: it defers Release until after writeHLS consumes the bytes. Segment-too-large and insufficient-budget failures are mapped to distinct HTTP 413 and HTTP 503 responses. The older byte-slice APIs remain available for compatibility.
+
+### Overall status after commit 292
+
+**R2 implementation: partially implemented.** There is now a shared process accounting mechanism and concrete integration in several important working-set owners. The change does not establish that every significant allocation is admitted, nor does it bound actual peak heap usage exactly. The following are verified gaps in the reviewed commits, not hypothetical concerns:
+
+1. **External sessions do not join the aggregate range cache.** #287 wires the shared RangeCache into normal and raw-drive newSession calls. The independent OpenExternal constructor in #291 calls newSession without SessionOptions.RangeCache, so those sessions take the fallback per-session cache. This leaves that path outside the 64 MiB service-wide LRU and should be corrected or justified in a later commit.
+
+2. **Range-cache accounting has no read lease.** blockCache.get returns the cached byte slice after releasing the cache mutex. A reader can continue to hold and consume that slice while another operation evicts the entry and releases its Reservation. The bytes remain live through the caller's reference, but the budget records only cache residency. A pin/refcount or copy/ownership strategy is needed if the budget is meant to cover active consumers as well as resident entries.
+
+3. **Thumbnail generation charges one surface despite simultaneous image surfaces.** #290 reserves width × height × 4 for the decoded source. render then creates a destination RGBA buffer while the decoded source remains live. The destination is no larger than the source but can coexist at equal dimensions for small images; JPEG encoder buffers are also uncharged. The reservation is useful admission protection but understates possible peak working memory.
+
+4. **fMP4 source and encoded buffers are not summed.** In #292, when a source reservation is supplied, the encoder reserves only max(estimatedOutput-sourceBytes, 0). Source samples and encoded output coexist during muxing. If the estimate is no greater than the source range, no additional reservation is taken for the output allocation. The code bounds the encoded buffer but does not account for the sum of simultaneously live source and output bytes.
+
+5. **Compatibility wrappers release accounting before returning owned bytes.** MediaSegment and Stream.Segment call their budgeted equivalents, defer Release, and then return a byte slice. The returned bytes remain usable after the reservation has been released. HLS uses the safer explicit SegmentBudgeted ownership API, but other callers of the compatibility wrappers are not charged for the returned slice's lifetime.
+
+Additional policy limitations: TryReserve is non-blocking, so image/thumbnail/remux operations can fail under transient pressure rather than wait. The process budget is process-local, its 70% split is policy rather than measured physical usage, and native/WebView memory is excluded. The cache lock nests into the budget lock; no reverse lock path was found in this batch, but the lock-order assumption should remain documented.
+
+### Verification and CI evidence
+
+The commits add unit tests for budget admission/release/cancellation/limit reduction, cache aggregate LRU and lifecycle, preview fallback, thumbnail reservation cleanup, external image reservation and fMP4 size/refusal/release behavior. These tests demonstrate intended contracts in source; they were not executed by this documentation audit.
+
+Commit #288's source agent log records run 48108843535 after #287. At the recorded poll, eight job groups were still in progress and macOS Wails, iOS and WebKit were queued. Direct workflow-run and commit-status lookups during this audit did not return a verifiable completed result. No completed green CI conclusion is established for #287–#292. Do not treat the presence of tests or the in-progress source-log snapshot as proof that they passed.
+
+### Cross-commit interpretation
+
+- #285 is a documentation/design checkpoint and does not itself implement R2.
+- #286 establishes the reservation API but initially contains a limit-decrease underflow defect.
+- #287 fixes that defect and connects process accounting to the shared normal/raw-drive cache.
+- #288 records the implementation and in-progress CI state, not additional runtime behavior.
+- #289 adds direct-viewer image admission and preview fallback.
+- #290 adds admission around thumbnail source decoding, with peak-surface undercount still present.
+- #291 covers external image decode surfaces but leaves the separate external-session shared-cache wiring omission.
+- #292 adds a real segment bound and reservation-owning HLS path, but the combined source/output allocation and compatibility-wrapper lifetime issues remain.
+
+At the end of #292, R2 is substantially underway but not complete. Follow-up commits must be checked for whether they repair these exact gaps, broaden reservation coverage to other consumers, preserve the one-process ownership assumptions, and produce independently verifiable CI results. No source PR status or merge state was changed by this documentation work.
