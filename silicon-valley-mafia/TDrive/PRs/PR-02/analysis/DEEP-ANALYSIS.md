@@ -1473,3 +1473,34 @@ W-B2 has improved lifecycle tests and reported core CI but remains partial pendi
 Run 394 (48356654073) on #435 exposed a `Fatalf` vet-format mismatch affecting Linux/Windows; #436 fixes the test call. Run 397 (48362189885) on #439 failed W-08 on Linux/Windows and W-12 on Linux; #440 fixes both assumptions. Source agent-log entries report generated bindings, Android and Static successful at the relevant snapshots, with other jobs still in progress/queued. GitHub check-runs and workflow-run lookups for #440 returned no records, so no post-fix green conclusion is justified.
 
 The write-path harness remains observational rather than a complete filesystem proof: directory-only changes are omitted from snapshots; the 5 ms sampler can miss short-lived files unless a deterministic sample hook captures the coexistence point; and uninstrumented writes may evade event classification. W-01–W-24 and Phase Z remain incomplete. No local Go, frontend or formatter tests were run during this audit.
+
+
+## Update after commits 441–448 — Phase W cache-path and failure scenarios
+
+### W-13: desktop photo-backup staging
+#441 adds a test around the real `stagePhotoBackupFile` helper used by desktop photo-backup upload. For default/custom cache cases it checks per-resource staging under `photo-backup-desktop/resource-*`, payload identity/size, telemetry and cleanup, while proving the selected cache is used instead of OS temp or the unselected default cache. #442 makes the Unix 0600 mode assertion platform-aware. #444 relocates the source fixture outside the test's isolated `TMPDIR`; otherwise the source itself invalidated the “TMPDIR remains empty” assertion. This W-13 scenario tests the staging helper, not the complete backup scanner/network upload lifecycle.
+
+### W-14–W-16: daemon preference and cache transitions
+#442 tests that daemon-side cache initialization uses the same marker-backed `cache-location.json` preference as the GUI and that upload temp creation follows that selected root. #443 adds default-to-custom across a restart simulation and verifies the pre-existing default-cache file remains unchanged. #445 adds custom-to-default and checks that new writes use the OS-default root without deleting old custom-cache content. #444 supplies the missing `bytes` import needed by the W-15 fixture.
+
+The “restart” tests clear the process-local datadir override and reload the persisted preference in one test process. They exercise the same selection loader and file APIs, but do not launch a second daemon process. Their original cleaned-string path assertions also proved non-portable on Windows where a temporary directory may use an 8.3 short-name spelling.
+
+### W-17: unavailable custom volume
+#446 extracts `loadDaemonCacheLocation(warnf)` from `daemon.Run`, preserving startup warning/log behavior while returning the loader error to tests. The daemon warns and continues startup; the persisted custom path remains an explicit selection, so subsequent cache access fails closed instead of silently using the OS-default location. #446 tests that state after deleting the selected volume: warning text is emitted, `CacheDir` remains unavailable, no default/TMP cache is written, the removed mount path is not recreated and persistent-data entries remain unchanged.
+
+The fixture deletes the selected base directory. It does not reproduce every physical unmount topology where the mount-point directory remains present but the mounted filesystem has disappeared; that remains a boundary for future validation.
+
+### W-18: read-only custom volume
+#447 adds a non-Windows 0500-directory scenario. It checks that a readable volume marker and persisted preference do not cause TDrive to create a writable child, fall back to OS cache or write to OS temp. Windows skips because directory mode bits do not enforce read-only permissions there. The commit also adds the missing `strings` import used by the daemon warning assertion.
+
+Run 399 (48366084536) was triggered on #447. The reviewer records three Windows failures in W-14/W-15/W-16: tests compared path strings where the Windows runner's short 8.3 spelling and the app's canonical long spelling referred to the same directory. The major Tests/frontend, Static, race, Linux, Browser, generated-bindings and Android gates were reported successful at the review snapshot; Windows was red and some other platforms were incomplete. A subsequent W-20 restart assertion exposed a deeper product consistency issue: `CacheDir()` could return the caller's short spelling before restart and a canonical long spelling after persisted reload. That later finding led to product canonicalization and identity-aware path-comparison work after #448; it is not a fix contained in this audited range.
+
+### W-19: encrypted upload when custom cache is full
+#448 adds `TestWritePathHarnessCustomCacheFullStopsEncryptedUploadWithoutFallback`. It injects an ENOSPC sentinel at the ciphertext temp creation hook after confirming the selected custom cache path. The encrypted upload must fail with the sentinel cause before Telegram accepts any file; source bytes remain intact and the write-path harness must observe no residual temp, default-cache spill, OS-temp spill or completed-write event.
+
+This is useful failure-propagation coverage, but it is not a physical disk-full experiment: the hook returns ENOSPC without exercising a filesystem that becomes full, nor does it test a partial write before ENOSPC. #448 is marked `[skip ci]`; no exact-head run for W-19 is recorded.
+
+### CI and batch assessment
+Run 398 (48364679105) on #443 failed Tests/frontend, Static, Linux and Windows because the new W-15 test omitted the standard `bytes` import. #444 adds it. Run 399 (48366084536) on #447 then reports Windows failures in three daemon tests due to short-name/canonical-path string comparisons; the other named core gates passed at the recorded reviewer snapshot. Direct job retrieval returned 404 in this audit, so those results are attributed to the source log/reviewer notes. No exact-head run covers #448.
+
+W-13–W-19 now have authored scenario coverage, but each has meaningful test boundaries: the daemon restart is simulated within one process; unavailable-volume testing removes the mount directory; read-only testing is skipped on Windows; ENOSPC is injected by a hook. The subsequent path-canonicalization defect also requires following the later commits before concluding W-18 is resolved. W-20–W-24 and Phase Z remain to be audited. No local Go, frontend or formatter tests were run.

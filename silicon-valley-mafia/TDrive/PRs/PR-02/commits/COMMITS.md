@@ -13541,3 +13541,136 @@ Two test-only fixes. W-08 now expects exactly two initial remote range reads tot
 - **Harness boundary:** snapshots omit directory-only changes; the 5 ms sampler can miss short-lived files unless a deterministic hook is used; uninstrumented writes may evade telemetry. W-01–W-24 and Phase Z remain incomplete.
 - **Local verification:** No local Go tests, gofmt or frontend tests were run. The source requires Go 1.26.11; available Go is 1.23.2.
 - **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation is confined to public-shed-1.
+
+
+### 441 — bcd652ce25b402873b881e1308a9b4c2dd07e6a7
+**Message:** W-13: measure photo-backup staging in default and custom cache [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 17:35:19 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/bcd652ce25b402873b881e1308a9b4c2dd07e6a7  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `internal/app/photo_backup_test.go`.
+
+Adds `TestStagePhotoBackupFileMeasuresSelectedCacheAndCleanupDefaultAndCustom`, exercising the real `stagePhotoBackupFile` helper used by `uploadPhotoBackupWithRenditions`. The test runs default and custom cache cases, stages a roughly 1 MiB source, and checks that the staged asset is inside a private `photo-backup-desktop/resource-*` child of the selected cache. It verifies exact bytes and size, private 0600 mode, the `photo-backup-stage` telemetry event and selected `cache_dir`, no use of OS temp or the unselected default cache, cleanup of the resource directory, and preservation of the original source.
+
+**Classification:** W-13 photo-backup write-path coverage; test-only.  
+**CI:** `[skip ci]`; no exact-head result.  
+**Bug-hunt note:** The first version placed the source fixture inside the test's own isolated `TMPDIR`, weakening the “no OS-temp write” assertion. #444 moves the source to a separate sibling directory. Windows also cannot enforce the Unix 0600 mode bits; #442 changes the mode assertion to POSIX-only while retaining size/content/path/cleanup assertions on Windows.
+
+---
+
+### 442 — 3c2fb951d5037ac3d3de189c04059b3e0d2cffa0
+**Message:** W-14: test daemon loading the shared cache preference [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 17:39:15 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/3c2fb951d5037ac3d3de189c04059b3e0d2cffa0  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/daemon/cache_location_test.go`, `internal/app/photo_backup_test.go`.
+
+Adds `TestDaemonLoadsSharedCacheLocationPreferenceBeforeWritingCacheFiles`. It isolates home, XDG cache/config and temp paths, writes a marker-backed `cache-location.json` preference, calls `datadir.LoadCustomCacheLocation` (the shared loader used by daemon startup and GUI startup), then creates a real `tdrive-upload-*` cache temp. It checks the temp directory and bytes, removes the temp, and requires the OS-default cache to remain absent. The persisted preference must remain intact.
+
+The photo-backup test is made portable by checking the 0600 permission mask only when `runtime.GOOS != "windows"`; byte size, content and cleanup assertions remain cross-platform.
+
+**Classification:** W-14 daemon cache-preference coverage and W-13 Windows test portability; mostly test-only.  
+**CI:** `[skip ci]`; no new workflow triggered by this commit.  
+**Limit:** The test directly calls the shared datadir loader and cache APIs; it does not launch a complete daemon process or exercise its full service graph.
+
+---
+
+### 443 — ef1597adbc3012441647382da103a647179e6e61
+**Message:** W-15: verify cache writes after default-to-custom restart  
+**Author/date:** Deepesh J — 2026-12-09 17:41:07 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/ef1597adbc3012441647382da103a647179e6e61  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/daemon/cache_location_test.go`.
+
+Adds `TestDaemonRestartSwitchesDefaultCacheToPersistedCustomLocation`. The test first creates a named upload temp in the OS-default cache and saves its contents and directory-entry set. It then writes a custom volume marker and persisted preference, clears the process-local cache override to simulate restart, reloads the preference with `LoadCustomCacheLocation`, and creates a second upload temp. The new temp must be under the selected custom cache and is removed; the old default-cache file and directory entry must remain byte-for-byte unchanged. The persisted preference must survive.
+
+**Classification:** W-15 default-to-custom/restart transition measurement; test-only.  
+**CI:** This was the fourth code change in its cadence and triggered run 398 (48364679105). The source agent log records the run failing Tests/frontend, Static, Linux and Windows because the new test used `bytes.Equal` without importing `bytes`. #444 adds the import. The run therefore does not verify the intended transition test.  
+**Limit:** A restart is simulated by clearing the package override and reloading configuration in the same test process; the daemon is not terminated and relaunched.
+
+---
+
+### 444 — 1900a07eafee4c349faeb31cde9c5aac8117ee99
+**Message:** W-13/W-15: isolate temp fixture and import bytes helper [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 17:42:21 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/1900a07eafee4c349faeb31cde9c5aac8117ee99  
+**Files:** `.review/AGENT-LOG.md`, `backend/daemon/cache_location_test.go`, `internal/app/photo_backup_test.go`.
+
+Two test-only repairs. Adds the missing `bytes` import used by #443's `bytes.Equal` assertion. It also relocates the photo-backup source fixture out of the test's isolated `TMPDIR`: the source now lives in a separate `photo-source` sibling directory. This is necessary because the earlier version created its own input in `TMPDIR` and then asserted that the staging code left `TMPDIR` empty, making the no-OS-temp assertion structurally invalid.
+
+**Classification:** Test fixture/compile correction; no product behavior changed.  
+**CI:** `[skip ci]`. Run 398 on #443 is the pre-fix evidence; no exact-head post-#444 pass is recorded here.
+
+---
+
+### 445 — b73e644c002e56767c01242698cc0a28c2b85d0f
+**Message:** W-16: verify custom-to-default cache transition [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 17:44:35 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/b73e644c002e56767c01242698cc0a28c2b85d0f  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/daemon/cache_location_test.go`.
+
+Adds `TestDaemonSwitchesCustomCacheBackToDefault`. It persists and loads a marker-backed custom cache preference, creates a named temp in that cache, and records its contents and entry set. It then removes the saved preference and resets the process-local override to model “Use default” followed by restart. A new upload temp must be created under the OS-default cache and then be removed. The prior custom-cache file and bytes must remain unchanged, and the custom preference file must be absent.
+
+**Classification:** W-16 custom-to-default transition coverage; test-only.  
+**CI:** `[skip ci]`; exact-head validation pending.  
+**Limit:** As with W-14/W-15, this validates the shared preference/cache APIs within a process rather than launching a second daemon instance. Its initial directory checks compare cleaned path strings; Windows 8.3 aliases later exposed that as a portability weakness.
+
+---
+
+### 446 — 18044eaadb0fea8a8ada022cb282f5d2f6f6f065
+**Message:** W-17: fail closed and warn when selected cache volume is missing [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 17:46:05 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/18044eaadb0fea8a8ada022cb282f5d2f6f6f065  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/daemon/cache_location_test.go`, `backend/daemon/server.go`.
+
+Extracts `loadDaemonCacheLocation(warnf)` from `daemon.Run`. The helper calls `datadir.LoadCustomCacheLocation`, emits the same startup warning when the persisted preference cannot be loaded, logs the cache configuration and returns the loader error. `Run` calls the helper and continues after logging; the configured custom path remains an explicit override, so later cache operations fail closed rather than silently spilling to the OS-default cache.
+
+Adds `TestDaemonMissingCustomCacheVolumeFailsClosedAndWarnsWithoutWrites`. It creates a valid marker-backed preference, removes the selected base to simulate an unavailable volume, invokes the same loader/warning helper used by startup, and checks warning text, failure of subsequent `CacheDir` use, no OS-default or OS-temp writes, no mountpoint recreation, and unchanged persistent-data directory entries.
+
+**Classification:** Daemon startup testability/refactor and W-17 fail-closed coverage; production helper extraction plus tests, intended runtime semantics unchanged.  
+**CI:** `[skip ci]`; the exact CI trigger is #447.  
+**Limit:** The test deletes the selected base directory; it does not model every real unmount topology where an empty mount-point directory may remain visible beneath the mount.
+
+---
+
+### 447 — 0916dc2ab99091b864c74a9d02ca878e46a278d3
+**Message:** W-18: verify read-only custom cache fails without fallback  
+**Author/date:** Deepesh J — 2026-12-09 17:48:04 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/0916dc2ab99091b864c74a9d02ca878e46a278d3  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/daemon/cache_location_test.go`.
+
+Adds `TestDaemonReadOnlyCustomCacheDoesNotFallbackOrWriteTemp`. On non-Windows systems it creates a marker-backed selected volume, persists the preference, chmods the base to 0500, loads the preference and confirms the TDrive cache child cannot be created. It verifies the OS-default cache and OS-temp remain unused, only the marker remains in the selected base, and persistent data contains only the preference. Windows skips this test because directory mode bits do not enforce read-only access there.
+
+Also adds the missing `strings` import required by #446's warning assertions. This is the fourth code commit after #443 and triggers run 399 (48366084536).
+
+**Classification:** W-18 read-only/no-fallback test coverage and W-17 compile repair.  
+**CI:** Later reviewer/agent-log records for run 399 identify three Windows failures in W-14/W-15/W-16 path-string assertions: the runner's 8.3 short path and the product's canonical long path referred to the same directory. Tests/frontend, Static, race, Linux, Browser, bindings and Android were reported passing; Windows failed; remaining platform jobs were incomplete/cancelled at the recorded review snapshot. The failures were initially classified as test-only path-comparison defects.  
+**Follow-on finding (outside this commit range):** A subsequent W-20 restart test exposed that `CacheDir()` itself can return different spellings depending on whether the cache was selected process-locally or reloaded from persisted preferences. The reviewer elevated that to a product-level consistency defect, leading to the later W-18 canonicalization/path-identity work after #448. Do not treat that later fix as part of #447.
+
+---
+
+### 448 — b0d7d1bf432f990793f53abcd12be2eb6929dba6
+**Message:** W-19: simulate full custom cache during encrypted upload [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 17:50:13 UTC  
+**Commit URL:** https://github.com/silicon-valley-mafia/TDrive/commit/b0d7d1bf432f990793f53abcd12be2eb6929dba6  
+**Files:** `.review/AGENT-LOG.md`, `.review/SPEC-MATRIX.md`, `backend/datadir/writepaths_test.go`.
+
+Adds `TestWritePathHarnessCustomCacheFullStopsEncryptedUploadWithoutFallback`. It selects the custom cache, injects an ENOSPC sentinel through the existing `WriteCiphertextTemp` hook after confirming the active cache path, and calls encrypted `Service.Upload`. It requires the error to preserve the ENOSPC cause, Telegram to have accepted no files, and the original source bytes to remain unchanged. The write-path report must show no unknown paths, new/changed files, removals or completed-write events; the attempted cache path must be the selected custom root.
+
+**Classification:** W-19 disk-full failure-propagation/no-fallback measurement; test-only, no production code change.  
+**CI:** `[skip ci]`, first code commit of the next cadence. No exact-head run for #448 is recorded.  
+**Limit:** This uses a test hook to return an ENOSPC sentinel; it is not a physically full or quota-limited filesystem and does not measure partial writes from a real disk-full condition.
+
+---
+
+## Checkpoint after commit 448
+
+- **Audited:** 448 / 522 commits; 74 remain.
+- **Last audited source SHA:** b0d7d1bf432f990793f53abcd12be2eb6929dba6 (#448).
+- **Next source SHA:** ec80d96e84110bf119fee1be52de7d99939ac497 (#449, W-20 restart cleanup removes only owned cache temps).
+- **Batch:** 8 commits (#441–448); compare ordering, author/date metadata and all commit diffs inspected.
+- **W-13:** #441 adds selected-cache desktop photo-backup staging checks; #442 makes the POSIX 0600 assertion Windows-aware; #444 moves the fixture source outside TMPDIR so the no-OS-temp assertion is valid.
+- **W-14/W-15/W-16:** #442 tests daemon use of the shared preference; #443 covers default-to-custom after restart; #445 covers custom-to-default. #444 fixes the missing `bytes` import in W-15. These simulate restart by resetting/reloading package state rather than starting a second daemon process.
+- **W-17:** #446 extracts the daemon cache-preference loader/warning helper; it logs and allows daemon startup to continue, while the explicit selected cache remains unavailable and subsequent cache access fails closed. The regression deletes the custom base; a mount-point directory that remains visible after unmount is not covered.
+- **W-18:** #447 adds the non-Windows read-only-volume test and fixes the missing `strings` import. Run 399 reports Windows failures in W-14/W-15/W-16 due 8.3 short-name versus canonical long-name comparisons; other major gates were reported passing at the review snapshot. Later review found this path spelling also differs across process-local selection and persisted reload, a product-level issue investigated in commits after #448.
+- **W-19:** #448 injects an ENOSPC error at the encrypted-ciphertext temp hook and verifies failure before Telegram send, source preservation and no fallback writes. This is a hook simulation, not a real full-volume test.
+- **CI:** Run 398 (48364679105) on #443 failed Tests/frontend, Static, Linux and Windows due a missing `bytes` import; #444 fixes it. Run 399 (48366084536) on #447 reports Windows red on three path-spelling comparisons; Tests/frontend, Static, race, Linux, Browser, bindings and Android were recorded as successful. The Actions job endpoint was unavailable in this audit, so these outcomes are attributed to source reviewer/agent-log records. No exact-head run is recorded for #448.
+- **Local verification:** No local Go tests, gofmt or frontend tests were run. Source requires Go 1.26.11; available Go is 1.23.2.
+- **Repository boundary:** No TDrive source files, branches or PR state were modified. Documentation is confined to public-shed-1.

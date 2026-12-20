@@ -707,3 +707,19 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - **Harness limitations:** file snapshots omit directory-only changes; the 5 ms polling sampler can miss short-lived writes without a deterministic sample hook; uninstrumented writes may evade telemetry. W-01–W-24 and Phase Z remain incomplete.
 - **Local verification:** no local Go tests, gofmt or frontend tests were run. Source requires Go 1.26.11; the available local toolchain is 1.23.2.
 - **Repository boundary:** no TDrive source files, branches or PR state were modified. Audit updates are confined to public-shed-1.
+
+
+## PR #2 detailed-audit checkpoint — after commit 448 (2026-12-21)
+
+- **Audited:** 448 / 522 commits; 74 remain.
+- **Last audited source SHA:** b0d7d1bf432f990793f53abcd12be2eb6929dba6 (#448).
+- **Next source SHA:** ec80d96e84110bf119fee1be52de7d99939ac497 (#449, W-20 restart cleanup removes only owned cache temps).
+- **Batch:** 8 commits (#441–448); compare order, author/date metadata and individual diffs inspected.
+- **W-13:** #441 adds photo-backup stage tests for default/custom cache. #442 makes the 0600 assertion POSIX-only; #444 moves the fixture source outside TMPDIR so the no-OS-temp check is valid.
+- **W-14/W-15/W-16:** #442 tests daemon use of the shared marker-backed preference; #443 adds default-to-custom restart simulation; #445 adds custom-to-default. #444 supplies the missing `bytes` import for W-15. These reset/reload package state in-process rather than launching a second daemon.
+- **W-17:** #446 extracts `loadDaemonCacheLocation(warnf)`; daemon startup warns and continues, but the selected cache remains explicit and later cache access fails closed. The test removes the base directory and does not model every physical unmount topology.
+- **W-18:** #447 adds non-Windows read-only custom-root coverage and the missing `strings` import. Run 399 (48366084536) reports Windows failures in three W-14/W-15/W-16 assertions because Windows 8.3 TempDir spellings differ from canonical long paths. Tests/frontend, Static, race, Linux, Browser, bindings and Android were reported passing at the reviewer snapshot. A follow-on reviewer check after #448 elevated the related post-restart path-spelling difference to a product-level `CacheDir()` consistency defect; canonical setter and identity fixes occur after this checkpoint.
+- **W-19:** #448 injects an ENOSPC sentinel at `WriteCiphertextTemp`, verifies encrypted upload fails before Telegram send, source bytes remain intact and no spill/leftovers are observed. This is a hook simulation, not a physically full filesystem.
+- **CI:** Run 398 (48364679105) on #443 failed Tests/frontend, Static, Linux and Windows because W-15 omitted `bytes`; #444 fixes the import. Run 399 (48366084536) on #447 had three Windows path-comparison failures; the reviewer/agent log records the other named core gates as successful at the snapshot. Direct Actions job retrieval returned 404, so statuses are attributed to source reviewer/agent-log records. No exact-head CI run is recorded for #448.
+- **Local verification:** no local Go tests, gofmt or frontend tests were run. Source requires Go 1.26.11; available Go is 1.23.2.
+- **Repository boundary:** no TDrive source files, branches or PR state were modified. Documentation updates are confined to public-shed-1.
