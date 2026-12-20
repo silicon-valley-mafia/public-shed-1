@@ -12580,3 +12580,140 @@ The appended bug-hunt note checks that the notification is sent at most once per
 - **CI:** run 48255519885 on #351 failed Tests/frontend due to the Go test deadlock and had one WebKit biometric reload timeout; reviewer logs report other executed jobs green and Windows Store sideload skipped. Reviewer commit #358 later reports run 48265819750 on #356 passed Tests/frontend, targeted race and WebKit (the timeout did not repeat), plus Android, Windows, static, bindings and Browser. Linux was still running and iOS/Darwin waiting at that record. The direct Actions/check lookups in this audit returned zero run/check entries for #356; attribute the partial green evidence to the source reviewer record. No local Go test/gofmt was run.
 - **Phase R remains in progress:** the R3 stress-test defect is closed, but the active-limit/cancellation audit and remaining R1/R2 bug hunt are still queued. Do not infer Phase R completion from this batch.
 - **Source PR #2:** checked via GitHub API on 2026-12-21; open, not draft, not merged. Base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; head 192927422396f664a18aa0919a0d433321d1c8d7. Source repository remains read-only.
+
+---
+
+## 357 — 641f426e9f0bf4ff3c87bb976d4759f03aa01810
+**Message:** D-R3-1: record CI handover and audit state [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 09:00:17 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records the #356 stress-test fix and hands over the remaining R1/R2 active-limit and cancellation audit. Run 48265819750 on #356 was queued at the handover capture; the prior run 48255519885 had the stress-test deadlock and one WebKit timeout. Log-only; [skip ci] is appropriate.
+
+---
+
+## 358 — 3281aeac237f81bf3e5be8b074a63c48e717ae94
+**Message:** review: D-R3-1 closed on 3eb1273 (Tests + WebKit pass in run 48265819750) [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 09:10:00 UTC  
+**Files:** .review/REVIEW.md.
+
+Closes D-R3-1. Reviewer-reported run **48265819750** passed Tests/frontend, targeted race and WebKit; Android, Windows, static analysis, generated bindings and Browser contracts also passed. Linux was still running and iOS/Darwin/arm64 were waiting for a Mac runner. The earlier WebKit biometric reload timeout did not repeat. This is a partial platform closeout, not a complete all-platform green result. Review-only; [skip ci] is appropriate.
+
+---
+
+## 359 — 12ae5e386a4007bfd900442668e3aa53bc193f17
+**Message:** R2(b): preview oversized external images within budget  
+**Author/date:** Deepesh J — 2026-12-09 09:16:06 UTC  
+**Files:** .review/AGENT-LOG.md; backend/media/external.go; backend/media/external_access_test.go; frontend file-viewer module/store/modal and DOM test; 24 desktop locale catalogs.
+
+### Code changes
+External Telegram/channel images previously attempted direct original-image admission and failed if the original pixel size or ProcessBudget reservation could not fit. #359 routes these opens through the shared admitViewerImage(ctx, session, true) path. When the original is too large or over budget, the viewer may receive a bounded JPEG preview (1600 px maximum edge, 4 MiB compressed output) with a decoded-surface reservation. Cancellation, malformed input and unrelated errors still propagate. Original logical-file identity/name/size metadata remain unchanged; only bytes served by the view session are substituted. OpenResult.ImagePreview communicates the substitution.
+
+### UI and tests
+The frontend carries the imagePreview flag through viewer state and shows a localized “Resized preview” note only for substituted bytes; a normal image open resets it. The backend regression forces a 64×48 JPEG over a 16-pixel original limit and checks the preview, original metadata, reservation and release on close. A DOM test checks visible and reset note states. The new string is added to all 24 desktop locale catalogs.
+
+### Caveat / CI
+The source viewer remains read-only; the shared modal hides its Download button when readOnly is true. This commit adds a preview note but no new in-modal original-quality download action. Run **48269004944** is recorded in the source log as passing Tests/frontend, race, Browser, bindings, static analysis and Android. Windows Wails failed in an unrelated mountfs timeout while changed media/nativeplayer packages reportedly passed; Linux was running and Mac/WebKit queued. Direct Actions retrieval returned 404, so attribute this to the source log. No local Go/Node tests were run in this audit.
+
+Classification: external image admission / bounded preview fallback / UI state.
+
+---
+
+## 360 — 1492b076c5b5e67ce5031f7f9e135e498445310c
+**Message:** R2(b): record pushed head and CI handover [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 09:16:47 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records the #359 code head, external-image fallback, original metadata retention, preview flag, UI test and locale entries. Leaves run 48269004944 verification and the R2/Phase R audit in progress. Log-only; [skip ci] is appropriate.
+
+---
+
+## 361 — 151143f228135305c000b4f5fe032cf6bf17510a
+**Message:** R2(d): budget native seek-preview image decode  
+**Author/date:** Deepesh J — 2026-12-09 09:26:33 UTC  
+**Files:** .review/AGENT-LOG.md; backend/nativeplayer/seek_overlay.go and test; docs/architecture/media-streaming.md; internal/app/native_media.go and test.
+
+### Code changes
+Adds a separate guard for the native Windows seek-preview overlay. The Wails bridge caps the base64 payload at the encoded length for 8 MiB before DecodeString. The platform-neutral decoder accepts JPEG/PNG only, reads DecodeConfig before image.Decode, caps source frames at 24 MP and output at 2048 px per side, and reserves compressed bytes plus source and destination 4-byte pixel surfaces from ProcessBudget. It checks decoded format/dimensions against preflight metadata, scales and converts RGBA to BGRA for the Windows DIB. Architecture docs are updated.
+
+### Tests / accounting edges
+Tests cover refusal one byte below the calculated surface budget, success with enough budget, reservation release and early rejection of oversized encoded input. Two residual accounting gaps are visible:
+- ShowNativeSeekThumbnail calls base64.DecodeString before the composer reserves len(data). The 8 MiB cap bounds one request, but concurrent bridge calls can allocate multiple compressed buffers before admission.
+- The composer releases its reservation when returning the Go pixel slice. The Windows caller subsequently allocates a system-owned DIB and copies those pixels; that DIB and brief Go-buffer/DIB overlap are outside ProcessBudget accounting.
+
+These are bounded native-memory/accounting gaps, not evidence of an unbounded decoder. Run **48270779018** is recorded in the following agent log as passing Tests/frontend, race, static, bindings, Browser, Android, Linux and Windows; WebKit/iOS/Darwin were still queued. Direct Actions lookup returned 404. No local Go tests or gofmt were run.
+
+Classification: native seek-overlay decode limits / memory admission / Windows rendering.
+
+---
+
+## 362 — 3cc742817370b1af3ab9d4a61d6edee679af368c
+**Message:** R2(d): record pushed head and CI handover [skip ci]  
+**Author/date:** Deepesh J — 2026-12-09 09:27:07 UTC  
+**Files:** .review/AGENT-LOG.md.
+
+Records the #361 code head, tests and architecture note, and hands over inspection of run 48270779018 plus the remaining R2/Phase R sweep. Log-only; [skip ci] is appropriate.
+
+---
+
+## 363 — f0d81a605de32f6d37649ee740a0aff40a7beb76
+**Message:** review: spec audit vs public-shed-1 (SPEC-MATRIX 63 rows), DEFECTs D-R4-1..4, DIRECTIVE adds V + X [skip ci]  
+**Author/date:** silicon-valley-mafia — 2026-12-09 09:35:59 UTC  
+**Files:** .review/DIRECTIVE.md; .review/REVIEW.md; new .review/SPEC-MATRIX.md.
+
+### Specification matrix and new workstreams
+Creates a 63-row matrix from two external issue specifications and PR-specific R1/R2/R3 requirements. Initial counts: 26 tested (T), 10 implemented but untested (U), 16 partial (P), 9 missing (M), 2 contradicting the spec (C). Every row must become T (a test that fails without the code) or D (owner decision) before READY. New workstreams:
+- V: verify rows in data-loss/recovery order, then memory-budget gaps, measurements, path edges and remaining requirements; update evidence with relevant code.
+- X: adversarial checks for nested cache roots, unavailable/read-only/full volumes, symlink replacement, simultaneous instances, power loss during preference replacement, offline logout, limit changes during active work, huge/starved reservations, shutdown cancellation and long/non-ASCII Windows paths.
+
+Evidence rules now require a run ID for green claims on the exact commit and static-analysis output inspection for gofmt after every Go push.
+
+### Priority defects
+- **D-R4-1:** cache selection can accept a new custom root nested in or containing the current custom cache; old-cache cleanup may recursively remove active cache and mount staging.
+- **D-R4-2:** an offline previous volume can consume the five-attempt cleanup retry budget; dropping the journal can orphan pending mount writes.
+- **D-R4-3:** gofmt violations are reported in backend/memorylimit/limit.go, backend/datadir/cache_location.go, internal/app/cache_location.go, backend/datadir/cache_cleanup.go and backend/services/file/service.go.
+- **D-R4-4:** a waiter in Budget.Reserve can return ErrReservationTooLarge after SetLimit lowers the limit below its request, rather than remaining waitable or following a downsize/retry policy.
+
+The matrix also flags staging on a RAM disk as a volatile-storage contradiction; offline cleanup; free-space checks; plaintext clearing; measurements and constrained-memory runs; the 70% transient-budget assertion; shutdown cancellation; reservation fairness; preview memory messaging; Custom boundary UI cases; and manual Phase C scenarios. These are reviewer requirements or open findings, not all independently reproduced failures.
+
+Classification: reviewer specification and defect triage; no product source or tests changed. [skip ci] is appropriate.
+
+---
+
+## 364 — f8bddb44b5edd082418d0f34738b937869961785
+**Message:** D-R4-1: prevent overlapping active cache cleanup  
+**Author/date:** Deepesh J — 2026-12-09 09:43:53 UTC  
+**Files:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/cache_cleanup.go and datadir_test.go; docs/architecture/cache-storage.md; internal/app/cache_location.go and test.
+
+### Data-loss fix
+At selection time, the candidate TDrive cache directory is compared with the active custom TDrive cache. Parent/child overlap is rejected; reselecting the exact active base remains allowed (case-insensitive path comparison on Windows). datadir.PathsOverlap checks lexical containment and existing filesystem aliases, including junction/symlink aliases and suffixes beneath existing parents.
+
+At startup, cleanup applies the same overlap check before recursive removal. A journal record overlapping the active cache is retained without consuming a retry, so it may be safely collected after a later switch. The architecture cache-storage guide documents the rule.
+
+### Regression tests / matrix
+TestValidateCacheBaseRejectsOverlapWithCurrentCustomCache covers a candidate inside the active cache, a candidate base containing the active cache, and exact active-base reselection. TestCleanupPendingCacheLocationsPreservesActiveNestedCache keeps both markers, staged mount-write bytes and a zero-attempt cleanup record when an outer old cache contains the nested active cache. SPEC-MATRIX CL-10 is changed from P to T in the same commit, but the reviewer later says this is provisional until the tests pass on a compiling head.
+
+### Compile defect and CI
+The new Windows comparison calls strings.EqualFold but internal/app/cache_location.go does not import strings. A subsequent reviewer record (#366) reports run **48273784230** failed Tests/frontend, Static analysis, Linux Wails and Android with undefined: strings at line 318. Neither new D-R4-1 test ran on this head. The next code commit (#367) adds the missing import; that corrected head is outside this batch and still requires its own CI evidence.
+
+### Residual risks
+An alternative junction spelling of the exact active cache may be rejected unless its path string is identical (case-insensitive on Windows); the new tests do not explicitly cover that alias-spelling case. The reviewer also notes that retained overlap records generate a warning on every startup with no user-visible notice; this low risk is accepted for the PR but should be included in known limitations.
+
+Classification: active cache-root overlap protection / cleanup journal safety / regression tests. **Conceptually correct fix, but #364 is compile-broken and its new tests are unverified until corrected-head CI passes.**
+
+---
+
+## Checkpoint after commit 364
+
+- **Diffs reviewed and documented:** 364 / 522.
+- **Last audited source SHA:** f8bddb44b5edd082418d0f34738b937869961785 (#364).
+- **Next source SHA:** 896b8d727c21f8bd4bf6a7e5940b9b2cacd4c066 (#365, D-R4-1 verification handover).
+- **Remaining PR #2 commits:** 158 (365–522).
+- **D-R3-1 (#357–358):** closed by the #356 test-only fix. Reviewer run 48265819750 reports Go/frontend, race and WebKit passing; Linux was still running and iOS/Darwin waiting for Mac.
+- **External image preview (#359–360):** bounded preview fallback applies to external Telegram images; original metadata remains intact, preview substitution is flagged and visible, tests cover backend reservation/release plus DOM note/reset, and translations were added to 24 desktop locales. Run 48269004944 is source-log-reported green for Tests/frontend, race, Browser, bindings, static and Android; Windows Wails failed in an unrelated mountfs timeout; other platform jobs were still running/queued.
+- **Native seek overlay (#361–362):** compressed input capped at 8 MiB, source limited to 24 MP, output to 2048 px, JPEG/PNG only, and source/output Go surfaces plus compressed bytes reserved. Base64 decoding still allocates before admission and the later native DIB is outside ProcessBudget. Run 48270779018 is source-log-reported green for Tests/frontend, race, static, bindings, Browser, Android, Linux and Windows; WebKit/iOS/Darwin were queued.
+- **Specification reset (#363):** initial matrix counts T 26, U 10, P 16, M 9, C 2; every row must reach T or D before READY. New V/X workstreams require spec verification and adversarial testing. Priority defects: D-R4-1 active-cache overlap/data loss; D-R4-2 offline-volume cleanup records dropped after retry expiry; D-R4-3 gofmt issues in five files; D-R4-4 waiters fail after a limit decrease.
+- **D-R4-1 (#364):** selection and cleanup reject parent/child overlap with active custom cache, and tests intend to preserve markers and staged bytes. CL-10's T status is provisional.
+- **Build failure:** #364 omits the strings import required by strings.EqualFold. Reviewer run 48273784230 reports compile failures in Tests/frontend, Static, Linux and Android; the new overlap tests were not run. #367 adds the import, to be audited next.
+- **Outstanding work:** D-R4-2, D-R4-3, D-R4-4 and the broader matrix/V/X work remain open. No local Go/Node/Vitest/gofmt tests ran; source requires Go 1.26.11, while available Go is 1.23.2.
+- **Source PR #2:** previously checked on 2026-12-21 as open, not draft and not merged. No PR-state or branch-topology action was performed.
