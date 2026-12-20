@@ -9227,3 +9227,165 @@ Reviewer CI verdict / multi-runner failure / work gate.
 - R1 startup/persistence is substantially wired in source by 258, but its fixture correction and startup-helper tests still need CI validation. R2 shared budget and media/image/remux/thumbnail protections remain not yet audited.
 - No tests were run during this documentation audit. Source tests are documented as authored, not independently passing.
 - **Commits 261–522 remain unaudited (262 commits).**
+
+## 261 — 716001239deac30002fc9ed7f3c8b043f4174083
+
+**Message:** docs: preserve next-session TDrive workflow instructions [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 13:04:54 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Changes
+Adds a durable handover for the next worker. It requires rereading the live DIRECTIVE/REVIEW and repository guidance before code work; limits work to PR #2; reserves merge/approval/close/retarget decisions to the owner; prohibits PR comments as the reviewer response channel; requires exact-head compare-and-swap updates; documents the four-code-commit CI cadence; forbids hand-editing generated Wails bindings; requires a 10-minute heartbeat and a code/test/bug-hunt/DONE workflow; and explicitly says AGENT-LOG and REVIEW are append-only and frontend source must contain no U+FFFD.
+
+The handover also records run 48065158223 against the corrected R1 head at commit 260: Generated bindings, static/vulnerability analysis and Android were reported PASS; Windows Wails was reported FAIL in the unrelated mountfs test `TestSnapshotCacheTimeoutAndAdmissionCancellationCleanUp`; Tests/frontend, targeted race and Linux Wails were still in progress at handover time. The final result is not stated here. A direct Actions API lookup in this documentation audit returned 404, so these statuses remain handover-reported rather than independently verified.
+
+### Status
+Process/workflow handover only. It does not establish a clean R1 CI result.
+
+### Classification
+Mandatory next-session workflow / CI checkpoint / engineering process rules.
+
+---
+
+## 262 — 49bfefbc31695d7929c3db041d65061f9766494d
+
+**Message:** test: mock memory limit in storage e2e [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 13:08:06 UTC  
+**File:** frontend/e2e/settings.spec.ts.
+
+### Changes
+Extends the Storage settings E2E mock with GetMemoryLimit returning Auto, 8,192 MiB physical RAM, 819 MiB effective, 1,228 MiB Max, a 128 MiB Custom floor, desktop mode and a reason string. The test asserts that the memory-limit selector is visible and that GetMemoryLimit is called once while the Storage section is opened.
+
+### Status
+Test coverage was added; this commit does not contain a CI result. Reviewer commit 263 explicitly says the test-bearing commit needs to be included in a CI run. The later temporary hold in commit 266 supersedes that immediate trigger instruction.
+
+### Classification
+Frontend end-to-end test fixture / Storage settings API coverage.
+
+---
+
+## 263 — 6f4991d2376e8630afbe88bb59a2067670db300a
+
+**Message:** review: 49bfefbc needs a CI run  
+**Git author/date:** Deepesh J — 2026-12-08 13:19:59 UTC  
+**File:** .review/REVIEW.md.
+
+### Changes
+Records the reviewer instruction that commit 262 changes a test but uses [skip ci], and therefore does not prove the Storage E2E mock works. It requests the generated-bindings diff from job 147462679673 as a separate commit without [skip ci], so CI can validate both together. It also asks that R1 startup/settings tests remain under review until the actual failing test is identified or the relevant run goes green.
+
+### Status
+Review/work-gate documentation only. This instruction is later superseded in timing by commit 266's explicit shared-runner hold.
+
+### Classification
+Reviewer CI requirement / test-validation gate.
+
+---
+
+## 264 — 5394bfb7fc7a6338c43797e0842ed123ba7ebf6b
+
+**Message:** i18n: translate memory limit settings [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 14:40:23 UTC  
+**Files:** frontend/src/ui/app/AppRoot.dom.test.ts and 21 desktop locale JSON catalogs.
+
+### Changes
+Adds a DOM assertion that the AppRoot “Open Settings” action uses the Hindi translation. Translates the memory-limit strings in 21 of the 24 desktop locale JSON catalogs (Arabic, Bengali, German, Spanish, Persian, French, Hebrew, Hindi, Indonesian, Italian, Japanese, Korean, Dutch, Polish, Brazilian Portuguese, European Portuguese, Russian, Thai, Turkish, Ukrainian and Urdu).
+
+### Findings
+- The desktop catalog directory contains 24 locale JSON files. The Vietnamese, Simplified Chinese and Traditional Chinese catalogs are not changed by this commit; the inspected memory-limit keys are absent from those three files. The translation pass is therefore incomplete.
+- The Ukrainian catalog also changes the unrelated “Opening image…” value from valid text to `Початкове зоб��аження…`, which contains U+FFFD. This contradicts the no-replacement-character rule recorded in commit 261 and regresses an existing translation.
+- The change reports 917 total line additions/deletions across the test and catalog files. This documentation audit did not run JSON validation or frontend tests.
+
+### Status
+Partial localization with one definite UTF-8/replacement-character regression and three omitted locale catalogs.
+
+### Classification
+Phase B localization / i18n regression.
+
+---
+
+## 265 — 19955b11cde456245f7098ecabd0712f13ec8d3d
+
+**Message:** docs: record Phase B translation handoff [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 14:42:08 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Changes
+The commit changes the agent log by 2 additions and 158 deletions. The file drops from 651 lines / 84,082 bytes at its parent to 495 lines / 60,083 bytes after this commit. The diff removes the prior R1 audit and bug-hunt sections, process-ownership and tooling notes, CI 272 ledger and correction record, workflow-budget/next-queue notes, and the mandatory handover that had just declared the log append-only. The diff also reports no newline at end of file.
+
+### Findings
+This is not an append-only handoff: it rewrites/removes existing audit history and deletes the newly established durable process instructions. It weakens session continuity and makes the source-side review record less reliable. The change is documentation-only but is a material audit-trail integrity regression.
+
+### Status
+Unresolved documentation/process defect at this commit.
+
+### Classification
+Audit-log history deletion / violation of the source's own append-only rule.
+
+---
+
+## 266 — 1a0b2d67625ff8f6f909bfe3be7a5fdbb1660ade
+
+**Message:** review: hold CI pushes until 17:45 UTC (shared macOS runners) [skip ci]  
+**Git author/date:** svm-mcp-reserve[bot] — 2026-12-08 15:17:39 UTC  
+**File:** .review/REVIEW.md.
+
+### Changes
+Adds a temporary CI pause until 2026-12-08 17:45 UTC / 23:15 IST because the account's macOS runners were shared with the GitHub MCP server and were needed for its release handover. Until then, code commits as well as review commits are required to carry [skip ci]; no manual reruns or workflow dispatches are allowed. After the hold, one commit without [skip ci] should trigger the next batch.
+
+### Status
+Temporary reviewer scheduling instruction. It supersedes the earlier immediate CI-trigger wording from commit 263 for the duration of the hold. Commits 267 and 268 follow the temporary [skip ci] rule.
+
+### Classification
+Reviewer CI scheduling / shared-runner capacity constraint.
+
+---
+
+## 267 — 1cc9b047f3988c55db9543798a402dbc1961c78e
+
+**Message:** fix: pin memory preference reads to their directory  
+**Git author/date:** Deepesh J — 2026-12-08 15:41:12 UTC  
+**File:** backend/memorylimit/limit.go.
+
+### Changes
+Reworks ReadPreference to split the path into parent directory and entry name, open the parent once with os.OpenRoot, and perform Lstat/Open/Stat/Lstat relative to that pinned root. It rejects missing/invalid entry names, non-regular or oversized files, and file identity changes between the initial path inspection, opened descriptor and final path inspection. The bounded 4 KiB read and strict JSON/trailing-data checks remain in place.
+
+The source module declares Go 1.26.11, consistent with use of os.OpenRoot. The parent-directory handle prevents later path-component replacement from redirecting the relative entry open; descriptor identity checks further defend against entry replacement between inspection and open.
+
+### Status
+A substantive hardening of preference-file reads. No definite functional defect was identified in the inspected implementation. Cross-platform CI remains necessary; this audit did not execute tests.
+
+### Classification
+Filesystem path-race hardening / bounded preference reader.
+
+---
+
+## 268 — 0b7549d952ee28fd270a01f2dbef8b1b76dd0c3e
+
+**Message:** test: exercise symlinked memory preference rejection  
+**Git author/date:** Deepesh J — 2026-12-08 15:41:14 UTC  
+**File:** internal/app/memory_limit_test.go.
+
+### Changes
+Adds a direct test of memorylimit.ReadPreference using a symlink at memory-limit.json. The test requires an error when a symlink can be created and explicitly skips when the platform/environment cannot create one. This complements the existing app-level persistence test by exercising the exported reader directly.
+
+### Status
+Regression test added; not executed in this documentation audit. The test is appropriate for the new directory-rooted reader, although its presence is not evidence of a passing platform matrix.
+
+### Classification
+Symlink-rejection regression test / memory preference reader.
+
+---
+
+## Checkpoint after commit 268
+
+- **Diffs reviewed:** 268 / 522.
+- **Last audited source SHA:** 0b7549d952ee28fd270a01f2dbef8b1b76dd0c3e.
+- **Next source commit:** 201279bd5ddc1d00e9257046aae3e48662a6ba53 (#269, fix: write memory preference through a pinned data root).
+- **Source PR:** #2 remains open and unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- **R1:** substantially wired in source, but clean CI confirmation remains outstanding. The handover reports run 48065158223 with mixed/in-progress jobs; its final status was not independently retrievable in this audit.
+- **Phase B:** commit 264 translates the memory settings in 21/24 desktop locale catalogs but leaves vi/zh-CN/zh-TW untouched and introduces U+FFFD in the Ukrainian “Opening image…” string. Localization is incomplete and has a definite regression.
+- **Audit trail:** commit 265 removes 158 lines from .review/AGENT-LOG.md, violating the append-only rule added in commit 261. Treat this as an unresolved process/documentation defect.
+- **R2:** shared reservation budget, aggregate cross-session media range-cache LRU, image/thumbnail pixel reservations and bounded/charged/streamed fMP4 construction remain outstanding.
+- **Commit 267 hardens path handling for memory preference reads; commit 268 adds a direct symlink regression test. Neither is independently test-validated here.
+- **No tests were run during this documentation audit.** Source tests are recorded as authored, not independently passing.
+- **Commits 269–522 remain unaudited (254 commits).**
