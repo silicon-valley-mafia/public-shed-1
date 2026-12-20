@@ -52,17 +52,7 @@ The next unreviewed commit is **#457**, SHA 554993ea67c1ea2b839b40a366dd2fddc40c
 
 The source PR remains open, not draft and not merged. Source TDrive remains read-only.
 
-## PR #2 audit update — commits 493–512 (2026-12-21)
 
-The detailed audit now covers **512 of 522 commits**. This 20-commit batch adds W-17/W-18/W-20 safety test cases, deletes the source-side .review workspace, introduces bounded Windows cache-workspace deletion retries and canonical-path test helpers, then adds Settings > Storage/cache housekeeping with DOM and browser coverage.
-
-The main feature commit is #505: cache usage by category, selective clearing, thumbnail limits/age cleanup, health testing, free-space checks, thumbnail copy/restart, separate large-temp staging, portable mode, diagnostics and the tdrive cache CLI. #507 fixes an initial health-probe panic caused by slicing an undersized repeated string to 1 MiB. The initial age cleaner did not distinguish a long-running active scratch file from an old orphan; later live-temp tracking is the next audit item. The original CLI clear path guarded thumbnail deletion but not temporary/update deletion with the process lock, and the initial GUI update clear lacked the later updater-state guard.
-
-For #512, the owner reported Tests/frontend build, Generated bindings, Static/vulnerability analysis, Race detector, Browser frontend contracts, Wails Linux, Wails Windows and Android passing. macOS, iOS and WebKit were still queued for a hosted macOS runner. This is 8/8 jobs that ran, not full all-platform CI. The three CI-marker commits #499/#501/#503 had no source patch and their historical workflow results were not independently retrievable.
-
-The source PR remains open and unmerged. The source repository remains read-only in this audit.
-
-The next unreviewed commit is **#513**, SHA ac4dd3b39e453e1fdb0f333925c2b933943f4caa (record live scratch files so age-based cleaning skips them). There are **10 commits remaining** in PR #2.
 
 
 
@@ -78,6 +68,19 @@ The CI chronology is important. Run 48400399597 on #482 exposed four write-path 
 D-R4-4 is marked DONE. W-B1–W-B3 are marked T based on recorded prior runs; W-B4 remains pending because the new source-local Linux scenario has not been validated. No local Go tests/build/gofmt/frontend tests were run.
 
 The next unreviewed commit is **#493**, SHA 96617a8f8d93af74e9ec6981744944f5031f6936 (W-17 reject replacement cache volume identity at daemon startup). There are **30 commits remaining** in PR #2.
+
+## PR #2 audit update — commits 493–512 (2026-12-21)
+
+The detailed audit now covers **512 of 522 commits**. This 20-commit batch adds W-17/W-18/W-20 safety test cases, deletes the source-side .review workspace, introduces bounded Windows cache-workspace deletion retries and canonical-path test helpers, then adds Settings > Storage/cache housekeeping with DOM and browser coverage.
+
+The main feature commit is #505: cache usage by category, selective clearing, thumbnail limits/age cleanup, health testing, free-space checks, thumbnail copy/restart, separate large-temp staging, portable mode, diagnostics and the tdrive cache CLI. #507 fixes an initial health-probe panic caused by slicing an undersized repeated string to 1 MiB. The initial age cleaner did not distinguish a long-running active scratch file from an old orphan; later live-temp tracking is the next audit item. The original CLI clear path guarded thumbnail deletion but not temporary/update deletion with the process lock, and the initial GUI update clear lacked the later updater-state guard.
+
+For #512, the owner reported Tests/frontend build, Generated bindings, Static/vulnerability analysis, Race detector, Browser frontend contracts, Wails Linux, Wails Windows and Android passing. macOS, iOS and WebKit were still queued for a hosted macOS runner. This is 8/8 jobs that ran, not full all-platform CI. The three CI-marker commits #499/#501/#503 had no source patch and their historical workflow results were not independently retrievable.
+
+The source PR remains open and unmerged. The source repository remains read-only in this audit.
+
+The next unreviewed commit is **#513**, SHA ac4dd3b39e453e1fdb0f333925c2b933943f4caa (record live scratch files so age-based cleaning skips them). There are **10 commits remaining** in PR #2.
+
 
 
 
