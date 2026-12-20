@@ -787,3 +787,124 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** This corrects only the quoted string; it does not by itself prove the new console alias file creation works on Windows or validate the long-extension change. All pending CI jobs still need results.
 - **Tests / validation:** No local Go tests claimed. The commit is intended to trigger CI without [skip ci]; verify the resulting workflow rather than inferring success from the one-line syntax correction.
 - **Follow-up:** Inspect the next CI run for post-F8 test/frontend, race, static, Linux/Windows, iOS, macOS and WebKit outcomes; then continue with commit #65.
+
+
+## Commit #65 — record CI #304 progress after the F8 test-literal fix
+
+- **SHA:** [8988ff7bea67b4d6640ed69e07de15c220a01fc8](https://github.com/silicon-valley-mafia/TDrive/commit/8988ff7bea67b4d6640ed69e07de15c220a01fc8)
+- **Message:** U1: record CI 304 progress [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 18:26:32 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records workflow 48127010449 on #64. Go tests/vet, race, static/vulnerability, generated bindings, frontend/browser, Android and Windows passed. Linux Wails build was still in progress; macOS/WebKit queued; iOS was cancelled in the progress snapshot.
+- **Root cause / motivation:** Verify the isolated syntax repair from #64 and ensure the malformed test file no longer blocks package compilation.
+- **Status:** **Initial validation strongly improved, workflow not complete.** Core tests and builds pass in the snapshot, but platform jobs remain queued/cancelled/in progress.
+- **Classification:** CI evidence; documentation.
+- **Pros:** Demonstrates the parser fix restored test, race and static jobs, allowing prior code tests to execute.
+- **Cons / risks:** The first status is a progress snapshot; do not treat Linux in progress or queued macOS/WebKit as passing. iOS cancellation is unresolved.
+- **Tests / validation:** The source log lists passing tests/vet, race, static, bindings, frontend, browser, Android and Windows; Linux was active. No local tests run here.
+- **Follow-up:** #66 and #67 provide the final test gate and correct the final platform states.
+
+## Commit #66 — record CI #304 final test gate
+
+- **SHA:** [485e37d2536e70d8903d195e76d07f688341ea41](https://github.com/silicon-valley-mafia/TDrive/commit/485e37d2536e70d8903d195e76d07f688341ea41)
+- **Message:** U1: record CI 304 test gate results [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 18:28:54 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records that #64 repaired the malformed Go literal and that CI #304's completed test/build checks passed: Go tests (including the console aliases and long-extension cap regression), Go vet, race, static/vulnerability, generated bindings, frontend typecheck/lint/coverage/build, browser contracts, Android, Windows Wails/installer and Linux Wails/AppImage. At this initial snapshot macOS and WebKit were still described as queued; iOS was cancelled. It explicitly asks whether iOS cancellation should be re-queued or left as an unresolved platform gate.
+- **Root cause / motivation:** Document test evidence after the F8 syntax fix and close the code-related CI blocker.
+- **Status:** **F8 compile defect resolved in the tested head; core code checks green.** Platform completion remains separate; the subsequent #67 corrects macOS from queued to cancelled in the final job response.
+- **Classification:** CI evidence; documentation.
+- **Pros:** Confirms the long-extension and Windows console alias tests actually executed after parsing was repaired.
+- **Cons / risks:** The first final-gate note uses a pre-completion platform snapshot; iOS cancelled and macOS/WebKit had not all completed.
+- **Tests / validation:** CI #304 test/frontend, Go tests/vet, race, static/vulnerability and builds passed; iOS cancelled; macOS/WebKit not yet complete in this entry.
+- **Follow-up:** #67 corrects final job statuses; #68 introduces URL text-length bounds after the reviewer gate is clarified.
+
+## Commit #67 — correct final CI #304 platform states
+
+- **SHA:** [ab9177700e01b7d1c28104f6b4966d6fe6726310](https://github.com/silicon-valley-mafia/TDrive/commit/ab9177700e01b7d1c28104f6b4966d6fe6726310)
+- **Message:** U1: correct CI 304 platform job states [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 18:30:12 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Corrects the pre-completion platform snapshot using the final workflow job response: macOS Wails was cancelled, iOS was cancelled, WebKit remained queued; Linux/AppImage passed. Repeats the other core passes and asks the reviewer whether macOS/iOS cancellations can remain unresolved while U1 proceeds.
+- **Root cause / motivation:** The previous #66 status reflected an earlier job snapshot, not the final job state; this commit preserves the precise end-state.
+- **Status:** **CI bookkeeping correction only; no source behavior changed.** Code-related tests/builds are green; macOS/iOS are cancelled, WebKit queued, not passes.
+- **Classification:** CI evidence correction; documentation.
+- **Pros:** Prevents a false statement that macOS remained queued and keeps cancelled jobs distinct from successful jobs.
+- **Cons / risks:** Platform confidence is still incomplete. The workflow has no executed code-job failures, but platform cancellations leave gaps.
+- **Tests / validation:** Final #304 state: tests/frontend, race, static, bindings, browser, Android, Linux and Windows pass; macOS/iOS cancelled; WebKit queued; Store skipped.
+- **Follow-up:** #68 begins URL-text resource bounds; keep platform cancellations in the summary until a later successful run.
+
+## Commit #68 — bound individual URL input and aggregate pasted text
+
+- **SHA:** [2442fc367d8671dae2edb80e7be7f7bdf67ce170](https://github.com/silicon-valley-mafia/TDrive/commit/2442fc367d8671dae2edb80e7be7f7bdf67ce170)
+- **Message:** U1: bound URL input size
+- **Author/date:** Deepesh J — 2026-12-08 18:36:47 UTC
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go and url_download_test.go; frontend/src/modules/url-import-model.ts and url-import-model.test.ts; frontend/src/ui/modals/UrlImportModal.svelte.
+- **Code changes:** Adds an 8 KiB raw URL byte limit in Go, checked before trim or URL parsing, returning ErrURLDownloadInvalid for oversized input. Adds matching 8 KiB per-line UTF-8 limit in the frontend and an aggregate textarea byte limit calculated as 20 × (8 KiB + newline). Replaces unbounded split-based parsing with a line-boundary scan, retains at most 20 invalid diagnostics, counts/skips overlong lines while preserving valid siblings and rejects an oversized aggregate before parsing. Modal disables submission when the whole payload exceeds the cap and displays translated messages for aggregate overflow and oversized lines. Tests cover exact per-URL boundary, aggregate overflow, large invalid-line diagnostic count and backend rejection before network access.
+- **Root cause / motivation:** #62 found arbitrary URL strings reached url.Parse through the Wails bridge, and the frontend could split/retain an arbitrarily large pasted value or invalid lines even though accepted URLs were capped at 20.
+- **Status:** **Input-boundary fix implemented; verified by the next CI run #306's core test/frontend checks.** Mac/iOS/WebKit were still queued in that run.
+- **Classification:** Security/input-validation fix; resource bounds; frontend UX; regression tests.
+- **Pros:** Bounds bridge input, parser work, temporary line-array allocation and invalid diagnostic retention; UTF-8 byte counts correctly handle multibyte content; valid lines can survive alongside oversized siblings.
+- **Cons / risks:** The frontend and Go limits must remain synchronized. Aggregate input cap is sized from 20 maximum-length URLs plus separators; if item count/URL limit changes, update both definitions and tests. The URL-text cap does not substitute for aggregate downloaded-byte budget.
+- **Tests / validation:** Adds Go TestURLDownloaderRejectsOversizedURLInput and Vitest per-line/aggregate/invalid-diagnostic tests. CI #306 later reports Tests/frontend and Go tests/vet passed, along with race/static/bindings/browser and Linux/Windows/Android. No local tests are claimed here.
+- **Follow-up:** #69 documents the exact branch baseline and outstanding U2/U3 requirements; #70 records #306 check results.
+
+## Commit #69 — re-establish PR base, current architecture and remaining gaps
+
+- **SHA:** [b2b742cd85f026bfd794145bbaa3693071571112](https://github.com/silicon-valley-mafia/TDrive/commit/b2b742cd85f026bfd794145bbaa3693071571112)
+- **Message:** D: record branch baseline and URL import design [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 18:53:50 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a broad baseline/design note at PR base d1f8b257 and product head 2442fc36, correcting earlier research snapshot references. Confirms the existing uploader, failure classifier and upload queue remain unchanged; identifies URL-specific additions in downloader, frontend model/modal, Wails API bridge and transfer orchestration. Maps full UI hooks, queue, native path-drop flow, Resolve → Acquire → Upload path, app-private 0700 directory/0600 stage, cleanup on error/logout/crash, and transfer drain. Records 8 KiB URL and aggregate paste limits, 2 GB per-file cap, 1 GiB cache reserve, 20-item cap, one active acquisition and ten waiting batches. Reiterates that no DataTransfer File/Blob or URL/HTML browser payload bridge exists. Explicitly lists remaining U2 defects (aggregate progress field semantics and upload stage, no backend 8 GiB aggregate quota, queue-full UX) and U3 work (browser payloads, bounded staging, Wails platform decision). Notes the physical staged basename still uses sanitized remote filename rather than opaque app-generated leaf because path-based uploader takes its display name from the path. Records strings requiring localization.
+- **Root cause / motivation:** The long PR series had multiple research snapshots and code changes; this commit reanchors the architecture against actual PR base and current head instead of relying on older upstream snapshot fc01ebf3.
+- **Status:** **Documentation/baseline only; no code issue fixed.** It is a valuable audit snapshot but its outstanding items must be checked against later commits because subsequent fixes may resolve them.
+- **Classification:** Architecture documentation; repository baseline; design reconciliation.
+- **Pros:** Clarifies which subsystems truly changed and which existing upload primitives were reused, establishes lifecycle/ownership and limits, and distinguishes current functionality from proposed browser intake.
+- **Cons / risks:** A large append-only note can become stale immediately as later commits change U2/U3; use it as a dated baseline, not timeless current state. Some design differences (opaque filename) require explicit decision.
+- **Tests / validation:** No code/test changes. It records CI #306 checkpoint on #68: tests/frontend, Go test/vet, race, browser, static, bindings, Linux/Windows/Android passed; macOS/iOS/WebKit remained queued.
+- **Follow-up:** #70 records the CI checkpoint; #71 implements aggregate progress; #72 corrects the batch-status regression expectation.
+
+## Commit #70 — record CI #306 results after URL input bounds
+
+- **SHA:** [c83a08b52cc0088827fab020352dfdc5162e2580](https://github.com/silicon-valley-mafia/TDrive/commit/c83a08b52cc0088827fab020352dfdc5162e2580)
+- **Message:** D: record CI 306 results [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 18:55:53 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records workflow 48132353506 on #68: Tests/frontend (including Go tests/vet, frontend typecheck/lint/coverage/build), generated bindings, race, static/vulnerability, browser contracts, Linux, Windows and Android passed. Darwin, iOS and WebKit remained queued. No executed job failed; no manual rerun/dispatch.
+- **Root cause / motivation:** Preserve test status for URL-input-boundary changes and clearly distinguish platform jobs not yet run.
+- **Status:** **Core U1 input-boundary validation passed; cross-platform matrix incomplete.** Queued jobs are not counted as passes.
+- **Classification:** CI evidence; documentation.
+- **Pros:** Confirms the new Go and Vitest boundary tests along with static/race/build checks passed.
+- **Cons / risks:** macOS/iOS/WebKit remain unknown. No final all-platform-green claim is justified.
+- **Tests / validation:** CI #306 completed core jobs successful; platform jobs queued. No local tests run here.
+- **Follow-up:** #71 is the next code change; inspect its CI and ensure aggregate progress remains correct through cancellation/failure.
+
+## Commit #71 — implement cumulative byte and two-stage URL batch progress
+
+- **SHA:** [70aa401533331b80fd0b3d0983788fc0ef9777db](https://github.com/silicon-valley-mafia/TDrive/commit/70aa401533331b80fd0b3d0983788fc0ef9777db)
+- **Message:** U2: report cumulative URL batch progress
+- **Author/date:** Deepesh J — 2026-12-08 19:00:17 UTC
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.ts; frontend/src/modules/transfers.dom.test.ts.
+- **Code changes:** Adds itemsDone/itemsTotal, completedBytes, activeBytes and itemProgress to ActiveURLImportRun. New updateURLImportAggregateProgress publishes the aggregate Activity progress as settled item count plus current item's fractional progress, stores cumulative acquired bytes separately and does not set total when no actual batch byte total is known. Each item assigns first 0–50% to HTTP acquisition and 50–100% to Telegram upload; upload-start advances to the second half, upload-progress advances through it, and completion/accepted/error settles the active item. Failed/canceled rows are settled once. Removes previous misuse of done+failures as byte counts and current-file Content-Length as whole-batch total. Adds DOM tests for immediate failure before any progress (detail should say “1 of 2 files”, not bytes), cumulative bytes for different file sizes and aggregate progress continuing during the second file's Telegram send.
+- **Root cause / motivation:** Fixes concrete U2 findings #45 and #55: file counts masqueraded as bytes, downloads did not aggregate across items, and the overall bell progress stalled after acquisition when Telegram upload began.
+- **Status:** **Source implementation and regression coverage added; post-change CI evidence not included in this commit.** #72 further corrects one test's expected Activity outcome.
+- **Classification:** Bug fix; progress/observability improvement; regression tests.
+- **Pros:** Separates count and byte dimensions, reports cumulative acquired bytes, advances batch UI through both transfer stages and keeps progress monotonic by allocating per-item halves.
+- **Cons / risks:** The 50/50 stage weighting is a UI convention rather than a byte-weighted estimate; it can be inaccurate for small downloads with very large Telegram sends or unknown download totals, though it preserves a monotonic aggregate. Cumulative bytes represent acquired local bytes, not Telegram network bytes; this distinction should be clear in UX. Event order and cancellation settlement need tests.
+- **Tests / validation:** Adds two DOM regressions, one checks count-vs-byte detail after early failure and one emits download then upload events and checks progress increases. Commit log says no local run and expects next CI.
+- **Follow-up:** #72 corrects the partial-failure test to expect failed overall Activity while preserving successful per-file status. Later CI must run these regressions.
+
+## Commit #72 — correct expected activity status after partial failure
+
+- **SHA:** [01e8d9fdec6fa213090c9f0f3abbb4bda544e202](https://github.com/silicon-valley-mafia/TDrive/commit/01e8d9fdec6fa213090c9f0f3abbb4bda544e202)
+- **Message:** U2: assert per-item result after partial failure [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 19:12:24 UTC
+- **Files:** frontend/src/modules/transfers.dom.test.ts only.
+- **Code changes:** Updates the immediate-failure/cumulative-progress test added in #71. Instead of waiting for the overall Activity status to be done when the second file completes, it waits for file 2 to be done and then asserts overall Activity is failed, with per-file states [failed, done] and aggregate progress 100% with itemsDone/itemsTotal = 2.
+- **Root cause / motivation:** The previous assertion incorrectly equated successful completion of the queue loop with an all-success batch. A batch that has one failed item and one successful item should finish processing but remain failed overall.
+- **Status:** **Test expectation corrected; production code unchanged.**
+- **Classification:** Test correction; partial-failure regression coverage.
+- **Pros:** Verifies per-item outcome and aggregate completion independently; prevents false green Activity status when one URL failed.
+- **Cons / risks:** The test asserts current product semantics that Activity status failed if any item fails. Future UX changes must consciously preserve or update that behavior.
+- **Tests / validation:** Test-only edit; no test run result in this commit.
+- **Follow-up:** The next CI run must validate #71 progress behavior and #72's partial-failure expectation.
