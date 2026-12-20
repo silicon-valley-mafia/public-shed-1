@@ -417,3 +417,20 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - R1 remains substantially implemented but awaiting clean CI confirmation. R2 shared reservations, aggregate range-cache LRU, image/thumbnail pixel admission and fMP4 segment bounds/streaming remain outstanding.
 - No tests were run during this documentation audit. Source test additions are not independently verified as passing.
 - Commits 269–522 remain unaudited (254 commits).
+
+## PR #2 detailed-audit checkpoint — after commit 276
+
+- Audited commit count: 276 / 522.
+- Last audited source SHA: fd2cbf8b70d3f97af09777c7a6d4cabaec40abe9.
+- Next source commit: ec6214bbdc65f87e855b150acc1eefe6e8cc2c4f (#277, i18n: translate memory limit maximum in German and Dutch).
+- Source PR #2 remains open/unmerged at head 192927422396f664a18aa0919a0d433321d1c8d7; base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; compare inventory 522 commits and 223 changed files.
+- Commit 269 attempts OpenRoot-based temp-file creation but introduces literal escaped newlines and missing imports; 270 has no changes; 271 fixes syntax/imports.
+- Commit 273 rolls back OpenRoot-based writer creation and returns to os.CreateTemp plus path-based cleanup/replacement. Commit 276 removes the now-unused random suffix helper. Reads remain directory-rooted from 267; writes are not.
+- Commit 272 records run 48097039728: frontend TS7053, plus unexplained bare internal/app failure in race and Windows Wails. The source log notes SQLite “out of memory (14)” during a failing startup test after early memory-limit application.
+- Commit 274 moves memory-limit application after successful core.New in both GUI and daemon, adds tests to restore process-global runtime state and verifies that failed core startup leaves the old limit intact. It also fixes the TS7053 catalog typing.
+- Commit 275 reports run 48102388719: frontend typecheck and lint passed; most other jobs were pending/queued. Actions API retrieval returned 404, so no completed green CI result is established.
+- Commit 265's source agent-log deletion remains unresolved; at commit 275/276 the source log still contains the literal ...[29398 more characters cut] marker and missing historical content.
+- Phase B remains incomplete: 21/24 locale catalogs updated by 264; vi/zh-CN/zh-TW omitted; Ukrainian “Opening image…” includes U+FFFD.
+- R1 startup ordering has been corrected in source but remains awaiting full independently verified CI. R2 reservations, media LRU, image/thumbnail pixel admission and fMP4 segment caps/streaming remain outstanding.
+- No tests were run during this documentation audit. Source test additions and partial CI results are not treated as passing.
+- Commits 277–522 remain unaudited (246 commits).
