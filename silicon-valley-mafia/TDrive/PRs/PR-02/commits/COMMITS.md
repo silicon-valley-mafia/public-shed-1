@@ -7519,3 +7519,308 @@ Commit 199 created the journal API but did not yet invoke it. The cleanup must r
 - **CI:** run 258 overall cancelled. The agent log reports several jobs completed successfully, but browser E2E failed due the void-method mock and the correction came after the run. Broader packaging remained cancelled; later CI required.
 - **No tests were run during this documentation audit.**
 - **No claim of PR completion:** commits 201–522 remain unaudited.
+
+
+---
+
+## 201 — 0089442d1c1b9472e5b2357d70e84ae640572660
+
+**Message:** F5: journal old cache roots when changing preference  
+**Git author/date:** Deepesh J — 2026-12-08 08:42:04 UTC  
+**File:** internal/app/cache_location.go.
+
+### Code changes
+Adds scheduleCacheCleanupBeforePreferenceChange and calls it before both SelectCacheLocation saves a new preference and UseDefaultCacheLocation removes the old one. It journals the cache root used by the current process, then checks the existing cache-location preference and journals a distinct prior custom root if the JSON is valid and within the 4 KiB size bound. The old custom root includes its volume marker identity. Malformed prior preference bytes do not block explicit user recovery after the current root has been scheduled.
+
+### Root cause / motivation
+Cache-backed services and mounted sessions retain the process's startup cache root until restart. Deleting that root from the live Settings callback could disrupt active writes. The selected design records the old current and persisted roots and deletes them in a later startup.
+
+### Status
+**Preference-change journaling connected to Change and Use default.** Actual deletion remains deferred to a later process.
+
+### Classification
+**Lifecycle integration / deferred cache cleanup.**
+
+### Pros
+- Schedules cleanup before changing or deleting the stored preference.
+- Preserves distinct old custom roots across multiple preference changes.
+- Uses the prior marker identity to guard removable-volume cleanup.
+
+### Cons / risks / edge cases
+- The prior preference is read with Lstat then os.ReadFile, not through a pinned config-directory root.
+- A malformed prior preference is skipped after scheduling the current process root; the unknown former target cannot be recovered from malformed bytes.
+- Retry metadata has not yet been added to the initial journal implementation.
+- No tests are included in this commit.
+
+---
+
+## 202 — 15995739cb0543086183f72b68ac6069d49bff9e
+
+**Message:** F5: clean mount staging and previous caches on full logout  
+**Git author/date:** Deepesh J — 2026-12-08 08:42:29 UTC  
+**File:** backend/auth/logout.go.
+
+### Code changes
+Adds best-effort full-logout cleanup for the current mount-staging subtree and pending previous cache roots. Both use the existing cleanup wrapper, which logs failures without blocking persistent account/session cleanup.
+
+### Root cause / motivation
+The earlier F5 logout change did not include mount-write staging and did not yet consume the deferred previous-cache journal.
+
+### Status
+**Full logout now attempts current mount-staging cleanup and previous-root cleanup.** A later commit distinguishes ordinary startup from logout so staging is not deleted before durable mount-write recovery.
+
+### Classification
+**Logout integration / cache lifecycle cleanup.**
+
+### Pros
+- Includes the new mount-staging directory in disposable cache cleanup.
+- Attempts pending previous-root cleanup.
+- Does not let cache failures block account/session deletion.
+
+### Cons / risks / edge cases
+- This initial call to CleanupPendingCacheLocations does not yet distinguish startup recovery from post-logout cleanup. Commit 207 introduces a separate post-logout mode.
+- Unavailable volumes can leave old data behind by design.
+- No tests are included in this commit.
+
+---
+
+## 203 — c77e640ccdb2c75c30f19be009509d3467f06fd6
+
+**Message:** F5: test deferred previous-cache cleanup safety [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:43:02 UTC  
+**File:** backend/datadir/datadir_test.go.
+
+### Code changes
+Adds tests for removal of a distinct previous custom cache while preserving the active cache, retaining a cleanup record when the previous volume marker is replaced, cleaning successfully after the original marker returns, and consuming a record for the active root without deleting it.
+
+### Root cause / motivation
+The deferred-cleanup implementation needs to demonstrate that it only removes an inactive root with the original marker identity, and that active cache contents remain untouched.
+
+### Status
+**Core safety scenarios added, but the first test helper contains a malformed marker fixture.** It writes the two-character backslash+n sequence rather than an actual newline in the marker. Commit 208 corrects the fixture.
+
+### Classification
+**Regression tests / cleanup safety contract.**
+
+### Pros
+- Covers previous-root deletion and active-root exclusion.
+- Exercises marker mismatch followed by marker restoration.
+- Records the intent to preserve the active cache.
+
+### Cons / risks / edge cases
+- The marker helper's incorrect newline spelling can invalidate all custom-volume scenarios before the intended assertions.
+- [skip ci] means this commit has no workflow result.
+- Tests were not run during this documentation audit.
+
+---
+
+## 204 — 204444d6e89ffd886765e1852d0947de9d49f54a
+
+**Message:** docs: record CI 259 job results and budget correction [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:45:03 UTC  
+**File:** .review/AGENT-LOG.md.
+
+### Code changes
+Appends job-level evidence for CI run 259 (workflow 48020788646, head 3689da56). The overall workflow conclusion is cancelled. Android, browser contracts, Windows Wails, generated bindings, static/vulnerability analysis, frontend tests/build, WebKit contracts and targeted race detector are reported successful. iOS and macOS/Linux packaging plus Windows Store packaging were cancelled. Linux completed native cache/auth/media, biometric, daemon/mount/folder-download tests, vet, CLI and Linux app build before AppImage packaging was cancelled; Windows completed native tests, CLI, Wails app, package identity and installer checks.
+
+It also corrects commit 3689da56's classification to F2a-3 (Wails mock void-method response fix), not the true deferred F8 review item. The agent log discloses extra runs 260–263 after the CI budget was exceeded; 260–262 were cancelled and 263 was queued/initializing when checked. No manual dispatch or rerun was reported.
+
+### Root cause / motivation
+The reviewer required exact CI evidence and a correction of the earlier run-status ambiguity.
+
+### Status
+**Agent-log CI evidence appended.** Run 259 is not an overall green workflow, despite several completed jobs passing.
+
+### Classification
+**CI evidence / process correction.**
+
+### Pros
+- Separates completed job results from overall workflow status.
+- Records platform jobs that did not finish.
+- Corrects F2a-3 versus F8 classification.
+- Discloses the extra workflows created after the budget was exceeded.
+
+### Cons / risks / edge cases
+- Job-level successes cannot be described as a full green workflow.
+- The CI budget overrun is recorded by the agent itself.
+- This audit did not independently execute or rerun CI.
+
+---
+
+## 205 — 02757a731c47fd2b316b0d61f372a8ff047d9a6e
+
+**Message:** F4-1: fix mount cache staging path [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:56:25 UTC  
+**Files:** backend/mountadapter/constructor.go, backend/mountcontroller/writer.go, backend/mountcontroller/writer_adapter_test.go, backend/mountwrite/staging.go, backend/mountwrite/staging_test.go.
+
+### Code changes
+- Corrects writerStagingRoot to join the final datadir.CacheDir result directly with mount-staging/<driveID>; removes the duplicated TDrive component.
+- Preserves the pre-custom-cache location as a read/remove-only legacy root: os.UserCacheDir()/TDrive/mount-staging/<driveID>. Desktop platforms pass this root into DiskStagingStore; Android/iOS do not.
+- Extends DiskStagingConfig with LegacyRoots. At construction, DiskStagingStore inventories regular files in accepted legacy roots and accounts their byte sizes against UsedBytes and aggregate quota.
+- Open accepts a staged object's path only if it is the active expected path or an exact known legacy-root path. Legacy files are opened through os.OpenRoot after checking root identity, regular-file type and SameFile identity. Existing size and SHA-256 checks still apply.
+- Remove and RemoveOperation can remove validated legacy staged objects relative to the opened legacy root. New writes always use the active root, never a legacy root.
+- Adds tests for recovering/removing a legacy staged file, rejecting a symlinked legacy staged file, deriving the corrected staging path and retaining the previous default path for compatibility.
+
+### Root cause / motivation
+F4-1 found that datadir.CacheDir already returns the TDrive cache directory, so adding another TDrive created the wrong path. Simply correcting the write path would strand pending SQLite mount-write journal records whose StagedObject.Path still points to the former OS cache staging directory.
+
+### Status
+**New mount staging uses the selected cache root and the old root remains read/remove-only for pending persisted work.** Tests are added but were not run in this documentation audit.
+
+### Classification
+**Path fix + backward-compatibility migration + rooted recovery + regression tests.**
+
+### Pros
+- Fixes the duplicate path component.
+- Keeps pending pre-upgrade mount-write operations recoverable.
+- Restricts legacy access to known roots and regular files.
+- Includes legacy bytes in staging quota accounting.
+- Prevents new writes from continuing to use the old OS-cache location.
+
+### Cons / risks / edge cases
+- Legacy-root inventory is a startup snapshot; changes by external processes can make the recorded legacy byte count stale.
+- Path ownership, root pinning and hash/size validation remain critical because persisted paths cross an upgrade boundary.
+- No tests were run during this documentation audit.
+
+---
+
+## 206 — cb3fcb8b1063e6eeb1063fc484bdfa6617ac6552
+
+**Message:** F5-T: isolate unavailable-cache logout test [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 08:57:38 UTC  
+**Files:** .review/AGENT-LOG.md, backend/auth/logout_test.go, backend/mountcontroller/writer_adapter_test.go.
+
+### Code changes
+- Adds t.Cleanup to the unavailable-volume logout test to reset the global datadir base and cache overrides after asserting the missing custom cache remains configured during logout.
+- Changes the F4 writer path test to set an actual datadir cache override, resolve it with datadir.CacheDir, and compare writerStagingRoot against the real result plus mount-staging/42.
+- Registers cleanup for the global datadir overrides in the writer test as well.
+- Appends agent-log evidence that the SQLite mount-write journal persists absolute StagedObject.Path values, and recovery opens/removes them through DiskStagingStore. Therefore the old OS-cache root must remain read/remove-only for already persisted mount writes.
+
+### Root cause / motivation
+The F5 missing-volume test intentionally poisons a package-global cache override and leaked it into later tests. The previous F4 path test did not verify the real datadir.CacheDir contract.
+
+### Status
+**Test global-state cleanup and F4 path test setup corrected.** No production behavior changes.
+
+### Classification
+**Test isolation / test-fixture correction / agent-log evidence.**
+
+### Pros
+- Prevents the removed-volume override from leaking into later auth tests.
+- Tests the mount root using the real cache resolver.
+- Documents why compatibility access to the old staging location is required.
+
+### Cons / risks / edge cases
+- The cleanup resets to empty overrides rather than snapshotting any preexisting test state; package tests must remain isolated from parallel mutation of datadir globals.
+- No Go tests were run during this documentation audit.
+
+---
+
+## 207 — c31caec08ab67ec2aeae037cd5675145a5db9724
+
+**Message:** F5-2: append retryable previous-cache cleanup [skip ci]  
+**Git author/date:** Deepesh J — 2026-12-08 09:00:52 UTC  
+**Files:** backend/auth/logout.go, backend/datadir/cache_cleanup.go, internal/app/cache_location.go.
+
+### Code changes
+
+**Journal schema and bounded retries**
+- Replaces one-file-per-target journals with a single pending-cache-cleanup.json array.
+- Records each old root's base, optional marker, UTC timestamp and attempt count.
+- Sets a 64 KiB maximum journal size and a five-attempt limit.
+- Appends preference changes to the journal instead of overwriting earlier targets.
+- On cleanup failure, increments Attempts and keeps the record for a later startup until the fifth failed attempt; at that point it logs an abandonment error and drops the record.
+- Validates timestamp and attempt metadata when reading records; rejects empty/invalid bases, missing required markers and out-of-range attempt counts.
+
+**Safe startup versus logout cleanup**
+- Keeps CleanupPendingCacheLocations in a preserve-mount-staging mode for startup.
+- Adds CleanupPendingCacheLocationsAfterLogout, which permits removal after full logout has removed the durable mount-write journal.
+- Changes full logout to call the latter helper.
+
+**Pending mount-write protection**
+- Before deleting a previous TDrive cache root during startup, checks the direct mount-staging child through opened directory handles.
+- If any drive staging entry/file remains, cleanup returns a pending-staging error, increments the retry count and retains the cache tree for the next startup.
+- If mount staging is absent or empty, removal proceeds through the pinned old cache base, checks base identity and marker, verifies no overlap with persistent app data, and removes only the direct TDrive child.
+- Adds a separate helper to enumerate mount-staging drive directories under the opened cache root and reject unsafe/non-directory entries.
+
+**Preference integration**
+- Simplifies CacheCleanupTarget to Base, Marker and MarkerRequired; derives Base/TDrive internally instead of serializing a separate Directory path.
+- Tightens old-root identity checks and the persistent-data overlap check.
+- Changes the preference-change scheduling helper to pass the simplified target.
+
+### Root cause / motivation
+The first journal has no retry attempts and could delete a previous cache while the durable mount-write journal still referenced staging files under that root. The new behavior makes cleanup retryable and waits for recovery ownership to end before deleting the old cache.
+
+### Status
+**Retryable journal and pending-staging protection implemented.** Commit 208 supplies the first-use creation fix and regression coverage.
+
+### Classification
+**Deferred-cleanup subsystem hardening / recovery lifecycle integration.**
+
+### Pros
+- Supports multiple pending roots in one bounded file.
+- Limits retries and logs when cleanup is abandoned.
+- Prevents old cache deletion while mount-write recovery still needs its staged files.
+- Separates startup cleanup from post-logout cleanup.
+- Continues to require marker identity and direct-child deletion.
+
+### Cons / risks / edge cases
+- The writer still creates/renames the persistent journal using path-based os.CreateTemp/os.Rename rather than a pinned config-directory root.
+- The first version of ScheduleCacheCleanup errors when the journal does not exist; commit 208 fixes this.
+- After five failed attempts the record is dropped, but stale cache data can remain without automatic future cleanup.
+- The mount-staging check must remain synchronized with all legacy roots and mount-write recovery semantics.
+
+---
+
+## 208 — f2df4839a224d193517497023a91c63881fcaadd
+
+**Message:** F5-2: test retryable previous-cache cleanup  
+**Git author/date:** Deepesh J — 2026-12-08 09:03:07 UTC  
+**Files:** .review/AGENT-LOG.md, backend/datadir/cache_cleanup.go, backend/datadir/datadir_test.go.
+
+### Code changes
+- Fixes first journal creation: ScheduleCacheCleanup now treats a missing pending-cache-cleanup.json as an empty record list rather than returning os.ErrNotExist.
+- Adds/extends tests for successful removal of a prior custom root, active-root exclusion, and removal of the completed journal.
+- Adds tests that preserve the journal and old cache when the marker mismatches or the old volume is unavailable, then clean when the original marker returns.
+- Adds a test proving a symlinked TDrive child is not recursively deleted and the journal remains.
+- Adds a test proving pending mount-staging data prevents deletion until it has been drained.
+- Adds a test that appends multiple cleanup targets to one journal and checks attempts persist across repeated failures; the record is dropped at the configured fifth attempt.
+- Corrects the marker-test helper from literal backslash+n to an actual newline, repairing the invalid marker fixture in commit 203.
+- Appends agent-log notes listing the new test coverage and retaining the distinction between implemented and not locally executed.
+
+### Root cause / motivation
+The retry-journal implementation needed coverage for first use, append behavior, old/active root handling, marker mismatch, symlink safety, unavailable volumes, mount-staging retention and retry exhaustion. The tests expose and correct the initial no-journal error and malformed marker helper.
+
+### Status
+**First-use journal append and the key deferred-cleanup safety cases are covered in tests.** The marker fixture now matches the production marker format. The tests were not run during this documentation audit.
+
+### Classification
+**Regression-test expansion + journal initialization bug fix + test-fixture correction.**
+
+### Pros
+- Covers successful prior-root cleanup, active-root retention, marker mismatch/remount retry and unavailable-volume retry.
+- Verifies symlinked TDrive child data is preserved.
+- Verifies cleanup waits for mount-write staging to be drained.
+- Verifies records append together and attempts are bounded.
+- Fixes the first-schedule no-journal path.
+
+### Cons / risks / edge cases
+- After five failed cleanup attempts, the record is removed even if old cache contents remain. The error is logged, but no longer automatically retried.
+- The pending-staging test models completed recovery by deleting the staged file rather than exercising the entire mount-controller recovery lifecycle.
+- The test suite was not run during this documentation audit.
+- The persistent journal remains written with path-based operations; descriptor-rooted journal persistence would be a separate hardening task.
+
+---
+
+## Checkpoint after commit 208
+
+- **Diffs reviewed:** 208 / 522.
+- **Last audited SHA:** f2df4839a224d193517497023a91c63881fcaadd.
+- **Next source commit:** retrieve from compare page 11 after commit 208.
+- **F5 deferred cleanup:** preference changes now journal current and previous roots; startup cleanup skips the active root and waits for mount-write recovery; full logout has a post-recovery cleanup mode. The journal is append-only, bounded to 64 KiB and retries cleanup failures up to five times.
+- **F4-1:** new mount writes use datadir.CacheDir/mount-staging/<driveID>, and persisted old paths remain read/remove-only through a verified legacy root so SQLite recovery records continue to work after upgrade.
+- **F5 tests:** global datadir state is restored with t.Cleanup. The new journal tests cover active, previous, unavailable, marker-mismatch, symlinked child, pending mount staging and retry exhaustion. The initial marker helper and first-journal creation bugs were corrected in commit 208.
+- **CI:** run 259 overall cancelled despite multiple successful jobs. Extra runs 260–263 were recorded after CI-budget violations; later job conclusions need independent review before final PR sign-off.
+- **Remaining risks:** journal persistence still uses path-based config-directory operations; abandoning after five failed attempts can leave old data without further retries; the legacy mount-staging inventory and recovery path need broader end-to-end verification.
+- **No tests were run during this documentation audit.** Do not report source tests as passed unless supported by the recorded specific CI job.
+- **No claim of PR completion:** commits 209–522 remain unaudited.
