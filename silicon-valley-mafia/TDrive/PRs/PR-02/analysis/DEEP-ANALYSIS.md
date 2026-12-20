@@ -326,3 +326,14 @@ The history then adds a reviewer-owned process layer in .review. The initial Rou
 The first directive narrows work to F1, F2, an explicit F3 decision, a proposal-only treatment of F7, and test tasks T1/T3/T4. It defers F4/F5 code, F6/F8/F9 and other test tasks. Subsequent protocol commits establish a reviewer-owned GO/STOP/WAIT directive, require a fresh directive read before each push, disallow unassigned refactors/hardening/CI work, and limit agent-triggered workflows to one per four code commits. These are governance changes, not fixes for the product findings and not evidence that the assigned tests passed.
 
 This distinction is important when interpreting later commits: a review finding marked OPEN at the Round 1 snapshot is not a statement about the final PR head, and an agent-log FIXED claim is not equivalent to reviewer VERIFIED status. Later review rounds and their evidence must be traced independently.
+
+
+## Additional findings from commits 157–160: default-location reset and review corrections
+
+The reviewer-assigned F1 work adds a UseDefaultCacheLocation backend method that removes cache-location.json, then lets the next startup resolve the platform's default cache root. The method treats an absent preference as a no-op and rejects a non-regular preference entry. The profile menu invokes the action and tells the user that restart is required. The new test checks file removal, reload behavior and idempotence.
+
+The first implementation has three defects confirmed in the in-flight review: the reset button is outside the desktop-only condition and appears on mobile; generated Wails binding comments are attached to the wrong function; and the two new UI strings are missing from desktop localization catalogs. The directive is updated to fix F1a before starting F2. Commit 160 moves the button into the desktop block, extends the mobile DOM test, corrects the source/generated comments and adds translations to 24 desktop locale JSON files.
+
+The F1a localization patch also contains unrelated changes to existing translations. Several diffs visibly contain replacement-character/garbled text in existing strings (including examples in Thai, Ukrainian, Urdu and Traditional Chinese). This is a new defect, not an acceptable side effect of adding the reset strings. The next reviewer checkpoint (commit 161) calls it out as F1b, and the following work order requires restoring the corrupted strings before moving on.
+
+As of commit 160, the implementation has addressed the three F1a code-review findings in the source diff, but the reviewer has not yet recorded F1 VERIFIED. The separate localization regression also remains open until the F1b restoration is reviewed. The success toast's generic Restart needed wording remains deferred to F6 in the initial review.
