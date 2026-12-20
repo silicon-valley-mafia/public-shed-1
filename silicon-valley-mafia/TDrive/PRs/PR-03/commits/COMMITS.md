@@ -908,3 +908,125 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** The test asserts current product semantics that Activity status failed if any item fails. Future UX changes must consciously preserve or update that behavior.
 - **Tests / validation:** Test-only edit; no test run result in this commit.
 - **Follow-up:** The next CI run must validate #71 progress behavior and #72's partial-failure expectation.
+
+
+## Commit #73 — handle a full waiting URL-import queue
+
+- **SHA:** [5b200c7da1ecddd0eacdd415e9054da2149cd198](https://github.com/silicon-valley-mafia/TDrive/commit/5b200c7da1ecddd0eacdd415e9054da2149cd198)
+- **Message:** U2: handle full waiting URL queue [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 19:16:00 UTC
+- **Files:** frontend/src/modules/transfers.ts; frontend/src/modules/upload-queue.ts and upload-queue.test.ts; frontend/src/modules/transfers.dom.test.ts.
+- **Code changes:** Introduces typed `UploadQueueFullError` at the existing cap of ten waiting batches. `createUploadQueue.add` throws this type before adding an Activity, preserving the invariant that rejected work does not create a phantom row. The URL-import submission path catches this error and shows a warning (“Upload queue is full” / “Finish or remove a waiting batch before adding another”); unexpected errors get a separate error notice, and a stale destination/surface is ignored. Adds a queue unit test asserting the typed error and no extra Activity, plus a DOM test that holds one batch active, adds ten waiting batches, verifies the next attempt warns without an extra Activity/backend call, then releases the first and verifies the eleven accepted batches drain.
+- **Root cause / motivation:** #46 found that `queue.add` throws synchronously at the ten-waiting-batch cap while the URL submission caller did not catch it. The detached async selection path could therefore reject without user feedback.
+- **Status:** **Source-level queue-overflow handling implemented; CI validation pending at this commit.** #74 later records CI #307 for other changes, not this #73 commit. The later #308/#309 runs test the subsequent aggregate-budget path and are blocked by generated-binding/mocks, not direct queue logic.
+- **Classification:** Bug fix; UX/backpressure handling; tests.
+- **Pros:** Makes capacity rejection visible, preserves accepted queue contents and avoids phantom Activity entries or unhandled promise rejections.
+- **Cons / risks:** The warning is only as accurate as the queue's definition of “waiting”; it should continue to exclude the currently running batch. The new strings need translation catalog entries. Unexpected queue errors remain visible as a generic error rather than silently disappearing.
+- **Tests / validation:** Adds a full-queue mounted regression and typed queue assertion. No post-#73 passing test result is isolated in the reviewed evidence yet.
+- **Follow-up:** #74 records the CI/test failure from #71; #80 records the later CI failures from the API changes and localization strings.
+
+## Commit #74 — record CI #307 and U2 queue overflow work
+
+- **SHA:** [1eab75a2bec6a2b61327d57d28e0c158d019fc91](https://github.com/silicon-valley-mafia/TDrive/commit/1eab75a2bec6a2b61327d57d28e0c158d019fc91)
+- **Message:** D: record CI 307 and U2 queue handling [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 19:18:38 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records CI run 48136980777 (#307) on #71 head. Tests/frontend failed one assertion: 2,452 tests passed and one failed because the new aggregate-progress test expected an overall Activity state of done after the second URL succeeded, despite the first URL having failed. Typecheck and lint passed, but the failing test stopped later build/Go stages. Generated bindings, race, static/vulnerability, browser, Linux, Windows and Android passed; Darwin, iOS and WebKit were queued. The log also records #73's typed queue-capacity error, visible warning, no phantom Activity and associated test; these are documented as implementation changes, not as CI-verified by #307.
+- **Root cause / motivation:** Preserve the actual #307 check matrix and make the failing assertion actionable rather than treating partial batch success as total success.
+- **Status:** **CI evidence only; no product behavior changed.** The failed assertion is corrected in #72's test-only patch (already present by the time this record was committed); no passing run for that correction is claimed here. Platform jobs queued are not passes.
+- **Classification:** CI evidence; review log; test diagnosis.
+- **Pros:** Identifies one incorrect expected outcome rather than misclassifying valid partial-failure behavior as production failure.
+- **Cons / risks:** The main test job stopped before its downstream Go/test build steps, so this run does not validate those stages. Several platform results remain unknown.
+- **Tests / validation:** Run #307: 2,452 passed / 1 failed; the one failed assertion is the overall status after one failed and one successful URL. Other completed jobs listed above passed.
+- **Follow-up:** A future CI run must verify #72's updated expected per-file and aggregate Activity states, plus the queue-capacity regression.
+
+## Commit #75 — enforce a backend-owned 8 GiB cumulative URL-batch acquisition budget
+
+- **SHA:** [8a9f1f5b763c5adfe70f331ca37193e161bd1f1f](https://github.com/silicon-valley-mafia/TDrive/commit/8a9f1f5b763c5adfe70f331ca37193e161bd1f1)
+- **Message:** U2: enforce cumulative URL batch byte budget
+- **Author/date:** Deepesh J — 2026-12-08 19:23:44 UTC
+- **Files:** backend/services/file/url_download.go and url_download_test.go; frontend/src/api/files.ts; frontend/src/modules/transfers.ts and transfers.dom.test.ts; internal/app/app.go; new internal/app/url_import_budget.go and url_import_budget_test.go.
+- **Code changes:** Adds `URLDownloader.ConsumeBytes`, invoked for each downloaded body chunk after the per-file cap check but before staging write; a rejected charge aborts and the partial stage is cleaned. Adds an App-owned `urlImportBatchBudget` with an 8 GiB cumulative cap, random 16-byte/32-hex opaque batch token, one active batch, and a 24-hour idle expiration for abandoned tokens. `BeginURLImportBatch` issues the token, `EndURLImportBatch` releases it, and each `ImportURLToDriveFS` call must carry the token. Backend `acquire` holds its mutex across that URL's acquisition and upload, calculates remaining bytes, supplies the consume callback and a release function. The downloader's MaxBytes is reduced to remaining quota where smaller than its normal 2 GB cap; over-quota errors map to the batch-limit domain error. Frontend API exposes begin/end calls and sends the token on every URL request; batch orchestration begins once and releases in finally. Tests cover cumulative 7 GiB + 1 GiB accounting, over-budget rejection, expired-token invalidation, overlap rejection, token shape, charge-before-write and partial-stage cleanup.
+- **Root cause / motivation:** #34/#45/#69 found that twenty items × 2 GB each and serial downloads still permit a single user batch to consume far more than the proposed aggregate 8 GiB intake budget. Per-file limits and the 1 GiB free-space reserve are independent controls; neither caps cumulative staged bytes per batch.
+- **Status:** **Backend-enforced cumulative budget implemented in source; the immediate CI validation was blocked by binding and test-mock integration gaps.** #80 records #308/#309 failed at frontend coverage/generated bindings, and #77–#79 apply the generated export and mock updates. No CI pass for the complete #75–#79 state is present as of commit #80.
+- **Classification:** New backend resource-control feature; security/resource-boundary improvement; frontend/API integration; tests.
+- **Pros:** Moves enforcement to the backend, so direct bridge callers cannot bypass a frontend-only sum. Charges each chunk before writing, removes partial data on quota denial, uses an unguessable short-lived batch capability, serializes account updates under a mutex and limits aggregate acquisition to 8 GiB.
+- **Cons / risks:** The mutex remains held across download and Telegram upload for each item, intentionally serializing backend batch use but making the lock lifetime long; all completion/error/cancel paths must release it. The frontend must always call End in finally. A batch token is one active backend lease per App, so two URL batches cannot acquire concurrently. The 24-hour expiration is an idle-token safeguard, not a general request timeout. The budget counts downloaded bytes before staging, not post-decompression/archive-expanded bytes or Telegram retransmission traffic; it is not a general storage quota. The current error string needs localization. A separate ordering issue exists in the frontend finally: waking the next queued batch before ending the backend token can make the next Begin collide with the still-active lease; #76 fixes it.
+- **Tests / validation:** Go unit tests in url_import_budget_test.go verify 8 GiB math, over-limit rejection, overlap refusal and expiry; downloader regression verifies the callback rejects before writing and no stage remains. Frontend test changes ensure token lifecycle. CI #308/#309 do not establish these Go tests because frontend coverage/bindings failed before the main job reached later test steps. No local Go tests run here.
+- **Follow-up:** #76 orders lease release before queue wake; #77 adds generator output; #78/#79 align all frontend test mocks; #80 records those CI failures and the CI-budget deviation.
+
+## Commit #76 — release the backend URL-batch lease before waking the next queued batch
+
+- **SHA:** [56db9ae56007f265e5ca7ba7b1ada224249df4df](https://github.com/silicon-valley-mafia/TDrive/commit/56db9ae56007f265e5ca7ba7b1ada224249df4df)
+- **Message:** U2: release URL batch lease before waking queue
+- **Author/date:** Deepesh J — 2026-12-08 19:25:06 UTC
+- **Files:** backend/services/file/url_download.go; frontend/src/api/files.ts; frontend/src/modules/transfers.ts; frontend/src/modules/transfers.dom.test.ts.
+- **Code changes:** Moves the `ConsumeBytes` comment to the field it documents (no behavior effect). Refines Begin/End binding type aliases to use generated cancellable promise return types. In URL batch `finally`, it no longer wakes the session queue immediately when the transfer surface is being torn down; it records that a wake is needed, calls and awaits `endURLImportBatch(batchID)`, then wakes the queue. Updates the teardown regression so the first batch's End occurs before the second batch's Begin and each batch gets its own opaque token.
+- **Root cause / motivation:** #75 introduced a single active backend batch token. If the frontend wakes the next queued batch before its prior End call completes, the next Begin can see the still-active token and fail with `errURLImportBatchActive`, even though the previous URL work has ended.
+- **Status:** **Queue/lease ordering race fixed in source; later validation not yet available by #80.** CI #309 still fails on missing generated exports/mocks; #77–#79 address those integration gaps.
+- **Classification:** Bug fix; lifecycle/order-of-operations correction; regression test.
+- **Pros:** Ensures the backend token is released before another queued batch attempts to acquire it; preserves one-batch-at-a-time backend invariant through teardown.
+- **Cons / risks:** The queue now depends on End completing before wake; End failure produces a visible error but the next queue still needs an intentional policy. Ensure End executes on every early return/failure after Begin. Type changes depend on the generated bridge shape.
+- **Tests / validation:** Test asserts first End invocation precedes second Begin and that both leases begin/end. CI #309 reports frontend coverage failed while the test still expected one lease; #79 corrects the stale expectation. No pass claimed.
+- **Follow-up:** #77 updates generated bindings; #79 corrects the test to expect two tokens and asserts ordering.
+
+## Commit #77 — apply generated Wails bindings for batch-budget API
+
+- **SHA:** [56660ab3efdd8a93675a2e85daf5f107c2dc2e40](https://github.com/silicon-valley-mafia/TDrive/commit/56660ab3efdd8a93675a2e85daf5f107c2dc2e40)
+- **Message:** U2: sync generated bindings from CI job 147745271445 [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 19:27:53 UTC
+- **Files:** frontend/bindings/TDrive/internal/app/app.ts only.
+- **Code changes:** Adds generated `BeginURLImportBatch(): $CancellablePromise<string>` (Wails method ID 3982248209), `EndURLImportBatch(batchID): $CancellablePromise<void>` (method ID 933438785), and updates generated `ImportURLToDriveFS` to accept/pass the fifth `batchID` argument while retaining method ID 1051156902. These are generator-emitted API bindings, not handwritten backend functions.
+- **Root cause / motivation:** CI #308/#309 generated-bindings check found that the App methods/signature changed in Go and the handwritten API wrapper, but the committed generated TypeScript binding was still stale.
+- **Status:** **Generated binding synchronized to recorded generator output; post-sync freshness validation not available by #80.** The generated-bindings jobs failed before this change, so this commit is intended to repair that check.
+- **Classification:** Generated code; build/bridge integration fix.
+- **Pros:** Restores frontend bridge visibility for the new budget begin/end methods and updated ImportURLToDriveFS argument list using exact Wails IDs from the CI generator.
+- **Cons / risks:** Any future App method signature or export change must keep generated binding output synchronized; generated IDs must not be invented or manually drifted.
+- **Tests / validation:** Source review log says the diff is verbatim from CI generator job 147745271445. No later passing generated-bindings result is included by #80.
+- **Follow-up:** #78/#79 update Vitest mock factories for the additional exports; a later CI run must verify both generated binding freshness and frontend test coverage.
+
+## Commit #78 — add URL-batch API exports to four frontend test mocks
+
+- **SHA:** [ed10ece1d299542e042282440401fc2c7b74429c](https://github.com/silicon-valley-mafia/TDrive/commit/ed10ece1d299542e042282440401fc2c7b74429c)
+- **Message:** U2: add URL lease exports to API test mocks [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 19:34:21 UTC
+- **Files:** frontend/src/api.media.test.ts; frontend/src/main.dom.test.ts; frontend/src/modules/modals/delete.dom.test.ts; frontend/src/modules/transfers.android-folder.dom.test.ts.
+- **Code changes:** Adds `BeginURLImportBatch: vi.fn()` and `EndURLImportBatch: vi.fn()` to four mocked Wails App modules: API media, app bootstrap, delete modal and Android folder-transfer tests. No product code changes.
+- **Root cause / motivation:** The new API wrapper imports both generated exports at module initialization. Strict Vitest mock factories that do not provide those names fail module/mock coverage even if that test does not call URL import.
+- **Status:** **Four test fixtures updated; remaining mocks still needed.** #79 adds the other three affected fixtures.
+- **Classification:** Test maintenance; mock/build integration.
+- **Pros:** Keeps test mocks structurally aligned with the generated App binding API and prevents unrelated tests failing at import time.
+- **Cons / risks:** Stubs are no-op and do not validate real budget semantics; every mock factory used by modules importing the API wrapper must stay in sync when Wails exports change.
+- **Tests / validation:** No tests run in this commit. CI #309 specifically lists eight test files with missing exports; #79 completes the affected set.
+- **Follow-up:** #79 updates three more test files and fixes the teardown test lease count.
+
+## Commit #79 — complete URL-batch exports in remaining frontend mocks and fix lease-count expectation
+
+- **SHA:** [cf082379d272a404da41497500336932036b9e35](https://github.com/silicon-valley-mafia/TDrive/commit/cf082379d272a404da41497500336932036b9e35)
+- **Message:** U2: cover URL leases in remaining frontend mocks [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 19:34:57 UTC
+- **Files:** frontend/src/modules/transfers.dom.test.ts; frontend/src/modules/transfers.download-destination.dom.test.ts; frontend/src/modules/transfers.download.dom.test.ts; frontend/src/modules/updates.dom.test.ts.
+- **Code changes:** Adds Begin/End URL-import batch no-op exports to the download-destination, download and update test App-binding mocks. Changes the teardown test's expected Begin/End call count from one to two and asserts that the first End call occurs before the second Begin invocation. The same test already expects the second URL import to use the second token. It also leaves a duplicated pair of exact call-count assertions in the test (a harmless redundancy, but maintainability cleanup opportunity).
+- **Root cause / motivation:** CI #309 found missing exports in several additional module mocks and exposed that the teardown test's old single-token expectation no longer matched the correct per-batch lease lifecycle after #76.
+- **Status:** **Known Vitest mock/expectation issues corrected in source; verification pending.** No CI pass after #79 is captured in #80.
+- **Classification:** Test maintenance; regression-test correction; generated-API integration.
+- **Pros:** Completes mock API shape coverage and protects End-before-next-Begin ordering so the single backend budget lease can be reused safely.
+- **Cons / risks:** No-op mock functions do not exercise backend lease behavior; duplicated assertions are unnecessary noise. Still requires a subsequent test run.
+- **Tests / validation:** Test-only changes; not run locally in this session. CI #309's failures motivated them; no later green run is documented by #80.
+- **Follow-up:** #80 records the exact two CI failures and the CI-budget deviation; next verification must run all affected mocks, generated binding freshness and Go budget tests.
+
+## Commit #80 — record CI #308/#309 failures, binding/mock repair plan and CI-budget deviation
+
+- **SHA:** [57edbd7aaf362acb6f96d49e8bc9e4434f8d5255](https://github.com/silicon-valley-mafia/TDrive/commit/57edbd7aaf362acb6f96d49e8bc9e4434f8d5255)
+- **Message:** D: record CI 308/309 and U2 mock corrections [skip ci]
+- **Author/date:** Deepesh J — 2026-12-08 19:36:38 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records CI #308 (48141561129) on #75: Tests/frontend failed at coverage due missing generated/ mock API shape; Generated bindings failed because generated app.ts did not yet contain Begin/End and updated import signature. Browser, Linux, Windows, Android and static passed; race was in progress, Darwin/iOS/WebKit queued. Records CI #309 (48141833731) on #76: coverage still failed across eight test files because factories lacked Begin/End; teardown regression still expected one lease although the queued second batch correctly acquired a second lease. Typecheck/lint passed; Generated bindings failed stale diff; race, browser, Linux, Windows, Android, static passed; Darwin/iOS/WebKit queued. Notes #77 applies exact generator output (IDs 3982248209/933438785 and updated import signature) and #78/#79 update the affected mocks and order expectation. Also records a CI-budget mistake: #75 lacked [skip ci] and unexpectedly triggered #308; #76 was the fourth code commit since #307 and triggered #309, exceeding the one-run budget. #77–#79 were suppressed; no rerun or dispatch was made.
+- **Root cause / motivation:** Preserve the actual failed run details and explain why the new backend API could not yet be verified: frontend mocks and generated bindings lagged the Go/TS API change. Also maintain an honest record of the CI scheduling mistake.
+- **Status:** **Documentation/evidence only; no product issue fixed by this commit.** CI #308/#309 do not show the 8 GiB logic failing; they stopped at front-end coverage/generated binding integration. The fixes #77–#79 are committed but not yet CI-verified as of this checkpoint.
+- **Classification:** CI evidence; integration diagnosis; process/CI-budget correction.
+- **Pros:** Clearly separates product behavior from test/build integration blockers, preserves job-level outcomes and prevents false claims of success; transparently documents the CI-budget deviation.
+- **Cons / risks:** Core batch-budget Go tests are not proven by these workflows because the main test job stopped before later stages. Three platform jobs remained queued in both snapshots; no all-platform result. The missed CI suppression consumed an extra workflow run.
+- **Tests / validation:** #308: browser/Linux/Windows/Android/static pass, generated bindings and frontend coverage fail, race in progress, macOS/iOS/WebKit queued. #309: race/browser/Linux/Windows/Android/static pass, generated bindings and frontend coverage fail, Darwin/iOS/WebKit queued. No local test runs. #77–79 are not validated by a later run in this batch.
+- **Follow-up:** Next code-triggered CI run must verify #77–#79 (generated binding + test mocks), execute the backend budget unit tests and confirm #73 queue overflow, #71 progress and #75 8 GiB quota. Then continue at #81. Keep the CI skip budget aligned with reviewer directives.
+
