@@ -1192,3 +1192,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Requires the actual bytes read to exactly match the stat-reported size and preserves index state for retry after read errors. The size is captured before reading; a same-size concurrent rewrite after open remains tied to the opened inode, but content can still be modified in place by another writer unless writer/reader coordination prevents it.
 - **Tests/validation:** Adds TestReadCacheEntryLimitedRequiresCompleteContents for full read, short read, reader error and limit overflow. Exact-SHA check-runs query returned zero runs.
 - **Follow-up:** Continue with #91; trace later changes to thumbnail read/write synchronization and filesystem-root lifetime.
+
+
+## Commit #91 — make the AppImage smoke-image package-index setup resilient
+
+- **SHA:** [5f76ac07c4ac02e9f70c54fd152ba3412de843e1](https://github.com/silicon-valley-mafia/TDrive/commit/5f76ac07c4ac02e9f70c54fd152ba3412de843e1)
+- **Message/date:** ci: make AppImage smoke image apt setup resilient — Deepesh J, 2026-12-01 22:13:59 UTC.
+- **Files:** .github/appimage-smoke.Dockerfile and .github/workflows/ci.yml; 6 additions and 2 deletions.
+- **Code changes:** The smoke Dockerfile now runs apt-get update with three retries, a 20-second HTTP timeout and APT::Update::Error-Mode=any before installing dependencies. The CI build step adds a comment explaining that package installation needs the runner's network route while the resulting smoke image is executed later with --network none.
+- **Root cause/motivation:** The AppImage smoke-image Docker build could fail on transient Ubuntu mirror errors or incomplete package indexes; retries should address transient errors but must not continue using partial indexes.
+- **Status:** **CI environment reliability change.**
+- **Classification:** AppImage Docker build; apt mirror resilience; offline runtime-test separation.
+- **Pros/cons:** Retries transient network failures but preserves fail-fast behavior on incomplete indexes, and keeps the runtime smoke test offline. Package installation still depends on access to the runner's network route; #95/#96 configure that route through BuildKit explicitly.
+- **Tests/validation:** Dockerfile/workflow only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #95 adds a BuildKit host-network entitlement; #96 connects the BuildKit daemon container to the host network.
+
+## Commit #92 — bind thumbnail cache hits and LRU touches to the indexed file generation
+
+- **SHA:** [e121b9b5b4536511e288f8e963abdd0c8930d1bf](https://github.com/silicon-valley-mafia/TDrive/commit/e121b9b5b4536511e288f8e963abdd0c8930d1bf)
+- **Message/date:** fix: bind thumbnail hits to indexed file identity — Deepesh J, 2026-12-01 22:17:32 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 107 additions and 7 deletions.
+- **Code changes:** GetLimited captures both the expected LRU list element and its stored fileInfo before releasing the mutex. After opening the pinned file, it verifies the descriptor is the same inode recorded by the index; a regular replacement at the same shard path is not a hit. Has performs the same indexed-file identity comparison. Adds touchIfCurrentLocked(name, expectedElement, expectedInfo, observedInfo, now), which only updates recency if both the map element and file inode still match the generation captured at lookup. This prevents a slow reader of an old file descriptor from making a newer Put generation MRU.
+- **Root cause/motivation:** Earlier changes pinned the path to a selected root and protected list-element replacement, but a different regular file could still be substituted at the indexed path. A read could return that replacement or an old descriptor and then touch the currently indexed generation incorrectly.
+- **Status:** **Cache-hit acceptance and recency are now bound to the indexed inode generation.**
+- **Classification:** Thumbnail cache read integrity; per-entry identity; LRU recency concurrency.
+- **Pros/cons:** Distinguishes a real indexed cache hit from a same-name replacement and prevents stale lookups from altering the new generation's recency. The file identity is a FileInfo/os.SameFile token; same-inode in-place modification is still a different issue from inode replacement and needs writer coordination.
+- **Tests/validation:** Adds TestCacheRejectsReplacementAtIndexedPath and TestCacheDoesNotTouchReplacementGeneration. The first moves the original aside, installs a different regular file at the indexed path, requires Get/Has miss and unchanged usage, then restores the original and recovers the hit. The second checks stale element/FileInfo cannot update LRU order. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #93 revalidates the selected volume after WalkDir and immediately before the index scan is committed.
+
+## Commit #93 — validate the selected thumbnail volume after the index scan
+
+- **SHA:** [3a78a38a578678bce92332689d625aa86541554c](https://github.com/silicon-valley-mafia/TDrive/commit/3a78a38a578678bce92332689d625aa86541554c)
+- **Message/date:** fix: validate thumbnail volume after index scan — Deepesh J, 2026-12-01 22:20:15 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 52 additions.
+- **Code changes:** After WalkDir completes successfully and before ensureInitLocked commits the rebuilt index, calls c.checkDir again. If the selected volume is no longer valid at this commit boundary, it marks volumeUnavailable, discards the partially built maps/LRU/accounting and leaves initialization incomplete. Adds TestCacheDoesNotCommitIndexWhenVolumeDisappearsAfterWalk, which measures the deterministic validation call count, then makes the final post-walk validation fail and asserts the cache remains uninitialized with no committed entries or used-byte count.
+- **Root cause/motivation:** Even if every WalkDir callback validated the selected volume, the removable disk could disappear after the last callback but before the scan publishes its in-memory index. An empty underlying mount-point directory must not be committed as the selected cache's complete index.
+- **Status:** **Post-scan commit-boundary validation added.**
+- **Classification:** Cache volume identity; index scan commit boundary; transient unmount race.
+- **Pros/cons:** Closes a gap between the last per-entry validation and index publication. The test is coupled to the number/order of validator calls, which changes when the scan implementation changes; a targeted hook at the post-walk boundary would be less brittle.
+- **Tests/validation:** Adds TestCacheDoesNotCommitIndexWhenVolumeDisappearsAfterWalk. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #94 corrects the test's injected failure position to the final validation call.
+
+## Commit #94 — fail the index-scan test at the post-WalkDir validation boundary
+
+- **SHA:** [2c5cfd16588fd027d7491f2ca65d2bf4f215038c](https://github.com/silicon-valley-mafia/TDrive/commit/2c5cfd16588fd027d7491f2ca65d2bf4f215038c)
+- **Message/date:** test: fail cache validator at post-walk boundary — Deepesh J, 2026-12-01 22:20:53 UTC.
+- **Files:** backend/thumbnail/cache_test.go; two additions and two deletions.
+- **Code changes:** Changes TestCacheDoesNotCommitIndexWhenVolumeDisappearsAfterWalk to fail the validator when checks equals baselineChecks rather than baselineChecks+1, and updates its comment to say the guarded scan fails on the final call.
+- **Root cause/motivation:** #93's test intended to make the new final post-walk validation fail, but the +1 target did not correspond to that last call in the measured sequence.
+- **Status:** **Test trigger correction only.**
+- **Classification:** Regression test timing/validator-count correction.
+- **Pros/cons:** Aligns the failure with the exact boundary under test. It retains the brittle call-count dependency noted in #93.
+- **Tests/validation:** Adjusts one test; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #95 configures a BuildKit host-network entitlement for the AppImage smoke build.
+
+## Commit #95 — allow host networking for the AppImage BuildKit build
+
+- **SHA:** [ff67638ef81a6a60022c0fddb1a9258b4bbcb9d3](https://github.com/silicon-valley-mafia/TDrive/commit/ff67638ef81a6a60022c0fddb1a9258b4bbcb9d3)
+- **Message/date:** ci: allow host network for AppImage smoke builder — Deepesh J, 2026-12-01 22:23:41 UTC.
+- **Files:** .github/workflows/ci.yml; 13 additions and 3 deletions.
+- **Code changes:** Replaces docker build with a dedicated `docker buildx` builder named using GITHUB_RUN_ID, permits the `network.host` entitlement via buildkitd flags, installs an EXIT trap to remove the builder, bootstraps BuildKit, and calls `docker buildx build --allow network.host --network host --load`. The Docker image itself is still run with `--network none` for the offline AppImage smoke test.
+- **Root cause/motivation:** Docker's ordinary build network setting does not necessarily give the BuildKit container daemon the host route required for apt package installation in the smoke image.
+- **Status:** **CI container-network configuration changed.**
+- **Classification:** BuildKit builder lifecycle; CI network entitlement.
+- **Pros/cons:** Separates build-time package installation networking from the image's offline runtime test, uses a per-run builder name and removes it on shell exit. The workflow grants `network.host` to this specific build; the daemon's network mode is refined in #96.
+- **Tests/validation:** Workflow only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #96 sets the BuildKit container's driver network to host so the entitlement has an actual route.
+
+## Commit #96 — connect the AppImage BuildKit daemon container to the host network
+
+- **SHA:** [9a1aee1aa6d1af71e1b6ea3b8862cd62fd60197b](https://github.com/silicon-valley-mafia/TDrive/commit/9a1aee1aa6d1af71e1b6ea3b8862cd62fd60197b)
+- **Message/date:** ci: attach AppImage BuildKit to host network — Deepesh J, 2026-12-01 22:24:05 UTC.
+- **Files:** .github/workflows/ci.yml; one addition.
+- **Code changes:** Adds `--driver-opt network=host` to docker buildx create for the short-lived docker-container builder.
+- **Root cause/motivation:** #95 grants the host-network entitlement to the build, but the BuildKit daemon container also needs to run with the host network to reach the mirror in the intended environment.
+- **Status:** **CI infrastructure follow-up.**
+- **Classification:** BuildKit container networking.
+- **Pros/cons:** Aligns the builder daemon's network with the requested build entitlement. It broadens build-time network access for that temporary CI container; the resulting image still runs network-isolated.
+- **Tests/validation:** Workflow only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #97 makes photo-backup staging cleanup remove partially-created resource directories if cache-volume validation fails mid-stage.
+
+## Commit #97 — clean photo-backup staging directories on cache-volume loss
+
+- **SHA:** [0bfb31d496e2460a50095fdf0893ab8345fe155e](https://github.com/silicon-valley-mafia/TDrive/commit/0bfb31d496e2460a50095fdf0893ab8345fe155e)
+- **Message/date:** fix: clean photo staging on cache volume loss — Deepesh J, 2026-12-01 22:28:31 UTC.
+- **Files:** internal/app/photo_backup_staging.go and photo_backup_test.go; 96 additions and 19 deletions.
+- **Code changes:** Adds stagePhotoBackupFileWithValidator to inject selected-cache validation. The public stagePhotoBackupFile delegates with datadir.ValidateCacheVolume when a custom cache is configured. After creating the per-resource directory through the pinned root, it captures the created directory FileInfo. A cleanupPinned closure Lstats that name relative to the still-open root and calls Root.RemoveAll only if the entry is still the same directory inode. Every pre-write, post-open, per-write, post-copy, source-identity and over-size failure path after directory creation now calls cleanupPinned, rather than re-resolving cleanup through a pathname that may point at the mount-point replacement. Adds TestStagePhotoBackupFileCleansStagingDirectoryOnVolumeLoss for failures at two validation positions.
+- **Root cause/motivation:** #16/#17 pinned staging creation but later error paths used the ordinary path cleanup helper, which can refuse cleanup after volume identity changes; a newly-created resource directory could remain on the selected root after an early failure.
+- **Status:** **Photo-backup error-path cleanup now targets the exact created staging directory through the opened root.**
+- **Classification:** Photo-backup temp lifecycle; volume-loss cleanup; directory inode identity.
+- **Pros/cons:** Cleans only the same directory inode created by this invocation and avoids resolving the stale mount path after unmount. Cleanup errors remain ignored by the callback; if the opened-root RemoveAll fails, retained data may remain for later cleanup. The successful returned cleanup callback still uses removePhotoBackupCachePath, so success-path cleanup follows the separate validator/ownership path.
+- **Tests/validation:** Adds TestStagePhotoBackupFileCleansStagingDirectoryOnVolumeLoss with two injected validation failure points. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #98 removes the obsolete touchLocked helper now superseded by generation-aware touchIfCurrentLocked.
+
+## Commit #98 — remove the obsolete unconditional LRU touch helper
+
+- **SHA:** [5ba400b0bca9430c7f133552566404dc5861766e](https://github.com/silicon-valley-mafia/TDrive/commit/5ba400b0bca9430c7f133552566404dc5861766e)
+- **Message/date:** chore: remove obsolete thumbnail cache touch helper — Deepesh J, 2026-12-01 22:29:22 UTC.
+- **Files:** backend/thumbnail/cache.go; 11 deletions.
+- **Code changes:** Removes touchLocked(name, now), the old unconditional LRU recency updater. Reads now use touchIfCurrentLocked, which requires the captured list element and FileInfo to still identify the indexed file generation.
+- **Root cause/motivation:** After #92, the prior helper had no valid call sites and could encourage future code to update recency without proving generation identity.
+- **Status:** **Dead-code removal.**
+- **Classification:** Thumbnail cache cleanup; concurrency invariant enforcement.
+- **Pros/cons:** Removes an unsafe/obsolete API that could bypass the generation-aware check. No runtime change for existing callers.
+- **Tests/validation:** No tests changed; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #99 adds cache storage tests to each native desktop runner; #100 later removes this new step without an explanation in its diff.
+
+## Commit #99 — run datadir and thumbnail tests on all native desktop CI runners
+
+- **SHA:** [67c73a7b905ff2f806cb1a81a685c9882771abfa](https://github.com/silicon-valley-mafia/TDrive/commit/67c73a7b905ff2f806cb1a81a685c9882771abfa)
+- **Message/date:** ci: run cache storage tests across desktop OSes — Deepesh J, 2026-12-01 23:07:42 UTC.
+- **Files:** .github/workflows/ci.yml; five additions.
+- **Code changes:** Adds a step to the Wails build matrix (Linux, Windows and macOS runners) that runs `go test -count=1 ./backend/datadir ./backend/thumbnail`, with a comment that os.Root and platform-specific filesystem semantics justify native execution rather than relying only on Linux/cross-compilation.
+- **Root cause/motivation:** The cache implementation depends on platform-specific opened-root, rename, symlink and filesystem behavior, so the cache package tests should run on each desktop runner.
+- **Status:** **CI coverage expansion.**
+- **Classification:** Native cross-platform Go test coverage.
+- **Pros/cons:** Would exercise datadir and thumbnail behavior on Linux, Windows and macOS natively as part of each Wails build. It adds work to each matrix job and may reveal platform-specific skips/failures that Linux-only tests miss.
+- **Tests/validation:** Adds the native test step but has no workflow result attached to this commit. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #100 removes this entire step while adding relative cache-preference rejection; the diff does not explain the rollback, so the coverage loss remains an open CI-review question.
+
+## Commit #100 — reject relative cache-location preference paths and remove the native cache-test matrix step
+
+- **SHA:** [1ca1b5f0cea71dc699366c14980ca63f3a04b8df](https://github.com/silicon-valley-mafia/TDrive/commit/1ca1b5f0cea71dc699366c14980ca63f3a04b8df)
+- **Message/date:** fix: reject relative cache location preferences — Deepesh J, 2026-12-01 23:09:35 UTC.
+- **Files:** .github/workflows/ci.yml and backend/datadir/cache_location.go/datadir_test.go; 47 additions and 5 deletions overall.
+- **Code changes:** LoadCustomCacheLocation now requires saved.Base to satisfy filepath.IsAbs before converting/canonicalizing it. A relative preference fails closed by installing the unusable cache override at the preference-file path and returns an explicit error, rather than resolving the relative path against the GUI or CLI process working directory. Adds TestLoadCustomCacheLocationRejectsRelativeBase, creating a relative test directory, persisting it, and checking that the loader returns the absolute-path error, keeps the fail-closed override, does not enable a cache root and does not create a cache child under that relative directory. The workflow patch simultaneously removes the `go test -count=1 ./backend/datadir ./backend/thumbnail` step added in #99 from the Linux/Windows/macOS Wails build matrix.
+- **Root cause/motivation:** GUI and CLI daemon can have different working directories; a relative saved cache path could therefore resolve to different volumes depending on which process loads it. The UI is expected to persist a canonical absolute path. The CI test-step deletion has no explanation in this commit subject/body/diff beyond being bundled with the cache preference fix.
+- **Status:** **Relative cache preferences now fail closed. CI coverage is reduced relative to #99.**
+- **Classification:** Startup preference validation; path determinism; CI coverage rollback.
+- **Pros/cons:** Prevents process-working-directory ambiguity and keeps the invalid preference from silently selecting another cache. However, it removes the cross-platform native cache-storage test step that had just been added; without a stated rationale or equivalent job elsewhere, Windows/macOS execution of datadir and thumbnail tests is no longer guaranteed by this Wails matrix change. The workflow and product behavior changes are logically separate and bundled in one commit.
+- **Tests/validation:** Adds TestLoadCustomCacheLocationRejectsRelativeBase. Exact-SHA check-runs query returned zero runs. CI rollback should be confirmed against the rest of the workflow before assuming no other native cache-test job exists.
+- **Follow-up:** Continue with #101; maintain absolute-path-only cache preference semantics and resolve whether native datadir/thumbnail tests still run on all desktop OSes after the #99/#100 workflow changes.
