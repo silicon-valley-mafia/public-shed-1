@@ -8908,3 +8908,204 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The test hardcodes an 8 GiB memory input to model the desktop Low profile and checks a 256 MiB effective value; behavior under dynamic host-memory detection or mobile profiles is outside this case. It measures file-system spill/write events, not peak RSS or total heap usage, so “does not spill to disk” must not be interpreted as a complete memory-safety proof.
 - **Tests / validation:** No [skip ci] marker; the source agent log says this is the fourth W-02/W-03/W-04 code commit and triggers a new exact-head CI run. Run 388 (48345813216) was recorded as active on #655 at an earlier poll, not validation for #660. No local Go tests or exact-SHA workflow result was independently retrieved here.
 - **Follow-up:** Retrieve the workflow on #660's exact head and inspect Go/frontend, static, targeted race and platform lanes. W-05 cancellation cleanup and W-06 Telegram failure cleanup remain separate write-path scenarios; #661 onwards continues the matrix.
+
+## Commit #661 — restore standard Go import ordering in the Low-memory write-path test
+
+- **SHA:** [77fe7faa73f8e134ff8e714c26dd23003b1c7220](https://github.com/silicon-valley-mafia/TDrive/commit/77fe7faa73f8e134ff8e714c26dd23003b1c7220)
+- **Parent:** c44a359e28a26d2d9b544238877f9d7e6d8b4f99 (#660).
+- **Message:** W-04: sort write-path test imports [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 16:20:14 UTC.
+- **Files changed:** .review/AGENT-LOG.md; backend/datadir/writepaths_test.go (9 additions, 1 deletion overall).
+- **Code changes:** Moves the standard-library import runtime/debug from after strings to its alphabetically appropriate position before sort in backend/datadir/writepaths_test.go. Adds a W-04 agent-log checkpoint recording the import-order correction, the current CI batch state and the next W-05 cancellation-cleanup work. The patch changes no executable statements in the test.
+- **Root cause / motivation:** The W-04 commit #660 added runtime/debug for manipulating and checking the Go soft memory limit, but placed the import outside standard gofmt grouping/order. This commit normalizes the import block before the next code batch.
+- **Status:** **Formatting-only test-source correction complete.** It does not fix or alter product behavior and does not change the Low-memory test assertions.
+- **Classification:** Test-code cleanup; formatting; review handover.
+- **Pros:** Keeps the Go import block consistent with gofmt conventions and avoids a formatting-only issue obscuring substantive test changes.
+- **Cons / risks:** No functional risk is apparent from the one-line import move. The agent-log update contains historical CI snapshots that can become stale.
+- **Tests / validation:** [skip ci]. No local gofmt or Go test was executed in this audit. The source log says run 388 (48345813216) was associated with #655 and reports a mix of successful and cancelled jobs; run 389 (48347480564) was active on #660 at the last poll. Neither result validates #661.
+- **Follow-up:** #667 begins W-05 cancellation cleanup tests. Continue to distinguish code/test batch CI from agent-log-only poll records.
+
+## Commit #662 — record the final core-lane results and still-queued Apple/WebKit jobs for the U3 batch
+
+- **SHA:** [7e5dfdbdf6f07e80530830188e3e95f8057c80e5](https://github.com/silicon-valley-mafia/TDrive/commit/7e5dfdbdf6f07e80530830188e3e95f8057c80e5)
+- **Parent:** 881f4b1a4c711b384b931073673fdf5e2f0138d3 (#659); this continues the U3 review-log branch rather than the W-04 test branch.
+- **Message:** U3: record core CI results and queued Apple lanes [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:20:55 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (11 additions, 1 deletion).
+- **Code changes:** Adds a 16:20 UTC CI reconciliation entry for workflow 48344887976, attached to code SHA 8ff9fa6. The log records Windows Wails, Linux Wails/AppImage smoke, targeted race, Android, static/vulnerability analysis, generated bindings and Browser frontend contracts as passed. It records Tests/frontend build as failed only in the frontend coverage step because four new drop-overlay tests expected defaultPrevented=false; 2,545 pre-existing tests passed and typecheck/lint passed. Darwin Wails, iOS simulator/device archive and WebKit media contracts remained queued without a runner. It records that the planned repair should remove only brittle negative cancellation-flag assertions while retaining import/capture side-effect checks and positive active-list dragover checks.
+- **Root cause / motivation:** Preserve the terminal core-lane results and prevent queued platform jobs from being misreported as passes. The frontend test failure needed a focused test-oracle correction rather than an assumed production change.
+- **Status:** **CI handover/documentation only; no code or tests changed.** It records the reason for the failed frontend job and the status of other lanes. Apple/WebKit platform behavior remained unverified because the jobs were queued.
+- **Classification:** Review-log update; CI reconciliation; test-failure triage.
+- **Pros:** Separates passed core jobs, the frontend failure and queued Apple/WebKit jobs; gives a narrow correction plan that preserves positive and negative product-behavior assertions.
+- **Cons / risks:** All results are copied from the source agent log. The workflow run could not be independently fetched by ID through the current Actions API. The workflow overall was still queued, so it must not be summarized as an all-jobs completed run.
+- **Tests / validation:** [skip ci]. No product or test source changed. The agent-log snapshot says the only completed failing job was frontend coverage; exact run finalization and the queued Apple jobs were not independently verified.
+- **Follow-up:** #663 performs the test-only change by removing seven incidental defaultPrevented assertions. #665/#668 expand stale File payload coverage; keep the CI status at the precision supported by the exact run data.
+
+## Commit #663 — remove brittle defaultPrevented assertions while retaining File-import side-effect checks
+
+- **SHA:** [6bbeea7e5824d89ce95c9ac90a75b4c3d65d841c](https://github.com/silicon-valley-mafia/TDrive/commit/6bbeea7e5824d89ce95c9ac90a75b4c3d65d841c)
+- **Parent:** 7e5dfdbdf6f07e80530830188e3e95f8057c80e5 (#662).
+- **Message:** U3: assert File drop import boundaries by side effect [skip ci]. Commit body: CI 48344887976 showed the new boundary cases were coupling import eligibility to defaultPrevented.
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:21:13 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (7 deletions, no additions).
+- **Code changes:** Removes seven assertions that expected defaultPrevented=false from four new negative-boundary cases: no-active-drive dragover, virtual-view dragover, outside-file-list dragover/drop, editable-textarea dragover/drop, and the mixed Files + internal row-move drop. It leaves the no-import/capture assertions in place. Positive active-file-list dragover assertions are retained. No production implementation line is changed.
+- **Root cause / motivation:** Run 48344887976 reportedly failed four newly added frontend tests because the tests treated event cancellation as the same thing as import eligibility. Surrounding list-level drop handlers may call preventDefault even when the File importer correctly rejects the target. The product contract is that an ineligible target must not capture bytes or enqueue an import; defaultPrevented on a synthetic drop is not a reliable proxy for that contract.
+- **Status:** **Test-oracle correction implemented; no production behavior changed.** The commit removes incidental event-cancellation assertions while keeping the observable no-import behavior checks.
+- **Classification:** Frontend test correction; regression-test hardening; CI failure remediation.
+- **Pros:** Aligns the test with the actual behavior being protected; preserves checks for File capture/import side effects and positive import-surface acceptance; avoids a false failure caused by unrelated event consumption.
+- **Cons / risks:** Negative tests now rely more heavily on mock call counts to establish that import work was not scheduled. Any future alternate import enqueue path should be represented in the mocks/assertions. The change does not improve the runtime behavior itself.
+- **Tests / validation:** [skip ci]. The source log reports that the previous run had four failing cancellation-flag assertions and 2,545 existing tests passing. No new run was triggered by this commit and no local Vitest run was performed in this audit. The exact historical Actions run was not independently retrievable.
+- **Follow-up:** #665 adds a mixed Files + non-sentinel text/plain payload test, and #668 covers item-only File delivery. Continue to verify that the side-effect assertions cover all actual import entry points.
+
+## Commit #664 — record U3 test-oracle repair and the non-sentinel text/plain parser question
+
+- **SHA:** [22f1e2ca78904d35c42d7c429dace789efc82d12](https://github.com/silicon-valley-mafia/TDrive/commit/22f1e2ca78904d35c42d7c429dace789efc82d12)
+- **Parent:** 6bbeea7e5824d89ce95c9ac90a75b4c3d65d841c (#663).
+- **Message:** U3: record frontend boundary failure triage [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:22:22 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Adds a 16:21 UTC state entry. It records the exact four-assertion failure in run 48344887976 on 8ff9fa6 and says the revised tests retain positive active-file-list dragover behavior and negative capture/import side-effect checks while dropping only the incidental defaultPrevented assertions. It records the next parser-inspection task: confirm precedence when a DataTransfer advertises Files plus a non-sentinel text/plain preview. It also records the code batch count and repeats the unverified Apple/WebKit status.
+- **Root cause / motivation:** Maintain a precise handover from the CI test failure to the focused correction and identify the next data-transfer parsing edge case rather than expanding production behavior without a targeted test.
+- **Status:** **Documentation/handover only; no runtime or test code changed.** The test-oracle correction itself is #663; this commit only records it and the next planned regression.
+- **Classification:** Agent-log update; CI failure triage; follow-up test planning.
+- **Pros:** Makes explicit that the four failures were event-cancellation assertions, not evidence of an import side-effect failure; states the desired FileList/item/string precedence audit.
+- **Cons / risks:** CI results and the run's platform queue are attributed to the source log and not independently fetched in this session. It records no completed validation of #663.
+- **Tests / validation:** [skip ci]. No source/test behavior changed; no new workflow result for this documentation-only commit.
+- **Follow-up:** #665 adds a targeted mixed-payload test; #666 records the expected parser behavior and handoff.
+
+## Commit #665 — prove actual browser File bytes win over non-sentinel text/plain preview metadata
+
+- **SHA:** [dc67479a0b091259ed0442b5f6197017f7ed9fee](https://github.com/silicon-valley-mafia/TDrive/commit/dc67479a0b091259ed0442b5f6197017f7ed9fee)
+- **Parent:** 22f1e2ca78904d35c42d7c429dace789efc82d12 (#664).
+- **Message:** U3: cover stale File drops with text metadata [skip ci]. Commit body: FileList-first classifier means bytes must win over string preview while stale dragState is present.
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:23:16 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (24 additions).
+- **Code changes:** Adds a test “imports stale browser File bytes when text/plain also carries preview metadata”. It sets stale state.dragState, creates an image File containing actual image bytes, constructs a DataTransfer with types Files and text/plain, and sets text/plain to an HTTPS preview URL. It dispatches dragover and expects it to be prevented, dispatches drop, expects captureBrowserFileImport once, advances the 250 ms fallback timer, and asserts importBrowserFilesForCurrentFolder receives the original File. It asserts the URL importer is not called. No production parser code changes.
+- **Root cause / motivation:** When a browser drag contains real file bytes and text/plain preview metadata simultaneously, the classifier must use the file payload instead of treating the text as a URL to import. This is especially important under stale internal drag state, where the external Files bypass was recently added.
+- **Status:** **Regression test added; no production change.** The test asserts FileList-first semantics for the mixed payload. It does not itself implement or verify that precedence beyond being a regression contract.
+- **Classification:** Frontend DOM regression test; DataTransfer payload precedence; browser File import.
+- **Pros:** Exercises a realistic mixed DataTransfer combination and verifies the actual File object reaches the File importer, while the URL importer stays unused.
+- **Cons / risks:** This test uses FileList populated with a File and text metadata. The separate item-only route with an empty FileList is not covered until #668. It does not test arbitrary non-sentinel text payloads beyond the preview URL case.
+- **Tests / validation:** [skip ci]. No exact-SHA CI or local Vitest result is recorded for #665. The previous run's results are agent-log snapshots.
+- **Follow-up:** #668 covers File-kind DataTransfer.items when DataTransfer.files is empty. Keep the internal tdrive-move sentinel precedence covered separately.
+
+## Commit #666 — record mixed File/text metadata precedence and the next item-only case
+
+- **SHA:** [523e5f09086eccfa5d3f4990756f2a32b02134f6](https://github.com/silicon-valley-mafia/TDrive/commit/523e5f09086eccfa5d3f4990756f2a32b02134f6)
+- **Parent:** dc67479a0b091259ed0442b5f6197017f7ed9fee (#665).
+- **Message:** U3: record mixed File metadata regression [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:23:46 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Adds a 16:23 UTC state entry recording the test-oracle correction and the new mixed DataTransfer test. It notes inspection of drop-payload.ts: FileList is checked before file-kind DataTransfer.items, and both are checked before string metadata. It records that the new test checks the File importer and forbids URL import when text/plain contains a preview URL. It identifies an item-only File payload (empty FileList, nonempty file-kind items) as the next targeted case.
+- **Root cause / motivation:** Preserve the parser's payload precedence contract and a test-first handoff for WebViews that expose file-kind DataTransfer.items without populating DataTransfer.files.
+- **Status:** **Agent-log/handover only; no product or test behavior changed.** The test is #665; this commit records the parser inspection and next test requirement.
+- **Classification:** Review-log update; parser-contract documentation; test planning.
+- **Pros:** Documents the ordering rule (FileList, then file-kind items, then strings), which is important when multiple representations are present; identifies a WebView compatibility edge case.
+- **Cons / risks:** The parser behavior is described in the agent log and not modified or newly unit-tested here. The note does not validate browser-engine differences or the queued WebKit/native lanes.
+- **Tests / validation:** [skip ci]. No source/test behavior changed; no local or CI test result for this commit.
+- **Follow-up:** #668 adds the item-only test by extending the test helper to distinguish DataTransfer.files from file-kind DataTransfer.items.
+
+## Commit #667 — measure encrypted-upload cancellation cleanup at 0%, 50% and 99%
+
+- **SHA:** [39f640e61ac5889bc33dc75aefab6c9086c65ba3](https://github.com/silicon-valley-mafia/TDrive/commit/39f640e61ac5889bc33dc75aefab6c9086c65ba3)
+- **Parent:** 77fe7faa73f8e134ff8e714c26dd23003b1c7220 (#661); this is the W-05 write-path branch.
+- **Message:** W-05: measure encrypted upload cancellation cleanup [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 16:24:19 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (175 additions, 1 deletion overall).
+- **Code changes:**
+  - Adds writePathCancelingTelegram, a test-only tgclient.Fake wrapper that reads staged send content in 32 KiB increments, reports progress and cancels its context when a configured percentage threshold is reached. At 0% it cancels before sending bytes. The wrapper never delegates the canceled send to the fake's acceptance method.
+  - Adds TestWritePathHarnessCanceledEncryptedUploadCleansCiphertextTemp. It runs encrypted uploads under default and custom cache roots at 0%, 50% and 99% cancellation. It checks context.Canceled, no returned upload metadata and zero accepted Telegram files.
+  - It checks that one upload-ciphertext telemetry event occurred in the selected TDrive cache, its path/cache_dir/storage/component/category and peak bytes match the expected encrypted-size calculation (50-byte TDE1 header, payload and a 16-byte tag per 64 KiB chunk), and the write-path snapshot contains no unclassified writes or leftover/removed filesystem objects after cancellation.
+  - Updates W-05 in the SPEC-MATRIX with this test evidence and writes a handover record.
+- **Root cause / motivation:** W-03 established where encrypted multipart/single-part ciphertext staging occurs; W-05 adds lifecycle coverage for cancellation during the Telegram send phase. A canceled send must clean the temporary ciphertext regardless of whether cancellation happens before any bytes, midway, or near completion.
+- **Status:** **Cancellation cleanup regression test added; no production behavior changed.** This verifies the intended cleanup contract in source but does not prove it passed.
+- **Classification:** Backend integration test; cancellation/cleanup; encrypted upload write-path measurement.
+- **Pros:** Covers three cancellation points and both default/custom cache configurations; checks selected-cache location, TDE1 byte accounting, no accepted send and no leftover temp files.
+- **Cons / risks:** Cancellation is injected through a fake sender and does not test a live Telegram transport, network disconnects, or ambiguous “server may have accepted the upload” outcomes. The test focuses on a single logical encrypted upload and a known cancellation path.
+- **Tests / validation:** [skip ci]. The source log says run 389 (48347480564) was active on #660; it reported Static/Bindings PASS while several jobs were running or queued. That run is not validation for #667. No local Go test and no exact-head CI run for #667.
+- **Follow-up:** #670 adds definitive Telegram send-failure cleanup. #672 tests destination-local download cancellation; reconcile the exact CI batch after its planned fourth code commit.
+
+## Commit #668 — cover item-only browser File drops under stale drag state
+
+- **SHA:** [d2234330335221362bce4d2272efb2d498776912](https://github.com/silicon-valley-mafia/TDrive/commit/d2234330335221362bce4d2272efb2d498776912)
+- **Parent:** 523e5f09086eccfa5d3f4990756f2a32b02134f6 (#666); this is the U3 parser-compatibility branch.
+- **Message:** U3: cover item-only File drops with stale drag state [skip ci]. Commit body notes some WebViews populate file-kind DataTransfer.items while DataTransfer.files is empty.
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:24:19 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (22 additions, 2 deletions).
+- **Code changes:** Changes the test helper fileDrag to accept a separate optional itemFiles argument; by default it remains the same as files. The helper's items array is now derived from itemFiles rather than always from files. Adds “imports item-only browser File drops when dragState is stale”: sets stale dragState, creates a File, dispatches dragover with types Files, an empty FileList and one file-kind DataTransfer.items entry, then dispatches drop with the same structure. The test requires dragover prevention, one File capture, and after the existing 250 ms timer, the folder File importer receives the File.
+- **Root cause / motivation:** Some embedded/browser environments may expose a File in DataTransfer.items but leave DataTransfer.files empty. The drop parser has a separate item-only fallback; this commit adds a test for that branch under stale internal drag state.
+- **Status:** **Regression test coverage added; no production change.** The test helper is made more expressive and the item-only path is now exercised in the DOM suite.
+- **Classification:** Frontend DOM regression test; WebView DataTransfer compatibility; test harness enhancement.
+- **Pros:** Distinguishes FileList and DataTransfer.items so tests can faithfully model item-only payloads; protects the fallback path and checks that the actual File reaches the importer.
+- **Cons / risks:** This is a synthetic DOM test; it does not prove which native WebViews produce this shape in practice. Exact native WebKit/WKWebView behavior remains dependent on platform integration checks.
+- **Tests / validation:** [skip ci]. No local Vitest or exact-SHA CI result for #668.
+- **Follow-up:** #669 records this case. Subsequent commits widen the editable-target matrix and add clipboard File handling; retain item-only coverage in those refactors.
+
+## Commit #669 — record item-only File payload coverage and U3 test-batch progress
+
+- **SHA:** [48c05cc89e21a70015f279efb584bc0a48e57fe1](https://github.com/silicon-valley-mafia/TDrive/commit/48c05cc89e21a70015f279efb584bc0a48e57fe1)
+- **Parent:** d2234330335221362bce4d2272efb2d498776912 (#668).
+- **Message:** U3: record item-only File drop regression [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:25:16 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Adds a 16:24 UTC handover entry summarizing the U3 batch after the test-oracle correction: #663 removes cancellation-flag assertions, #665 covers mixed Files plus non-sentinel text/plain metadata, and #668 covers stale-state item-only File drops. It records the item-only payload structure (Files type, empty FileList, file-kind DataTransfer.items), parser order, and the requirement to verify that the File rather than string metadata reaches the importer. It also records reviewer/DIRECTIVE state and next batch sequencing.
+- **Root cause / motivation:** Maintain a clean history of the parser coverage and preserve why the test helper was extended. The item-only route had been identified as a compatibility risk for WebViews that do not populate DataTransfer.files.
+- **Status:** **Documentation/handover only; no product or test behavior changed.** The actual item-only regression is #668.
+- **Classification:** Agent-log update; parser/test coverage handover.
+- **Pros:** Makes the expected item-only browser File behavior explicit and ensures later refactors do not accidentally assume FileList is always populated.
+- **Cons / risks:** Platform behavior is described from the parser contract and handover, not actual physical WebView testing. Apple/WebKit jobs remained queued in the previous source-log snapshot.
+- **Tests / validation:** [skip ci]. No test code changed; no test run applicable.
+- **Follow-up:** #671 expands editable target coverage; the U3 batch should ultimately run on a fresh exact head, with native WebView delivery still labelled unverified until an actual platform test is available.
+
+## Commit #670 — measure encrypted-upload cleanup after a definitive Telegram send failure
+
+- **SHA:** [47d3b04b205d75f7a5c836b544bc5961ad265500](https://github.com/silicon-valley-mafia/TDrive/commit/47d3b04b205d75f7a5c836b544bc5961ad265500)
+- **Parent:** 39f640e61ac5889bc33dc75aefab6c9086c65ba3 (#667); this is the W-06 write-path branch.
+- **Message:** W-06: measure encrypted upload cleanup after Telegram failure [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 16:25:29 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (92 additions, 1 deletion overall).
+- **Code changes:** Adds TestWritePathHarnessTelegramFailureCleansEncryptedCiphertextTemp for both default and custom cache roots. It creates a payload slightly larger than one 64 KiB encryption chunk, injects a deterministic fake Telegram failure with FailNextSend, configures a fixed 32-byte encryption key, calls the actual Service.Upload encrypted path and expects tgclient.ErrInjectedSend. It verifies no upload metadata or fake-accepted Telegram file is returned, one upload-ciphertext event has the correct selected cache and expected TDE1 stored size (50-byte header + payload + 16-byte tag per 64 KiB chunk), and the harness sees no residual/unknown temp files or removed pre-existing data. It updates the W-06 matrix row and adds a log handover.
+- **Root cause / motivation:** Cancellation and transport failure are distinct cleanup paths. A definitive Telegram send failure after the ciphertext temp has been prepared must release the scratch file and leave the cache clean, without claiming the upload was accepted.
+- **Status:** **Failure-cleanup regression test added; no production behavior changed.** The test asserts the existing cleanup behavior under a deterministic fake error. It does not change Service.Upload.
+- **Classification:** Backend integration test; encrypted upload failure handling; cleanup regression.
+- **Pros:** Exercises the real service with an injected send failure; verifies the expected ciphertext size/location and cleanup under both cache configurations; explicitly asserts no fake Telegram acceptance.
+- **Cons / risks:** A deterministic fake error does not cover network ambiguity where Telegram may have accepted some part before the client loses the response. The test covers the injected failure point, not all Telegram API errors.
+- **Tests / validation:** [skip ci]. The agent log attributes run 389 (48347480564) to #660 and says Tests/frontend, Static, Generated bindings, Android were passing at the last poll; it does not validate #670. No local Go test or exact-SHA workflow result for #670.
+- **Follow-up:** #672 adds destination-local cancellation cleanup for downloads. Consider a later test for partial server-side acceptance/unknown receipt semantics, because that is different from a definite injected failure.
+
+## Commit #671 — test File-drop exclusion across input, select and contenteditable targets
+
+- **SHA:** [998d1318972fcf243eb643846c5daa3621bf2734](https://github.com/silicon-valley-mafia/TDrive/commit/998d1318972fcf243eb643846c5daa3621bf2734)
+- **Parent:** 48c05cc89e21a70015f279efb584bc0a48e57fe1 (#669); this is the U3 editable-target branch.
+- **Message:** U3: cover all editable File drop boundaries. Commit body states browser File drops on editor surfaces must not enter the byte-import path when an internal drag state is stale.
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:26:14 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (24 additions).
+- **Code changes:** Adds a single DOM test creating an input, select and div with contenteditable=true as descendants of #file-list. It sets stale state.dragState, dispatches a Files dragover and drop on each editor, and asserts that neither captureBrowserFileImport nor importBrowserFilesForCurrentFolder is called. No production event policy changes.
+- **Root cause / motivation:** The earlier editable-boundary test #652 covered a textarea only. The expanded Files external-payload exception needs to preserve standard behavior for other editable controls that can live inside the file-list DOM.
+- **Status:** **Additional regression coverage added; no production change.** It extends the negative-target matrix to input, select and contenteditable=true.
+- **Classification:** Frontend DOM regression test; editable-target eligibility; user-input preservation.
+- **Pros:** Covers three additional editable element categories under stale drag state; checks for absence of both staging and import side effects.
+- **Cons / risks:** It does not itself assert event defaultPrevented state, deliberately focusing on import side effects. It tests contenteditable=true, while explicit contenteditable=false and inherited/invalid contenteditable values are handled by follow-up commits.
+- **Tests / validation:** No [skip ci] marker; the source commit is a code change expected to be part of a later CI-triggering batch. No exact-SHA workflow or local Vitest result was available for #671.
+- **Follow-up:** #673 tests non-true editable values; #675/#676 add contenteditable inheritance/state coverage and production helper behavior.
+
+## Commit #672 — measure destination-local download temp cleanup under cancellation
+
+- **SHA:** [a10c30c30f59bd551307261433308ffe3175aee3](https://github.com/silicon-valley-mafia/TDrive/commit/a10c30c30f59bd551307261433308ffe3175aee3)
+- **Parent:** 47d3b04b205d75f7a5c836b544bc5961ad265500 (#670); this is the W-07 download write-path branch.
+- **Message:** W-07: verify destination-local download cancellation cleanup
+- **Author/date:** Deepesh J — 2026-12-09 16:28:54 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go; docs/architecture/cache-storage.md (138 additions, 2 deletions overall).
+- **Code changes:**
+  - Adds writePathCancelingDownloadClient, a test-only wrapper that writes a configured fraction of a downloaded payload to the supplied io.WriterAt, reports progress and then cancels the context.
+  - Adds TestWritePathHarnessCanceledDownloadRemovesDestinationLocalTemp. It first uploads a fixture using the fake Telegram service, then downloads it to a path under a tracked downloads directory while injecting cancellation at 0%, 50% and 99%. Each case runs under default/custom cache settings.
+  - The test requires a canceled result and context.Canceled, verifies the final destination was never published, and uses the write-path harness to verify one download-final event with storage destination_local, the expected number of bytes and no cache_dir. It also requires no unclassified writes, no leftover sibling temp files and no removal of pre-existing files.
+  - Updates W-07 as partially covered (plain single-file cancellation only; encrypted/folder cases outstanding) and changes W-B5 from missing to a documented design decision: download final output, ciphertext, multipart pieces and rollback backups live beside the destination so same-directory rename preserves atomic publication and avoids cross-volume move/copy. Failed verification, Telegram errors and cancellation should remove incomplete siblings; only completed destination and explicitly journaled rollback backup may remain.
+  - Updates docs/architecture/cache-storage.md with the destination-local lifecycle and atomic rename rationale.
+- **Root cause / motivation:** Download publication uses a temporary sibling next to the selected destination so the final rename is atomic on the same filesystem. The write-path inventory needs to prove that cancellation does not leave .tdrive-download-* intermediates or publish a partial destination, and that this deliberate destination-local staging is not incorrectly classified as cache temp.
+- **Status:** **Test and architecture documentation added; no production download code changed.** The new test covers plain single-file download cancellation, while encrypted-download and folder-download variants remain untested in this commit.
+- **Classification:** Backend integration test; destination-local staging; cancellation cleanup; architecture decision record.
+- **Pros:** Tests cancellation before/during/near completion; verifies absence of partially published output and leftover siblings; checks byte-count telemetry and distinguishes destination-local storage from cache writes; documents why same-directory staging is intentional.
+- **Cons / risks:** The download client is a fake and does not exercise real Telegram range/network interruption. The test covers a plain single file and does not yet prove cleanup of encrypted ciphertext siblings, multipart pieces or folder staging under cancellation. The test fixture performs a preliminary upload to establish a source object.
+- **Tests / validation:** No [skip ci] marker; the source handover says this is the fourth code commit in its W-05/W-06/W-07 batch and should trigger an exact-head workflow. Run 389 (48347480564) is described in the log as active on #660, not validation for #672. No local Go execution or exact-SHA CI result for #672 was established here.
+- **Follow-up:** Verify the exact-head workflow after #672. Extend W-07 with encrypted and folder cases; continue W-08 preview/range cache and W-B5 cleanup audits without treating the source-log lane snapshots as final CI.
