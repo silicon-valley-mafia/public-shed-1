@@ -13536,3 +13536,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The commit claims generator parity, but no local generator or CI output was independently executed in this documentation task.
 - **Tests / validation:** No local Wails generation or generated-bindings check was run in this documentation task.
 - **Follow-up:** Continue at #949; source history next records a temporary integration timing probe and its explicit revert.
+
+## Commit #949 — add a temporary timing probe to the canceled-enrollment browser test
+
+- **SHA:** [75cba492a4d7982c0869631a72bb7e9505946d28](https://github.com/silicon-valley-mafia/TDrive/commit/75cba492a4d7982c0869631a72bb7e9505946d28)
+- **Parent:** f76d7172f5042cb8a43174f145d7076b02f828e8 (#948).
+- **Message:** TEMP(integration only): time the canceled-enrollment test steps
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-12 01:19:30 UTC.
+- **Files changed:** frontend/e2e/biometric.spec.ts (14 additions).
+- **Code changes:** Adds a 90-second timeout, a timer and named elapsed-time marks around the canceled biometric-enrollment E2E journey. The test records boot, opening encryption/language settings, cancel/release, translated cleanup guidance, language reset, reload and final notification assertions. It ends by throwing a TEMP-TIMINGS error containing the measurements so the CI output exposes the slow step.
+- **Root cause / motivation:** Diagnose an unexpectedly slow integration/browser journey without permanently changing product behavior or broadening the test's functional scope.
+- **Status:** **Temporary diagnostic-only E2E instrumentation; deliberately makes the test fail after collecting timings.**
+- **Classification:** Integration-test timing probe; temporary test instrumentation.
+- **Pros:** Captures per-step timing within one reproducible browser journey instead of relying on total job duration.
+- **Cons / risks:** The explicit throw makes this test fail by design while the probe exists; it must be reverted before treating the browser test suite as a valid gate.
+- **Tests / validation:** This commit is a temporary measurement experiment, not a passing-test change. No browser test was run locally in this documentation task.
+- **Follow-up:** #950 reverts the timing probe and restores the original test assertions.
+
+## Commit #950 — revert the temporary canceled-enrollment timing probe
+
+- **SHA:** [cf6bbfd015f4b2e690693942f533019e4c3bb959](https://github.com/silicon-valley-mafia/TDrive/commit/cf6bbfd015f4b2e690693942f533019e4c3bb959)
+- **Parent:** 75cba492a4d7982c0869631a72bb7e9505946d28 (#949).
+- **Message:** Revert TEMP timing probe
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-12 01:31:44 UTC.
+- **Files changed:** frontend/e2e/biometric.spec.ts (14 deletions).
+- **Code changes:** Removes the temporary timeout, elapsed-time marks and deliberate TEMP-TIMINGS throw introduced in #949. Restores the original canceled-enrollment browser journey with its normal assertions and no diagnostic failure.
+- **Root cause / motivation:** The timing probe served its diagnostic purpose; retaining the deliberate throw would leave a known failing E2E test in the integration branch.
+- **Status:** **Revert-only test cleanup; restores the prior E2E behavior and does not change product code.**
+- **Classification:** Temporary instrumentation revert; E2E test restoration.
+- **Pros:** Removes the intentional failure and restores the original functional test.
+- **Cons / risks:** The timing measurements are not persisted in source by this revert; the commit history retains the temporary experiment but not a permanent timing-report mechanism.
+- **Tests / validation:** No local E2E test was run in this documentation task.
+- **Follow-up:** #951 updates Go networking/security dependencies for the cited Go vulnerability advisories.
+
+## Commit #951 — update Go networking and supporting x/* dependencies for security advisories
+
+- **SHA:** [6ca7b9dbb606d82d9c856dffe6dabc0e98dab96c](https://github.com/silicon-valley-mafia/TDrive/commit/6ca7b9dbb606d82d9c856dffe6dabc0e98dab96c)
+- **Parent:** cf6bbfd015f4b2e690693942f533019e4c3bb959 (#950).
+- **Message:** deps: fix GO-2026-7051 and GO-2026-7052 (x/net v0.64.0)
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-12 11:42:38 UTC.
+- **Files changed:** go.mod and go.sum (24 additions, 24 deletions).
+- **Code changes:** Updates golang.org/x/net from v0.60.0 to v0.64.0 and advances related x/* modules: crypto v0.57.0 to v0.60.0, sync v0.23.0 to v0.25.0, sys v0.48.0 to v0.50.0, term v0.46.0 to v0.48.0, text v0.42.0 to v0.44.0, mod v0.41.0 to v0.42.0 and tools v0.49.0 to v0.52.0. Checksums are updated in go.sum. The commit message attributes the upgrade to GO-2026-7051 and GO-2026-7052.
+- **Root cause / motivation:** Move the network stack and related Go modules to the versions selected to address the advisories identified in the commit message.
+- **Status:** **Dependency/security maintenance update; no application source code changed.**
+- **Classification:** Go module security update; transitive dependency maintenance.
+- **Pros:** Updates the named x/net dependency and its related x/* module set consistently, with matching checksums.
+- **Cons / risks:** The version bump changes a set of transitive dependencies and therefore needs the usual compatibility/build/test checks. The advisory identifiers and remediation claim are recorded as stated by the commit; they were not independently validated against the Go vulnerability database during this documentation pass.
+- **Tests / validation:** No local Go build, module verification or test suite was run in this documentation task.
+- **Follow-up:** #952 changes the default intake behavior for dropped, pasted and typed links.
+
+## Commit #952 — import dropped, pasted and typed links directly into the queue by default
+
+- **SHA:** [e996883b3bc883ed0d43fb16c09762ab19704d5b](https://github.com/silicon-valley-mafia/TDrive/commit/e996883b3bc883ed0d43fb16c09762ab19704d5b)
+- **Parent:** 6ca7b9dbb606d82d9c856dffe6dabc0e98dab96c (#951).
+- **Message:** Import dropped, pasted and typed links straight into the queue
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-12 22:27:06 UTC.
+- **Files changed:** Frontend drop-import preference, drop overlay/DOM tests, import shortcut, search module/tests, transfer module/tests, URL import model/tests and Settings window/tests (331 changed lines: 299 additions, 32 deletions).
+- **Code changes:** Changes the dropped/pasted-link preference default from Review to Import immediately, including when localStorage is unavailable. The user can still explicitly choose Review before importing. In immediate mode, recognized links dropped or pasted onto the file list are preflighted and eligible items are queued into the currently open folder; supported platform media is expanded using the remembered/default format preset. Internet Archive item/collection links and YouTube playlists still open the review because they require structured choices; ineligible/failed URLs are reported in a summary rather than silently imported. If a review is already open, new links join that review. The search bar no longer starts a search while the query contains only links; pressing Enter returns to the open folder and imports them. Ctrl/Cmd+V with no focused control imports links like a paste onto the file list, but does not intercept paste while a modal is open. Ctrl/Cmd+Shift+V continues to open the review. A direct-intake planner classifies preflight results into queue/review/skipped sets, uses default/remembered media presets for platform items and preserves names from preflight.
+- **Root cause / motivation:** Reduce friction for ordinary direct-link intake by making drop, paste and link-only search Enter start a normal queue run, while retaining review for multi-choice sources and an explicit review-first preference.
+- **Status:** **Major production frontend import-intake behavior change with supporting DOM/model tests.**
+- **Classification:** Link intake; queue/review routing; keyboard paste; search-to-import; direct platform selection.
+- **Pros:** Makes the common direct-file path one action, keeps dialogs/modal ownership respected, routes Archive/playlist sources to the review when needed and reports skipped links with reason categories.
+- **Cons / risks:** The default changes from review-first to immediate import, so user expectations and existing preference values matter. The path must still preflight each URL and respect unsafe/no-space/too-large status before queueing. Link-only search Enter now means import into the current folder, which is a deliberate interaction change that should be communicated clearly.
+- **Tests / validation:** Adds/extends drop-overlay, search, transfer and URL model tests, including paste-with-no-focus while no modal is open and exclusion while a modal is active. No local frontend or E2E test was run in this documentation task.
+- **Follow-up:** #953 gives import controls their own Settings section and polishes the Storage/Settings pages; #955 adds an end-to-end journey through the new Imports section.
+
+## Commit #953 — give import preferences their own Settings section and polish Settings pages
+
+- **SHA:** [fb7d2e8bb23402812e6128bf9fa7a9aebe09ea47](https://github.com/silicon-valley-mafia/TDrive/commit/fb7d2e8bb23402812e6128bf9fa7a9aebe09ea47)
+- **Parent:** e996883b3bc883ed0d43fb16c09762ab19704d5b (#952).
+- **Message:** Settings: give imports their own section and polish every page
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-13 00:58:48 UTC.
+- **Files changed:** SettingsWindow, CacheStoragePanel, PhotoBackupPanel, MountLetterSetting, EncryptionSettingsModal, UpdatesPanel, settings store/DOM tests and desktop locale catalogues (258 changed lines: 222 additions, 36 deletions).
+- **Code changes:** Adds a dedicated Imports section in Settings navigation, moving import-related controls into a distinct section. Also polishes multiple Settings surfaces: expands Storage/cache usage bars so thumbnail usage is shown relative to its limit and other categories relative to total cache, improves the dropdown select affordances and clear-on-logout switch, improves layout and spacing around the memory limit form, adds a usage-privacy explanation, and makes adjustments in photo backup, mount-letter and update panels. Adds translations for new settings copy to several desktop locale catalogues.
+- **Root cause / motivation:** As import functionality expanded, its preferences were spread through other Settings sections. A dedicated Imports page makes immediate-vs-review behavior, source-link memory, unfinished-import persistence, unpacking and media extras easier to find and manage.
+- **Status:** **Production Settings information architecture and UI polish, with related locale/test changes.**
+- **Classification:** Settings navigation; Imports section; Storage UI polish; localization.
+- **Pros:** Groups import controls in a discoverable location and improves the Storage/Memory settings controls while adding translations.
+- **Cons / risks:** Settings controls are now more discoverable but the default immediate-import choice must be clearly explained. UI polish spans several independent Settings areas, so visual regressions require desktop/browser and right-to-left/localized validation.
+- **Tests / validation:** Updates Settings DOM coverage and locale catalogues; no local Svelte, Vitest or browser run was performed in this documentation task.
+- **Follow-up:** #954 fixes sign-out switch sizing, RTL storage layout and lint; #955 adds the Settings Imports-section browser journey.
