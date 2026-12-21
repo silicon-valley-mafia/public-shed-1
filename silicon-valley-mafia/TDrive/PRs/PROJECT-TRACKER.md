@@ -924,3 +924,39 @@ This checkpoint supersedes the older global status table above where it conflict
 ### Next work
 
 Continue with PR #7 (PR #6 is already complete), unless a complete source commit sequence becomes available to close PR #4's single-SHA reconciliation. Preserve the source repository as read-only and write only to `silicon-valley-mafia/public-shed-1` on `main`. Use `README.md`, this tracker and `METHODOLOGY.md` as the active handoff set.
+
+
+## Cross-session checkpoint — 2026-12-21, PR #7 partial audit
+
+This checkpoint supersedes the older progress tables above where they conflict with the later per-PR audit records.
+
+### Verified progress
+
+| PR | Source commit count | Detailed records | Status |
+|---:|---:|---:|---|
+| #1 | 35 | 35 | Complete |
+| #2 | 522 | 522 | Complete |
+| #3 | 423 | 423 | Complete |
+| #4 | 1,079 | 1,078 | In progress — one compare SHA unmatched |
+| #5 | 423 | 423 | Complete — closed, unmerged scratch timing baseline |
+| #6 | 7 | 7 | Complete |
+| #7 | 953 | 952 | In progress — one compare SHA unmatched |
+| #8–#18 | — | — | Pending |
+
+### PR #7 findings and lineage
+
+- Source PR #7: `https://github.com/silicon-valley-mafia/TDrive/pull/7`; head `e996883b3bc883ed0d43fb16c09762ab19704d5b`; base `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`.
+- GitHub metadata reports closed, unmerged and draft; 953 commits, 341 files, +57,059/−1,003. The PR body describes this as a CI-check-only PR, states that tests passed and says `integration/pr2-pr3` was fast-forwarded to `e996883`.
+- Exact base-to-head compare reports 953 commits ahead. The current target PR-07 ledger contains 952 detailed numbered records through the head SHA. One compare-listed source commit remains unmatched. Do not mark PR #7 complete or invent a missing record.
+- The PR #7 head is an ancestor of later PR #4 head `aa116db5aac68eb72e04f0a2c99f4c89200811dd`: the compare indicates PR #7 is zero commits ahead and 126 commits behind, with `e996883` as merge base. In the shared PR #4 history ledger, this head appears as commit #952. PR #7's later integration history after this point is excluded from its ledger.
+- The unique head diff changes the dropped/pasted/typed-link intake behavior: immediate queueing is the default, review-first remains selectable, link-only search Enter imports, unfocused paste is supported only when no modal is active, and preflight results divide into queue/review/skipped outcomes.
+- The exact-head Actions query returned no workflow runs; combined status returned no status entries. The PR description's “tests passed” statement is preserved as PR-body evidence only. Comments, reviews and review threads were empty when queried.
+- Target files: `PR-07/commits/COMMITS.md` contains 952 detailed records, including the head commit record inherited from the audited integration history; `PR-07/analysis/DEEP-ANALYSIS.md` documents the direct-intake design, impact, risks, validation limits and inventory gap.
+
+### PR #4 remains unresolved
+
+PR #4 still has 1,079 commits reported by source compare and 1,078 numbered records. PR #7 has a 953/952 mismatch at its historical head. These are linked through the same integration ancestry; one source compare SHA is unmatched in the detailed ledger. Continue to reconcile the exact commit graph; do not guess.
+
+### Next work
+
+Continue with PR #8 (PR #6 is already complete). Keep PR #7 marked in progress until its missing compare SHA is identified and documented. Source `silicon-valley-mafia/TDrive` remains read-only; documentation writes remain confined to `silicon-valley-mafia/public-shed-1` on `main`. Use `README.md`, this tracker and `METHODOLOGY.md` as the active handoff set.
