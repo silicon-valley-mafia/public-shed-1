@@ -13456,3 +13456,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The generated TypeScript model must still be regenerated after the source change, and its generator-produced comment/order must match; #944–#948 complete that correction through a later merge.
 - **Tests / validation:** [skip ci]. No local Go or Wails generation command was run in this documentation task.
 - **Follow-up:** #944 moves the ordering explanation out of the generated enum member documentation; #945 regenerates models in the consolidated source order.
+
+## Commit #944 — keep the enum-ordering rationale outside generated enum member documentation
+
+- **SHA:** [586445a18ecb19421aa5dfeb4a228c285ea41dca](https://github.com/silicon-valley-mafia/TDrive/commit/586445a18ecb19421aa5dfeb4a228c285ea41dca)
+- **Parent:** 867dda090fa0fc9c3a10c1ca0f2284fc58f6bb8b (#943).
+- **Message:** URL import: keep the ordering note out of the generated enum docs [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-12 00:38:02 UTC.
+- **Files changed:** backend/services/file/url_download.go (4 additions, 2 deletions).
+- **Code changes:** Moves the comment explaining that URLImportPreflightState values must be declared in one block from inside the const block to the type declaration above it. Removes the comment from between enum members, while preserving a blank line after the Telegram member. No enum values or runtime logic change.
+- **Root cause / motivation:** The Wails generator attached comments within the const block to enum members in generated TypeScript documentation. The ordering rationale is about the enum declaration as a whole and should not become an API member description.
+- **Status:** **Source-comment placement correction only; no runtime behavior changed.**
+- **Classification:** Generated binding documentation stability; enum source comments.
+- **Pros:** Keeps explanatory source documentation while avoiding accidental per-member generated docs and unstable generated output.
+- **Cons / risks:** The generated model still needs regeneration after this comment move to prove the exact output is deterministic.
+- **Tests / validation:** [skip ci]. No local Go or Wails generation check was run in this documentation task.
+- **Follow-up:** #945 updates the generated model to the single-block declaration order and revised comment placement.
+
+## Commit #945 — regenerate the generated preflight-state enum in the single declaration order
+
+- **SHA:** [37fecc66cfb3a1bce72b8fe20f4a2f6b54051d51](https://github.com/silicon-valley-mafia/TDrive/commit/37fecc66cfb3a1bce72b8fe20f4a2f6b54051d51)
+- **Parent:** 586445a18ecb19421aa5dfeb4a228c285ea41dca (#944).
+- **Message:** bindings: preflight states in their single declaration order
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-12 00:38:13 UTC.
+- **Files changed:** frontend/bindings/TDrive/backend/services/file/models.ts (1 addition, 2 deletions).
+- **Code changes:** Moves URLImportPreflightArchive in the generated enum from its older earlier position to the end of the ordered preflight states, matching the now-consolidated Go declaration. The generated enum's state strings remain the same; only member ordering is corrected.
+- **Root cause / motivation:** Regenerate the TypeScript model after #943 moved all URLImportPreflightState declarations into one source block and #944 moved the explanatory comment outside the enum block.
+- **Status:** **Generated binding ordering update only; no application logic changed.**
+- **Classification:** Wails generated model; URL preflight enum ordering.
+- **Pros:** Aligns the generated enum member order with the new deterministic Go source declaration.
+- **Cons / risks:** This branch still needs to be integrated with the newer combined cache/URL-import tree; the merge can leave a duplicate member when both sides contain the earlier generated Archive state.
+- **Tests / validation:** No local Wails generator or generated-bindings CI check was run in this documentation task.
+- **Follow-up:** #946 merges the deterministic enum branch into the integration branch; #947 removes the duplicate Archive member left in the merged generated model.
+
+## Commit #946 — merge the deterministic preflight-enum correction into the integration branch
+
+- **SHA:** [2753bea2c924ad2367e772ef71c12b947941492e](https://github.com/silicon-valley-mafia/TDrive/commit/2753bea2c924ad2367e772ef71c12b947941492e)
+- **Parents:** first parent 6b23217c8fb462adb3c4e561f6e2b006d69dbea8 (#942); second parent 37fecc66cfb3a1bce72b8fe20f4a2f6b54051d51 (#945).
+- **Message:** Merge latest PR #3 (deterministic preflight enum) into integration
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-12 00:41:48 UTC.
+- **Files changed:** backend/services/file/url_archive.go; url_download.go; url_media.go; frontend/bindings/TDrive/backend/services/file/models.ts.
+- **Code changes:** Merges the single-block URLImportPreflightState source declaration and the matching generated enum order into the integration branch that already contains cache-aware URL staging. The resulting source change removes duplicate enum declarations from url_archive.go and url_media.go, keeps the full state list in url_download.go, and carries the ordering rationale as the type-level comment. The generated models add the Archive state at the end of the enum list.
+- **Root cause / motivation:** Bring the deterministic enum fix onto the combined cache-storage plus URL-import integration branch rather than leaving it only on the parallel PR #3 head.
+- **Status:** **Two-parent integration merge; consolidates the preflight enum declaration and generated model in the combined tree.**
+- **Classification:** Merge; generated Wails enum determinism; URL preflight source consolidation.
+- **Pros:** Places the source and generated binding changes together on the integration branch and removes cross-file enum discovery that produced nondeterministic generator output.
+- **Cons / risks:** The merge temporarily leaves the generated Archive enum member duplicated in the combined model; #947 removes the duplicate and #948 aligns the comment output with the generator.
+- **Tests / validation:** No terminal merge-head generated-bindings result or local build was independently retrieved in this documentation task.
+- **Follow-up:** #947 removes the duplicated Archive enum member left by the merge; #948 matches the model output to the generator's comment placement.
+
+## Commit #947 — remove the duplicate Archive preflight enum member after the merge
+
+- **SHA:** [a00fbfcdcdf170c4e8210d32b4728a3f3b99bb89](https://github.com/silicon-valley-mafia/TDrive/commit/a00fbfcdcdf170c4e8210d32b4728a3f3b99bb89)
+- **Parent:** 2753bea2c924ad2367e772ef71c12b947941492e (#946).
+- **Message:** bindings: drop duplicate enum member left by the merge
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-12 00:42:04 UTC.
+- **Files changed:** frontend/bindings/TDrive/backend/services/file/models.ts (2 deletions).
+- **Code changes:** Deletes the earlier URLImportPreflightArchive member that remained near the top of the generated enum after #946 merged the two branches. The later Archive member in the consolidated order remains, so the generated enum has one Archive state value.
+- **Root cause / motivation:** The two parent branches each carried a different position for the Archive enum member; their merge retained both copies in the generated model.
+- **Status:** **Generated binding duplicate-removal correction only.**
+- **Classification:** Wails enum merge cleanup; duplicate generated member.
+- **Pros:** Restores a unique generated enum member list after the integration merge.
+- **Cons / risks:** The resulting order/comment still must match generator output exactly; #948 performs that final parity adjustment.
+- **Tests / validation:** No local Wails generation or generated-bindings check was run in this documentation task.
+- **Follow-up:** #948 aligns generated member documentation and spacing with the consolidated source declaration.
+
+## Commit #948 — match generated enum comments and member layout to the Wails generator
+
+- **SHA:** [f76d7172f5042cb8a43174f145d7076b02f828e8](https://github.com/silicon-valley-mafia/TDrive/commit/f76d7172f5042cb8a43174f145d7076b02f828e8)
+- **Parent:** a00fbfcdcdf170c4e8210d32b4728a3f3b99bb89 (#947).
+- **Message:** bindings: match generator output for URLImportPreflightState
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-12 00:47:59 UTC.
+- **Files changed:** frontend/bindings/TDrive/backend/services/file/models.ts (5 additions, 1 deletion).
+- **Code changes:** Adds the enum-level documentation comment above the first generated URLImportPreflightState member, matching the Go type comment moved in #944. Removes a blank line before URLImportPreflightPlatform so the generated members and documentation match the generator's output layout after the single-block source declaration.
+- **Root cause / motivation:** Complete generated/source parity after the enum declaration was consolidated and the ordering comment moved outside the Go const block.
+- **Status:** **Generated binding documentation/layout correction only; no runtime behavior changed.**
+- **Classification:** Wails generated output parity; enum comment placement.
+- **Pros:** Leaves the generated model in the shape expected from the consolidated source declaration and comment placement.
+- **Cons / risks:** The commit claims generator parity, but no local generator or CI output was independently executed in this documentation task.
+- **Tests / validation:** No local Wails generation or generated-bindings check was run in this documentation task.
+- **Follow-up:** Continue at #949; source history next records a temporary integration timing probe and its explicit revert.
