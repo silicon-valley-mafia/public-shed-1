@@ -8493,3 +8493,142 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The constructor performs multiple path/handle/volume checks, increasing complexity and the number of failure points. If the selected volume becomes unavailable, cleanup intentionally fails closed and may leave the old workspace on that volume rather than risk deleting a different directory now mounted at the same path. The generic non-owned resumeStore path still uses legacy path-based cleanup by design and must remain clearly separated from the production cache-backed path. The new constructor depends on os.Root semantics and platform behavior that require real cross-platform CI coverage.
 - **Tests / validation:** [skip ci]. The commit activates the cache-root tests introduced earlier (including the selected-cache, unavailable-volume, and replacement-directory cases) and updates helper calls. No local Go tests or exact-SHA Actions result was independently available. The agent log says the last run 380 had frontend/static/bindings/browser/WebKit/Windows/Darwin/Android/race lanes pass, Linux AppImage setup fail due an external apt mirror 404, iOS cancelled and Windows Store skipped; treat that as attributed historical evidence, not validation of #635.
 - **Follow-up:** Continue with the remaining W-B3 tests and cache-root callers, inspect final/intermediate cleanup under replacement races, and audit the separate media thumbnail/mpv workspace owners. Do not infer that all temporary writes in TDrive now use the selected cache merely because MountDAV resume storage has been corrected.
+
+## Commit #636 — add a DOM regression for browser File drops with stale internal drag state
+
+- **SHA:** [2b3150b0d6c672e35add00968d3ff101cb25abca](https://github.com/silicon-valley-mafia/TDrive/commit/2b3150b0d6c672e35add00968d3ff101cb25abca)
+- **Parent:** 6dc54e7d020f720435d0e130615a7c5934909617.
+- **Message:** U3: cover File drop with stale drag state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:46:10 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (23 additions).
+- **Code changes:** Adds a DOM test, “imports browser File drops while an internal drag state is stale”. It populates state.dragState with a synthetic in-progress internal row-drag structure, constructs an image/png browser File, dispatches a dragover event advertising Files, and asserts the event is prevented. It then dispatches the corresponding drop, expects the drop to be prevented and the browser-file staging callback to be called once, advances the fake timer by 250 ms, and checks that the existing browser File import handler receives the original File. It also asserts that the URL importer is not used.
+- **Root cause / motivation:** The prior stale-drag exception recognized browser URL MIME types but not the Files drag type. Although isSupportedDrag already accepted Files, the stale-state guard could return before preventDefault(). That can cause the browser to stop delivering the drop to the target when an internal drag state is left stale.
+- **Status:** **Regression test added; production behavior not fixed in this commit.** The test is designed to fail against the existing stale-state guard and documents the required external File behavior.
+- **Classification:** Frontend DOM regression test; drag/drop bug reproduction; browser File import.
+- **Pros:** Exercises the complete dragover-to-drop sequence rather than calling a handler directly; verifies both event cancellation and that bytes are routed to the File importer, not the URL importer; retains the existing delayed browser File fallback timing.
+- **Cons / risks:** The test uses a synthetic DOM DataTransfer/File path, so it does not establish actual Wails native file-path delivery or native WebView engine behavior. Those remain separate integration/manual checks.
+- **Tests / validation:** [skip ci]. No local Vitest result or exact-SHA CI result is recorded for this commit. The source review log says the prior run was still awaiting some native platform lanes.
+- **Follow-up:** #638 broadens the shared external-payload set to include Files; #640 adds a stale-state native-path-precedence assertion. #643 later triggers the W-B3 CI batch, but whether that run includes and passes these frontend tests must be established from the exact-head result.
+
+## Commit #637 — record the stale File regression and expected pre-fix behavior
+
+- **SHA:** [f173816e1b3e384d3b24a172d0bd5e84c2bb497c](https://github.com/silicon-valley-mafia/TDrive/commit/f173816e1b3e384d3b24a172d0bd5e84c2bb497c)
+- **Parent:** 2b3150b0d6c672e35add00968d3ff101cb25abca.
+- **Message:** U3: record stale File regression [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:47:40 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (9 additions, 1 deletion).
+- **Code changes:** Rewrites the prior final line and adds a 15:47 UTC handover entry. It records the new browser File DOM test, the expected reason it fails before the production change, the current code-batch counter, and the next task to include Files in the shared external-payload predicate. It explicitly preserves the internal text/plain tdrive-move sentinel as a separate path.
+- **Root cause / motivation:** Record the test-first failure hypothesis and maintain continuity between the regression test and the upcoming production fix. The source log says isSupportedDrag already recognizes Files but hasBrowserURLDragPayload does not, so the stale-state check blocks the drag before the event can be accepted.
+- **Status:** **Review documentation only; no product or test behavior changed.** The underlying Files drag behavior remains unfixed by this commit.
+- **Classification:** Agent-log update; test-first sequencing; CI handover.
+- **Pros:** States the precise mismatch between the initial supported-type check and the second stale-state check; keeps the internal move sentinel requirement visible to the implementer.
+- **Cons / risks:** The run status copied into the agent log is only a point-in-time report for run 48334391111 on earlier SHA 8843b96. It records eight jobs green and iOS/Darwin/WebKit queued at that poll, not a final all-platform success. The current Actions query did not independently return that old run ID.
+- **Tests / validation:** [skip ci]. No tests or implementation code changed; no test execution applies to this documentation-only commit.
+- **Follow-up:** #638 changes the production MIME-type policy; #640 checks that the browser File dragover is accepted before a matching native path event can suppress byte fallback.
+
+## Commit #638 — allow external browser File drops through the stale-drag guard
+
+- **SHA:** [6be9a8c434f38cbda3d71900ec606721208a4ab5](https://github.com/silicon-valley-mafia/TDrive/commit/6be9a8c434f38cbda3d71900ec606721208a4ab5)
+- **Parent:** f173816e1b3e384d3b24a172d0bd5e84c2bb497c.
+- **Message:** U3: allow File drops through stale drag state
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:48:55 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.ts (6 additions, 6 deletions).
+- **Code changes:** Renames the module-level BROWSER_URL_DRAG_TYPES Set to EXTERNAL_DROP_TYPES and adds Files alongside text/uri-list, text/x-moz-url and text/html. Renames hasBrowserURLDragPayload to hasExternalDropPayload and updates its membership check to use the expanded Set. The main isSupportedDrag predicate is simplified to use the same Set for both URL-like payloads and Files, removing its separate offered.includes('Files') branch. In onDragOver, the stale state.dragState guard now accepts events containing any member of EXTERNAL_DROP_TYPES. The comment is broadened from “browser-originated payload formats” to “External payload types”.
+- **Root cause / motivation:** The test in #636 exposed a gap where Files passed the initial isSupportedDrag check but failed the later stale-state exception. The previous helper had a URL-specific name and Set. The new shared policy makes Files and browser URL payloads eligible for the same external-drag bypass.
+- **Status:** **Production dragover fix implemented in source.** With stale drag state present, a Files payload now passes the same external-payload predicate as URI-list, Mozilla URL and HTML. The internal row-move protocol remains separate: text/plain is not added to the Set, and the drop handler still checks the explicit tdrive-move sentinel. Exact runtime test success is not established by this [skip ci] commit.
+- **Classification:** Bug fix; frontend drag/drop policy refactor; browser File import compatibility.
+- **Pros:** Fixes the specific Files-vs-stale-state mismatch; consolidates external payload types into one source of truth; keeps internal row moves out of the external payload Set.
+- **Cons / risks:** Expanding the exception means any event that advertises Files is accepted through this stale-state guard on otherwise eligible file-list targets. Correctness still depends on active-channel, virtual-view, editable-target and drop-sentinel gates. This commit changes dragover classification but does not add new target-boundary tests by itself.
+- **Tests / validation:** [skip ci]. The intended test is #636, but no exact-SHA CI result or local Vitest run was available for #638.
+- **Follow-up:** #640 tests coexistence with delayed native-path delivery; #643 is the next no-[skip ci] code commit recorded as triggering the W-B3 batch CI, whose exact-head results must be checked before claiming this fix passed in CI.
+
+## Commit #639 — record the external File drag fix and preserve the internal move boundary
+
+- **SHA:** [cd5c8817b31011e9398abef8145445548f67e70f](https://github.com/silicon-valley-mafia/TDrive/commit/cd5c8817b31011e9398abef8145445548f67e70f)
+- **Parent:** 6be9a8c434f38cbda3d71900ec606721208a4ab5.
+- **Message:** U3: record external File drag fix [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:49:26 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (9 additions, 1 deletion).
+- **Code changes:** Adds a 15:49 UTC state entry and updates the previous next-step line. It records the change from BROWSER_URL_DRAG_TYPES to EXTERNAL_DROP_TYPES, enumerates Files, URI-list, Mozilla URL and HTML as accepted external types, and records that the stale-state bypass now uses this helper. It also notes that the internal row move remains represented by text/plain plus the explicit tdrive-move sentinel and therefore is not accepted merely because the new external Set includes Files.
+- **Root cause / motivation:** Preserve the production fix rationale and the invariant that adding Files support must not cause TDrive's internal row-move payload to be treated as a browser import.
+- **Status:** **Documentation/handover only; no further behavior changed.** The production correction is in #638. This entry does not test or independently verify it.
+- **Classification:** Agent-log update; fix handover; security/behavior boundary documentation.
+- **Pros:** Makes the internal/external payload distinction explicit and records the next validation needed for native path precedence.
+- **Cons / risks:** Its CI state refers to run 48334391111 on the earlier 8843b96 head and was only polled as eight jobs green with iOS/Darwin/WebKit still queued. It is not an exact-head validation of #638.
+- **Tests / validation:** [skip ci]. No tests or production implementation changed; no test run applies to this documentation-only commit.
+- **Follow-up:** #640 adds a regression that accepts the browser File dragover while a matching native Wails path event can still suppress the delayed browser-byte fallback.
+
+## Commit #640 — test native-path precedence when a stale drag state accompanies a File drop
+
+- **SHA:** [0a6abae2e0652dc8dac2535b4575fc418ca4f3b3](https://github.com/silicon-valley-mafia/TDrive/commit/0a6abae2e0652dc8dac2535b4575fc418ca4f3b3)
+- **Parent:** cd5c8817b31011e9398abef8145445548f67e70f.
+- **Message:** U3: guard native File precedence with stale drag state
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:50:17 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (9 additions).
+- **Code changes:** Extends the existing test “suppresses the delayed browser-byte fallback when the matching native path event arrives”. It now installs a stale state.dragState, creates a browser File, dispatches a Files dragover and verifies it is prevented, then dispatches the drop before the test's simulated native path event. This ensures the new external-payload allowance does not stop the native path integration from receiving its corresponding event.
+- **Root cause / motivation:** The Wails desktop integration can deliver filesystem paths through a native event while the browser drop handler has a delayed byte-import fallback (250 ms). When stale drag state exists, the dragover must still be accepted; however, once the native path event arrives, the fallback must be suppressed to avoid importing the same file twice.
+- **Status:** **Regression coverage extended; no production behavior changed by this commit.** It tests the intended priority/order between browser File drag handling and native-path import.
+- **Classification:** Frontend DOM regression test; native/browser event coordination; duplicate-import prevention.
+- **Pros:** Covers the interaction between the stale-state fix and the existing native-path suppression window, rather than testing the external drag acceptance in isolation.
+- **Cons / risks:** The test models native path arrival through the existing test harness. It does not physically validate the Wails runtime or native WebView event ordering on Windows/macOS. The test also does not cover every target-boundary condition for Files.
+- **Tests / validation:** [skip ci]. No local Vitest or exact-SHA workflow result available for this commit.
+- **Follow-up:** #643's test-first batch trigger is recorded in the W-B3 log; the subsequent frontend suite should verify both this test and #636. Native WKWebView/WebKitGTK delivery remains a separate manual platform check.
+
+## Commit #641 — record the stale File/native-path regression and remaining target checks
+
+- **SHA:** [8444afa4649aae6349203aecec93eab6c246924e](https://github.com/silicon-valley-mafia/TDrive/commit/8444afa4649aae6349203aecec93eab6c246924e)
+- **Parent:** 0a6abae2e0652dc8dac2535b4575fc418ca4f3b3.
+- **Message:** U3: record native File precedence regression [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:51:01 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (9 additions, 1 deletion).
+- **Code changes:** Adds a 15:50 UTC state entry. It records code commits 1/4 through 3/4 after run 48334391111: #636's stale File regression, #638's shared external Files policy, and #640's native-path precedence assertion. It states that the test now requires Files dragover to be prevented even with stale dragState, so a later matching native Wails path event can suppress the delayed browser-byte fallback. It records the internal text/plain sentinel as excluded from the external Set and retains the requirement for target-boundary coverage.
+- **Root cause / motivation:** Session handover and CI batching: make clear what the first three code commits now cover and what remains before the next exact-head CI trigger.
+- **Status:** **Documentation only; no product/test behavior changed.** The commit records coverage and sequencing but does not execute the tests.
+- **Classification:** Agent-log update; CI batch tracking; test coverage inventory.
+- **Pros:** Connects the earlier stale-File regression, production change and native-path race coverage; preserves the internal row-move invariant.
+- **Cons / risks:** Its run status is only the last known poll of run 48334391111 (eight green jobs, iOS/Darwin/WebKit queued). That is not a completed all-platform result and was not independently retrieved through the current Actions API.
+- **Tests / validation:** [skip ci]. No code/test files changed; no tests run.
+- **Follow-up:** #643 adds the final W-B3 server-startup fail-closed test and is noted as the fourth code commit that should trigger CI run 381. The File drag tests also need to appear in that exact-head frontend validation.
+
+## Commit #642 — test pinned-root cleanup for both intermediate and assembled MountDAV resume files
+
+- **SHA:** [8e60a8ffa7d3278a977a6c0ef6c967846d686fab](https://github.com/silicon-valley-mafia/TDrive/commit/8e60a8ffa7d3278a977a6c0ef6c967846d686fab)
+- **Parent:** 4e0afb6dbc78a3735ea30d3d99e4cc1aaa0c3fba (the MountDAV W-B3 implementation commit #635); this is a parallel continuation of that workstream.
+- **Message:** W-B3: test pinned resume cleanup paths [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 15:51:24 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/mountdav/resume_test.go; docs/architecture/cache-storage.md; docs/architecture/transfers-and-mounts.md (164 additions, 7 deletions overall).
+- **Code changes:**
+  - Adds TestResumeStoreInCacheIntermediateFileRemovalUsesPinnedRoot. The test creates a cache-backed store and intermediate chunk.resume, renames the original workspace to a detached path, creates a replacement directory and a same-name replacement file at the old absolute path, then calls removeResumeScratchFile. It requires the file under the original detached workspace to be removed while the replacement file remains unchanged; closing the store must also preserve the replacement.
+  - Adds TestResumeStoreInCacheFinalFileRemovalUsesPinnedRoot. The test repeats the replacement scenario for an assembled resume file and calls the store-owned closeAndRemoveResumeFile. It asserts that the pinned original file is deleted and the replacement file is not touched, including after store close.
+  - Updates .review/SPEC-MATRIX.md W-B3 evidence to include the real cache-backed constructor, selected-cache placement/private mode, unavailable-volume rejection, pinned-root replacement, identity-safe close, and intermediate/final cleanup tests. It leaves writable-server startup fail-closed coverage as outstanding.
+  - Updates docs/architecture/cache-storage.md to describe the 0700 selected-cache workspace, pinned mountscratch.Store root, root-relative chunk/assembled-file cleanup, identity-checked removal and fail-closed server startup.
+  - Updates the MountDAV section of docs/architecture/transfers-and-mounts.md: resumable PUT chunks now live in a private selected-cache workspace; handle pinning applies to creation and cleanup; server stop removes only the original identity; the entry map is process-local and does not make upload assembly durable across restart.
+  - Appends a W-B3 agent-log checkpoint stating these were code commit 3/4 in the W-B3 batch and that the next step was the invalid-marker server-startup regression.
+- **Root cause / motivation:** #635 moved MountDAV resume storage to a pinned selected-cache root. These tests target the critical cleanup race: if the path is renamed/replaced after the store opens, path-based deletion could remove a new directory or file belonging to another object. Deletion must follow the opened/pinned root, not the old pathname string.
+- **Status:** **Cleanup behavior is now covered by targeted regression tests in source; implementation itself was introduced in #635.** The tests encode the replacement-path guarantee but this [skip ci] commit does not establish that they were executed or passed.
+- **Classification:** Backend regression tests; filesystem race hardening; architecture documentation; review evidence update.
+- **Pros:** Tests both intermediate and final assembled-file deletion paths; explicitly verifies preservation of a replacement file; updates architecture docs and the tracking matrix to match the new implementation.
+- **Cons / risks:** These tests use filesystem rename/replacement behavior and require cross-platform execution to establish portability. The test cleanup callbacks use direct os.RemoveAll for their temporary test fixtures, which is test teardown rather than production cleanup. The source log says the writable-server startup failure case was still missing at this point.
+- **Tests / validation:** [skip ci]. Source log explicitly states tests were authored but not run locally because the runner lacked Go commands. The previous run 380 is historical W-B2 validation, not this W-B3 commit. No exact-SHA workflow result is available for #642.
+- **Follow-up:** #643 adds Server.Start integration coverage to prove that an unavailable selected cache prevents a writable MountDAV server from starting and does not create fallback OS-temp files. Inspect run 381 on the exact commit head before classifying the W-B3 test batch as validated.
+
+## Commit #643 — test writable MountDAV server startup fails closed when the selected cache volume is unavailable
+
+- **SHA:** [3c4e710239779d4cc3a289539e408865cead9377](https://github.com/silicon-valley-mafia/TDrive/commit/3c4e710239779d4cc3a289539e408865cead9377)
+- **Parent:** 8e60a8ffa7d3278a977a6c0ef6c967846d686fab.
+- **Message:** test: verify writable mountdav startup fails closed
+- **Author/date:** Deepesh J — 2026-12-09 15:52:27 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/mountdav/server_lifecycle_test.go (65 additions, 1 deletion overall).
+- **Code changes:**
+  - Adds imports for os, path/filepath and backend/datadir to server_lifecycle_test.go.
+  - Adds TestWritableServerStartFailsClosedWhenSelectedCacheVolumeIsUnavailable. It creates separate temporary cache and OS-temp sentinel directories, sets TMPDIR, TEMP and TMP to the sentinel, writes a selected-volume marker, configures the cache with datadir.SetCustomCache, and then replaces the marker token to simulate a different/unavailable mounted volume.
+  - Attempts Server.Start with Writable: true and a recording write coordinator. The test requires a non-nil error, a zero-value Status, and no retained listener, HTTP server or resume store. It then checks that the isolated OS-temp sentinel directory remains empty, proving no silent fallback to OS temporary storage.
+  - Updates W-B3 in .review/SPEC-MATRIX.md to include this writable-startup fail-closed regression and records run 381 as the required exact-head verification, still pending bug hunt.
+  - Adds a 15:52 UTC W-B3 checkpoint to .review/AGENT-LOG.md. It describes the four W-B3 code commits: test-first cache contracts (#613), production pinned-cache integration (#635), pinned-root cleanup tests (#642), and this writable-startup failure test. It says this is commit 4/4 and intentionally omits [skip ci] to trigger exact-head CI run 381.
+- **Root cause / motivation:** A writable MountDAV server requires a resume store to buffer chunked PUT requests. If the selected cache volume's identity marker has changed, startup must not silently use the OS temp directory because that would violate the selected-storage policy and could write sensitive upload content to an unintended volume.
+- **Status:** **Test coverage added; it does not itself change production startup behavior.** The actual fail-closed implementation was wired in #635 by replacing newResumeStoreInTemp() with newResumeStoreInCache(). This commit adds integration-level evidence that the behavior should be enforced.
+- **Classification:** Backend lifecycle regression test; storage fail-closed validation; CI-triggering test batch checkpoint; review documentation.
+- **Pros:** Tests the public server lifecycle boundary rather than only the constructor; verifies failure status and that no partially started server components remain; uses three OS-temp environment variables to catch accidental fallback on different platforms.
+- **Cons / risks:** The test changes package-level datadir overrides and process environment and therefore should not run concurrently with other tests that mutate the same global state unless isolated/serialized. It checks the selected-volume marker replacement case, not every startup error or every possible mount-root replacement race.
+- **Tests / validation:** No [skip ci] marker; the source handover says this was the fourth W-B3 code commit and intended to trigger exact-head CI run 381. The current audit did not yet retrieve a run result for this SHA. No local Go tests/gofmt were run. The test's presence is confirmed from the diff; passing status remains unverified.
+- **Follow-up:** Retrieve run 381 by exact head SHA and inspect the Go/frontend, static/vulnerability, targeted race, Windows/Linux MountDAV and other platform jobs. Recheck whether the U3 stale-File tests (#636 and #640) pass on the same integration head. Then update PR #4's deep analysis and tracker checkpoint with the actual run result and continue with the next source commit after #643.
