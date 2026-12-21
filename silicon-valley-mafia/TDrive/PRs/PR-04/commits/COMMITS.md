@@ -10691,3 +10691,67 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Run 48381508936 is described as partially complete; it does not validate #769 or establish an all-platform pass. The AppImage owner question remains unresolved.
 - **Tests / validation:** [skip ci]. No local frontend test was executed in this documentation audit.
 - **Follow-up:** Continue from #771; review W-21/W-22 cache write-path work and the next U3 review/clipboard branches, preserving their actual parent relationships.
+
+## Commit #771 — ensure a File removed from mixed review is discarded, not acquired
+
+- **SHA:** [10527a10979f44285b3bf9db98df3c54b160eab5](https://github.com/silicon-valley-mafia/TDrive/commit/10527a10979f44285b3bf9db98df3c54b160eab5)
+- **Parent:** fcea5b5859f4d3bf04b4da42ccbe24c1ac361a23 (#770); U3 transfer-review branch.
+- **Message:** U3: verify removed staged Files are never acquired [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:16:33 UTC.
+- **Files changed:** frontend/src/modules/transfers.dom.test.ts (38 additions).
+- **Code changes:** Adds a mixed URL/File review regression. A URL opens the review modal; a dropped File is staged and appended to the existing review. The test resolves the review with only the original URL retained, then verifies that the URL import proceeds, the removed File's stage is discarded, and the File stage is never taken or passed to either the browser File importer or the app's ImportBrowserFileToDriveFS API.
+- **Root cause / motivation:** Existing review-modal coverage showed that a staged File row could be removed, but did not prove that confirmation avoided acquiring its underlying staged bytes in a mixed URL/File review.
+- **Status:** **Test-only transfer lifecycle coverage; no production code changed.**
+- **Classification:** Selective import review; staged File ownership; discard-vs-acquire semantics.
+- **Pros:** Tests the acquisition boundary, not just the row's disappearance from the review UI.
+- **Cons / risks:** It covers the removed-File/retained-URL case; it does not by itself cover the positive selected File or mixed data-URI cases, which are extended later.
+- **Tests / validation:** [skip ci]. No local Vitest run was performed in this documentation task.
+- **Follow-up:** #772 records reviewer sign-off on the Wails/private-marker changes; #778 extends mixed-source selective confirmation.
+
+## Commit #772 — record reviewer correction and sign-off on Wails cancellation
+
+- **SHA:** [fb091a43b3eec70602e842af08d52f8d41cc64b5](https://github.com/silicon-valley-mafia/TDrive/commit/fb091a43b3eec70602e842af08d52f8d41cc64b5)
+- **Parent:** 10527a10979f44285b3bf9db98df3c54b160eab5 (#771).
+- **Message:** review: correction - Wails runtime is the preventDefault caller; sign-off [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 19:17:04 UTC.
+- **Files changed:** .review/REVIEW.md only (7 additions).
+- **Code changes:** Corrects an earlier reviewer claim that native/Wails drag handling could not be present in the DOM test. The Wails runtime package is loaded in the DOM test environment and installs global dragenter/dragover/drop handlers for Files payloads. The reviewer accepts the captured Wails runtime stack and the explicit assertion in #758. It also signs off the production U3 fix in #766: Files plus private row marker without text/plain previously fell through to browser File import on drop; dragover and drop now share the marker predicate. The note states run 48381508936 on #766 passed all eight non-macOS jobs, while macOS-related jobs were still pending, and records cancellation of superseded runs 48377927882 and 48379627985 while only macOS jobs remained.
+- **Root cause / motivation:** Correct the earlier review statement using the new stack evidence and close the Wails cancellation question with an explicit, evidence-backed runtime attribution.
+- **Status:** **Reviewer sign-off/documentation only; no code changed.** It signs off the U3 Wails cancellation explanation and the private-marker drop fix, subject to the outstanding macOS lanes noted in the handover.
+- **Classification:** Reviewer clarification; framework integration diagnosis; U3 sign-off.
+- **Pros:** Resolves an inaccurate earlier assumption and recognizes the actual app-code defect fixed by #766.
+- **Cons / risks:** The eight-job pass is attributed to reviewer/source log; it is not a claim that the three macOS-related jobs also completed successfully.
+- **Tests / validation:** [skip ci]. The reviewer reports run 48381508936 green on all eight non-macOS jobs. No independent terminal Actions retrieval was made during this audit.
+- **Follow-up:** #773 records the corrected reviewer status; continue tracking any remaining U3 gaps rather than reopening the resolved preventDefault issue.
+
+## Commit #773 — record reviewer sign-off and mixed review coverage
+
+- **SHA:** [ccf5fef9cd249c8571f3f672d089a82d71d55a69](https://github.com/silicon-valley-mafia/TDrive/commit/ccf5fef9cd249c8571f3f672d089a82d71d55a69)
+- **Parent:** fb091a43b3eec70602e842af08d52f8d41cc64b5 (#772).
+- **Message:** U3: record reviewer sign-off and mixed review tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:18:15 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Records the reviewer correction and sign-off for Wails' global Files cancellation and the private marker drop guard. It records #769's fresh-module settings persistence test and #771's mixed-review test ensuring a removed staged File is discarded and never taken/uploaded while the retained URL is imported. It preserves the previous run 48381508936 state: all eight non-macOS jobs passed, while iOS/Darwin/WebKit were waiting on macOS at the last recorded checkpoint.
+- **Root cause / motivation:** Consolidate review sign-off and the next selective-import test evidence in the agent handover.
+- **Status:** **Agent-log handover only; no runtime behavior changed.**
+- **Classification:** U3 reviewer handover; transfer review coverage; CI status.
+- **Pros:** Maintains the distinction between successful non-macOS lanes and the still-pending macOS/WebKit work.
+- **Cons / risks:** The reviewer sign-off is specific to the Wails cancellation and private-marker fixes; it should not be read as approval of every later PR #4 change.
+- **Tests / validation:** [skip ci]. These statements are source-log snapshots, not independent terminal verification.
+- **Follow-up:** #774 starts W-21 full-logout preservation coverage; #775 adds concurrent upload and preview accounting.
+
+## Commit #774 — verify full logout removes owned custom-cache data but preserves unrelated files
+
+- **SHA:** [06cd4460ef866810eca7f0a2a6f74831116e9747](https://github.com/silicon-valley-mafia/TDrive/commit/06cd4460ef866810eca7f0a2a6f74831116e9747)
+- **Parent:** b89daf78813a63ee512db87ee19f6dfd7d5e6bf8 (#768); W-21 cache/logout branch.
+- **Message:** W-21: cover custom-cache logout preservation boundaries [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:18:31 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/auth/logout_test.go (100 additions).
+- **Code changes:** Adds TestClearUserDataFullLogoutCustomCacheKeepsDefaultAndForeignFiles. It prepares an OS-default cache sentinel, a selected custom cache with a valid volume marker, foreign files at both the custom base and TDrive cache root, five TDrive-owned temp names (rendition, upload ciphertext, upload part, encryption ciphertext and WebDAV PUT), plus thumbnail, mount-staging and photo-backup staging subtrees. It invokes ClearUserData(LogoutFull), verifies user-scoped persistent files are removed, verifies all owned custom-cache temp/staging entries are gone, and checks that the OS-default sentinel, custom-base marker and unrelated files remain byte-for-byte intact. The W-21 SPEC-MATRIX row is updated with the named test and preservation invariants.
+- **Root cause / motivation:** Extend the logout-cleanup audit to a selected custom cache so full logout cannot leave owned temporary data behind, delete unrelated user data, remove the volume marker, or touch the OS-default profile cache.
+- **Status:** **Test-only logout boundary coverage; no production logout/cache cleanup code changed.**
+- **Classification:** Full logout; selected custom cache cleanup; ownership boundary.
+- **Pros:** Covers allow-listed temp prefixes and several owned staging roots while explicitly proving preservation of foreign files and the default cache.
+- **Cons / risks:** It tests the current public cleanup boundary in-process; it does not simulate abrupt process termination during logout or concurrent writers racing the cleanup.
+- **Tests / validation:** [skip ci]. Source AGENT-LOG reports the earlier run 48380653732 on #763 with Windows preference-path expectation failures; that run predates this test. No local Go test was run here.
+- **Follow-up:** #775 adds concurrent upload plus image-preview accounting; the W-21 test still requires exact-head CI.
