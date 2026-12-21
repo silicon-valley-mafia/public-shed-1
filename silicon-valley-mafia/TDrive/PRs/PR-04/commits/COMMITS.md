@@ -11635,3 +11635,146 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Adds no technical evidence or test coverage; W-09 parser regression and W-23 Windows validation remain open.
 - **Tests / validation:** [skip ci]. No tests are applicable.
 - **Follow-up:** Continue at #830 with the parser regression and W-23 Windows validation still tracked.
+
+## Commit #830 — acknowledge parser correction and retain Windows validation requirement
+
+- **SHA:** [8ec93f050d9cca353ef446501eb39ec9feb3753d](https://github.com/silicon-valley-mafia/TDrive/commit/8ec93f050d9cca353ef446501eb39ec9feb3753d)
+- **Parent:** 0fff7bbd832c43976a1355fc153a165a625f7102 (#829).
+- **Message:** review: 21:10 note already answered by f03184f [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:11:35 UTC.
+- **Files changed:** .review/REVIEW.md only (4 additions).
+- **Code changes:** Adds a reviewer follow-up confirming #827 already implements first-token parsing for unquoted cache_dir values while retaining QuotedPrefix for quoted paths. The reviewer accepts the existing W-09 default/custom failure-event scenarios as sufficient regression coverage and says a separate parser-only test is unnecessary. It repeats that W-23 must be checked in a Windows run after the native harness failures are resolved.
+- **Status:** **Reviewer clarification only; no code changed.**
+- **Classification:** Review response; parser issue disposition; Windows validation handover.
+- **Tests / validation:** [skip ci]. No new test run is attached. Acceptance of the parser fix does not establish exact-head CI success; W-23 updater/file-service tests still need to execute and pass.
+- **Follow-up:** #831 exercises daemon preference reload through the daemon startup helper.
+
+## Commit #831 — exercise daemon restart transitions through the startup preference loader
+
+- **SHA:** [ee12a73cbbc6fe6d34a0fd8e7e3f7e95432a78ce](https://github.com/silicon-valley-mafia/TDrive/commit/ee12a73cbbc6fe6d34a0fd8e7e3f7e95432a78ce)
+- **Parent:** 8ec93f050d9cca353ef446501eb39ec9feb3753d (#830).
+- **Message:** W-15/W-16: exercise daemon startup cache preference loader [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:13:15 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/daemon/cache_location_test.go (16 additions, 4 deletions).
+- **Code changes:** Changes W-15 default-to-custom and W-16 custom-to-default restart tests to call loadDaemonCacheLocation, the same helper used by daemon.Run, rather than calling datadir.LoadCustomCacheLocation directly. The tests capture the warning callback and require no warning when the persisted custom preference is valid or when it has been removed to select the default cache. Existing assertions about new write destination and preservation of the previously selected cache remain.
+- **Status:** **Test-only daemon-startup coverage refinement; no production daemon behavior changed.**
+- **Classification:** Daemon restart lifecycle; persisted cache preference; startup warning path.
+- **Tests / validation:** [skip ci]. The run 48405066064 noted nearby predates these assertions and does not validate them. No local Go test was run in this documentation task.
+- **Follow-up:** #834 adds the daemon-facing replacement-volume marker case; #835/#837 strengthen W-18 unusable-child behavior.
+
+## Commit #832 — show URL preflight results and gate Queue confirmation
+
+- **SHA:** [3dbcf12862d14c84a48f335f1093befa9e4ee11c](https://github.com/silicon-valley-mafia/TDrive/commit/3dbcf12862d14c84a48f335f1093befa9e4ee11c)
+- **Parent:** 491e14654ea2763df66a3590d7091d02ee7f4e9c (#825); F1 URL modal integration branch.
+- **Message:** F1: show URL preflight results and gate confirmation
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:15:35 UTC.
+- **Files changed:** transfers-and-mounts architecture documentation; frontend API test; transfer DOM/logic tests; URL parser/model and tests; UrlImportModal component and DOM tests.
+- **Code changes:** Adds per-URL metadata-preflight state to the review modal. Existing, typed and appended URLs are resolved in groups of at most four within the review's captured preflight session. The modal stores pending/result state, displays sanitized name, status, content type and size, and enables Queue only when every URL row is valid or unknown-size. Unsupported-scheme, unsafe, inaccessible, invalid and too-large items remain visible but cannot be confirmed. Session/generation checks ignore late results after close or reopen. Unsupported schemes are retained as candidates for backend classification; credentialed and malformed lines remain parser errors. The transfer flow rechecks destination identity after session creation and uses the latest review item list, including URLs appended during the async creation window. Architecture notes clarify that preflight does not stage content or reserve acquisition quota.
+- **Status:** **Production frontend modal/transfer behavior and architecture documentation.**
+- **Classification:** URL preflight UX; bounded scheduling; review cancellation; destination binding; Queue gating.
+- **Pros:** Gives per-row reason/status, caps preflight groups at four, gates invalid/unsafe rows, and ignores stale async results.
+- **Cons / risks:** The first patch used a mutable built-in Set for URL deduplication, later rejected by Svelte lint. Generated Wails bindings were also stale. Both are addressed in #839.
+- **Tests / validation:** Exact-head run 48407072354 later reports TypeScript and svelte-check passing, but ESLint failing on mutable Set usage and Generated bindings failing because generated output had not been committed. Other jobs were not all terminal in the handover.
+- **Follow-up:** #833 records strings and CI blockers; #839 applies SvelteSet and generator-produced binding output.
+
+## Commit #833 — record URL preflight UI strings and lint/generated-binding blockers
+
+- **SHA:** [49f14b41ffd034a9d94035d96b45500532f3d79d](https://github.com/silicon-valley-mafia/TDrive/commit/49f14b41ffd034a9d94035d96b45500532f3d79d)
+- **Parent:** 3dbcf12862d14c84a48f335f1093befa9e4ee11c (#832).
+- **Message:** F1: record preflight UI CI handover and strings [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:16:23 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (23 additions).
+- **Code changes:** Records the new URL-review labels for checking, waiting, ready, unknown size, invalid URL, unsupported scheme, unsafe, inaccessible, too large and unknown type. It identifies two blockers in run 48407072354: ESLint's svelte/prefer-svelte-reactivity failure for the mutable built-in Set in UrlImportModal.svelte, and stale generated Wails bindings for URLImportPreflightResult/state plus BeginURLImportPreflight, EndURLImportPreflight and ResolveURLImports. The handover says to use exact generator output rather than hand-edit generated files. Other lanes remained active or queued.
+- **Status:** **Agent-log/CI handover only; no runtime behavior changed.**
+- **Classification:** F1 UI copy; lint and generated-binding handover.
+- **Tests / validation:** [skip ci]. TypeScript and svelte-check were reported passing; ESLint and Generated bindings were reported failing. Remaining platform lanes were not all terminal.
+- **Follow-up:** #839 fixes both identified blockers.
+
+## Commit #834 — reject a replacement cache volume mounted at the saved path
+
+- **SHA:** [96617a8f8d93af74e9ec6981744944f5031f6936](https://github.com/silicon-valley-mafia/TDrive/commit/96617a8f8d93af74e9ec6981744944f5031f6936)
+- **Parent:** ee12a73cbbc6fe6d34a0fd8e7e3f7e95432a78ce (#831); W-17 daemon cache branch.
+- **Message:** W-17: reject replacement cache volume identity at daemon startup [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:16:43 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/daemon/cache_location_test.go (100 additions).
+- **Code changes:** Adds TestDaemonReplacementCacheVolumeFailsClosedWithoutWrites. It writes a valid custom-cache base and marker-backed preference, then simulates a different volume mounted at the same path by replacing the marker contents while leaving the path present. It calls loadDaemonCacheLocation and requires a startup warning for identity mismatch, the explicit custom-cache override to remain configured, CacheDir to fail, and no TDrive child, OS-default or OS-temp writes. It also checks the saved preference, persistent-data entries and replacement marker remain unchanged.
+- **Status:** **Test-only daemon startup safety coverage; no production behavior changed.**
+- **Classification:** Volume identity; replacement mount; fail-closed startup.
+- **Pros:** Tests the daemon warning/load helper and distinguishes a missing mount from a replacement volume at the same path.
+- **Cons / risks:** Replacement is simulated by changing a marker file in a test directory rather than physically swapping devices.
+- **Tests / validation:** [skip ci]. No exact-head validation for #834 is established here; no local Go test was run.
+- **Follow-up:** #835 adds a Windows-capable unusable-cache-child case.
+
+## Commit #835 — cover unusable selected cache children on POSIX and Windows
+
+- **SHA:** [dae27196384a9d5162af8cdbc2c4b857365a0d88](https://github.com/silicon-valley-mafia/TDrive/commit/dae27196384a9d5162af8cdbc2c4b857365a0d88)
+- **Parent:** 96617a8f8d93af74e9ec6981744944f5031f6936 (#834).
+- **Message:** W-18: cover unusable selected cache child on Windows and POSIX
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:18:32 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/daemon/cache_location_test.go (37 additions, 14 deletions).
+- **Code changes:** Removes the Windows skip from the selected-cache-unavailable test. POSIX continues to mark the selected base read-only (0500). Windows instead puts a regular-file sentinel at base/TDrive, because chmod does not enforce directory read-only behavior there. Both paths verify cache use fails, no fallback to OS-default or OS-temp occurs, and marker, preference and sentinel content remain unchanged.
+- **Status:** **Test-only cross-platform cache-failure coverage; no production code changed.**
+- **Classification:** Windows/POSIX cache availability; no-fallback behavior.
+- **Pros:** Exercises the no-fallback invariant on Windows as well as POSIX and verifies the sentinel is preserved.
+- **Cons / risks:** The Windows branch models an unusable child with a regular file, not an ACL-denied directory. #837 later tightens the expected failure point to preference loading.
+- **Tests / validation:** [skip ci]. The referenced run 48405066064 predates this test and was blocked by W-09 parser failures. No local Go test was run.
+- **Follow-up:** #837 asserts the Windows non-directory child is rejected during preference loading.
+
+## Commit #836 — record F1 lint and generated-binding blockers
+
+- **SHA:** [6b23e8156525bf3dfb0ba39a44278445c9438afb](https://github.com/silicon-valley-mafia/TDrive/commit/6b23e8156525bf3dfb0ba39a44278445c9438afb)
+- **Parent:** 49f14b41ffd034a9d94035d96b45500532f3d79d (#833); parallel F1 CI-handover branch.
+- **Message:** F1: record lint and generated binding blockers [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:19:27 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (10 additions).
+- **Code changes:** Records exact-head run 48407072354 on #832. TypeScript and svelte-check passed with zero diagnostics, while ESLint failed on svelte/prefer-svelte-reactivity at UrlImportModal.svelte due to mutable built-in Set usage. Generated bindings failed because the committed output lacked URLImportPreflightResult/state model exports and BeginURLImportPreflight, EndURLImportPreflight and ResolveURLImports App wrappers. The log identifies the three generated files and says to apply exact generator output rather than hand-write bindings. Other lanes remained in progress or queued.
+- **Status:** **Agent-log/CI handover only; no runtime code changed.**
+- **Classification:** F1 lint failure; generated-binding mismatch; CI evidence.
+- **Tests / validation:** [skip ci]. TypeScript/svelte-check were recorded passing; ESLint/generated bindings failing. No local Wails generator or frontend checks were run in this documentation task.
+- **Follow-up:** #839 applies SvelteSet and the generator-produced three-file diff.
+
+## Commit #837 — reject a Windows non-directory cache child during preference loading
+
+- **SHA:** [16d0b0c23c89daca291ff89dce0875eb9ac4a6dc](https://github.com/silicon-valley-mafia/TDrive/commit/16d0b0c23c89daca291ff89dce0875eb9ac4a6dc)
+- **Parent:** dae27196384a9d5162af8cdbc2c4b857365a0d88 (#835); W-18 cache branch.
+- **Message:** W-18: assert Windows rejects non-directory cache child at load [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:20:04 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/daemon/cache_location_test.go (7 additions, 2 deletions).
+- **Code changes:** Refines TestDaemonUnavailableCustomCacheDoesNotFallbackOrWriteTemp. On Windows, LoadCustomCacheLocation must return the configured-cache-not-a-real-directory error when the regular-file sentinel occupies base/TDrive. On POSIX, the selected base remains a valid read-only directory, so loading succeeds but CacheDir fails to create the child. Both paths still require CacheDir failure, no OS-default/TMP fallback, and preservation of marker, preference and sentinel.
+- **Status:** **Test-only assertion refinement; no production behavior changed.**
+- **Classification:** Windows cache-child validation; fail-closed preference loading.
+- **Pros:** Makes the platform-specific rejection boundary explicit.
+- **Cons / risks:** The Windows assertion depends on the loader's error text; exact-head Windows and POSIX validation remains necessary.
+- **Tests / validation:** [skip ci]. Run 48407637262 was still in progress on the preceding #835 head in the source handover; no local Go test was run.
+- **Follow-up:** #838 extends the restart cleanup ownership test to foreign directories.
+
+## Commit #838 — preserve directories with names resembling owned cache temporaries
+
+- **SHA:** [7235e5ad2c7020124ffa3066aa91bc409b1ea4a9](https://github.com/silicon-valley-mafia/TDrive/commit/7235e5ad2c7020124ffa3066aa91bc409b1ea4a9)
+- **Parent:** 16d0b0c23c89daca291ff89dce0875eb9ac4a6dc (#837).
+- **Message:** W-20: preserve directories with owned-looking cache temp names [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:21:20 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (23 additions, 6 deletions).
+- **Code changes:** Extends the W-20 restart cleanup test with a foreign directory whose name uses a TDrive-owned upload-temp prefix and a nested foreign file. After simulated restart and CleanupCacheTemps, it requires owned temporary files to be removed while preserving root foreign.keep, the owned-looking directory and nested payload, volume marker and persisted preference. Remaining event/delta categories are updated to count both preserved foreign objects.
+- **Root cause / motivation:** Cleanup ownership must depend on an actual owned temporary file, not just a filename prefix. An unrelated directory with a similar name must not be recursively traversed or removed.
+- **Status:** **Test-only cleanup-ownership regression coverage; no production cleanup behavior changed.**
+- **Classification:** Restart orphan cleanup; path-type validation; foreign directory preservation.
+- **Pros:** Protects both the directory and nested content while retaining assertions that five actual owned temp files are removed.
+- **Cons / risks:** Simulated restart does not model power-loss timing or a concurrent cleanup race.
+- **Tests / validation:** [skip ci]. Run 48407637262 was still in progress on the preceding #835 head; it does not validate #838. No local Go test was run.
+- **Follow-up:** #839 addresses the F1 Svelte lint and generated-binding blockers.
+
+## Commit #839 — regenerate URL preflight bindings and use SvelteSet for reactive URL deduplication
+
+- **SHA:** [da2a86efa6e3018b19e45e57aeeb94276ec7c2cd](https://github.com/silicon-valley-mafia/TDrive/commit/da2a86efa6e3018b19e45e57aeeb94276ec7c2cd)
+- **Parent:** 6b23e8156525bf3dfb0ba39a44278445c9438afb (#836); F1 generated-binding/lint-fix branch.
+- **Message:** F1: regenerate preflight bindings and fix reactive Set [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:26:04 UTC.
+- **Files changed:** frontend/bindings/TDrive/backend/services/file/index.ts; frontend/bindings/TDrive/backend/services/file/models.ts; frontend/bindings/TDrive/internal/app/app.ts; frontend/src/ui/modals/UrlImportModal.svelte.
+- **Code changes:** Adds generated URLImportPreflightResult and URLImportPreflightState exports in the file-service model bindings, plus generated BeginURLImportPreflight, EndURLImportPreflight and ResolveURLImports App wrappers. These match the generator-produced diff identified by run 48407072354. In UrlImportModal.svelte, imports SvelteSet from svelte/reactivity and replaces the mutable built-in Set used for URL deduplication with SvelteSet<string>, addressing the svelte/prefer-svelte-reactivity lint failure.
+- **Status:** **Generated binding update plus frontend lint correction; no backend production behavior changed.**
+- **Classification:** Wails generated API bindings; Svelte reactivity.
+- **Pros:** Applies generator output rather than inventing binding IDs/types and uses a Svelte-aware reactive collection.
+- **Cons / risks:** Marked [skip ci], so a later exact-head workflow is still needed to establish generated-binding equality and lint success. This commit does not include later modal error-state regression tests.
+- **Tests / validation:** [skip ci]. The source handover attributes the binding diff and lint failure to run 48407072354 on #832. No local wails3 generation, ESLint or Vitest was run in this documentation task.
+- **Follow-up:** #840 records the SvelteSet/generated-binding fix and next frontend regression work.
