@@ -7079,3 +7079,69 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Uses the canonical Go formatter library rather than reproducing gofmt rules manually and checks exact bytes for every listed file. It is narrowly scoped to the five current files; future files that become subject to the same policy will need to be added. Since it lives in a root-level gofmt_test.go, its package discovery/CI inclusion must be confirmed in the repository's normal Go test workflow.
 - **Tests/validation:** Adds TestReviewedGoFilesRemainGofmtClean. The test was added after the manual formatting commit rather than as a red-first test, and no local Go run is claimed. Exact-SHA check-runs returned zero.
 - **Follow-up:** Inspect the exact CI run after #540; if Tests/frontend and Static pass, mark RV-31 T and record exact run ID. Continue D-R4-4 active waiter behavior, then remaining PR #2 matrix items.
+
+
+## Commit #541 — record the gofmt guard's first exact-head CI state
+
+- **SHA:** [0590025aa1b5900ca213552c69e19e4dfce89d7e](https://github.com/silicon-valley-mafia/TDrive/commit/0590025aa1b5900ca213552c69e19e4dfce89d7e)
+- **Message/date:** D-R4-3: record gofmt guard head and CI run [skip ci] — Deepesh J, 2026-12-09 11:18:08 UTC.
+- **Files:** .review/AGENT-LOG.md; 21 additions.
+- **Code changes:** Records that code head 5185780 adds root gofmt_test.go with TestReviewedGoFilesRemainGofmtClean, applying go/format.Source and byte equality to the five files from D-R4-3. At the time of logging, run 48289539830 had generated bindings passing, Linux and Windows native cache/auth/media checks in progress, Tests/frontend and targeted race in progress, Static/vulnerability in progress, Browser in progress, Android in progress, and macOS/iOS/WebKit queued. It instructs the next session to wait for Tests/frontend and Static on this exact head and inspect the Static log for formatter differences before marking RV-31 complete.
+- **Root cause/motivation:** Preserve a precise exact-head validation state for the newly-added formatter regression test, rather than assuming the previous manual formatting patch was enough.
+- **Status:** **Agent-log-only CI handover.** RV-31 remains U until the exact-head test and static gate pass.
+- **Classification:** CI bookkeeping; gofmt gate; test evidence.
+- **Pros/cons:** Makes the exact code head and outstanding jobs explicit and correctly distinguishes in-progress from queued jobs. It contains only a point-in-time snapshot, not final job conclusions.
+- **Tests/validation:** No test changes; run 48289539830 was in progress/queued as described. Direct run lookup now returns 404, and exact-SHA check-runs for #541 returned zero; these results are attributed to the source log only.
+- **Follow-up:** #543 finishes the formatter cleanups after run 352 identifies residual alignment differences; #546–#550 improve the formatter guard diagnostics.
+
+## Commit #542 — record D-U3-6 Windows filename regression closure
+
+- **SHA:** [12a915e3171b0c454d9cdc48d78b7b35e4780b76](https://github.com/silicon-valley-mafia/TDrive/commit/12a915e3171b0c454d9cdc48d78b7b35e4780b76)
+- **Message/date:** U3: record D-U3-6 CI and handover [skip ci] — Deepesh J, 2026-12-09 11:26:12 UTC.
+- **Files:** .review/AGENT-LOG.md; 22 additions.
+- **Code changes:** Records the test-first red run 48286314402 on #535: both new filename regressions failed on Linux and Windows Go test jobs; NUL.tar.gz and CON.a.b were not recognized, and the six invalid Windows punctuation characters were preserved. Records fix commit #536: check the device stem before the first dot and replace < > double quote | ? * with underscores, while retaining existing control/separator/UTF-8 length behavior. Records run 48288043876 on exact fix head 805ee08: main Tests/frontend and Windows Wails jobs passed; Linux package tests also passed; targeted race, Static/vulnerability, Generated bindings, Browser and Android passed, Darwin was still in progress, iOS/WebKit queued at the status snapshot, Store skipped. Existing adjacent filename tests include separators, RFC 5987 UTF-8 names, reserved aliases, COM/LPT superscript aliases, CONIN$/CONOUT$, and long multibyte extensions.
+- **Root cause/motivation:** Preserve a test-first red -> fix -> green sequence for Windows-specific names and close D-U3-6 based on Windows-native CI rather than Unix-only tests.
+- **Status:** **D-U3-6 reported DONE by agent log on fix head #536.** The current commit only records evidence and handover.
+- **Classification:** CI closeout; Windows filename safety; Content-Disposition sanitization.
+- **Pros/cons:** Shows the new cases failed on both Windows and Linux before the sanitizer fix and passed on the fixed head, with Windows Wails as direct platform evidence. It does not mean every cross-platform job completed: Darwin was in progress and iOS/WebKit queued in the captured state.
+- **Tests/validation:** Agent-log evidence: run 48286314402 red on #535; run 48288043876 green for Tests/frontend and Windows Wails on #536, with other executed core checks passing. Exact check-runs for this documentation commit returned zero; the Actions run lookup is now 404, so CI details remain source-log attributed.
+- **Follow-up:** #545 formally closes D-U3-6. Next U3 security item is D-U3-7 bidi/C1 control characters in untrusted downloaded names.
+
+## Commit #543 — finish the remaining gofmt differences in the five reviewed files
+
+- **SHA:** [0722aa3997a4166590b9f2dc04e87894c65a9dc9](https://github.com/silicon-valley-mafia/TDrive/commit/0722aa3997a4166590b9f2dc04e87894c65a9dc9)
+- **Message/date:** D-R4-3: finish gofmt cleanup for reviewed files — Deepesh J, 2026-12-09 11:29:48 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/memorylimit/limit.go; backend/services/file/service.go; 11 additions and 2 deletions.
+- **Code changes:** Adds the missing top-level blank line before ResolveFromFile in backend/memorylimit/limit.go. Aligns the uploadOnce and uploadSem struct fields in backend/services/file/service.go with the existing photoSnapshotBudget field. The log states run 48289539830 on the formatter-test head #540 still found three formatting differences: missing top-level blank, unaligned CacheCleanupTarget struct fields, and excess spaces before Service.uploadOnce/uploadSem; the other two formatter-checked files passed. The current commit corrects the first and third items as recorded, leaving the CacheCleanupTarget alignment for subsequent work.
+- **Root cause/motivation:** Run 352 demonstrated the new formatter test is effective: manual formatting in #538 did not match the CI Go formatter output in all five files.
+- **Status:** **Partial formatting correction; the alignment in internal/app/cache_location.go remains.** RV-31 is not complete.
+- **Classification:** Go formatting-only fix; CI-derived formatting correction.
+- **Pros/cons:** Applies exactly the identified whitespace corrections and changes no intended behavior. This commit shows why a byte-comparison test is valuable even after manual formatting: visually plausible alignment can still differ from the formatter. The remaining cache-location field alignment must be taken from exact formatter output, not guessed.
+- **Tests/validation:** No tests changed. Run 48289539830 on #540 is logged as Tests/frontend and race failing only the formatter test, with Static, bindings, browser, Android, Linux and Windows pass/in-progress; #543 itself awaits a new exact-head run. Exact-SHA check-runs returned zero.
+- **Follow-up:** #546–#550 add detailed line diagnostics; apply only the remaining exact gofmt correction after reviewing the diagnostic output.
+
+## Commit #544 — add the first test-first assertion for review-first URL-list drops
+
+- **SHA:** [a51c7015d3d8ab7961594650f097ca9c411cf3ce](https://github.com/silicon-valley-mafia/TDrive/commit/a51c7015d3d8ab7961594650f097ca9c411cf3ce)
+- **Message/date:** U3: test review gate for dropped URL lists — Deepesh J, 2026-12-09 11:33:38 UTC.
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts; 34 additions.
+- **Code changes:** Adds a DOM regression named “opens URL-list drops in the review modal before starting any acquisition”. It calls importURLsForCurrentFolder with two URLs and configures the shared URL review modal mock to return Cancel/null. It requires the modal to be opened once with both parsed URL items, then asserts no ImportURLToDriveFS call and no BeginURLImportBatch call after cancellation. It imports the URL drop entrypoint into the DOM test suite. The accompanying agent log describes the parent route as bypassing the modal and enqueuing URL items immediately.
+- **Root cause/motivation:** The owner ruling #531 requires URL-list drops to remain review-first regardless of the “Dropped and pasted files” setting; current importURLsForCurrentFolder routes URL drops directly to enqueue and immediate acquisition.
+- **Status:** **Test-first only; current implementation expected to fail.** This is the first C-U3-7 regression, not the full six-test implementation.
+- **Classification:** Browser URL drop UX; review modal; cancellation; test-first spec verification.
+- **Pros/cons:** Pins the important invariant that Cancel starts no backend batch and no acquisition, and that all URL items are presented together in the common review modal. It does not yet test immediate mode, browser File/dataURI review, remove-item behavior, stage cleanup, preference persistence or appending a second drop to an already-open modal.
+- **Tests/validation:** Adds one mounted DOM test. Agent log reports run 48292688134 on this exact head: main Tests/frontend failed only this test because openURLImportModal was called zero times, while typecheck passed and 2,517 other tests passed. Exact-SHA check-runs returned zero; evidence is from the source log.
+- **Follow-up:** Implement the persisted Settings mode and shared review session; write/fail tests for the other five owner-required behaviors before production changes. C-U3-7 remains incomplete.
+
+## Commit #545 — close D-U3-5/D-U3-6 and open D-U3-7 for bidi/C1 controls in downloaded filenames
+
+- **SHA:** [fd5f34caab24307f2b3d9af4bebbd61e2cf4e043](https://github.com/silicon-valley-mafia/TDrive/commit/fd5f34caab24307f2b3d9af4bebbd61e2cf4e043)
+- **Message/date:** review: D-U3-5/6 closed, new DEFECT D-U3-7 (bidi/C1 controls in downloaded names) + directive 11:45 UTC [skip ci] — silicon-valley-mafia, 2026-12-09 11:35:20 UTC.
+- **Files:** .review/DIRECTIVE.md and .review/REVIEW.md; 29 additions and 3 deletions.
+- **Code changes:** Reviewer closes D-U3-5 based on the test-first failures on #521/#523 parents and run 48283898153 on #530: main Go/frontend, targeted race and platform jobs passed; batch mutex short critical sections and renderer token replacement/cancellation are verified. Closes D-U3-6 using the red run 48286314402 on #535 and green run 48288043876 on #536: both filename tests failed on Linux/Windows before the fix and the Tests/frontend plus Windows Wails jobs passed afterward. Adds D-U3-7: safeURLDownloadFilename only drops C0 (<0x20) and DEL plus colon/slashes; it still allows Unicode bidi controls and C1 U+0080–U+009F. Example untrusted filename*=UTF-8''invoice%E2%80%AEgpj.exe keeps U+202E RIGHT-TO-LEFT OVERRIDE, which can visually reorder a name in the file list/save UI. It also lists U+200E/F, U+202A–202E, U+2066–2069, U+061C and C1 NEXT LINE U+0085. Reviewer directs use unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control,r) to drop those runes, keep invalid Windows punctuation mapping, and reuse the single Windows device-name helper mountpath.IsWindowsReservedComponent, adding CONIN$/CONOUT$ there rather than keeping two divergent lists. Test-first cases are specified for bidi/RLO, isolates, C1, CLOCK$, CONIN$, CONOUT$, and empty-after-cleaning fallback. Adds non-blocking risk R-U3-8: filename*= gets percent-decoded by mime.ParseMediaType, then current code PathUnescapes again; a real 100%25 filename can arrive as 100%.txt. Fix same push if trivial, with a 100%2525.txt test.
+- **Root cause/motivation:** Server-supplied filename metadata is untrusted, and visual bidi controls can disguise extensions or filenames. The Windows reserved-name lists had diverged; common path policy should be shared. RFC 2231 filename* should be decoded exactly once.
+- **Status:** **D-U3-5 and D-U3-6 closed; D-U3-7 open and prioritized. R-U3-8 is an accepted/non-blocking risk unless the same fix is trivial.**
+- **Classification:** Download filename spoofing; Unicode control sanitation; shared portable path policy; RFC 2231 decoding.
+- **Pros/cons:** Consolidates filename safety into one policy and prevents bidi/C1 characters from changing visual interpretation. It explicitly says drop control/bidi runes rather than replace them with visible underscores, while retaining underscores for Windows-invalid punctuation. Needs to be applied consistently to download names, browser files and data URI display names.
+- **Tests/validation:** Reviewer-only [skip ci]. D5/D6 run evidence is source-review reported above; exact check-runs for this review commit returned zero.
+- **Follow-up:** #548 provides test-first coverage for D7/R-U3-8; then implement shared path policy and single-pass decoding. Owner-ratified C-U3-7 review-mode implementation remains after D7.
