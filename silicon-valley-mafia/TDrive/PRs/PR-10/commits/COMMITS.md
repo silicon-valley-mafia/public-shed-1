@@ -1,12 +1,19 @@
-# PR #10 — commit-by-commit documentation
+# PR #10 — incremental commit-by-commit record
 
-- **Source PR:** https://github.com/silicon-valley-mafia/TDrive/pull/10
-- **Audit status:** Not started.
-- **Commit inventory:** Pending retrieval from the GitHub compare endpoint; no count is assumed here.
+- **Source:** https://github.com/silicon-valley-mafia/TDrive/pull/10
+- **Base/head:** `master` `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24` → `ci-only/pr217-screenshots` `6aeea5a3209a571ff5cca5c38dae6ea8cab191cf`.
+- **State:** Closed, draft, unmerged; explicit `[DO NOT MERGE]`.
+- **Full compare:** 986 commits from master; 499 changed files; +68,206 / −2,955.
+- **Ancestry:** Comparing PR #9 head `b9d4558c4c1b6d01638bd611456678748a78037b` to PR #10 head gives `diverged`, ahead 3 / behind 1, merge base `66d94e7b4f798707d140c3de6c01cc8c859d56e0` (PR #9 commit #983). PR #9's final CI commit #984 is not in PR #10's ancestry. PR #10's own three-commit suffix is numbered #984–#986.
+- **Inherited ledger:** The common prefix includes 955 documented records from PR #8's 956-commit compare, plus PR #9 commits #957–#983 (27 records). The one unmatched SHA remains in the inherited prefix; PR #9's non-ancestor #984 entry is excluded. This gives 982 inherited records for 983 inherited commits; PR #10's three new records bring coverage to 985/986.
+- Dates are UTC. Diff counts are GitHub commit statistics. Binary PNGs do not contribute line additions; #984's directory contains 64 PNGs plus its index.
 
-## Audit policy
-Every commit in the verified compare series will receive an individual record with its full SHA, subject, author/date when available, source link, files changed, behavior-level code changes, motivation/root cause (distinguishing stated from inferred), fixed/partially fixed/unfixed/unverified status, classification, pros/cons, test and CI evidence, and relationship to later commits. Missing or truncated evidence will be stated explicitly.
+| # | Full SHA | Date (UTC) | Subject | Diff | Change summary |
+|---:|---|---|---|---|---|
+| 984 | [e8d62ed6dbc8ff396ab8578325959faaef393c03](https://github.com/silicon-valley-mafia/TDrive/commit/e8d62ed6dbc8ff396ab8578325959faaef393c03) | 2026-12-14 19:12:44 | Screenshots of every page for review | +51 text lines; 65 files (64 PNG + INDEX.md) | Commits `docs/screenshots/pr-217/` containing desktop 1440×900 and Android phone-shell 390×844 captures, plus an index of 43 review scenes. Assets cover the Copy to dialog/activity, gallery, Trash, Settings, URL import/encryption, password-reset, source and mobile surfaces; Settings > Mount is explicitly not captured because it is Windows-only. Commit message attributes generation to `pages.capture.ts` running with the Wails mock. |
+| 985 | [ec679917604370898f5bdede68823962e3377134](https://github.com/silicon-valley-mafia/TDrive/commit/ec679917604370898f5bdede68823962e3377134) | 2026-12-14 20:06:07 | Copy to: make failed or canceled folder creation retryable and stoppable | +112 / −5; 4 files | Marks folder-create failures as persisted failed-folder state; retries a folder copy even when no file jobs exist; carries cancellation state to jobs inserted after folder creation. Adds two backend tests for retry after ambiguous folder-create failure and cancellation before file sends. Also closes the encryption mount on either an explicit new-vault mode or confirmed data-loss reset, covering a mode-change race; no dedicated password-reset test is added here. |
+| 986 | [6aeea5a3209a571ff5cca5c38dae6ea8cab191cf](https://github.com/silicon-valley-mafia/TDrive/commit/6aeea5a3209a571ff5cca5c38dae6ea8cab191cf) | 2026-12-14 20:28:41 | CI only: capture screenshots and publish them to scratch/pr217-shots (never merge) | +41 / −1,058; 1 file | Replaces the regular multi-job CI workflow with one screenshot-only job; grants `contents: write`, installs Node 22/Chromium, runs the capture config, force-pushes images to `scratch/pr217-shots`, and uploads screenshot/failure artifacts. The workflow file's blob is identical to PR #9's final screenshot-only workflow. |
 
-## Commit records
+## Inventory conclusion
 
-No commit has been documented yet. The section will be populated only after the source commit inventory and actual diffs are retrieved.
+PR #10's incremental segment is documented 3/3. The PR #9 commit #984 workflow replacement is not an ancestor and is not counted in PR #10; PR #10 uses its own commit #986 replacement. Cumulative lineage coverage is 985/986, with one inherited unmatched SHA preserved rather than guessed.
