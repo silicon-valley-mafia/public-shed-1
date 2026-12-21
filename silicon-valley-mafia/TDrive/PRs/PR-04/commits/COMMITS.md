@@ -14016,3 +14016,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The code only demonstrates control of the active Telegram session; it adds no cryptographic protection or independent identity proof. Anyone controlling the session may be able to request the reset. In new-vault mode the old encrypted content does not become readable with the new key; the archived config is only useful if the old password is remembered. This is explicitly temporary and should be replaced by a native cryptographic recovery design. The in-memory code state is process-local and disappears on restart.
 - **Tests / validation:** Adds backend tests for send, expiry, resend throttle, failed-attempt limit, rewrap/new-vault behavior and explicit data-loss confirmation, plus frontend form tests. No local Go/crypto/Vitest test was run in this documentation task.
 - **Follow-up:** Continue at #979 and audit the subsequent Copy to/import integration and encryption work without treating the temporary reset mechanism as a cryptographic recovery guarantee.
+
+## Commit #979 — remove superseded one-shot Copy to My Drive methods and document the consolidated flows
+
+- **SHA:** [9fd486613a6d99dd0c2e12fcd86bd2b908fb4c5a](https://github.com/silicon-valley-mafia/TDrive/commit/9fd486613a6d99dd0c2e12fcd86bd2b908fb4c5a)
+- **Parent:** be18a8e113d64f4ab15d14ed111513a197767c01 (#978).
+- **Message:** Copy to: remove the superseded source-copy methods and document the new flows
+- **Author/date:** silicon-valley-mafia — 2026-12-14 18:32:21 UTC.
+- **Files changed:** README.md; docs/architecture/encryption.md; docs/architecture/storage-and-sync.md; generated DriveService bindings/models and index; Wails mock; frontend/src/api/source-copies.ts; internal/app/source_copy.go and tests.
+- **Code changes:** Removes the old flat Copy to My Drive API methods that were used only by the superseded dialog: ListSourceCopyFolders, CreateSourceCopyFolder, CancelSourceCopies, ListSourceCopies, ListSourceCopyBatch and RetrySourceCopy. Removes their generated DriveService methods, the SourceCopyFolderPage DTO, frontend wrappers and default Wails mock. Retains PreviewSourceCopyNames and SaveSourceCopies because the public Telegram post import flow still uses them. Updates the architecture documentation to describe the unified Copy to file/folder operation model, My Drive/shared-drive destinations, Keep/Encrypt/Decrypt semantics, operation progress and retry/cancel behavior. Also documents the temporary Saved Messages password reset and replaces README's earlier statement that no password reset exists.
+- **Root cause / motivation:** The new operation-based Copy to workflow supersedes the old single-action/batch API for ordinary file and folder copying. Keeping both public surfaces would leave duplicate UI/backend contracts and ambiguous maintenance paths.
+- **Status:** **API retirement and architecture/README documentation cleanup; Telegram public-post source-copy APIs remain in use.**
+- **Classification:** Legacy source-copy API removal; Wails binding cleanup; Copy to and encryption architecture documentation.
+- **Pros:** Removes the obsolete one-shot UI contract while retaining the still-used Telegram post source-copy path; gives the new operation model one documented API surface.
+- **Cons / risks:** The remaining SaveSourceCopies call is intentionally a distinct legacy-shaped entry point for Telegram post attachment import, not the general Copy to operation API. It should not be confused with the removed flat My Drive workflow.
+- **Tests / validation:** Updates shared-copy tests and Wails mock defaults; no local Go, frontend or generated-bindings test was run in this documentation task.
+- **Follow-up:** #980 captures the import Encrypt choice and password reset panels in the screenshot suite; #984 improves failed/canceled folder-creation retry.
+
+## Commit #980 — add screenshot captures for import encryption and password reset
+
+- **SHA:** [91fb34c13bc2de5b0776d043b69dc51c6f75abc9](https://github.com/silicon-valley-mafia/TDrive/commit/91fb34c13bc2de5b0776d043b69dc51c6f75abc9)
+- **Parent:** 9fd486613a6d99dd0c2e12fcd86bd2b908fb4c5a (#979).
+- **Message:** Screenshots: capture the import Encrypt choice and the password reset panel
+- **Author/date:** silicon-valley-mafia — 2026-12-14 18:32:26 UTC.
+- **Files changed:** frontend/e2e/screenshots/pages.capture.ts (64 additions).
+- **Code changes:** Extends the separate Playwright screenshot-capture suite with states showing the URL import review's Encrypt control and the encryption password-reset panel. The capture flow prepares the relevant app state, exercises the new controls/panel and records additional desktop/phone visual-review cases under the existing PR screenshot suite.
+- **Root cause / motivation:** The new encryption choice and reset UX were added after the original Copy to screenshot set; reviewers need representative captures of the new states.
+- **Status:** **Screenshot automation only; no production application behavior changed.**
+- **Classification:** Playwright screenshot capture; import encryption and vault recovery visuals.
+- **Pros:** Extends the existing repeatable screenshot suite rather than mixing capture code into regular browser contract tests.
+- **Cons / risks:** A screenshot demonstrates the rendered state, not correctness of encryption or recovery semantics. The password-reset panel is explicitly a temporary session-control recovery design, not a cryptographic recovery proof.
+- **Tests / validation:** Screenshot capture source was added; no screenshot run was performed in this documentation task.
+- **Follow-up:** #981 tightens radio/checkbox dimensions in Copy to and URL import dialogs.
+
+## Commit #981 — keep radio buttons and checkboxes compact in Copy to and URL import dialogs
+
+- **SHA:** [21b9e43551e17e7222f4fe3036a2df384330fea3](https://github.com/silicon-valley-mafia/TDrive/commit/21b9e43551e17e7222f4fe3036a2df384330fea3)
+- **Parent:** 91fb34c13bc2de5b0776d043b69dc51c6f75abc9 (#980).
+- **Message:** Copy to and link import: keep radio buttons and checkboxes compact
+- **Author/date:** silicon-valley-mafia — 2026-12-14 18:53:56 UTC.
+- **Files changed:** frontend/src/ui/modals/SourceCopyModal.svelte (9 additions); UrlImportModal.svelte (12 additions).
+- **Code changes:** Adds local sizing/layout styles to the modal radio and checkbox controls so they retain compact intrinsic dimensions rather than inheriting broad global input sizing. Applies the correction to both the Copy to encryption/destination choices and URL import review controls.
+- **Root cause / motivation:** The global form-control styling can make radio/checkbox inputs occupy too much space in the new modals; the modal-specific selectors restore the intended compact control geometry.
+- **Status:** **Frontend visual styling correction only; no state or backend behavior changed.**
+- **Classification:** Modal control layout; radio/checkbox sizing.
+- **Pros:** Keeps the controls visually aligned with their labels and prevents the shared global input styles from stretching them.
+- **Cons / risks:** The local CSS must continue to handle focus/disabled/RTL states as global styling evolves; no interaction behavior is changed here.
+- **Tests / validation:** No local Svelte/browser visual test was run in this documentation task.
+- **Follow-up:** #982 captures phone vault settings with an existing password set; #983 commits a generated screenshot set for review.
+
+## Commit #982 — capture the phone vault settings with a password configured
+
+- **SHA:** [66d94e7b4f798707d140c3de6c01cc8c859d56e0](https://github.com/silicon-valley-mafia/TDrive/commit/66d94e7b4f798707d140c3de6c01cc8c859d56e0)
+- **Parent:** 21b9e43551e17e7222f4fe3036a2df384330fea3 (#981).
+- **Message:** Screenshots: capture the phone vault settings with a password set
+- **Author/date:** silicon-valley-mafia — 2026-12-14 18:54:02 UTC.
+- **Files changed:** frontend/e2e/screenshots/pages.capture.ts (3 additions, 1 deletion).
+- **Code changes:** Adjusts the phone screenshot capture setup so the Encryption settings view represents a vault with a password already configured, rather than only the initial/unconfigured state.
+- **Root cause / motivation:** Provide visual-review coverage for the post-setup phone vault state, where users see the existing vault controls and password-reset entry point.
+- **Status:** **Screenshot-fixture adjustment only; no production behavior changed.**
+- **Classification:** Mobile screenshot state; vault Settings visual coverage.
+- **Pros:** Captures a more representative phone Settings state for users who have already enabled vault encryption.
+- **Cons / risks:** It is still a mocked visual state and does not validate real key availability, biometrics or encryption backend operations.
+- **Tests / validation:** No local screenshot capture was run in this documentation task.
+- **Follow-up:** #983 commits the full screenshot set generated by the capture suite.
+
+## Commit #983 — commit the full desktop/phone screenshot set for visual review
+
+- **SHA:** [e8d62ed6dbc8ff396ab8578325959faaef393c03](https://github.com/silicon-valley-mafia/TDrive/commit/e8d62ed6dbc8ff396ab8578325959faaef393c03)
+- **Parent:** 66d94e7b4f798707d140c3de6c01cc8c859d56e0 (#982).
+- **Message:** Screenshots of every page for review
+- **Author/date:** silicon-valley-mafia — 2026-12-14 19:12:44 UTC.
+- **Files changed:** docs/screenshots/pr-217/ — a large set of desktop and phone PNG captures plus INDEX.md (approximately 50 visual artifacts; screenshots are binary files with no line diff).
+- **Code changes:** Adds captured visual-review images for sign-in, My Drive, folders, shared drives, Copy to entry points, drive/folder destination pickers, disabled shared-drive Encrypt state, Decrypt confirmation, copy started/running/details/failed Activity, gallery/albums/preview/trash, Settings sections, URL import and its Encrypt option, both password-reset modes, Telegram channel, upload queue, join/create drive, search, phone Transfers, drive switcher and phone upload menu. INDEX.md provides a reference list for the capture names.
+- **Root cause / motivation:** Make the expanded desktop/mobile UI available for visual review without requiring every reviewer to run the screenshot suite locally.
+- **Status:** **Visual-review artifacts only; no application source code changed.**
+- **Classification:** UI screenshot documentation; desktop/mobile design review.
+- **Pros:** Captures many of the new Copy to, import-encryption, password-reset and Settings surfaces in one indexed artifact set.
+- **Cons / risks:** Screenshots come from the mocked E2E environment. They document rendered UI states but do not validate real Telegram permissions, copy/upload outcomes, or cryptographic behavior.
+- **Tests / validation:** This commit contains generated screenshots, but no test-pass result is implied by their presence. No local browser or image review was performed in this documentation task.
+- **Follow-up:** #984 makes failed/canceled destination-folder creation retryable and stoppable instead of leaving a folder-only operation without a recovery action.
+
+## Commit #984 — make failed/canceled destination-folder creation retryable and stoppable
+
+- **SHA:** [ec679917604370898f5bdede68823962e3377134](https://github.com/silicon-valley-mafia/TDrive/commit/ec679917604370898f5bdede68823962e3377134)
+- **Parent:** e8d62ed6dbc8ff396ab8578325959faaef393c03 (#983).
+- **Message:** Copy to: make failed or canceled folder creation retryable and stoppable
+- **Author/date:** silicon-valley-mafia — 2026-12-14 20:06:07 UTC.
+- **Files changed:** backend/services/file/source_copy_folder.go; source_copy_folder_test.go; source_copy_operations.go; internal/app/password_reset.go (112 changed lines: 108 additions, 4 deletions).
+- **Code changes:** When a destination folder creation fails, the folder row is now persisted with failed status/message so the operation remains visible and eligible for retry. The candidate folder name remains stable; a retry can adopt a folder that may actually have been created remotely even if the original response was lost. A retry of an operation with no file jobs now resumes folder-copy setup rather than returning “no files to retry yet”. Operation summarization marks a folder-only operation as failed/canceled when a destination folder failed before any file jobs existed. If cancel was requested while folders were being created, newly recorded file jobs inherit the cancel request so they stop before any Telegram send. The App password reset path also receives a small lifecycle-related adjustment in the same commit.
+- **Root cause / motivation:** A Copy to folder operation can fail before its file jobs are inserted, for example when Telegram folder creation is denied or its response is ambiguous. Previously there were no jobs to retry or cancel and the failed folder operation could appear stranded.
+- **Status:** **Production Copy operation/folder retry and cancellation correction, plus a password-reset App lifecycle adjustment.**
+- **Classification:** Folder creation recovery; failed operation state; retry/resume; cooperative cancellation.
+- **Pros:** Persists the failure at the folder level, supports retry when no file rows exist, and carries early cancel intent through to subsequently created jobs.
+- **Cons / risks:** An uncertain remote folder-create result still requires candidate-name reconciliation to avoid creating a duplicate folder. The persisted failed row deliberately retains the candidate so retry can find/adopt a prior successful remote creation. Cancellation remains cooperative and must avoid discarding any destination folder or message that may already have been accepted remotely.
+- **Tests / validation:** Adds tests for failed folder-create persistence, retry, cancel during folder creation and resumption. No local Go/SQLite/Telegram test was run in this documentation task.
+- **Follow-up:** #985 refreshes selected screenshots on the updated branch; #986 improves cancellation responsiveness, preserves worker progress under cancel races and validates shared-drive encryption hook output.
+
+## Commit #985 — refresh selected screenshots after the Copy to retry changes
+
+- **SHA:** [6a43147f1e2266f5095b2f0237f9ce2cb8c61086](https://github.com/silicon-valley-mafia/TDrive/commit/6a43147f1e2266f5095b2f0237f9ce2cb8c61086)
+- **Parent:** ec679917604370898f5bdede68823962e3377134 (#984).
+- **Message:** Screenshots: re-capture every page on the current branch
+- **Author/date:** silicon-valley-mafia — 2026-12-14 21:07:55 UTC.
+- **Files changed:** A subset of docs/screenshots/pr-217 desktop PNGs, including shared drive, folder Copy to entry, failed-copy Activity, albums, language/backup/encryption Settings and Telegram channel views (8 binary image updates).
+- **Code changes:** Replaces selected screenshot artifacts with captures from the current branch after the folder retry/cancel UI and related Settings changes. The screenshot index remains the existing visual-review manifest.
+- **Root cause / motivation:** Keep the committed visual-review artifacts synchronized with the current UI branch rather than leaving only screenshots generated before the latest changes.
+- **Status:** **Screenshot artifact refresh only; no application code changed.**
+- **Classification:** Visual review refresh; desktop UI capture.
+- **Pros:** Updates selected captures where the current state changed.
+- **Cons / risks:** This is only a subset refresh; it does not demonstrate that every screenshot was re-generated or that the screenshot suite passes.
+- **Tests / validation:** Updated binary captures were committed; no local screenshot run was performed in this documentation task.
+- **Follow-up:** #986 hardens copy cancellation, reset delivery and envelope validation; #987 adds the mount-wide new-file encryption preference.
+
+## Commit #986 — stop copy transforms promptly, preserve journal progress and validate shared-drive encryption envelopes
+
+- **SHA:** [cc0b4233fb0d5a02b6192ffd62f83fb1f9609c6c](https://github.com/silicon-valley-mafia/TDrive/commit/cc0b4233fb0d5a02b6192ffd62f83fb1f9609c6c)
+- **Parent:** 6a43147f1e2266f5095b2f0237f9ce2cb8c61086 (#985).
+- **Message:** Copy to and password reset: stop promptly, keep progress, validate hook output
+- **Author/date:** silicon-valley-mafia — 2026-12-14 21:32:12 UTC.
+- **Files changed:** backend/services/encryption/password_reset.go and tests; encryption service; backend/services/file/source_copy_operations.go and tests; source_copy_transform.go and tests (294 changed lines: 278 additions, 16 deletions).
+- **Code changes:** Password-reset Saved Messages delivery no longer holds the reset mutex while waiting for Telegram send. It reserves the resend slot under lock, increments a sequence, sends without the lock, rolls back the resend timestamp only if its reservation remains current after a failed delivery, and installs the new in-memory code only if a newer request has not superseded it. Copy cancellation re-reads each job inside the write transaction before marking it canceled, so a worker that saved or advanced a remote receipt after the cancellation snapshot does not have its final progress overwritten. Adds a worker-side cancellation watcher that polls the operation journal (one-second default) and cancels the transform context while a long download/decrypt/encrypt is running, rather than waiting until the next stage boundary. SharedDriveEncryption.Seal output is now checked for matching plaintext size, positive encryption version and actual staged stored size matching the envelope; malformed hook output is rejected before any Telegram send. My Drive vault encryption writes are also wrapped in contextReader so cancellation can interrupt the stream.
+- **Root cause / motivation:** Copy transforms can take minutes, a stale cancel snapshot can race with a worker's successful remote progress, Saved Messages delivery can be slow, and an external shared-drive encryption implementation must not be trusted to return self-consistent envelope metadata.
+- **Status:** **Production Copy cancellation/concurrency hardening, password-reset lock/lifecycle correction and shared-drive envelope validation.**
+- **Classification:** Copy journal race protection; active-transform cancellation; cancellation-aware streaming; password-reset delivery concurrency; crypto envelope validation.
+- **Pros:** Preserves worker progress under cancel races, allows long transforms to stop promptly, avoids blocking password reset behind network delivery and fails closed on invalid encryption envelopes before remote publication.
+- **Cons / risks:** Cancellation polling adds a periodic journal read while transforms run; the default one-second interval bounds responsiveness but is not instantaneous. Reset request sequencing/resend rollback is concurrency-sensitive. Envelope validation checks sizes/version and staged bytes but is not a substitute for cryptographic review of a real SharedDriveEncryption provider.
+- **Tests / validation:** Adds tests for reset sequencing/failed delivery, worker progress preserved during cancellation, cancel-interrupted transform and invalid shared-drive envelope rejection; no local Go/race/crypto test was run in this documentation task.
+- **Follow-up:** #987 adds an opt-out for encrypting newly created files through a mounted encrypted drive; #988 adds App and Settings tests for the temporary password reset.
+
+## Commit #987 — allow new files saved through an encrypted mount to remain plaintext by explicit preference
+
+- **SHA:** [8f13bf359543ade13d914bdb12bd1c690550a5b2](https://github.com/silicon-valley-mafia/TDrive/commit/8f13bf359543ade13d914bdb12bd1c690550a5b2)
+- **Parent:** cc0b4233fb0d5a02b6192ffd62f83fb1f9609c6c (#986).
+- **Message:** feat: let mounted drives save new files without encryption
+- **Author/date:** silicon-valley-mafia — 2026-12-14 21:57:27 UTC.
+- **Files changed:** New backend/datadir/mount_preferences.go and tests; mountadapter constructor/session and tests; mountcontroller/writer.go; App mount-encryption API/tests; generated Wails App bindings/models; frontend mount API, store, setting component, Settings DOM/E2E/screenshot changes; encryption/storage architecture and README updates.
+- **Code changes:** Adds device-local mount preference PlaintextNewFiles, default false, persisted in mount-preferences.json. It is read once when a mount session starts, so changes apply on the next mount. When off (the default), encrypted mount writes continue to encrypt every PUT. When enabled, new files and replacements of existing plaintext files are stored plaintext, but replacing an already encrypted file still encrypts the replacement; the feature never silently downgrades an encrypted file. Existing encrypted content remains readable/writable only when the mount has the vault key; this preference only changes how new/replacement writes are stored. Adds Settings > Mount toggle on desktop platforms, with drive-letter selection still Windows-only. The setting is hidden on phones where there is no mounted drive. Malformed/unreadable preference data displays and retains the safe default (encrypt new files). App APIs GetMountEncryptNewFiles/SetMountEncryptNewFiles persist the choice for the next mount; the UI displays a warning/error on save failure and rolls the switch back to the prior setting.
+- **Root cause / motivation:** Give users control over the representation of newly created files through an encrypted mounted drive without weakening protection of files that are already encrypted.
+- **Status:** **Production mount write-policy feature spanning backend, settings, generated bindings, tests and architecture docs.**
+- **Classification:** Mounted filesystem write policy; new-file encryption preference; safe replacement semantics; Settings.
+- **Pros:** Keeps encryption on by default, makes plaintext new writes an explicit user choice and preserves encryption when replacing an encrypted target. Settings changes are intentionally deferred to the next mount session.
+- **Cons / risks:** Users may misunderstand the opt-out as affecting existing files; the implementation deliberately preserves the target file's existing encryption state on replacement. The preference is device-local and is shared by GUI/daemon through the data directory. Mount preference read/write failures must continue to use the safe encrypting default.
+- **Tests / validation:** Adds preference persistence tests, mountadapter new/plaintext/encrypted replacement tests, Settings DOM/store tests and a browser journey. No local Go, mount, Vitest or browser test was run in this documentation task.
+- **Follow-up:** #988 adds App-layer password reset orchestration tests and Settings panel DOM tests.
+
+## Commit #988 — test temporary password reset through App lifecycle and Settings UI
+
+- **SHA:** [9e39afd8775e65998f01e3aaf30121d0f3d7c941](https://github.com/silicon-valley-mafia/TDrive/commit/9e39afd8775e65998f01e3aaf30121d0f3d7c941)
+- **Parent:** 8f13bf359543ade13d914bdb12bd1c690550a5b2 (#987).
+- **Message:** test: cover the temporary password reset in the app and settings
+- **Author/date:** silicon-valley-mafia — 2026-12-14 22:22:40 UTC.
+- **Files changed:** frontend/src/ui/settings/password-reset-panel.dom.test.ts (new, 220 additions); internal/app/password_reset_test.go (new, 314 additions).
+- **Code changes:** Adds Settings DOM coverage for the temporary password-reset panel, including opening the flow, sending a code, resend state, code/password form validation, expired/invalid/rate-limited errors, new-vault confirmation and successful rewrap/new-vault results. Adds App tests with fake encryption reset service and mount lifecycle gate to verify reset mode/result mapping, lifecycle close before key replacement, removal of biometric enrollment before config publication, data-loss confirmation, and preservation of normal vault state on failures. Test names/comments continue to mark the Saved Messages mechanism as temporary.
+- **Root cause / motivation:** The backend encryption service tests in #978 do not cover App-level lifecycle gating or the visible Settings state/operation-error mapping.
+- **Status:** **Test-only App and Settings DOM coverage; no production reset behavior changed.**
+- **Classification:** Temporary password reset; App lifecycle; Settings form regression tests.
+- **Pros:** Covers the boundary between service-level code validation, mounted-drive shutdown/biometric cleanup and user-facing reset states.
+- **Cons / risks:** Fakes verify App orchestration rather than actual Telegram Saved Messages delivery or biometric platform integration. These tests also do not change the underlying temporary nature/security limitation of the reset mechanism.
+- **Tests / validation:** Added Go App and Vitest DOM tests, but no local Go, Vitest or browser run was performed in this documentation task.
+- **Follow-up:** Continue at #989, starting with the Copy operation retry and cancellation fixes that follow this batch.
