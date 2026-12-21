@@ -3941,3 +3941,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Prevents unnecessary competition for shared macOS capacity and preserves the one-run batch rule. It delays fresh cross-platform evidence until the stated release window passes; the hold does not make any pending job green.
 - **Tests/validation:** Review-only [skip ci]; no workflow run triggered.
 - **Follow-up:** On the review date, resume with one deliberate CI-triggering batch after 17:45 UTC; record exact Darwin/iOS/WebKit outcomes. Continue the broader URL-import audit without treating cancelled jobs as passes.
+
+
+## Commit #301 — restate the reviewer hold on CI-triggering pushes
+
+- **SHA:** [1a0b2d67625ff8f6f909bfe3be7a5fdbb1660ade](https://github.com/silicon-valley-mafia/TDrive/commit/1a0b2d67625ff8f6f909bfe3be7a5fdbb1660ade)
+- **Message/date:** review: hold CI pushes until 17:45 UTC (shared macOS runners) [skip ci] — svm-mcp-reserve[bot], 2026-12-08 15:17:39 UTC.
+- **Files:** .review/REVIEW.md; 3 additions.
+- **Code changes:** Repeats the temporary reviewer hold until 2026-12-08 17:45 UTC (23:15 IST), stating that the account's macOS runners are shared with the github-mcp server's release/handover. During the hold, all commits including code must carry [skip ci]; no reruns or workflow_dispatch; after 17:45 UTC, one deliberately unsuppressed commit should trigger the next batch and settle the cancelled platform jobs.
+- **Root cause/motivation:** Ensure the CI hold is visible in the review file and not only in the preceding handover note.
+- **Status:** **Reviewer scheduling directive only.** No product change. This is a historical hold from 2026-12-08, not an active restriction for this audit session.
+- **Classification:** CI resource coordination; temporary reviewer instruction.
+- **Pros/cons:** Prevents unnecessary load on shared macOS runners while the MCP service release is pending. It repeats #300's hold and must not be misread as a new independent CI result.
+- **Tests/validation:** Review-only [skip ci]; no workflow triggered.
+- **Follow-up:** #302/#303 implement cache headroom and partial-failure feedback under the hold; no unsuppressed CI push is authorized until the historical 17:45 UTC boundary.
+
+## Commit #302 — preserve 1 GiB cache headroom and report partial multi-URL failures
+
+- **SHA:** [2a352974503d5cbb161a25667d8f1cb1c9b3d966](https://github.com/silicon-valley-mafia/TDrive/commit/2a352974503d5cbb161a25667d8f1cb1c9b3d966)
+- **Message/date:** U1: preserve cache headroom and report partial imports [skip ci] — Deepesh J, 2026-12-08 15:25:05 UTC.
+- **Files:** backend/services/file/url_download.go; new url_download_space_unix.go and url_download_space_windows.go plus unsupported-platform fallback; downloader tests; frontend transfers DOM tests and transfers.ts; internal/app operation error mapping; .review/AGENT-LOG.md; +258/−2.
+- **Code changes:** Adds a 1 GiB minimum free-space reserve. Unix-like platforms use unix.Statfs and Windows uses GetDiskFreeSpaceEx; unsupported platforms fail closed. Before staging, the downloader queries available space, rejects a known Content-Length that would consume the reserve, and limits the effective stream budget to free space above the reserve. A failed preflight creates no stage directory; a streaming headroom failure removes partial staging through deferred cleanup. Adds ErrURLDownloadInsufficientStorage and maps it through the App error-code translator to the stable insufficient_storage code. Also fixes the U2 partial-failure toast to use named {failed}/{total} placeholders and adds a DOM test proving that when the first URL fails, the second is still imported and the user sees “1 of 2 URLs could not be imported.”
+- **Root cause/motivation:** #299 identified that a 2 GB per-file cap alone could consume nearly all remaining cache space, breaking the earlier 1 GiB reserve invariant. It also identified a literal, non-interpolated partial-failure summary and missing test coverage for continuing after one URL fails.
+- **Status:** **Cache headroom and partial-failure UI implemented, but the initial streaming budget uses one free-space snapshot.** #303 adds a recheck before every write to narrow the race where another process consumes space during a long download.
+- **Classification:** Disk-space policy; platform filesystem API; streaming cap; stable operation error; partial multi-URL result UX.
+- **Pros/cons:** Rejects a known oversized-for-current-headroom response before staging, caps unknown-length bodies, cleans failed partial stages and restores proper count interpolation. A single initial statfs result is not a durable reservation; another writer can consume space while the download runs. #303 addresses this by rechecking immediately before each bounded write, though that remains a check-then-write window rather than an atomic reservation shared with all other cache writers.
+- **Tests/validation:** Adds tests for known-size preflight rejection, unknown-length cap and allowed download; extends the transfer DOM test for partial failure and visible counts; adds operation-code mapping. These tests were explicitly recorded as not yet run due the reviewer F7 CI hold. No passing workflow claimed for #302.
+- **Follow-up:** #303 rechecks available space before each write and tests a mid-stream free-space change/statfs failure; later work still needs to decide whether all cache consumers share a true reservation, not just URL imports.
+
+## Commit #303 — recheck free cache space before every streamed URL write
+
+- **SHA:** [220758b2acf434f33385149d205c6ba579a2c842](https://github.com/silicon-valley-mafia/TDrive/commit/220758b2acf434f33385149d205c6ba579a2c842)
+- **Message/date:** U1: recheck cache headroom while streaming [skip ci] — Deepesh J, 2026-12-08 15:34:42 UTC.
+- **Files:** backend/services/file/url_download.go; url_download_space_unix.go; url_download_test.go; .review/AGENT-LOG.md; +81/−13.
+- **Code changes:** Removes the one-time effectiveMaxBytes calculation as the sole stream limit. Before each bounded 128 KiB body write, calls availableFreeSpace again and requires that the current write fits in the available capacity above the 1 GiB reserve. If statfs fails mid-stream, the downloader returns a wrapped headroom-check error and deferred cleanup removes the partial stage. Unix statfs now rejects non-positive block sizes before converting to unsigned. The unknown-length stream test changes its fake free-space values over successive calls to simulate another process consuming capacity, and a new test covers statfs failure after some bytes have already been staged.
+- **Root cause/motivation:** #302's initial statfs snapshot could become stale if another process wrote to the same volume during the URL download. The downloader needed to re-evaluate free capacity while streaming.
+- **Status:** **Streaming headroom race mitigation plus regression coverage.**
+- **Classification:** Disk-space revalidation; stream backpressure; cleanup on mid-stream failure.
+- **Pros/cons:** Prevents the downloader from knowingly writing a chunk that would breach the reserved free-space floor according to the latest query, and cleans staged data when revalidation itself fails. A concurrent writer can still consume bytes after the statfs query and before the write; this is best-effort per-write guarding, not a globally atomic reservation protocol across all cache consumers.
+- **Tests/validation:** Strengthens TestURLDownloaderCapsUnknownLengthToPreserveCacheHeadroom with sequential fake-free-space values and adds TestURLDownloaderCleansPartialStageWhenFreeSpaceCheckFailsDuringStream. The source log says local Go tests were not run because Go 1.23.2 was available while the repo required Go 1.26.11 and toolchain/module downloads were unavailable. [skip ci] during reviewer hold; no CI result claimed.
+- **Follow-up:** Reassess the free-space guarantee against all other cache writers; retain the 1 GiB reserve in later acquisition paths and aggregate prefetch logic.
+
+## Commit #304 — pin memory-preference reads to an opened data-directory root
+
+- **SHA:** [1cc9b047f3988c55db9543798a402dbc1961c78e](https://github.com/silicon-valley-mafia/TDrive/commit/1cc9b047f3988c55db9543798a402dbc1961c78e)
+- **Message/date:** fix: pin memory preference reads to their directory — Deepesh J, 2026-12-08 15:41:12 UTC.
+- **Files:** backend/memorylimit/limit.go; +28/−6.
+- **Code changes:** ReadPreference now splits the preference path into directory and basename, opens the containing directory with os.OpenRoot, and does Lstat/Open relative to that root. It checks the original entry and opened file are regular and SameFile-identical, then re-Lstats the name and verifies it still identifies the opened descriptor before reading the bounded 4 KiB payload. The directory root is closed on return.
+- **Root cause/motivation:** The preference loader already bounded file size and rejected symlinks, but absolute-path Lstat followed by os.Open allowed a pathname replacement between the two operations.
+- **Status:** **Production read-path race hardening.**
+- **Classification:** Preference file security; descriptor-relative access; TOCTOU mitigation.
+- **Pros/cons:** Pins the parent directory and verifies the exact file inode before consuming its bytes, narrowing symlink/path replacement races. It applies to the read side; writer replacement remains a separate path and is addressed in #306. A concurrent replacement after the final Lstat cannot redirect the already-open descriptor being read.
+- **Tests/validation:** No new test in this commit; #305 adds an explicit symlink regression. [skip ci]; no workflow pass claimed.
+- **Follow-up:** #305 tests symlink rejection; #306 moves the writer's temporary creation and cleanup to the opened datadir root.
+
+## Commit #305 — add a direct symlink-rejection test for memory preferences
+
+- **SHA:** [0b7549d952ee28fd270a01f2dbef8b1b76dd0c3e](https://github.com/silicon-valley-mafia/TDrive/commit/0b7549d952ee28fd270a01f2dbef8b1b76dd0c3e)
+- **Message/date:** test: exercise symlinked memory preference rejection — Deepesh J, 2026-12-08 15:41:14 UTC.
+- **Files:** internal/app/memory_limit_test.go; 16 additions.
+- **Code changes:** Adds TestReadPreferenceRejectsSymlinkedPreference. It writes a valid target JSON file, creates memory-limit.json as a symlink to it and expects memorylimit.ReadPreference to return an error. The test skips if symlink creation is unavailable.
+- **Root cause/motivation:** Verify #304's opened-root/Lstat/SameFile checks reject a symlink at the preference name rather than simply following it to a valid JSON target.
+- **Status:** **Test-only security regression coverage.**
+- **Classification:** Symlink rejection; memory preference input validation.
+- **Pros/cons:** Provides a direct negative test for the file-type policy. It does not exercise a concurrent swap between Lstat/Open; the implementation's same-file checks are the protection for that separate race.
+- **Tests/validation:** Adds one Go test, with environment-dependent skip if symlinks cannot be created. [skip ci]; no exact workflow pass claimed.
+- **Follow-up:** #306 hardens temporary preference writes and cleanup with an opened data root.
+
+## Commit #306 — create memory preference temp files relative to the opened data root
+
+- **SHA:** [201279bd5ddc1d00e9257046aae3e48662a6ba53](https://github.com/silicon-valley-mafia/TDrive/commit/201279bd5ddc1d00e9257046aae3e48662a6ba53)
+- **Message/date:** fix: write memory preference through a pinned data root — Deepesh J, 2026-12-08 15:41:28 UTC.
+- **Files:** internal/app/memory_limit.go; +11/−5.
+- **Code changes:** Opens the resolved persistent data directory with os.OpenRoot, creates a uniquely named private temp via Root.OpenFile with O_CREATE|O_EXCL and mode 0600, writes/syncs/closes it, and removes it relative to the opened root on error. Replaces the earlier os.CreateTemp path-based creation with an 8-byte crypto/rand hex suffix (process ID fallback if secure randomness fails). However, this patch accidentally inserts literal backslash-n text into the Go source declaration instead of actual newlines, corrupting the const/helper area; #307 is an empty commit and #308 repairs the syntax.
+- **Root cause/motivation:** Extend the #304 descriptor-relative read hardening to preference writes, keeping temp creation and cleanup confined to the data directory opened before the operation.
+- **Status:** **Intended writer hardening is not buildable at this exact commit due malformed source text.** Also, the final replacement still calls replaceMemoryLimitPreferenceFile with absolute source/destination paths rather than Root.Rename, so the publication operation itself is not yet fully pinned to the opened directory.
+- **Classification:** Preference writer; temp-file creation; filesystem TOCTOU protection; intermediate compile failure.
+- **Pros/cons:** Uses exclusive private temp creation and root-relative cleanup. The malformed literal newline text makes the file syntactically invalid. Even after #308 fixes that, the absolute-path replace helper leaves a remaining path-replacement window during final publication; a fully rooted replacement should be assessed.
+- **Tests/validation:** No new tests. [skip ci] due the reviewer hold; no local Go build claimed.
+- **Follow-up:** #307 does not change the tree; #308 repairs the literal escape syntax and adds imports. Review the final rename implementation separately rather than considering the temp-create change complete.
+
+## Commit #307 — empty attempted formatting fix for the memory preference writer
+
+- **SHA:** [e99c5c3ee69bce29c09ca90f8b58b0cc6d05b426](https://github.com/silicon-valley-mafia/TDrive/commit/e99c5c3ee69bce29c09ca90f8b58b0cc6d05b426)
+- **Message/date:** fix: format memory preference writer helper — Deepesh J, 2026-12-08 15:43:09 UTC.
+- **Files:** No files changed; empty commit (no diff).
+- **Code changes:** None. Despite the message, the tree is identical to #306; the malformed literal backslash-n source remains.
+- **Root cause/motivation:** An attempted formatting/syntax correction did not produce a source diff.
+- **Status:** **Empty no-op; #306's compile problem remains unfixed.**
+- **Classification:** Empty commit; failed fix attempt.
+- **Pros/cons:** No source regression added, but the commit subject overstates what happened and can mislead reviewers into thinking the helper was formatted/fixed.
+- **Tests/validation:** No changes or test run.
+- **Follow-up:** #308 is the actual syntax repair.
+
+## Commit #308 — repair the memory preference writer syntax
+
+- **SHA:** [a1da1cfc1d120c20cb4e6814f994f2c23d01fe2a](https://github.com/silicon-valley-mafia/TDrive/commit/a1da1cfc1d120c20cb4e6814f994f2c23d01fe2a)
+- **Message/date:** fix: correct memory preference writer syntax — Deepesh J, 2026-12-08 15:43:19 UTC.
+- **Files:** internal/app/memory_limit.go; 11 additions and 1 deletion.
+- **Code changes:** Replaces the malformed literal escape sequence embedded in the memoryLimitPreferenceFilename declaration with real source newlines, correctly declares randomMemoryPreferenceSuffix, and adds crypto/rand plus encoding/hex imports. The helper returns eight cryptographically random bytes as hex, falling back to the process ID if crypto/rand fails.
+- **Root cause/motivation:** Repair the syntax corruption introduced by #306; #307's empty commit had not changed the source.
+- **Status:** **Compile/syntax repair.** The pinned-root temp creation logic from #306 is now represented as actual Go code.
+- **Classification:** Go syntax/import repair; writer helper restoration.
+- **Pros/cons:** Restores valid declarations and a collision-resistant random suffix in the normal case. If crypto/rand fails, the PID fallback is predictable and could collide with a stale temp from the same process ID; O_EXCL prevents overwrite, but the writer then returns an error rather than retrying another suffix. The final replace helper still receives absolute paths rather than using Root.Rename, so the write/publish sequence is not fully root-relative.
+- **Tests/validation:** No test added; no CI run during the reviewer hold. The exact build outcome on this commit is not available from the commit itself.
+- **Follow-up:** #309/#310 address transfer lifecycle during Logout/ServiceShutdown. Revisit final memory preference publication under an opened root if the path-swap threat is intended to be covered end-to-end.
+
+## Commit #309 — stop and drain transfers before logout or backend shutdown
+
+- **SHA:** [c964aaa54dc93ef45e4dd639f090293a4729dea3](https://github.com/silicon-valley-mafia/TDrive/commit/c964aaa54dc93ef45e4dd639f090293a4729dea3)
+- **Message/date:** U1: drain transfers before logout [skip ci] — Deepesh J, 2026-12-08 15:52:51 UTC.
+- **Files:** .review/AGENT-LOG.md; internal/app/app.go; logout.go; new/updated transfer_state.go and tests; +214/−12.
+- **Code changes:** Adds a 55-second bounded transferShutdownTimeout and a stopping gate in transferState. Active upload/download generations are retained in a run set, each with a done channel and idempotent finish closure. stopAndWait closes admission, cancels every active and superseded generation, then waits until all finish callbacks complete. New ordinary transfer starts during the gate get an already-canceled context; exclusive starts return errTransferStopping. Logout calls stopAndWait before closing backup/copy operations or running cache cleanup; if later local cleanup fails it reopens admission. ServiceShutdown performs a bounded drain before tearing down engine/services. Upload/import entry points now check ctx.Err before staging/starting work. Adds tests for all-generation cancellation/drain and timeout reopening.
+- **Root cause/motivation:** Full logout calls CleanupCacheTemps, which can remove tdrive-url-import staging workspaces, but previously did not stop/wait for App-level transfers. A URL download/upload could continue using a staged source while logout removed the folder. Similarly, ServiceShutdown could close the engine while transfer cleanup still used it. A superseded transfer generation can still be unwinding after the active slot has been replaced, so waiting only on the current active slot is insufficient.
+- **Status:** **Transfer lifecycle gate and bounded drain implemented.** #310 fixes concurrent drain ownership when ServiceShutdown overlaps a Logout.
+- **Classification:** Logout safety; backend shutdown ordering; transfer admission gate; goroutine/cleanup lifecycle.
+- **Pros/cons:** Waits for every tracked generation, not just the current upload/download slot, and prevents new work from starting while logout owns the gate. If the drain times out, admission reopens and logout fails rather than deleting cache files under an active transfer. The 55-second timeout is a policy choice; cleanup exceeding that duration produces a safe refusal but may make logout inconvenient. Correctness depends on every transfer path calling its finish closure and every entry point honoring the transfer gate/context.
+- **Tests/validation:** Adds TestStopAndWaitCancelsAndDrainsEveryTransferGeneration, including a superseded upload, and TestStopAndWaitTimeoutReopensAdmission; adds cancellation-context checks before ordinary upload/import work. The source log says local Go tests were not run because the available toolchain was Go 1.23.2 while the project required Go 1.26.11 and downloads were unavailable. [skip ci] under the reviewer F7 hold.
+- **Follow-up:** #310 makes a concurrent ServiceShutdown join an existing Logout drain instead of returning immediately.
+
+## Commit #310 — make ServiceShutdown join an existing transfer drain
+
+- **SHA:** [64e1831d78d8a8c02c1ced4250211af306fa56c1](https://github.com/silicon-valley-mafia/TDrive/commit/64e1831d78d8a8c02c1ced4250211af306fa56c1)
+- **Message/date:** U1: join an existing transfer drain [skip ci] — Deepesh J, 2026-12-08 15:57:03 UTC.
+- **Files:** .review/AGENT-LOG.md; internal/app/transfer_state.go and transfer_state_test.go; +124/−29.
+- **Code changes:** Changes stopAndWait so a second caller observing the stopping gate snapshots/cancels the tracked runs and waits for their completion rather than returning errTransferStopping immediately. After the wait it checks whether the original drain still owns the gate with no active runs; in that case the joining caller returns the sentinel without acquiring/releasing the first caller's gate. If the first drain timed out and reopened admission while the second caller was waiting, the second caller loops, acquires the gate and drains any later transfer generations. Adds waitForTransferRuns as the shared wait helper. Extends the gate test to ensure resumeUpload is blocked during logout and adds TestStopAndWaitJoinsAnExistingDrain to prove a concurrent shutdown waits while the upload is active.
+- **Root cause/motivation:** #309 made ServiceShutdown ignore errTransferStopping when Logout already owns the gate, but the immediate return could allow engine teardown before active transfers had completed their cleanup. The second caller must at least join the active transfer drain.
+- **Status:** **Concurrent drain join fix with regression test.**
+- **Classification:** Shutdown/logout concurrency; multi-caller gate ownership; transfer cleanup ordering.
+- **Pros/cons:** Prevents a second shutdown path from returning before active transfer generations are finished, and avoids releasing a gate owned by the first caller. The sentinel still tells the second caller the other path owns the gate; ServiceShutdown's policy for continuing engine teardown after this sentinel should remain aligned with the intended logout cleanup sequence.
+- **Tests/validation:** Adds TestStopAndWaitJoinsAnExistingDrain and extends TestStopAndWaitCancelsAndDrainsEveryTransferGeneration to include resumable upload admission. The source log says local Go tests could not run because only Go 1.23.2 was available for a Go 1.26.11 project. [skip ci]; no CI run was triggered during the reviewer hold.
+- **Follow-up:** Continue with #311; keep the required post-hold CI run separate from the source-level claims and verify logout/service shutdown sequencing on the completed branch.
