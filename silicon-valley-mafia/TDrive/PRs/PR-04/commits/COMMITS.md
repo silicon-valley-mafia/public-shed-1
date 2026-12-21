@@ -4469,3 +4469,133 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Reserves a conservative 4-byte-per-pixel estimate before allowing direct display, and permits a smaller preview to consume a smaller reservation when original display cannot fit. The reservation lifetime is tied to the viewing Session and released on Close. The estimate is an accounting model; it does not guarantee exact native/WebView/decoder memory usage. The raw preview's compressed bytes are bounded by the existing preview maximum but are acquired before the decoded-pixel reservation. All close/cancellation/error paths must preserve the reservation/byte-buffer release order.
 - **Tests/validation:** Adds TestDirectImageBudgetPressureFallsBackToReservedPreview. The test lowers the process budget, confirms a 100×100 image (40,000 estimated decoded bytes) falls back to an 8×8 JPEG preview (256 estimated bytes), verifies a session reservation exists, closes the session and service, and checks preview/cache reservations are released. Exact-SHA check-runs query returned zero runs; no CI pass is claimed.
 - **Follow-up:** Confirm CI/race behavior for concurrent image opens, preview cancellation and session close; ensure the Azure WireServer U1 finding from #339 is implemented and tested separately.
+
+
+## Commit #341 — record IPv6 special-purpose SSRF policy gaps
+
+- **SHA:** [c9dd7fc734f1e4bf952efe53153c0f3f478d3a00](https://github.com/silicon-valley-mafia/TDrive/commit/c9dd7fc734f1e4bf952efe53153c0f3f478d3a00)
+- **Message/date:** U1: record IPv6 special-purpose SSRF gaps [skip ci] — Deepesh J, 2026-12-08 16:48:40 UTC.
+- **Files:** .review/AGENT-LOG.md; 13 additions.
+- **Code changes:** Adds a source-level U1 finding comparing publicInternetIP to IANA's IPv6 special-purpose registries and Go's netip classification. The log identifies cases that IsGlobalUnicast may accept despite being non-destination/non-forwardable or reserved: 3fff::/20, 3ffe::/16, 5f00::/16, 100::/64, local-use NAT64 64:ff9b:1::/48, and 6to4 2002::/16. It also distinguishes well-known NAT64 64:ff9b::/96: this prefix is globally reachable, so rejecting it wholesale would break IPv6-only public downloads; instead the embedded IPv4 address should be extracted and checked against the existing IPv4 policy. The log notes that 2001::/23 already covers several other special assignments.
+- **Root cause/motivation:** A hand-maintained IPv6 deny list and a generic IsGlobalUnicast test can leave globally classified translation or special-purpose prefixes able to reach non-public destinations.
+- **Status:** **Security finding / proposed fix only.** No application source changed.
+- **Classification:** SSRF policy review; IPv6 special-purpose and transition-address analysis.
+- **Pros/cons:** Identifies both bypasses and a compatibility trap: local-use NAT64 and 6to4 must be blocked, but well-known NAT64 should remain usable only after validating the embedded IPv4 destination. Requires checking behavior under the pinned CI Go version.
+- **Tests/validation:** Agent-log-only [skip ci]. Proposes table-driven blocked-address cases, private NAT64 rejection, public NAT64 acceptance and resolver/dial-time checks. No tests run here.
+- **Follow-up:** #348 implements the revised IPv4/IPv6 policy and regression matrix.
+
+## Commit #342 — reserve process memory for thumbnail decode surfaces
+
+- **SHA:** [496528d6fc8d51fbafd67e46d5f7fb8888f998dc](https://github.com/silicon-valley-mafia/TDrive/commit/496528d6fc8d51fbafd67e46d5f7fb8888f998dc)
+- **Message/date:** feat: reserve thumbnail decode surfaces [skip ci] — Deepesh J, 2026-12-08 16:50:06 UTC.
+- **Files:** backend/thumbnail/generate.go and generate_test.go; 68 additions and one deletion.
+- **Code changes:** Before full image.Decode, Generate validates positive DecodeConfig dimensions, uses division-based max-pixel checking to avoid multiplication overflow, checks width×height×4 for uint64 overflow, and calls ProcessBudget.TryReserve for the estimated RGBA decode surface. If the reservation cannot be admitted it returns ErrMemoryBudgetExceeded without running the full decode. A successful reservation is released with defer after the decode/resize finishes.
+- **Root cause/motivation:** Thumbnail generation may decode a large source image to a full RGBA surface even though the produced thumbnail is small. The image pixel/dimension limit alone does not account for remaining process memory.
+- **Status:** **Thumbnail decode admission integrated with ProcessBudget.**
+- **Classification:** Image decode memory reservation; thumbnail safety; overflow-resistant size calculation.
+- **Pros/cons:** Reserves the estimated RGBA surface before full decode, and releases it on both success and error. The estimate covers the main decoded surface, not every decoder temporary, source byte slice or thumbnail output allocation. Under pressure thumbnail creation now returns an explicit error rather than trying to decode without admission.
+- **Tests/validation:** Adds tests for refusing an image whose estimated surface exceeds the budget and for releasing a reservation after decode failure and success. Tests use synthetic PNG headers to ensure refusal happens after DecodeConfig but before full decode. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #343 applies the same surface reservation to external image sessions; #342's reservation is transient to Generate rather than retained for the returned thumbnail bytes.
+
+## Commit #343 — reserve decode surfaces for externally sourced image sessions
+
+- **SHA:** [38fa785d29cdeb174fd09a4fcb19d2f15bef6704](https://github.com/silicon-valley-mafia/TDrive/commit/38fa785d29cdeb174fd09a4fcb19d2f15bef6704)
+- **Message/date:** fix: reserve external image decode surfaces [skip ci] — Deepesh J, 2026-12-08 16:51:52 UTC.
+- **Files:** backend/media/external.go and external_access_test.go; 60 additions and one deletion.
+- **Code changes:** OpenExternal now receives the pixel-byte estimate from admitImage for image media and attempts ProcessBudget.TryReserve before publishing the session. If admission fails it closes the newly created session and returns ErrImageMemoryBudget. On success it stores imageReservation on the Session, sets MIME type and then publishes. If publication fails, session.Close releases the reservation. Non-image external media is unchanged.
+- **Root cause/motivation:** #340 reserved decoded image pixels for ordinary image opens, but the external Telegram/image source path bypassed that reservation and could publish a decode-heavy session without budget admission.
+- **Status:** **External image admission brought under the same process budget.**
+- **Classification:** External media; decoded-pixel reservation; session cleanup.
+- **Pros/cons:** Closes the separate external-image path and reuses Session.Close for reservation release on failed admission/publication and normal close. Unlike the ordinary viewer path, this external path does not attempt a resized-preview fallback when the reservation fails; it rejects the open. This may be intentional because the external source has a different trust/provenance contract, but the UX should distinguish memory pressure from content invalidity.
+- **Tests/validation:** Adds TestOpenExternalImageHoldsAndReleasesDecodeReservation, verifying the reservation while open, release on CloseSession and final process-budget cleanup when the Service closes. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #344 reserves source and output working memory for fMP4/HLS segment assembly.
+
+## Commit #344 — cap fMP4 segments and add budget-owned streaming segment results
+
+- **SHA:** [b458d1c9cab80fa6ca95e105155890758414f074](https://github.com/silicon-valley-mafia/TDrive/commit/b458d1c9cab80fa6ca95e105155890758414f074)
+- **Message/date:** feat: cap and budget fMP4 media segments — Deepesh J, 2026-12-08 16:55:01 UTC.
+- **Files:** backend/media/hls.go; backend/media/remux/fmp4.go, fmp4_test.go and stream.go; 245 additions and 9 deletions.
+- **Code changes:** Adds a 64 MiB maxMediaSegmentBytes ceiling, fixed/per-sample overhead estimate and ErrSegmentTooLarge/ErrMemoryBudgetExceeded. estimateMediaSegmentBytes sums sample payload bytes with overflow checks, per-sample overhead and fixed box overhead; rejects samples beyond the MP4 32-bit sample-size field and estimated segments above the hard cap. `limitedSegmentBuffer.Write` refuses any write that would exceed the admitted output limit. Adds EncodedSegment with Data and Reservation handles, and a one-shot Release. MediaSegmentBudgeted reserves estimated output bytes; Stream.SegmentBudgeted first validates the source range size, reserves the source cluster before `file.Samples`, then passes the source reservation into the muxer. HLS handler switches to SegmentBudgeted and defers Release until after `writeHLS` has consumed the bytes. HTTP errors map oversized segments to 413 and memory pressure to 503. Historical `MediaSegment`/`Stream.Segment` wrappers still return plain byte slices and defer Release internally.
+- **Root cause/motivation:** HLS remuxing can read a large source cluster, build sample structures and allocate a separate encoded output buffer; previously these allocations had no explicit hard ceiling or process-budget reservation.
+- **Status:** **Initial bounded/budgeted fMP4 streaming path added.** Range-bound validation and compile follow-ups are #346/#347.
+- **Classification:** fMP4 remux; HLS streaming; source/output memory admission; request-level error mapping.
+- **Pros/cons:** Hard output cap and pre-read range reservation reduce unbounded remux memory. The production HLS route retains the EncodedSegment reservation through response writing and releases it afterward. Two accounting questions remain: (1) the legacy byte-slice wrappers release the reservation before the returned slice is consumed, so they should not be used as long-lived/streaming production results; (2) mediaSegmentBudgeted adds only `max(estimatedOutputBytes - sourceBytes, 0)` to the retained source reservation, which charges roughly max(source, output), not source+output. The `samples` and output buffer appear to coexist during muxing, so confirm whether source bytes are already accounted elsewhere/shared or whether peak memory is under-reserved. The estimator's conservative box overhead and limited writer protect the encoded buffer but do not replace a measured peak allocation test.
+- **Tests/validation:** Adds remux tests for estimator cap/overhead, holding the reservation until explicit Release, refusal when output cannot fit, and writer growth limit. HLS path now defers release to completion of response write. Exact-SHA check-runs query returned zero runs; no test pass claimed.
+- **Follow-up:** #345/#347 fix test imports; #346 validates source ranges. Audit every production call site to ensure it uses the budget-owning API and settle the source+output peak accounting question.
+
+## Commit #345 — import errors in the new fMP4 budget tests
+
+- **SHA:** [8df0de20924b9f0652018dc649734f7e5ca9e266](https://github.com/silicon-valley-mafia/TDrive/commit/8df0de20924b9f0652018dc649734f7e5ca9e266)
+- **Message/date:** fix: import errors in fMP4 budget tests [skip ci] — Deepesh J, 2026-12-08 16:56:37 UTC.
+- **Files:** backend/media/remux/fmp4_test.go; one import addition.
+- **Code changes:** Adds the standard-library errors import required by tests that use errors.Is for ErrSegmentTooLarge and ErrMemoryBudgetExceeded.
+- **Root cause/motivation:** #344 added new tests referring to errors.Is but omitted the import.
+- **Status:** **Test compile correction only.** No production behavior change.
+- **Classification:** Go test import/build fix.
+- **Pros/cons:** Minimal compile fix; the preceding test patch was not compile-clean until this change.
+- **Tests/validation:** No test logic changed; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #346 replaces loose integer source-range size handling with a validated Range helper.
+
+## Commit #346 — validate fMP4 source range bounds and length before reserving/reading
+
+- **SHA:** [a2456eb34bcdac563e79118864da41b2fbeb2cda](https://github.com/silicon-valley-mafia/TDrive/commit/a2456eb34bcdac563e79118864da41b2fbeb2cda)
+- **Message/date:** fix: validate fMP4 source range sizes [skip ci] — Deepesh J, 2026-12-08 16:57:48 UTC.
+- **Files:** backend/media/remux/stream.go and stream_test.go; 45 additions and 3 deletions.
+- **Code changes:** Replaces direct plan.Bytes checks with segmentRangeBytes(Range). It rejects negative Start, End<=Start, and lengths above maxMediaSegmentBytes, and returns the validated unsigned length used for budget reservation. This ensures invalid or reversed ranges are rejected before the source reservation and read path.
+- **Root cause/motivation:** A raw byte-count field loses the range's start/end semantics and can hide empty/reversed/negative source spans; source cluster planning must be validated before it allocates or reserves based on the range.
+- **Status:** **Range validation and tests added.**
+- **Classification:** fMP4 source-range validation; memory admission boundary.
+- **Pros/cons:** Makes the allowed range domain explicit and caps input cluster bytes to the segment maximum. The subtraction is safe because Start is required nonnegative and End strictly greater. The helper's invalid-range condition is reported using ErrSegmentTooLarge, which conflates malformed range metadata with a legitimate over-cap segment; callers may eventually want a distinct invalid-range error.
+- **Tests/validation:** Adds TestSegmentRangeBytesValidatesBoundsAndCap for valid, empty, reversed, negative-start and over-cap ranges. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #347 fixes the test import; #348 implements IPv4/IPv6 SSRF policy changes from #339/#341.
+
+## Commit #347 — import errors for fMP4 source-range tests
+
+- **SHA:** [9853ad821d5f1a8b95b5b909720cbf6552af9f25](https://github.com/silicon-valley-mafia/TDrive/commit/9853ad821d5f1a8b95b5b909720cbf6552af9f25)
+- **Message/date:** test: import errors for remux range assertions [skip ci] — Deepesh J, 2026-12-08 16:59:02 UTC.
+- **Files:** backend/media/remux/stream_test.go; one import addition.
+- **Code changes:** Adds the errors import used by TestSegmentRangeBytesValidatesBoundsAndCap to assert errors.Is(err, ErrSegmentTooLarge).
+- **Root cause/motivation:** #346 added errors.Is assertions without importing errors.
+- **Status:** **Test compile correction only.** No production behavior change.
+- **Classification:** Go test import/build fix.
+- **Tests/validation:** No test logic changed; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #348 is the substantive URL-download destination policy correction.
+
+## Commit #348 — harden IPv4/IPv6 destination policy and close Azure/NAT64/transition SSRF gaps
+
+- **SHA:** [75da4a2b82ded682665660d5e797974ec2bf6a1a](https://github.com/silicon-valley-mafia/TDrive/commit/75da4a2b82ded682665660d5e797974ec2bf6a1a)
+- **Message/date:** U1: harden IPv4 and IPv6 destination policy — Deepesh J, 2026-12-08 16:59:12 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go and url_download_test.go; 114 additions and 11 deletions.
+- **Code changes:** Splits destination policy into publicInternetIPv4 and publicInternetIP. IPv6 must now be inside 2000::/3 and pass global-unicast/private/loopback/link-local/multicast/unspecified checks. Explicitly blocks 6to4 2002::/16 and IANA reserved subranges 2d00::/8, 2e00::/7 and 3000::/4, while existing 2001::/23, documentation and other special blocks remain. Well-known NAT64 64:ff9b::/96 is special-cased: its final 32-bit IPv4 address is extracted and passed through publicInternetIPv4. Local-use NAT64 (64:ff9b:1::/48) and all other non-global prefixes are rejected by the IPv6 gate. IPv4 policy adds Azure WireServer 168.63.129.16/32 to the blocked list. Resolver/dial tests now include direct Azure, IPv6 discard-only, 6bone, documentation, SRv6, 6to4 with private embedded address, private NAT64, local-use NAT64, and reserved IPv6 subranges; the dial-time test asserts the override is never called for blocked answers. A new test confirms a public well-known NAT64 destination embedding 8.8.8.8 remains downloadable.
+- **Root cause/motivation:** Implements the two SSRF defects raised in #339 and #341: Azure platform WireServer was treated as public and several IPv6 special/transition address encodings could bypass the manual policy or embed a private IPv4 target.
+- **Status:** **Production SSRF policy correction plus direct/dial-time regressions.**
+- **Classification:** URL downloader SSRF; IPv4/IPv6 classification; NAT64/6to4 policy.
+- **Pros/cons:** Closes the Azure literal/DNS, 6to4 embedded-private and well-known NAT64 private-destination bypass paths while retaining standard NAT64 to public IPv4. Explicitly gates native IPv6 to 2000::/3 and handles reserved subranges. The policy is a manually maintained set of address-space rules and should be reviewed as IANA assignments evolve; the test comment/source log says behavior should be checked under the pinned Go toolchain. IPv4-mapped forms are unmapped before classification. The change applies to the primary URL downloader; verify any independent helper/proxy egress validators use the same function/policy.
+- **Tests/validation:** Extends TestPublicInternetIPPolicy, TestURLDownloaderRejectsUnsafeDNSAnswersAtDial and adds TestURLDownloaderAllowsPublicWellKnownNAT64Destination. Agent-log says local Go testing was unavailable because the checkout required Go 1.26.11 while local was Go 1.23.2. It says this unsuppressed U1 code commit was intended to trigger the next CI batch; current exact-SHA check-runs query returned zero runs, so no CI pass is claimed.
+- **Follow-up:** Confirm the new SSRF suite under the pinned Go toolchain and replicate the destination policy in any helper-tool proxy that does not share URLDownloader's resolver/dial path.
+
+## Commit #349 — add test-first coverage for optional photo snapshot budget admission
+
+- **SHA:** [bc2ad26c680fd6ec715dd5148dc46727dae4ad54](https://github.com/silicon-valley-mafia/TDrive/commit/bc2ad26c680fd6ec715dd5148dc46727dae4ad54)
+- **Message/date:** test: cover upload photo snapshot budget admission [skip ci] — Deepesh J, 2026-12-08 17:00:39 UTC.
+- **Files:** backend/services/file/upload_memory_budget_test.go; 71 additions.
+- **Code changes/tests:** Adds TestReservePhotoSnapshotWaitsForBudgetAndReleases: with a 1 KiB budget and 768 bytes already reserved, a 512-byte photo snapshot must wait; after release it must be admitted and then release to zero. Adds TestReservePhotoSnapshotSkipsWhenItCanNeverFit: an optional snapshot larger than the current total budget, above the hard snapshot cap or zero-sized is skipped without turning the whole upload into an error.
+- **Root cause/motivation:** Before changing the photo upload path, test the required semantics: transient budget pressure waits with context cancellation support, while a snapshot that can never fit is optional and should be skipped so the normal upload can proceed.
+- **Status:** **Test-first coverage only.** Production integration follows in #350.
+- **Classification:** Upload memory admission; backpressure; optional derivative snapshot.
+- **Pros/cons:** Tests both blocking/release and non-fatal optional skip paths. The tests manipulate the process singleton's limit, so cleanup restores the prior ceiling; they assume no concurrently running test is mutating the same process-wide budget.
+- **Tests/validation:** Adds two Go tests; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #350 adds the reservation before copying immutable photo bytes.
+
+## Commit #350 — reserve process memory before copying immutable photo-upload snapshots
+
+- **SHA:** [c7b16a519e5a728bf5bb1f808b4cd7b4c30a60b0](https://github.com/silicon-valley-mafia/TDrive/commit/c7b16a519e5a728bf5bb1f808b4cd7b4c30a60b0)
+- **Message/date:** feat: reserve immutable photo upload snapshots before copying [skip ci] — Deepesh J, 2026-12-08 17:00:42 UTC.
+- **Files:** backend/services/file/upload_single.go; 36 additions and 10 deletions.
+- **Code changes:** Replaces the unreserved 30 MiB inline photo snapshot copy with reservePhotoSnapshot(ctx, plaintextSize). For supported image names and known plaintext sizes, the helper ignores zero or over-30-MiB candidates, attempts ProcessBudget.Reserve before reading bytes, skips rather than failing the upload if the snapshot could never fit under the current total limit, and propagates context cancellation or other reservation errors. When admitted, the upload defers reservation.Release, reads through a 30 MiB+1 LimitReader, defers clear(snapshot), verifies the copied byte count exactly equals the expected plaintext size (otherwise returns “photo changed while preparing upload”), and uses bytes.NewReader(snapshot) for the immutable downstream source. If the snapshot is skipped, the upload continues using the original plainFile source. The defers clear the snapshot bytes before releasing the reservation.
+- **Root cause/motivation:** Photo derivative generation needs an immutable in-memory copy of the source image; concurrent large photo uploads could each allocate up to 30 MiB without participating in the process admission budget.
+- **Status:** **Production photo-snapshot admission added.**
+- **Classification:** Upload working-set reservation; immutable snapshot lifecycle; cancellation/backpressure.
+- **Pros/cons:** Reserves before `io.ReadAll`; avoids making optional derivative snapshots a hard upload prerequisite when a single snapshot cannot fit; waits under temporary contention and respects cancellation; clears copied bytes and releases the reservation on every return. If snapshot admission is declined, native photo derivatives may be unavailable for that upload, while the actual file upload continues. The process budget remains an estimate of working-set bytes; this reservation covers the copied snapshot but not every derivative encoder/decoder buffer.
+- **Tests/validation:** The tests added in #349 exercise the helper contract; no tests or CI results are included in this implementation commit. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Confirm a later CI run exercises budget waiting/cancellation, optional snapshot skip and derivative cleanup; audit other photo-derived buffers for matching reservations.
