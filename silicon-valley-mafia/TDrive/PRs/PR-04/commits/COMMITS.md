@@ -11075,3 +11075,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The requested assertion is not implemented in this commit and is not a release-blocking finding in the review note.
 - **Tests / validation:** [skip ci]. No independent validation of #791 or exact-head Windows CI result is included in this commit.
 - **Follow-up:** Fold the additional CacheBase-to-input assertion into a subsequent code change; proceed with W-B4 and F1 integration.
+
+## Commit #795 — record the implemented F1 backend batch after the red baseline
+
+- **SHA:** [ada6982d5714d9d909bf8d07df0bc7e235d9a759](https://github.com/silicon-valley-mafia/TDrive/commit/ada6982d5714d9d909bf8d07df0bc7e235d9a759)
+- **Parent:** d6c3c9d3676dc88b0071e94ff3bb3ab1be540b47 (#790); parallel F1 backend branch.
+- **Message:** F1: record backend preflight batch state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:09:08 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (9 additions).
+- **Code changes:** Records a four-commit backend implementation batch as complete locally and awaiting push: a shared pinned/redirect-validating HTTP client and metadata Resolve; bounded four-worker ResolveMany; cancellable, non-quota batch context; and App.ResolveURLImports bridge enforcing destination identity and a 20-item ceiling. The log records baseline run 48390911292 on #789: expected resolver/scaffold failures on Linux, Windows, Tests/frontend and race, while Generated bindings, Static/security, Android and Browser were reported passing; Darwin/iOS/WebKit were queued. It says the F1 backend batch had not yet been pushed in that recovery snapshot.
+- **Root cause / motivation:** Transition from expected red scaffold to implementation while preserving the exact rebase/push plan and leaving F1 incomplete until frontend integration is done.
+- **Status:** **Agent-log state only; source code changes are in later commits #797–#800.**
+- **Classification:** F1 implementation handover; backend API and CI planning.
+- **Pros:** Enumerates the implemented backend components and explicitly tracks cancellation/quota behavior.
+- **Cons / risks:** The local-only code and SHAs mentioned in this log entry are intermediate and later superseded by the rebased public commits. This commit itself adds no implementation.
+- **Tests / validation:** [skip ci]. It attributes test-first red results to run 48390911292; no local Go/frontend pass is claimed in this documentation session.
+- **Follow-up:** #796 reconciles rebased public SHAs; #797–#800 are the actual pushed backend implementation commits.
+
+## Commit #796 — reconcile the rebased F1 implementation commit SHAs
+
+- **SHA:** [f06b1445ed24692a3a0d976682ae160d61bec69c](https://github.com/silicon-valley-mafia/TDrive/commit/f06b1445ed24692a3a0d976682ae160d61bec69c)
+- **Parent:** ada6982d5714d9d909bf8d07df0bc7e235d9a759 (#795).
+- **Message:** F1: correct rebased backend batch SHAs [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:09:45 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (6 additions).
+- **Code changes:** Updates the recovery record after rebase. It replaces the earlier intermediate local hashes with the authoritative rebased public sequence: #797 e97ebc3 shared transport/Resolve; #798 2da277c bounded ResolveMany; #799 f245ddc batch context and quota test; #800 d4bf9de Wails App bridge. It records that the branch is clean and four commits ahead of the remote at that point, with the fourth commit as the sole CI trigger.
+- **Root cause / motivation:** Prevent stale pre-rebase hashes from being used for CI or code review and preserve the exact order of the public code push.
+- **Status:** **Agent-log/rebase bookkeeping only; no runtime or test changes.**
+- **Classification:** Commit ancestry/rebase bookkeeping; exact-head CI handover.
+- **Pros:** Makes the source commit IDs unambiguous and provides an authoritative code sequence after rebase.
+- **Cons / risks:** This record is a snapshot before the subsequent code push and does not itself prove CI success.
+- **Tests / validation:** [skip ci]. No local verification is reported as a result of this documentation task.
+- **Follow-up:** #797 begins the actual resolver/transport implementation.
+
+## Commit #797 — implement metadata preflight through the pinned URL transport
+
+- **SHA:** [e97ebc3ef47d5b46a715350107d9e3ef2fd65eb5](https://github.com/silicon-valley-mafia/TDrive/commit/e97ebc3ef47d5b46a715350107d9e3ef2fd65eb5)
+- **Parent:** f06b1445ed24692a3a0d976682ae160d61bec69c (#796).
+- **Message:** F1: share pinned URL transport and resolve metadata [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:12:18 UTC.
+- **Files changed:** backend/services/file/url_download.go (215 additions, 44 deletions; 259 total changed lines).
+- **Code changes:** Replaces the invalid-only Resolve stub with an actual metadata preflight. It trims and bounds URL length, rejects unsupported schemes, credentials, opaque/missing-host URLs and literal non-public IPs, and gives inaccessible/unsafe results typed states. It creates a per-URL timeout context, uses HEAD first, and falls back to GET with Range bytes=0-0 when HEAD is refused/not implemented. It interprets Content-Range total size for partial responses rather than confusing one-byte Content-Length with the whole resource size; distinguishes unknown size, too-large and valid states; and obtains safe filename/content-type metadata. It extracts a shared newHTTPClient for both preflight and Download: DNS answers are checked against the public-IP policy, each connection is dialed to the validated IP, and redirect targets are revalidated before following.
+- **Root cause / motivation:** Implement the F1 metadata/security contract after the deliberate red tests: determine URL import eligibility without staging or downloading the full body, and prevent private-address/redirect SSRF.
+- **Status:** **Production backend feature implementation.** The shared transport also reduces divergence between preflight and actual URL download policy.
+- **Classification:** URL preflight; SSRF guard; metadata-only HEAD/ranged GET; shared pinned transport.
+- **Pros:** Uses one transport for download and preflight; enforces per-URL timeout; validates DNS answers and redirect destinations; handles ranged-response size semantics.
+- **Cons / risks:** This commit does not yet add the four-worker ResolveMany implementation, batch cancellation seam or App bridge; those arrive in #798–#800. The reviewed patch should still be checked for all redirect/HEAD fallback status combinations and Content-Range edge cases by tests and exact CI.
+- **Tests / validation:** [skip ci]. The source commit is part of the implementation batch with #800 as CI trigger. No local Go test or exact-head result for #797 was independently obtained in this documentation task.
+- **Follow-up:** #798 enforces the four-worker limit and deterministic concurrency test; #799 adds cancellable non-quota batch context; #800 exposes App.ResolveURLImports.
+
+## Commit #798 — cap ResolveMany at four concurrent metadata requests
+
+- **SHA:** [2da277c4afd1ad05abfcabc81bf8cc5575289fb2](https://github.com/silicon-valley-mafia/TDrive/commit/2da277c4afd1ad05abfcabc81bf8cc5575289fb2)
+- **Parent:** e97ebc3ef47d5b46a715350107d9e3ef2fd65eb5 (#797).
+- **Message:** F1: cap URL preflight concurrency at four [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:12:37 UTC.
+- **Files changed:** backend/services/file/url_download.go (28 additions, 3 deletions); backend/services/file/url_download_test.go (13 additions, 3 deletions).
+- **Code changes:** Replaces the sequential ResolveMany loop with a fixed worker pool capped at four workers (or fewer when the input slice has fewer than four URLs). Each worker writes its result into the original input index, preserving result order regardless of completion order. It returns an empty result slice immediately for empty input and uses Background only when the supplied context is nil. The concurrency test is strengthened from a timing sleep to a barrier: the local server holds the first wave until four requests are active, then releases them; the test uses a two-second context and still checks all eight requests and input ordering.
+- **Root cause / motivation:** Satisfy the test-first contract from #789 that multi-URL preflight has a strict maximum of four simultaneous requests and retains stable ordering.
+- **Status:** **Production concurrency implementation plus stronger deterministic regression test.**
+- **Classification:** Bounded worker pool; multi-URL preflight; ordering guarantee.
+- **Pros:** Hard-caps concurrent requests at four and writes results by input index; barrier-driven test avoids depending on a short sleep to observe concurrency.
+- **Cons / risks:** The worker pool uses a producer that sends all indexes before closing the channel and waiting; cancellation behavior depends on each Resolve honoring context and is strengthened separately by #799's session context. The exact four-worker assertion still needs CI.
+- **Tests / validation:** [skip ci]. No local Go test was run here. The code batch uses #800 as the single CI-triggering fourth commit.
+- **Follow-up:** #799 binds preflight to a cancellable review batch context without consuming acquisition quota.
+
+## Commit #799 — expose a cancellable batch context for URL metadata preflight without reserving quota
+
+- **SHA:** [f245ddc2b295c001ae72fcb87dbffced8035feb2](https://github.com/silicon-valley-mafia/TDrive/commit/f245ddc2b295c001ae72fcb87dbffced8035feb2)
+- **Parent:** 2da277c4afd1ad05abfcabc81bf8cc5575289fb2 (#798).
+- **Message:** F1: expose cancellable preflight batch context [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:12:52 UTC.
+- **Files changed:** internal/app/url_import_budget.go (13 additions); internal/app/url_import_budget_test.go (27 additions).
+- **Code changes:** Adds contextFor(id), which validates and returns the active URL-import batch context under the budget mutex without reserving an item or byte quota. Adds a test that checks the returned context is live, verifies item/byte usage remain zero after lookup, ends the batch and checks the context becomes canceled, then verifies future lookup returns the batch-unavailable error.
+- **Root cause / motivation:** Metadata preflight should be cancellable when the review modal/session ends, but it must not consume the same item or byte quota that is reserved only after the user confirms acquisition.
+- **Status:** **Production batch-budget lifecycle addition with unit test.**
+- **Classification:** Review-batch cancellation; preflight quota isolation.
+- **Pros:** Separates speculative metadata checks from confirmed import acquisition and ties cancellation to the modal's batch lifetime.
+- **Cons / risks:** The bridge that uses this context is added in #800; frontend lifecycle wiring and cancellation on modal close are not yet present in this commit.
+- **Tests / validation:** [skip ci]. No local Go test was run in this documentation task.
+- **Follow-up:** #800 exposes the App.ResolveURLImports API with destination identity and batch item-count checks; frontend adapter and modal state/gating remain the next F1 phase.
