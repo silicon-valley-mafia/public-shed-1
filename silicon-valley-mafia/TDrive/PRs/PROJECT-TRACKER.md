@@ -9,10 +9,10 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 - Destination: `silicon-valley-mafia/public-shed-1`, branch `main`, under `silicon-valley-mafia/TDrive/PRs/`.
 - Source: `silicon-valley-mafia/TDrive`, branch `master`; source remains read-only for this documentation task.
 - Completed audits: PR #1 (35/35), PR #2 (522/522), PR #3 (423/423), and PR #6 (7/7).
-- In progress: PR #4. The destination commit ledger now contains records #1–#700. The archive contained #1–#630 before this work session; this session added #631–#700. Last inspected source commit: #700, `3e99ec5ab05aa1a15b3212d95e4a4dddb546a347`. Next source commit #701: `2efb0d85c3118d899a2b016d5d1566a874521207`.
+- In progress: PR #4. The destination commit ledger contains records #1–#720. This checkpoint added #701–#720. Last inspected source commit: #720, `b0d7d1bf432f990793f53abcd12be2eb6929dba6`. Next source commit #721: `ec80d96e84110bf119fee1be52de7d99939ac497`.
 - Live PR #4 metadata at this checkpoint: base `master` at `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`; head `integration/pr2-pr3` at `aa116db5aac68eb72e04f0a2c99f4c89200811dd`; 1,079 commits, 663 changed files, +90,198/−2,458; open, unmerged, not draft and marked mergeable. The exact base-to-head compare returned `ahead_by=1079`, `total_commits=1079`, and a merge base equal to the recorded base SHA; the count is verified for this head.
-- PR #4 deep analysis remains an interim architecture/status summary. Commit-level records run through #700 / 1,079; 379 commits remain to be inspected and documented. Earlier ledger entries were not all independently re-audited in this session.
-- CI limitation: historical Actions runs 48341846881, 48342261078, 48344887976, 48353346344, 48356654073 and 48357535634 are described in source AGENT-LOG/REVIEW files, but direct Actions lookups were unavailable in this session. Preserve statuses as attributed handover snapshots, not independently verified terminal results.
+- PR #4 deep analysis remains an interim architecture/status summary. Commit-level records run through #720 / 1,079; 359 commits remain to be inspected and documented. Earlier ledger entries were not all independently re-audited in this session.
+- CI limitation: historical Actions runs 48341846881, 48342261078, 48344887976, 48353346344, 48356654073, 48357535634, 48362189885, 48364679105 and 48366084536 are described in source AGENT-LOG/REVIEW files. Preserve statuses as attributed handover snapshots, not independently verified terminal results; none establishes a final green result for the #720 head.
 - Outstanding after PR #4: PR #5 and PR #7–#18. PR #5 is a closed, unmerged, draft scratch timing baseline for PR #3; it must not be treated as an integration PR.
 - PR #3's later completion entry and its 423-heading ledger supersede the stale earlier checkpoint below. Its final audit count is 423/423, not 112/423.
 - Inventory discipline: verify pagination count, exact PR base ancestry, and current head for each PR. Re-run the compare if a PR head changes; do not treat PR body claims or CI handover notes as independently observed results.
@@ -40,7 +40,7 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 | #1 | `727859742a5fb217bc80ed8018e73d85521413ee` | 35 | Complete |
 | #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 522/522 diff-audited; complete |
 | #3 | `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` | 423 | 423/423 diff-audited; complete |
-| #4 | `aa116db5aac68eb72e04f0a2c99f4c89200811dd` | 1079 | 700/1079 documented; count and merge base verified; in progress |
+| #4 | `aa116db5aac68eb72e04f0a2c99f4c89200811dd` | 1079 | 720/1079 documented; count and merge base verified; in progress |
 | #5 | `44fd5662d66da797778df3a58a6f1a14f37856a1` | 423 | Not started; scratch timing baseline for #3 |
 | #6 | `f326ed332eb84fd7de4fc7455a11306ffc729b96` | 7 | Complete |
 | #7 | `e996883b3bc883ed0d43fb16c09762ab19704d5b` | 953 | Not started; CI-only check, fast-forwarded integration/pr2-pr3 |
