@@ -13856,3 +13856,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Destination listing is advisory; backend start must recheck account and live post rights. Encrypt into shared drives is intentionally unavailable until upstream #189 implements and registers drive key management. Folder selection is one folder at a time and bounded by the backend's 10,000-entry manifest. The dialog API now depends on generated App bindings added in following commits, so this intermediate commit is not by itself a complete generated-binding integration checkpoint.
 - **Tests / validation:** Adds encryption-choice tests, updates context-menu tests and source-copy state tests; no local TypeScript, Vitest or browser test was run in this documentation task.
 - **Follow-up:** Continue at #969 with generated App bindings, translations, Activity tests and browser journeys for the new Copy to dialog.
+
+## Commit #969 — generate the Wails DriveService APIs and Copy operation DTOs
+
+- **SHA:** [ebbabcb230bdbfcbde4e384aa0bcdb13f1fe74ac](https://github.com/silicon-valley-mafia/TDrive/commit/ebbabcb230bdbfcbde4e384aa0bcdb13f1fe74ac)
+- **Parent:** dfd708607f650cbe8959ac0fbb85615f4a064002 (#968).
+- **Message:** Copy to: bindings for the Copy to DriveService calls
+- **Author/date:** silicon-valley-mafia — 2026-12-14 16:09:40 UTC.
+- **Files changed:** frontend/bindings/TDrive/backend/services/file/models.ts (36 additions); frontend/bindings/TDrive/internal/app/driveservice.ts (52 additions); frontend/bindings/TDrive/internal/app/models.ts (56 additions).
+- **Code changes:** Adds generated CopyFolderSource and CopyOperationView models, including source account/drive/folder/revision, target drive/folder, encryption, aggregate file/folder/byte counts, operation stage, cancellation state, timestamps and optional job rows. Adds generated DriveService wrappers for CancelCopy, CreateCopyFolder, GetCopyOperation, ListCopies, ListCopyDestinations, ListCopyFolders, RetryCopy and StartCopy, each with its generated method ID and typed return. CopyDestination, CopyFolderPage, CopyRequest and CopyStartResponse DTOs are generated into the App models.
+- **Root cause / motivation:** #967 introduced the App methods and #968 changed the frontend to call them. The frontend needs the actual generated Wails bindings rather than untyped or hand-assigned method IDs.
+- **Status:** **Generated binding/API exposure only; no backend or UI behavior changed.**
+- **Classification:** Wails DriveService bindings; Copy operation and destination DTOs.
+- **Pros:** Provides typed contracts for destination listing, folder navigation, background start, operation history, cancellation and retry.
+- **Cons / risks:** Generated method IDs/types must remain aligned with the Go DriveService API; later API changes require regeneration. This commit alone does not validate the generator output.
+- **Tests / validation:** No local Wails generation or generated-bindings check was run in this documentation task.
+- **Follow-up:** #970 translates Copy to and Activity strings across desktop locales; #971 exports the generated types through binding index files and fixes Activity lint.
+
+## Commit #970 — translate the Copy to workflow and Activity copy status strings in desktop locales
+
+- **SHA:** [56e1398b2357c0113ecd9b212d42057355edcc4f](https://github.com/silicon-valley-mafia/TDrive/commit/56e1398b2357c0113ecd9b212d42057355edcc4f)
+- **Parent:** ebbabcb230bdbfcbde4e384aa0bcdb13f1fe74ac (#969).
+- **Message:** Copy to: translate the copy strings in every desktop locale
+- **Author/date:** silicon-valley-mafia — 2026-12-14 16:09:56 UTC.
+- **Files changed:** All 24 desktop locale catalogues under frontend/src/ui/i18n/catalogs/desktop (900 changed lines: 882 additions, 18 deletions).
+- **Code changes:** Adds translations for the Copy to dialog, destination selection, folder navigation, encryption choices, decryption consent, operation stages, Activity copy details, cancellation/retry, progress and copy-specific failure messages. Replaces the literal translation previously used for the main “Copy to” context-menu label with the new general action wording. The locale set includes Arabic, Bengali, German, Spanish and the remaining desktop language catalogues.
+- **Root cause / motivation:** Replace the old “Copy to My Drive” wording with a destination-neutral action and make the new destination/encryption/operation workflow understandable in every supported desktop locale.
+- **Status:** **Localization-only change; no runtime copy behavior changed.**
+- **Classification:** Desktop localization; Copy dialog and Activity vocabulary.
+- **Pros:** Keeps the new destination-neutral action and copy-stage terminology consistent across the supported desktop locales.
+- **Cons / risks:** Translation quality, right-to-left layout, pluralization and terminology consistency still require locale review; catalogue entries alone do not guarantee correct rendering in every component.
+- **Tests / validation:** No local translation validation or UI/browser test was run in this documentation task.
+- **Follow-up:** #971 exports the generated types and resolves an Activity Svelte lint warning; #972 adds browser contracts for the dialog and operation Activity.
+
+## Commit #971 — export generated Copy models and mark the Activity load guard as intentionally non-reactive
+
+- **SHA:** [945ae6c7a3bf0a246b78726d155fd95ac9fa59fc](https://github.com/silicon-valley-mafia/TDrive/commit/945ae6c7a3bf0a246b78726d155fd95ac9fa59fc)
+- **Parent:** 56e1398b2357c0113ecd9b212d42057355edcc4f (#970).
+- **Message:** Copy to: binding index exports and an Activity lint fix
+- **Author/date:** silicon-valley-mafia — 2026-12-14 16:30:57 UTC.
+- **Files changed:** frontend/bindings/TDrive/backend/services/file/index.ts (2 additions); file models.ts (5 additions); frontend/bindings/TDrive/internal/app/index.ts (4 additions); frontend/src/ui/notifications/ActivityDetails.svelte (2 additions).
+- **Code changes:** Exports CopyFolderSource, CopyOperationView and the related generated types through the binding index modules so frontend imports can use the public binding surface. Adds the CopyOperationView documentation comment to the generated model to match the Wails generator. In ActivityDetails.svelte, explicitly marks the copy-job load guard as deliberately non-reactive to satisfy the Svelte reactivity lint rule without turning a one-time load guard into reactive state.
+- **Root cause / motivation:** The generated models existed but were not all re-exported through the binding index. The new Activity details component also used a local load guard whose intended non-reactive lifecycle needed to be explicit to the Svelte lint rule.
+- **Status:** **Generated binding export and frontend lint correction; no Copy backend behavior changed.**
+- **Classification:** Wails binding index; ActivityDetails lint/reactivity.
+- **Pros:** Makes generated models importable from the common binding surface and documents the one-time Activity load guard's intent.
+- **Cons / risks:** The load guard must remain a one-time lifecycle mechanism; if its intended semantics change, suppressing reactive conversion would become inappropriate.
+- **Tests / validation:** No local ESLint, Svelte check or Wails generation was run in this documentation task.
+- **Follow-up:** #972 adds browser coverage for Copy to and Activity, including retry and lost-start-response cases.
+
+## Commit #972 — add browser contracts for Copy to selection, folder copy, encryption and Activity actions
+
+- **SHA:** [fc7e5cca2feaf47134f1f079268e1cce301786ee](https://github.com/silicon-valley-mafia/TDrive/commit/fc7e5cca2feaf47134f1f079268e1cce301786ee)
+- **Parent:** 945ae6c7a3bf0a246b78726d155fd95ac9fa59fc (#971).
+- **Message:** Copy to: browser contracts for the Copy to dialog and Activity
+- **Author/date:** silicon-valley-mafia — 2026-12-14 16:31:09 UTC.
+- **Files changed:** frontend/e2e/app.spec.ts; channels.spec.ts; new copy-fixtures.ts and copy-to.spec.ts; mobile-shared-copy.spec.ts; source-copy-dialog.spec.ts; wails-mock.ts (451 changed lines: 342 additions, 109 deletions).
+- **Code changes:** Adds shared CopyDestination/CopyOperationView fixtures and browser journeys for the new workflow. The tests cover copying a My Drive folder into a selected shared-drive folder while keeping its stored representation unchanged; showing Encrypt disabled with a clear reason for shared-drive targets but enabled for My Drive when the vault is configured; requiring a separate confirmation before Decrypt; and opening Activity to inspect progress and cancel a running operation. Existing channel-copy journeys are updated to cover retry of a failed copy and a start response lost after the background operation was accepted. The Wails browser mock now answers ListCopies by default because Activity reads the operation list during startup.
+- **Root cause / motivation:** Backend and component tests do not prove that destination selection, encryption gates, operation start, Activity progress, cancellation and lost-response recovery compose correctly through the actual browser UI.
+- **Status:** **Browser E2E contract/test expansion; no production feature implementation changed by this commit.**
+- **Classification:** Copy dialog E2E; folder-to-shared-drive workflow; encryption eligibility; operation Activity; lost-response recovery.
+- **Pros:** Covers the principal UI contract and verifies the submitted CopyRequest fields, including source folder revision, destination drive/folder and explicit decrypt consent. Also exercises activity recovery when the initial start response is lost.
+- **Cons / risks:** Wails operations are mocked. These journeys do not verify live Telegram write rights, real folder creation or hidden-upload commit semantics against an actual Telegram backend.
+- **Tests / validation:** Browser journeys were added/updated but no local Playwright run was performed in this documentation task.
+- **Follow-up:** #973 fixes a shadowed locator variable in the lost-response channel journey; #974 adds a separate screenshot-capture suite.
+
+## Commit #973 — rename a shadowed locator in the lost-response browser journey
+
+- **SHA:** [7e7afbb8a803de16f0ee733af6c9f963230f54c5](https://github.com/silicon-valley-mafia/TDrive/commit/7e7afbb8a803de16f0ee733af6c9f963230f54c5)
+- **Parent:** fc7e5cca2feaf47134f1f079268e1cce301786ee (#972).
+- **Message:** Copy to: rename a shadowed locator in the lost-response journey
+- **Author/date:** silicon-valley-mafia — 2026-12-14 16:39:20 UTC.
+- **Files changed:** frontend/e2e/channels.spec.ts (3 additions, 3 deletions).
+- **Code changes:** Renames a local Playwright locator variable in the lost-response copy journey so it no longer shadows another locator in the surrounding scope. Assertions and interaction targets remain the same.
+- **Root cause / motivation:** Clean up variable shadowing in the expanded channel-copy E2E test.
+- **Status:** **Test-source readability/lint correction only; no product behavior changed.**
+- **Classification:** Playwright test variable scope; lint/readability.
+- **Pros:** Removes shadowing and makes the lost-response test's locator references unambiguous.
+- **Cons / risks:** No new test coverage or behavior is introduced; the test still needs to execute on CI.
+- **Tests / validation:** No local TypeScript or Playwright run was performed in this documentation task.
+- **Follow-up:** #974 adds a screenshot capture suite for desktop and phone review.
+
+## Commit #974 — add a separate Playwright screenshot-capture suite for all pages
+
+- **SHA:** [f8686199edbc9b22a5d9d66392ca5a0cf087a764](https://github.com/silicon-valley-mafia/TDrive/commit/f8686199edbc9b22a5d9d66392ca5a0cf087a764)
+- **Parent:** 7e7afbb8a803de16f0ee733af6c9f963230f54c5 (#973).
+- **Message:** Copy to: screenshot capture suite for review
+- **Author/date:** silicon-valley-mafia — 2026-12-14 16:39:31 UTC.
+- **Files changed:** new frontend/e2e/screenshots/pages.capture.ts (702 additions); new frontend/playwright.screenshots.config.ts (43 additions); frontend/tsconfig.json (1 addition, 1 deletion).
+- **Code changes:** Adds a separate Playwright configuration that runs only e2e/screenshots capture specs against the Wails mock and writes desktop and phone screenshots of the app's pages, including the Copy to dialog and Activity, under docs/screenshots/pr-217/ with an INDEX.md. The screenshot suite is explicitly separate from normal browser contract tests and has its own config. The TypeScript config is adjusted for the new capture file.
+- **Root cause / motivation:** Provide a reproducible visual-review artifact for the expanded Copy to dialog and related application pages without turning screenshot capture into part of the regular E2E contract suite.
+- **Status:** **Screenshot automation/test tooling only; no product runtime behavior changed.**
+- **Classification:** Playwright screenshot capture; visual review tooling.
+- **Pros:** Provides a repeatable desktop/phone capture path and a generated index for reviewing the screen surfaces.
+- **Cons / risks:** The screenshot outputs are generated when the dedicated config runs and are not themselves a pass/fail proof of usability. Because the suite uses Wails mocks, screenshots do not validate real backend permissions or file-copy outcomes.
+- **Tests / validation:** Screenshot capture configuration and page capture source were added; no Playwright screenshot run was performed in this documentation task.
+- **Follow-up:** #975 updates the Hindi context-menu label expectation to the new Copy to wording; #976 adds phone selection and Transfers integration.
+
+## Commit #975 — update the Hindi context-menu assertion for the new Copy to label
+
+- **SHA:** [3f80cda20745acfe22c05d9f96e717aa106845b4](https://github.com/silicon-valley-mafia/TDrive/commit/3f80cda20745acfe22c05d9f96e717aa106845b4)
+- **Parent:** f8686199edbc9b22a5d9d66392ca5a0cf087a764 (#974).
+- **Message:** Copy to: expect the new Hindi "Copy to" menu label in the context menu test
+- **Author/date:** silicon-valley-mafia — 2026-12-14 17:11:47 UTC.
+- **Files changed:** frontend/src/modules/context-menu.dom.test.ts (1 addition, 1 deletion).
+- **Code changes:** Updates the Hindi context-menu test to expect the translated destination-neutral “Copy to…” label rather than the old “Copy to My Drive…” label.
+- **Root cause / motivation:** The UI action was renamed in #968, but one localized test expectation still used the previous My Drive-specific wording.
+- **Status:** **Test expectation/localization correction only; no product behavior changed.**
+- **Classification:** Hindi localization assertion; context-menu regression test.
+- **Pros:** Aligns the test with the new generic destination picker action.
+- **Cons / risks:** Only one test expectation changes; the actual Hindi catalogue text still needs visual/linguistic review.
+- **Tests / validation:** No local Vitest run was performed in this documentation task.
+- **Follow-up:** #976 adds phone selection-mode Copy to and operation rows on the mobile Transfers tab.
+
+## Commit #976 — support Copy to in phone selection mode and show copy operations in Transfers
+
+- **SHA:** [988e65fd8cd025fb710ef713832935da438e65b6](https://github.com/silicon-valley-mafia/TDrive/commit/988e65fd8cd025fb710ef713832935da438e65b6)
+- **Parent:** 3f80cda20745acfe22c05d9f96e717aa106845b4 (#975).
+- **Message:** Copy to: select on tap in phone selection mode, list copies in phone Transfers
+- **Author/date:** silicon-valley-mafia — 2026-12-14 17:38:20 UTC.
+- **Files changed:** frontend/src/modules/file-list.ts; new frontend/src/ui/mobile/MobileCopyRow.svelte; TransfersTab.svelte; frontend/e2e/mobile-shared-copy.spec.ts; e2e/screenshots/pages.capture.ts (142 changed lines: 131 additions, 11 deletions).
+- **Code changes:** Fixes phone selection mode so a tap selects a row immediately after Select is enabled, rather than opening the row until one selection already exists. The mobile selection action can now surface Copy to for My Drive files/folders as well as shared-drive files. Adds MobileCopyRow to the Transfers tab, displaying active and recent copy operations alongside uploads/downloads, with destination, progress and summary. Selecting a copy row opens its detailed Activity view, where cancel/retry controls are located. The recent-history Clear action also clears copy-operation history. Updates E2E/screenshot fixtures and keeps URL import desktop-only because the phone UI does not expose that URL-import entry point.
+- **Root cause / motivation:** The Copy to action was available in the desktop context menu, but mobile selection mode did not reliably select on the first tap and mobile Transfers omitted the new copy-operation lifecycle.
+- **Status:** **Production mobile UI integration and browser/screenshot test updates.**
+- **Classification:** Mobile selection behavior; Copy to action; Transfers operation summaries.
+- **Pros:** Makes Copy to discoverable on phone for My Drive items and gives users a way to monitor active/recent copies from the mobile Transfers surface while reusing Activity for detailed actions.
+- **Cons / risks:** The mobile row is a summary surface; all cancellation/retry and detailed job state remain in Activity. URL import intentionally remains unavailable on mobile in this commit.
+- **Tests / validation:** Mobile browser journey and screenshot capture source were updated; no local mobile/browser test was run in this documentation task.
+- **Follow-up:** #977 adds the independent Encrypt choice for each new upload/import batch and disables it for shared-drive destinations until the upstream encryption hook exists.
+
+## Commit #977 — add a per-import Encrypt choice with a shared-drive fail-closed guard
+
+- **SHA:** [4af290881b2123b4546d87b53202b9bf6292a21c](https://github.com/silicon-valley-mafia/TDrive/commit/4af290881b2123b4546d87b53202b9bf6292a21c)
+- **Parent:** 988e65fd8cd025fb710ef713832935da438e65b6 (#976).
+- **Message:** Imports: per-import Encrypt choice with shared-drive guard
+- **Author/date:** silicon-valley-mafia — 2026-12-14 17:51:10 UTC.
+- **Files changed:** backend/services/file/import.go; shared_drive_encryption.go; new shared_drive_upload_test.go; upload.go and upload_failures.go; frontend/e2e/url-import.spec.ts; frontend/src/api/operation.ts; new encryption-capabilities.ts and tests; URL import modal/transfer modules and tests; frontend types and desktop locale catalogues (720 changed lines: 581 additions, 139 deletions).
+- **Code changes:** Adds an Encrypt checkbox/choice to the URL-import review, seeded from Settings > Imports preference “Encrypt new uploads and imports by default”. Ordinary uploads and drag/drop use the same default. The checkbox is disabled and false for shared-drive destinations, with the message “Shared drive encryption is not available yet”. Adds a centralized frontend encryption-capability module so all upload/import toggles use one sharedDriveEncryptionAvailable capability flag (currently false). Backend upload paths now call the SharedDriveEncryption hook before sending encrypted uploads to non-personal drives; while the hook is unavailable the operation fails with stable shared_drive_encryption_unavailable before any Telegram body is sent. If the hook is later registered, the upload path seals the body into a private temporary file and carries the envelope's stored/plaintext sizes and encryption version. Large multi-part sealing is refused until that hook contract supports it. Tests include a shared-drive upload refusal and the ability for a registered hook to provide the envelope.
+- **Root cause / motivation:** The earlier Copy to feature added a #189 hook for encrypting copies to shared drives, but the same missing capability also affects normal uploads/imports. A single preference and explicit per-batch choice are needed, while shared-drive encryption must remain disabled until a real drive-key implementation exists.
+- **Status:** **Production upload/import encryption setting, per-batch UI and backend hook enforcement, plus tests.** The shared-drive encryption service remains unimplemented/unavailable by default.
+- **Classification:** Upload/import vault encryption; per-batch override; shared-drive capability guard; private sealed-body staging.
+- **Pros:** Makes encryption choice consistent across ordinary uploads, drag/drop and imports; keeps the default configurable, uses one frontend capability flag and refuses unsupported shared-drive encryption before remote writes.
+- **Cons / risks:** Setting the capability flag true without registering a real SharedDriveEncryption provider would produce a backend refusal; it must never become a UI-only toggle. The hook's single-part limitation remains, and its key/envelope lifecycle must be designed and tested before shared-drive encryption is enabled.
+- **Tests / validation:** Adds backend shared-drive upload hook tests, frontend encryption-capability tests and updates URL-import/transfer tests; no local Go, TypeScript, Vitest or E2E run was performed in this documentation task.
+- **Follow-up:** #978 adds a temporary Saved Messages password-reset/recovery path with explicit limitations; audit its security design separately from the normal vault encryption path.
+
+## Commit #978 — add temporary vault password reset using a Saved Messages code
+
+- **SHA:** [be18a8e113d64f4ab15d14ed111513a197767c01](https://github.com/silicon-valley-mafia/TDrive/commit/be18a8e113d64f4ab15d14ed111513a197767c01)
+- **Parent:** 4af290881b2123b4546d87b53202b9bf6292a21c (#977).
+- **Message:** Encryption: temporary password reset with a Saved Messages code
+- **Author/date:** silicon-valley-mafia — 2026-12-14 18:15:57 UTC.
+- **Files changed:** New backend/services/encryption/password_reset.go and password_reset_test.go; encryption Service and engine wiring; generated Wails EncryptionService bindings/models; frontend API and typed errors; new password-reset module/tests; encryption Settings modal and desktop locale catalogues (1,998 changed lines: 1,948 additions, 50 deletions).
+- **Code changes:** Adds Settings > Encryption > Forgot password? which sends a six-digit code to the signed-in Telegram account's Saved Messages. The code expires after 10 minutes, permits five failed attempts and can be re-sent once per 60 seconds. Only a salted HMAC digest and salt are held in process memory; the raw code is not persisted and is never returned by the backend. The reset mode is determined by whether the current vault master key is already available in memory. If unlocked, reset re-wraps the same master key under the new password, retaining access to existing encrypted files. If locked, the user must explicitly type RESET and confirm data loss before a new random vault key/config is created; the old encryption config is archived in encryption_archived_configs and existing encrypted files remain inaccessible under the new vault unless the old password is later used with the archived configuration. Biometric enrollment is removed as part of the reset, matching password-change behavior. Error codes, Wails bindings, frontend form validation and translations are added.
+- **Root cause / motivation:** Provide a recovery path for a forgotten vault password without silently replacing the user's encryption key or pretending old files remain decryptable.
+- **Status:** **Production password-reset workflow, explicitly labelled temporary in source and UI documentation.**
+- **Classification:** Vault password reset; Saved Messages proof-of-session; key rewrap/new-vault split; archived encryption configuration.
+- **Pros:** Preserves existing files when the master key is still unlocked, requires an explicit destructive confirmation when it is not, bounds code expiry/attempts/resend and stores only a salted HMAC in memory.
+- **Cons / risks:** The code only demonstrates control of the active Telegram session; it adds no cryptographic protection or independent identity proof. Anyone controlling the session may be able to request the reset. In new-vault mode the old encrypted content does not become readable with the new key; the archived config is only useful if the old password is remembered. This is explicitly temporary and should be replaced by a native cryptographic recovery design. The in-memory code state is process-local and disappears on restart.
+- **Tests / validation:** Adds backend tests for send, expiry, resend throttle, failed-attempt limit, rewrap/new-vault behavior and explicit data-loss confirmation, plus frontend form tests. No local Go/crypto/Vitest test was run in this documentation task.
+- **Follow-up:** Continue at #979 and audit the subsequent Copy to/import integration and encryption work without treating the temporary reset mechanism as a cryptographic recovery guarantee.
