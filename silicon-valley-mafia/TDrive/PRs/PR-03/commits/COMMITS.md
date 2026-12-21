@@ -2329,7 +2329,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Preserves exact fix-head evidence and the separate C-U3-7 failure; creates a clear next task.
 - **Cons / risks:** WebKit/macOS/iOS manual delivery remains unknown; R-U3-9 is still open and queued for adversarial review.
 - **Tests / validation:** Run 48299674446 on #164: race, Linux, Windows, Static, generated bindings, Browser and Android passed. Frontend coverage failure only at C-U3-7 modal baseline; 2,517 tests passed / 1 failed. Darwin/iOS/WebKit queued/cancelled; Store skipped.
-- **Follow-up:** #167 adds Phase F1–F10 and Phase Z final acceptance criteria; #168 corrects the CI workflow budget rule.
+- **Follow-up:** #167 adds Phase F1–F10 and Phase Z final acceptance criteria; #169 corrects the CI workflow budget rule.
 
 ## Commit #167 — add Phase F feature build-out and Phase Z rigorous final testing
 
@@ -2345,10 +2345,10 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Specification expansion; feature roadmap; verification/quality gate.
 - **Pros:** Converts 33 non-T feature/behavior gaps into ten staged feature workstreams and a formal final test gate. Makes explicit that “all commits audited” is not equivalent to “PR satisfies spec.”
 - **Cons / risks:** Substantially increases scope and effort; feature IDs and underlying matrix rows must remain synchronized. Reviewer defaults are not owner decisions until confirmed. All F and Z statuses begin missing.
-- **Tests / validation:** Documentation-only. The commit itself omitted [skip ci] and triggered run 48304064489, which the reviewer later cancelled; #168 clarifies that only one workflow run is permitted per four code commits, so review-only commits must carry [skip ci].
-- **Follow-up:** #168 clarifies the owner CI budget; #161 test-first Settings review gate remains the next product implementation, followed by F1–F10, V/X/T, sweep and Z.
+- **Tests / validation:** Documentation-only. The commit itself omitted [skip ci] and triggered run 48304064489, which the reviewer later cancelled; #169 clarifies that only one workflow run is permitted per four code commits, so review-only commits must carry [skip ci].
+- **Follow-up:** #169 clarifies the owner CI budget; #161 test-first Settings review gate remains the next product implementation, followed by F1–F10, V/X/T, sweep and Z.
 
-## Commit #168 — re-confirm four-code-commit CI budget and push semantics
+## Commit #169 — re-confirm four-code-commit CI budget and push semantics
 
 - **SHA:** [7b1127f8a492b0b2897bdf08e7eb91c62f358ca9](https://github.com/silicon-valley-mafia/TDrive/commit/7b1127f8a492b0b2897bdf08e7eb91c62f358ca9)
 - **Message:** review: CI budget is owner rule 2 again - one workflow run per 4 code commits (owner 2026-12-09 18:11 IST) [skip ci]
@@ -2369,7 +2369,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Message:** U3: record recovered C-U3-7 session state [skip ci]
 - **Author/date:** Deepesh J — 2026-12-09 12:50:02 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Adds a recovery/rolling-state entry after the Phase F/Z expansion and owner decision. Records recovered source head #168, current directive GO, D-U3-7 closure, known C-U3-7 frontend failure from run 48299674446 (2,517 tests passed / one failure at the URL-list review-modal expectation), and the six acceptance cases: default review without acquisition; remove before confirm; Cancel cleans staged sources; immediate mode; Settings persistence across restart; and append a second drop into the open review.
+- **Code changes:** Adds a recovery/rolling-state entry after the Phase F/Z expansion and owner decision. Records recovered source head #169, current directive GO, D-U3-7 closure, known C-U3-7 frontend failure from run 48299674446 (2,517 tests passed / one failure at the URL-list review-modal expectation), and the six acceptance cases: default review without acquisition; remove before confirm; Cancel cleans staged sources; immediate mode; Settings persistence across restart; and append a second drop into the open review.
 - **Root cause / motivation:** Handover from filename sanitizer work into the owner-decided review/immediate workflow; the existing code still acquires browser drops without the required review default.
 - **Status:** **Session documentation only; C-U3-7 remains unimplemented.** Preserves the exact known baseline failure before adding test-first coverage.
 - **Classification:** Session recovery; CI evidence; implementation planning.
