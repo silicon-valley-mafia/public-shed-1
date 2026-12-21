@@ -47,7 +47,7 @@ Document every commit in fork PRs #1–#19 with a deep analysis per PR and detai
 | #8 | `9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f` | 956 | 955/956 documented; one compare SHA unmatched; CI-only settings polish |
 | #9 | `b9d4558c4c1b6d01638bd611456678748a78037b` | 984 | 28 incremental commits documented; 983/984 cumulative coverage via PR #8 ledger; CI/artifact unverified; do not merge |
 | #10 | `6aeea5a3209a571ff5cca5c38dae6ea8cab191cf` | 986 | 3 incremental commits documented; 985/986 cumulative via PR #8/#9 ancestry; CI/artifact unverified; do not merge |
-| #11 | `5ab2662eb4eb5c6da78c4ce83b9f194ea3777c06` | 1027 | Not started; CI-only screenshot capture, do not merge |
+| #11 | `5ab2662eb4eb5c6da78c4ce83b9f194ea3777c06` | 1027 | 42 incremental commits documented; 1,026/1,027 cumulative via PR #8/#9/#10 ancestry; CI/artifact unverified; do not merge |
 | #12 | `91289dc9c28bfe187a4e9eb3853122d368eb6a2e` | 1029 | Not started; CI-only screenshot capture after mount row fix |
 | #13 | `95d6ecf5357d470ea7dd9bf6fdabac5838447794` | 1074 | Not started; CI-only retry fixes, do not merge |
 | #14 | `f89ace616c49c9fbc02d4aa95fcd1ea9971369d2` | 1072 | Not started; CI-only saved report nits, do not merge |
@@ -1010,7 +1010,17 @@ These are integration-lineage snapshots with a single compare/list discrepancy p
 
 ### Next work
 
-Continue sequentially with **PR #11**. PR #19 is the requested additional PR beyond the original #1–#18 range and is now documented. Continue to preserve source `silicon-valley-mafia/TDrive` as read-only; write only to `silicon-valley-mafia/public-shed-1` on `main`. Use `README.md`, this tracker and `METHODOLOGY.md` as the active handoff set.
+Continue sequentially with **PR #12**. PR #19 is the requested additional PR beyond the original #1–#18 range and is now documented. Continue to preserve source `silicon-valley-mafia/TDrive` as read-only; write only to `silicon-valley-mafia/public-shed-1` on `main`. Use `README.md`, this tracker and `METHODOLOGY.md` as the active handoff set.
+
+## Current checkpoint — 2026-12-22 (after PR #11)
+
+- PR #11 exact master-to-head compare: 1,027 commits, 525 changed files, +71,472/−2,976. Its ancestry diverges from PR #10: 42 ahead / 1 behind, merge base ec679917604370898f5bdede68823962e3377134 (PR #10 commit #985). PR #10's workflow commit 6aeea5a is not an ancestor; PR #11 adds its own 42 commits (#986–#1027).
+- PR #11 incremental documentation is complete 42/42. The shared inherited prefix has 984 documented records for 985 source commits; with PR #11's 42 records cumulative coverage is 1,026/1,027. Preserve the inherited unmatched SHA from PR #8.
+- PR #11 is closed, draft, unmerged and explicitly DO NOT MERGE. Its screenshot folder contains 64 PNGs plus INDEX.md; #986 refreshes eight desktop images. The workflow is identical to PR #10's screenshot-only workflow and grants contents: write. Exact-head check runs = 0; queried Actions inventory has no matching run; pr-217-screenshots artifact count = 0. Screenshot files are committed, but Actions execution/artifact publication remain unverified.
+- PRs #4, #7 and #8 each retain one unmatched compare SHA. PR #9 is documented 28/28 on its own compare; PR #10 3/3 incremental; PR #19 2/2 (CI failed govulncheck).
+- Pending sequential audit: PRs #12–#18. **Next target: PR #12.**
+- Source silicon-valley-mafia/TDrive remains read-only. Write only to silicon-valley-mafia/public-shed-1 on main.
+
 
 ## Historical checkpoint — 2026-12-21 (after PR #9)
 
@@ -1021,7 +1031,7 @@ Continue sequentially with **PR #11**. PR #19 is the requested additional PR bey
 - Pending sequential audit: PRs #10–#18. **Next target: PR #10.**
 - Source `silicon-valley-mafia/TDrive` remains read-only. Write only to `silicon-valley-mafia/public-shed-1` on `main`.
 
-## Current checkpoint — 2026-12-22 (after PR #10)
+## Historical checkpoint — 2026-12-22 (after PR #10)
 
 - PR #10 exact master-to-head compare: 986 commits, 499 changed files, +68,206/−2,955. All three incremental commits (#984–#986) are documented. PR #10 diverges from PR #9: three commits ahead, one behind, merge base at PR #9 commit #983. PR #9's final CI commit #984 is not an ancestor of PR #10 and is excluded from PR #10's inherited history.
 - PR #10's own commit #984 adds 64 PNG screenshots plus `INDEX.md`; #985 fixes folder-copy retry/cancel state and a password-reset mount race; #986 reapplies the screenshot-only CI workflow.
