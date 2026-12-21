@@ -12258,3 +12258,149 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The empty commit does not establish a pass. The exact workflow's terminal results, especially Windows process-tree behavior and Linux/Unix process-group cleanup, must be checked before closure.
 - **Tests / validation:** No terminal workflow result is asserted in the inspected commit metadata.
 - **Follow-up:** Continue with #870 and retrieve run results for this hardening head before reporting the URL-import security workstream as validated.
+
+## Commit #870 — improve preflight error reasons, support GET-only signed URLs and harden filenames
+
+- **SHA:** [722620c5ff9ecbc3180d978a9d3a36eaedf7aeed](https://github.com/silicon-valley-mafia/TDrive/commit/722620c5ff9ecbc3180d978a9d3a36eaedf7aeed)
+- **Parent:** bd8ae43d4fb9345b88d84235550f75d08fcb8b32 (#869).
+- **Message:** fix(url-import): accurate error reasons, presigned preflight, safer names [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 18:08:18 UTC.
+- **Files changed:** backend/services/file/url_download.go; url_egress_proxy.go; url_media.go; url_media_test.go; url_tools.go.
+- **Code changes:** URL preflight now falls back from HEAD not only for 405/501 but also 403/400, then performs a one-byte ranged GET. This supports object-store URLs signed for GET but not HEAD. The egress proxy tracks policy refusals separately so a site's own HTTP 403 is not confused with a TDrive public-address policy block. yt-dlp error classification is narrowed: phrases such as "catalog in" no longer imply sign-in, and "Requested format is not available" becomes a format-specific error rather than private/deleted media. Root-path URLs use the host as the fallback filename; filename truncation strips trailing dots/spaces and refuses empty/dot-only names. User-visible diagnostics are truncated on UTF-8 rune boundaries, and URL redaction strips both userinfo credentials and query strings.
+- **Root cause / motivation:** Reduce false unsafe/unavailable labels, support common presigned object-store URLs and prevent credentials or invalid Windows filename endings from leaking into logs or file paths.
+- **Status:** **Production URL preflight, proxy diagnostics, media error classification and filename-safety correction, plus regression tests.**
+- **Classification:** HEAD-to-GET preflight fallback; policy-block attribution; diagnostic redaction; filename sanitization.
+- **Pros:** Distinguishes site-side authorization from TDrive egress refusal, preserves valid signed GET-only URLs and avoids truncating a multibyte UTF-8 character.
+- **Cons / risks:** A proxy-wide policyBlocked flag records whether any request was refused in the proxy session; the caller must interpret it with the current resolution operation's error and context. GET fallback remains range-limited to one byte, and object-store response variants need exact tests.
+- **Tests / validation:** [skip ci]. Adds a GET-only presigned URL preflight test, filename-edge tests, proxy refusal tracking assertions, site-403 classification tests and UTF-8/credential redaction checks. No local Go test was run in this documentation task.
+- **Follow-up:** #871 makes HTML landing pages inaccessible when no downloadable media is found; #872 triggers a validation run for the error-reason round.
+
+## Commit #871 — stop offering HTML landing pages as direct downloadable files
+
+- **SHA:** [875db9dcf948b7a0d14eb4d4825b38d2a4e2d2ba](https://github.com/silicon-valley-mafia/TDrive/commit/875db9dcf948b7a0d14eb4d4825b38d2a4e2d2ba)
+- **Parent:** 722620c5ff9ecbc3180d978a9d3a36eaedf7aeed (#870).
+- **Message:** fix(url-import): web pages without media are not offered as files [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 18:22:07 UTC.
+- **Files changed:** backend/services/file/url_download.go; backend/services/file/url_download_test.go.
+- **Code changes:** When preflight receives HTML/XHTML, it now tries yt-dlp if installed and returns a platform result or a specific unavailable reason when the page exposes media. If yt-dlp is missing, or it finds no downloadable media, preflight returns an inaccessible result with an explanation that the URL is a web page rather than a file. It no longer leaves such a page as an unknown-size direct file.
+- **Root cause / motivation:** A generic web landing page could previously pass review as an unknown-size file even though the Download path later rejects HTML. That allowed a queue action that was certain to fail.
+- **Status:** **Production preflight classification correction plus a regression test.**
+- **Classification:** HTML landing-page detection; direct-file eligibility; user-facing failure reason.
+- **Pros:** Moves a predictable download failure into the review stage and still offers media found by yt-dlp.
+- **Cons / risks:** A page with no media is classified as inaccessible even if its HTML content might itself be a legitimate file-like export; this is consistent with the URL importer treating HTML as a landing page rather than an uploaded HTML document.
+- **Tests / validation:** [skip ci]. Adds TestURLDownloaderResolveReportsWebPageWithoutMedia using a local HTML server and a missing yt-dlp path. No local Go test was run in this documentation task.
+- **Follow-up:** #872 is the CI trigger for this error-reason round; #873 starts Internet Archive item, folder and collection import.
+
+## Commit #872 — trigger CI for the URL-import error-reason round
+
+- **SHA:** [beeae2afaa5f4c78fc80d5eecc385e3cf5aff58f](https://github.com/silicon-valley-mafia/TDrive/commit/beeae2afaa5f4c78fc80d5eecc385e3cf5aff58f)
+- **Parent:** 875db9dcf948b7a0d14eb4d4825b38d2a4e2d2ba (#871).
+- **Message:** ci: run checks for URL-import error-reason round
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 18:27:05 UTC.
+- **Files changed:** None (empty commit).
+- **Code changes:** Creates an empty commit to trigger checks for the combined #870–#871 preflight, proxy refusal attribution, error classification, diagnostic redaction and HTML landing-page changes.
+- **Root cause / motivation:** Establish one explicit validation head after the error-reason and presigned-URL corrections.
+- **Status:** **CI-trigger-only commit; no application behavior changed.**
+- **Classification:** Empty CI trigger; URL-import validation checkpoint.
+- **Pros:** Gives the combined error-reason round a dedicated CI head.
+- **Cons / risks:** The empty commit itself provides no test result. Terminal workflow status must be retrieved separately before treating the fixes as validated.
+- **Tests / validation:** No terminal workflow result is asserted in the inspected commit metadata.
+- **Follow-up:** #873 implements Internet Archive item, directory and collection discovery/acquisition.
+
+## Commit #873 — add Internet Archive item, folder and collection import
+
+- **SHA:** [185458830138ad82fb060d7f42b9f001ca3965b5](https://github.com/silicon-valley-mafia/TDrive/commit/185458830138ad82fb060d7f42b9f001ca3965b5)
+- **Parent:** beeae2afaa5f4c78fc80d5eecc385e3cf5aff58f (#872).
+- **Message:** feat(url-import): Internet Archive item, folder and collection import [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 19:00:35 UTC.
+- **Files changed:** backend/services/file/url_archive.go (new, 867 additions); url_archive_test.go (new, 345 additions); backend/services/file/url_download.go; backend/services/folder/service.go; frontend/src/api.archive.test.ts (new, 90 additions); frontend/src/api/files.ts; frontend/src/modules/archive-import-model.test.ts (new, 140 additions).
+- **Code changes:** Adds an Internet Archive resolver for item pages, download views and paths inside an item. Direct archive file hosts retain the ordinary direct-file route. Item metadata is fetched from the Archive metadata endpoint and normalized into a bounded reviewable manifest; collection pages are resolved into a bounded member list, with chosen member items loaded on demand. Paths and identifiers are validated, including rejection of traversal, empty/dot segments, backslashes, control/bidi characters and encoded separators. Each item's manifest is capped at 5,000 entries and a metadata response at 32 MiB. Collections are capped at 200 listed members, paged 100 at a time. Entry paths are sanitized and collision-resolved; case- or Unicode-normalization-equivalent folders merge into the first spelling, colliding filenames receive deterministic suffixes, and files cannot take an existing folder name. Entries are grouped as original, derivative, metadata or unclassified; metadata/derivative entries are auxiliary, restricted/unsafe records are skipped and counted, and unknown sizes remain unknown rather than fabricated. A deterministic manifest fingerprint records path/size/MD5 identity.
+  
+  The backend also adds a short-lived bounded manifest cache, a single helper to construct download URLs, and archive-file acquisition that reloads the manifest and refuses a selected entry if it disappeared or its reviewed size/MD5 changed. The file is downloaded via the existing URL policy client, then verified by byte count and MD5 before being passed to the ordinary upload path. Folder service gains collision-safe import folder creation so imports do not merge into existing sibling folders. The frontend API adapter begins archive DTO normalization and the model tests exercise the selection/tree model, including defaults, folder recursion, partial selection, auxiliary files, unknown size, folder structure and deterministic flattening.
+- **Root cause / motivation:** Extend URL import to structured archive items and collections, where one URL can represent thousands of files and folders rather than one direct download. It must be a discovery/selection layer over the same SSRF-controlled download and upload path, not a second uploader.
+- **Status:** **Major production backend feature addition and frontend API/model groundwork, with backend and frontend unit tests.** Picker/queue integration is completed and exercised in subsequent commits.
+- **Classification:** Internet Archive resolver; manifest validation; safe archive path normalization; collection listing; recursive folder planning; selected-file revalidation; checksum verification.
+- **Pros:** Bounds untrusted metadata and collection listings, rejects path traversal, keeps source identity separate from collision-free display paths, revalidates manifest state at acquisition, and reuses the shared public-address/redirect policy client and upload pipeline.
+- **Cons / risks:** The manifest MD5 is an integrity hint, not proof of origin. The feature depends on Archive.org metadata/search API behavior and may need to tolerate field changes. MD5 revalidation catches changed metadata/content where the manifest provides it, but cannot provide cryptographic provenance. A two-minute manifest cache is intentionally not filled by preflight and needs careful cache-key/lifecycle review.
+- **Tests / validation:** [skip ci]. Adds backend tests for archive URL recognition, path rejection, classification, collisions, unusual metadata field types and acquisition validation; adds frontend API/model tests. No local Go or Vitest run was performed in this documentation task.
+- **Follow-up:** #874 adds generated Wails types and App wrappers; #875 fixes archive-picker lint; #876 tests folder queueing and partial failure; #877 documents the complete Archive behavior and limits.
+
+## Commit #874 — regenerate Wails bindings for Internet Archive import
+
+- **SHA:** [2b816fd2ff00e4e2f058ceca57cbae55e48ce47c](https://github.com/silicon-valley-mafia/TDrive/commit/2b816fd2ff00e4e2f058ceca57cbae55e48ce47c)
+- **Parent:** 185458830138ad82fb060d7f42b9f001ca3965b5 (#873).
+- **Message:** chore(bindings): regenerate for Internet Archive import [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 19:11:22 UTC.
+- **Files changed:** frontend/bindings/TDrive/backend/services/file/index.ts; models.ts; frontend/bindings/TDrive/internal/app/app.ts; backend/services/file/url_archive_test.go (format-only alignment).
+- **Code changes:** Adds generated URLImportArchive, URLImportArchiveEntry and URLImportArchiveMember model types, the archive preflight state and optional archive field on URLImportPreflightResult. Adds App bindings for BeginURLImportBatchFor, CreateImportFolderForDrive, ImportArchiveFileToDriveFS and ResolveArchiveItem, including generated call IDs and typed arguments/returns. The backend archive test receives only alignment/formatting edits in this commit.
+- **Root cause / motivation:** Make the newly added archive DTOs and App methods available to the frontend through generated Wails bindings.
+- **Status:** **Generated binding update plus minor test formatting; no new product behavior.**
+- **Classification:** Wails API generation; archive DTO exposure; import App bindings.
+- **Pros:** Adds typed bindings for large batches, collision-safe folders, per-file archive import and collection-member resolution.
+- **Cons / risks:** Generated call IDs/types must remain synchronized with the Go exports; future signature changes require regeneration.
+- **Tests / validation:** [skip ci]. No local Wails generator or generated-bindings CI run was performed in this documentation task.
+- **Follow-up:** #875 addresses a Svelte lint issue in the archive picker; #876 exercises the transfer queue integration.
+
+## Commit #875 — move collection-member toggle logic into the archive selection model
+
+- **SHA:** [701602f31ed1cb8e77b2e66cc83df3208787f3dd](https://github.com/silicon-valley-mafia/TDrive/commit/701602f31ed1cb8e77b2e66cc83df3208787f3dd)
+- **Parent:** 2b816fd2ff00e4e2f058ceca57cbae55e48ce47c (#874).
+- **Message:** fix(url-import): lint for archive picker [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 19:11:32 UTC.
+- **Files changed:** frontend/src/modules/archive-import-model.ts; frontend/src/modules/transfers.ts; frontend/src/ui/modals/ArchiveImportPicker.svelte.
+- **Code changes:** Adds toggleArchiveMember to the archive selection model. It immutably adds/removes a member identifier from the chosen-members set and, when a member is unticked, removes that member's previously loaded archive source and staged file selections. ArchiveImportPicker delegates its toggle handler to the model function. It also removes an unused API import from transfers.ts.
+- **Root cause / motivation:** Move collection-member state transitions out of the Svelte component to satisfy the archive-picker lint boundary and make deselection semantics reusable/testable.
+- **Status:** **Frontend selection-model and lint correction; no backend behavior changed.**
+- **Classification:** Archive collection picker; selection state; Svelte component lint.
+- **Pros:** Centralizes the member toggle and ensures unticking a collection member also drops its loaded files from the review selection.
+- **Cons / risks:** The function uses a standard Set in the non-component model layer; collection sources must remain synchronized with chosenMembers when future model changes are added.
+- **Tests / validation:** [skip ci]. No local ESLint or Vitest run was performed in this documentation task.
+- **Follow-up:** #876 covers queue folders and partial failure; #877 records the archive architecture and security limits.
+
+## Commit #876 — test Internet Archive folder queueing and partial folder-creation failure
+
+- **SHA:** [ad983224502aa3f240a741c75c0e0073da075e20](https://github.com/silicon-valley-mafia/TDrive/commit/ad983224502aa3f240a741c75c0e0073da075e20)
+- **Parent:** 701602f31ed1cb8e77b2e66cc83df3208787f3dd (#875).
+- **Message:** test(url-import): Internet Archive queue folders and partial failure [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 19:13:17 UTC.
+- **Files changed:** frontend/src/modules/transfers.archive.dom.test.ts (new, 195 additions).
+- **Code changes:** Adds transfer-flow DOM tests. One test queues a set of selected archive files with nested folders and verifies destination folders are created once, parent-first, and reused for sibling files; each ImportArchiveFileToDriveFS call receives the correct archive path and destination folder ID, and the regular ImportURLToDriveFS path is not used. A second test makes one folder creation fail and checks only files beneath that folder fail while a root-level file still uploads successfully. A third test selects 25 files and verifies a sized batch is started with BeginURLImportBatchFor(25), then imports all 25 files.
+- **Root cause / motivation:** Backend and archive selection model tests do not prove that the transfer layer expands selected files into collision-safe folders, reuses folder IDs and isolates a folder-creation failure to descendants.
+- **Status:** **Frontend transfer queue regression tests only; no production transfer code changed in this commit.**
+- **Classification:** Archive folder queueing; parent-first folder creation; partial failure isolation; large import batch.
+- **Pros:** Tests folder de-duplication/reuse, parent relationships, per-file path routing, partial failure boundaries and the greater-than-20-item batch path.
+- **Cons / risks:** Uses a mocked Wails App and simulated upload completion; it does not test real shared-drive permission failures or Archive.org networking end-to-end.
+- **Tests / validation:** [skip ci]. The tests were added, but no local Vitest run was performed in this documentation task.
+- **Follow-up:** #877 documents the item/collection behavior and limits; #878 completes the new test's Wails binding mock.
+
+## Commit #877 — document Internet Archive item, folder and collection import behavior
+
+- **SHA:** [1cd930007c2297b6627a4e5e6c785a58a8043c3e](https://github.com/silicon-valley-mafia/TDrive/commit/1cd930007c2297b6627a4e5e6c785a58a8043c3e)
+- **Parent:** ad983224502aa3f240a741c75c0e0073da075e20 (#876).
+- **Message:** docs(url-import): Internet Archive item and collection import [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 19:13:40 UTC.
+- **Files changed:** docs/architecture/transfers-and-mounts.md (58 additions).
+- **Code changes:** Documents supported archive.org item/download URLs and their distinction from direct ia*.us.archive.org file hosts. Records the 32 MiB manifest cap, 5,000 item-entry cap, unsafe/restricted entry handling, collision-free Unicode/case-insensitive paths, original/derivative/metadata/unclassified groups, unknown-size behavior, manifest fingerprint, collection list cap of 200 and page size of 100, member selection cap of 25, three-at-a-time item resolution, nested collection refusal and per-item top-level folders. Describes the picker (whole item, recursive folders, files, auxiliary files, unknown sizes, linked path preselection), large import queue limit of 1,000 files/64 GiB with per-file/headroom caps, parent-first collision-safe folder creation, fresh-manifest revalidation and byte-count/MD5 verification, with the ordinary policy client and upload path.
+- **Root cause / motivation:** Document the Archive API boundaries and explain how the picker, queue and acquisition preserve source identity and destination-folder structure.
+- **Status:** **Architecture documentation only; no runtime code changed.**
+- **Classification:** Internet Archive import architecture; limits; file integrity and folder lifecycle.
+- **Pros:** Makes security bounds, batch limits, review behavior and the distinction between discovery and actual acquisition explicit.
+- **Cons / risks:** Documentation states MD5 values are integrity hints rather than proof of origin, and that no durable acquisition journal exists. Selected items need to be re-queued after app interruption. The stated caps must stay synchronized with backend constants and frontend normalization.
+- **Tests / validation:** [skip ci]. No tests apply to this documentation-only commit.
+- **Follow-up:** #878 completes the archive transfer test's Wails mock; inspect subsequent commits for test results and any manifest/collection edge fixes.
+
+## Commit #878 — complete the Wails mock for the Internet Archive transfer tests
+
+- **SHA:** [ea02cff9c734aca665589705d74d1803ab950579](https://github.com/silicon-valley-mafia/TDrive/commit/ea02cff9c734aca665589705d74d1803ab950579)
+- **Parent:** 1cd930007c2297b6627a4e5e6c785a58a8043c3e (#877).
+- **Message:** test(url-import): complete bindings mock for archive queue test [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 19:19:16 UTC.
+- **Files changed:** frontend/src/modules/transfers.archive.dom.test.ts (4 additions).
+- **Code changes:** Adds BeginBrowserFileImport, WriteBrowserFileImportChunk, ImportBrowserFileToDriveFS and AbortBrowserFileImport to the hoisted Wails App mock used by the archive transfer test. These exports are imported by the shared transfer module even though the archive test does not exercise browser-file acquisition.
+- **Root cause / motivation:** The archive transfer test's mocked App object must include all binding exports accessed at module initialization, not only the archive-specific methods it directly asserts.
+- **Status:** **Frontend test mock completion only; no production code changed.**
+- **Classification:** Wails mock completeness; frontend test isolation.
+- **Pros:** Prevents missing mock exports from causing import-time test failures unrelated to archive queue behavior.
+- **Cons / risks:** The mock is a module-initialization compatibility fix; it does not validate the generated bindings themselves or real Wails runtime behavior.
+- **Tests / validation:** [skip ci]. No local Vitest run was performed in this documentation task.
+- **Follow-up:** Continue from #879; inspect exact-head CI for archive import, item/collection selection, queue folder behavior and large-batch accounting.
