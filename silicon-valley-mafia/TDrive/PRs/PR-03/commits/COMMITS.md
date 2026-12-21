@@ -5409,3 +5409,48 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros/cons:** Allows typed UI calls into the archive APIs; generated IDs and signatures must stay in sync with backend output. Includes a minor test formatting change.
 - **Tests/validation:** [skip ci]. No generator/CI result is included in the commit.
 - **Follow-up:** #371 fixes an archive picker lint issue; #372 tests queue integration and batch sizing.
+
+## Commit #371 — extract archive collection-member toggle logic for lint
+
+- **SHA:** [701602f31ed1cb8e77b2e66cc83df3208787f3dd](https://github.com/silicon-valley-mafia/TDrive/commit/701602f31ed1cb8e77b2e66cc83df3208787f3dd)
+- **Message/author/date:** fix(url-import): lint for archive picker [skip ci] — svm-mcp-reserve[bot], 2026-12-11 19:11:32 UTC.
+- **Files/code:** Updates archive-import-model.ts, transfers.ts and ArchiveImportPicker.svelte. Extracts pure toggleArchiveMember(selection, identifier, on), copies the chosen-member Set, and removes the member's already-loaded file source when the member is unticked. Picker delegates to this helper. Removes an obsolete beginURLImportBatch import.
+- **Motivation/status:** Keeps state transformation out of the Svelte component and clears the unselected member's previously loaded files. Lint/refactor correction only.
+- **Classification:** Frontend state-model refactor; lint cleanup.
+- **Pros/cons:** The helper makes behavior reusable and directly testable; normal Set mutation is safe only because the enclosing selection is replaced. No direct helper test was added in this commit.
+- **Tests/validation:** [skip ci]; no test output supplied.
+- **Follow-up:** #372 adds transfer-level nested folder and partial failure tests.
+
+## Commit #372 — test Archive queue hierarchy, folder failures and large batches
+
+- **SHA:** [ad983224502aa3f240a741c75c0e0073da075e20](https://github.com/silicon-valley-mafia/TDrive/commit/ad983224502aa3f240a741c75c0e0073da075e20)
+- **Message/author/date:** test(url-import): Internet Archive queue folders and partial failure [skip ci] — svm-mcp-reserve[bot], 2026-12-11 19:13:17 UTC.
+- **Files:** Adds frontend/src/modules/transfers.archive.dom.test.ts (195 lines).
+- **Code changes:** Transfer-level tests verify folder creation once, parents-first, nested file parent IDs, root-level files to the selected destination, isolated failure when a destination folder cannot be created, and use of BeginURLImportBatchFor for selections >20 (example 25). One failed folder is attempted once and only its descendants fail; unrelated files continue to upload.
+- **Motivation/status:** Proves archive selection expands to hierarchical transfer items and uses the shared queue without merging into existing folders. Regression/integration coverage only.
+- **Classification:** Transfer integration; hierarchical destination handling; partial failure; batch sizing.
+- **Pros/cons:** Tests the queue layer, shared folder reuse and failure isolation. Mocks do not prove real shared-drive permissions, database uniqueness under races or actual upload service behavior.
+- **Tests/validation:** [skip ci]. Three main transfer scenarios added; no CI result claimed.
+- **Follow-up:** #373 documents Archive behavior and #374 fixes missing Browser File bindings in the test mock.
+
+## Commit #373 — document Internet Archive import architecture and limits
+
+- **SHA:** [1cd930007c2297b6627a4e5e6c785a58a8043c3e](https://github.com/silicon-valley-mafia/TDrive/commit/1cd930007c2297b6627a4e5e6c785a58a8043c3e)
+- **Message/author/date:** docs(url-import): Internet Archive item and collection import [skip ci] — svm-mcp-reserve[bot], 2026-12-11 19:13:40 UTC.
+- **Files/code:** Updates docs/architecture/transfers-and-mounts.md with supported Archive URLs; path/identifier rules; 32 MiB metadata cap; 5,000 entry and 200 member limits; auxiliary-file classification; collection pagination and selected-item limits; tree picker semantics; 1,000-file/64 GiB batch; folder creation and per-folder failure; manifest revalidation; shared policy download; size/MD5 verification; and destination behavior.
+- **Motivation/status:** Architecture documentation only.
+- **Classification:** Architecture documentation; provider capability specification.
+- **Pros/cons:** Makes limits and end-to-end flow explicit. However, it says selected files are revalidated against a fresh manifest, whereas AcquireArchiveFile uses a 2-minute global manifest cache after the first fetch; that wording is stronger than the implementation. The documented “three chosen items at a time” and other UI details should be checked against later integration commits.
+- **Tests/validation:** [skip ci]; no code/tests changed.
+- **Follow-up:** Reconcile the manifest freshness wording or change the caching semantics; keep limits aligned with code.
+
+## Commit #374 — complete Browser File binding mocks for the Archive queue tests
+
+- **SHA:** [ea02cff9c734aca665589705d74d1803ab950579](https://github.com/silicon-valley-mafia/TDrive/commit/ea02cff9c734aca665589705d74d1803ab950579)
+- **Message/author/date:** test(url-import): complete bindings mock for archive queue test [skip ci] — svm-mcp-reserve[bot], 2026-12-11 19:19:16 UTC.
+- **Files/code:** Updates frontend/src/modules/transfers.archive.dom.test.ts to add BeginBrowserFileImport, WriteBrowserFileImportChunk, ImportBrowserFileToDriveFS and AbortBrowserFileImport to the mocked Wails App surface.
+- **Motivation/status:** The transfers module imports the Browser File APIs statically; the archive test mock omitted these exports and could fail during module initialization. Test-harness compatibility fix only.
+- **Classification:** Test mock completeness.
+- **Pros/cons:** Allows the new test module to load without altering product code. Mock surfaces can drift again as bindings grow; this does not validate the Browser File methods themselves.
+- **Tests/validation:** [skip ci]; four mock exports added, no CI result included.
+- **Follow-up:** Inspect the next picker/queue commits and verify generated bindings remain in sync with backend APIs.
