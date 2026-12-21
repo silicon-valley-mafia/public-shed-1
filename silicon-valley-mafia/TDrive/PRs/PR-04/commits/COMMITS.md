@@ -3025,3 +3025,133 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The test verifies key presence/interpolation, not translation quality or UI fit in every script/direction. The implementation uses desktopText, so future cache-location strings added elsewhere must use the same path rather than bypassing the catalog. The cache-folder value itself is diagnostic filesystem text and remains unlocalized by design.
 - **Tests/validation:** Adds one desktop-copy test for every locale; no exact workflow pass is claimed for this [skip ci] commit. #228's 9/11 result relates to Phase A and predates this localization batch.
 - **Follow-up:** Continue with commit #231 and inspect the next Phase B/whole-PR bug-hunt instructions; keep F7/T1–T5 wrap-up distinct from implementation and never treat Phase A verification as PR merge approval.
+
+
+## Commit #231 — empty attempted locale-notice fix
+
+- **SHA:** [b37a07c99cb6101fa84f31e28239ae9ddf2313b7](https://github.com/silicon-valley-mafia/TDrive/commit/b37a07c99cb6101fa84f31e28239ae9ddf2313b7)
+- **Message/date:** fix(i18n): keep cache notices in the active locale [skip ci] — Deepesh J, 2026-12-08 11:04:16 UTC.
+- **Files/code:** No files changed; Git reports an empty commit/tree-identical change. The message suggests a locale-notice fix, but the actual implementation is in #232.
+- **Root cause/motivation:** The source AGENT-LOG in #233 says this was created during a failed first attempt to publish the locale-switch follow-up.
+- **Status:** **Empty no-op commit.** No behavior change and no code commit for CI-budget counting.
+- **Classification:** Empty commit; publication/retry artifact.
+- **Pros/cons:** It is harmless to the source tree but adds history noise and can mislead a reader into assuming the localization issue was fixed here.
+- **Tests/validation:** No files/tests changed; no validation evidence. The source log confirms the tree matched its parent.
+- **Follow-up:** #232 contains the actual locale-derived notice fix; #233 records the failed first attempt and clarifies that #231 is not a code commit.
+
+## Commit #232 — derive cache notices and restart status from the active locale
+
+- **SHA:** [f98107204c81180c055ab5cfcff299f04b9d7d03](https://github.com/silicon-valley-mafia/TDrive/commit/f98107204c81180c055ab5cfcff299f04b9d7d03)
+- **Message/date:** fix(i18n): derive cache notices from the active locale [skip ci] — Deepesh J, 2026-12-08 11:04:43 UTC.
+- **Files:** frontend/src/ui/app/AppRoot.svelte, AppRoot.dom.test.ts and SettingsWindow.svelte; 40 additions and 10 deletions.
+- **Code changes:** AppRoot now stores the source message key plus the folder separately, then derives display text using the current `$desktopLocale`; an unavailable-cache notice therefore changes language while it remains visible. The folder is interpolated at render time rather than being embedded in a translated string at the time the notice was first created. SettingsWindow similarly stores the untranslated restart-status key and derives `desktopText` from the current locale. Adds a DOM test that displays a missing-cache notice, switches the locale to Hindi and expects the visible notice to update to the translated form with the folder path preserved.
+- **Root cause/motivation:** #230 localized the copy, but AppRoot and SettingsWindow stored the translated output as ordinary state. Changing language after notice creation could leave the old language on screen.
+- **Status:** **Locale-switch correctness fix with regression test.**
+- **Classification:** Reactive localization; Svelte derived state; DOM regression test.
+- **Pros/cons:** Keeps the UI synchronized with the live locale and retains the filesystem path as a value rather than treating it as translation markup. The display depends on the desktop locale store being initialized; until then the derived message is intentionally empty. This adds a Svelte reactive dependency that must remain in the component lifecycle.
+- **Tests/validation:** Adds `updates the unavailable cache notice when the desktop language changes`; test sets English initially and changes to Hindi while notice is mounted. No exact workflow pass is attributed to this [skip ci] commit.
+- **Follow-up:** #233 records the locale-switch bug hunt and test-execution limitation; continue the storage lifecycle work in #234–#239.
+
+## Commit #233 — record Phase B completion and locale-switch bug hunt
+
+- **SHA:** [41c835047e7a3ce8c64fae62c57f58214019bccd](https://github.com/silicon-valley-mafia/TDrive/commit/41c835047e7a3ce8c64fae62c57f58214019bccd)
+- **Message/date:** docs: record Phase B localization and locale-switch fix [skip ci] — Deepesh J, 2026-12-08 11:06:31 UTC.
+- **Files:** .review/AGENT-LOG.md; 34 additions.
+- **Code changes:** Records Phase B localization completion using #230, including 10 new keys in all 24 desktop catalogs, the cache folder interpolation test, static catalog-parity checks and a bug-hunt table for missing paths, long/Unicode values, platform path forms, concurrent reads, unmounted-volume behavior and RTL layouts. It records #232's fix for stale translated state in AppRoot and SettingsWindow, notes the new locale-switch test and explains that no local Vitest execution was available in the GitHub-only workflow. It also identifies #231 as an empty no-change commit from a failed first attempt and excludes it from code-commit counting.
+- **Root cause/motivation:** Provide evidence and explicit limitations for the Phase B milestone instead of treating catalog edits alone as proof of UI correctness.
+- **Status:** **Review log only.** It records Phase B as DONE in the source log; the tests were added but execution was still pending CI.
+- **Classification:** Progress/evidence log; localization bug hunt; CI/test limitation disclosure.
+- **Pros/cons:** Documents the scope and checks performed, including long paths and U+FFFD search. Some bug-hunt outcomes are source-inspection/static checks rather than executed browser or visual tests; RTL and long-string layout remains a device/browser visual verification item.
+- **Tests/validation:** [skip ci]; no application code changed. The log says catalog JSON was parsed, all ten keys occurred exactly 24 times, git diff --check passed and the U+FFFD grep returned no matches. DOM/Vitest execution was pending CI, not claimed PASS.
+- **Follow-up:** #234 starts the previous-cache mount-staging recovery regression; #235 implements the backend path.
+
+## Commit #234 — add a regression for mount-write recovery from a previous custom cache
+
+- **SHA:** [22a4ada799481b90cfc3125e01cc88c0564928b1](https://github.com/silicon-valley-mafia/TDrive/commit/22a4ada799481b90cfc3125e01cc88c0564928b1)
+- **Message/date:** test(mount): cover staging recovery from previous custom cache [skip ci] — Deepesh J, 2026-12-08 11:13:31 UTC.
+- **Files:** backend/mountcontroller/writer_adapter_test.go; 45 additions.
+- **Code changes/tests:** Adds `TestWriterLegacyStagingRootsIncludesPendingPreviousCustomVolume`. It sets a current cache, creates a different previous custom cache with a valid marker and a staged file under `TDrive/mount-staging/42`, schedules that previous cache for deferred cleanup, calls `writerLegacyStagingRoots` for drive 42, and asserts the previous staging path is returned. This verifies the mount writer can discover old stage files referenced by durable mount-write recovery records before cleanup removes the old cache.
+- **Root cause/motivation:** Changing cache locations schedules the previous cache for later deletion, but durable mount-write journal rows contain absolute staged-file paths. If the mount writer searches only the current and OS-default staging roots, staged writes from the previous custom cache cannot be recovered.
+- **Status:** **Test-first regression.** The implementation follows in #235.
+- **Classification:** Mount-write recovery; previous-cache compatibility; Go regression test.
+- **Pros/cons:** Covers the cross-component invariant between cache cleanup and mount-write journal recovery. It uses a valid marker and direct cache layout; the subsequent implementation also needs to reject stale/mismatched markers, active roots and persistent-data overlap.
+- **Tests/validation:** Adds one Go test; [skip ci], so no execution result is claimed.
+- **Follow-up:** #235 adds `PendingCacheStagingRoots` and integrates it with the mount writer; #236 hardens the opened-root types and tests a mismatched marker.
+
+## Commit #235 — recover mount-write staging from pending previous cache roots
+
+- **SHA:** [77838d6298aa61001c48f06aefd53c6b9a8ae07d](https://github.com/silicon-valley-mafia/TDrive/commit/77838d6298aa61001c48f06aefd53c6b9a8ae07d)
+- **Message/date:** fix(mount): recover staged writes from previous custom cache [CI: restore previous staging roots] — Deepesh J, 2026-12-08 11:14:48 UTC.
+- **Files:** backend/datadir/cache_cleanup.go and backend/mountcontroller/writer.go; 135 additions and 6 deletions.
+- **Code changes:** Adds `datadir.PendingCacheStagingRoots(driveID)`. It validates a positive drive ID, locks the pending-cache-cleanup journal, reads scheduled previous cache targets and obtains the current cleanup target. It skips the active root, normalizes/validates each previous target, opens the base root, checks base path identity and marker for custom volumes, then opens the cache child, `mount-staging` directory and drive-specific child with opened-root/file-identity checks. It returns only existing validated staging directories. `writerLegacyStagingRoots` now gathers the OS-default legacy staging root plus these previous pending-cache roots, de-duplicates them and excludes the current writer staging directory.
+- **Root cause/motivation:** `mount-write` journal records retain absolute staged-file paths across restarts. Once the user changes cache location, the prior cache must remain searchable until journal recovery consumes those writes; otherwise the deferred cleanup/old-volume removal makes recoverable data unreachable.
+- **Status:** **Production recovery path added.** #236 corrects the opened-root handle type and adds marker-mismatch coverage; #238 excludes persistent app data.
+- **Classification:** Mount staging recovery; deferred cache cleanup integration; filesystem identity validation.
+- **Pros/cons:** Preserves old cache staging as a recovery input without broadly restoring that cache as the active cache. It checks base, marker and directory identities, but the first patch uses `Open` for child directories where the helper requires `OpenRoot`; #236 fixes this type/handle error. The function returns path strings after closing the roots, so downstream readers must still apply their own validation when opening stage files.
+- **Tests/validation:** Adds production code and uses an explicit custom CI trigger label rather than `[skip ci]`. No exact check-run result is attributed to this record. #234 is the test-first coverage; #236 adds a mismatched-marker extension.
+- **Follow-up:** #236 changes directory handles to `OpenRoot`; #237 introduces a temporary test-file truncation later repaired by #241; #238 rejects persistent-data roots.
+
+## Commit #236 — correct cache staging root handles and derive locale copy reactively
+
+- **SHA:** [7af36d85eda0eef270cf1e20e0bad41b7dfa3446](https://github.com/silicon-valley-mafia/TDrive/commit/7af36d85eda0eef270cf1e20e0bad41b7dfa3446)
+- **Message/date:** fix: correct cache staging handles and locale-derived copy [skip ci] — Deepesh J, 2026-12-08 11:18:25 UTC.
+- **Files:** backend/datadir/cache_cleanup.go; backend/mountcontroller/writer_adapter_test.go; frontend/src/ui/app/AppRoot.svelte and SettingsWindow.svelte; 26 additions and 16 deletions.
+- **Code changes:** Replaces `baseRoot.Open(child)` with `baseRoot.OpenRoot(child)` for the cache child, mount-staging child and drive child so the subsequent `Stat(".")` and root-relative checks operate on `*os.Root` directory handles. Extends the previous-cache staging test: it corrupts the old volume marker, verifies that root is no longer returned, restores the expected marker and then confirms it is found. Simplifies AppRoot and SettingsWindow reactive copy to direct `$derived(...)` expressions rather than `$derived.by(...)` callbacks.
+- **Root cause/motivation:** #235's directory helper calls need opened directory roots, not regular file handles; the prior type selection would not support the intended root-relative Lstat/Open operations. The test also needs to prove that a pending journal entry cannot cause staging recovery from a volume whose identity no longer matches.
+- **Status:** **Compile/API correction and negative marker test; Svelte reactive expression cleanup.**
+- **Classification:** Go opened-root correctness; mount recovery security; frontend reactive localization.
+- **Pros/cons:** Uses the intended `os.Root` abstraction at each directory level and prevents stale marker entries from being used for recovery. The returned root paths are still consumed later by path-based code; this API discovers candidate roots rather than returning live root handles.
+- **Tests/validation:** Extends the #234 test to prove mismatched marker exclusion and restoration. `[skip ci]`; no passing workflow result claimed.
+- **Follow-up:** #237 adds a persistent-data overlap test but accidentally truncates the existing datadir test file; #241 restores it.
+
+## Commit #237 — add a persistent-data overlap test, but accidentally truncate the datadir test file
+
+- **SHA:** [ed6dfb0ee5bb7097b922990f223531865378f0fb](https://github.com/silicon-valley-mafia/TDrive/commit/ed6dfb0ee5bb7097b922990f223531865378f0fb)
+- **Message/date:** test(datadir): reject staged cleanup paths inside app data [skip ci] — Deepesh J, 2026-12-08 11:20:15 UTC.
+- **Files:** backend/datadir/datadir_test.go only; +30 / −1,664 lines.
+- **Code changes:** Adds `TestPendingCacheStagingRootsRejectsPersistentDataOverlap`, constructing a pending cache cleanup target that points to the persistent data directory and asserting `PendingCacheStagingRoots` must not return its staging child. However, the resulting file is unintentionally truncated: the final `TestLoadCustomCacheLocationRejectsPersistentDataOverlap` function stops at the incomplete line `if err := Load`, without its body/closing braces. The commit also deletes approximately 1,664 lines of pre-existing datadir regression tests from the same file; no other file receives those tests in this commit.
+- **Root cause/motivation:** Add a test for the new recovery API's persistent-data exclusion, but the patch-generation/edit accidentally replaced most of the test file tail rather than applying only the intended insertion.
+- **Status:** **Test-suite-breaking accidental truncation in this revision.** This is not a harmless test move: #237 alone leaves a syntactically incomplete Go test file. #238 and #239 still use the truncated tree; #241 restores the deleted test tail and fixes the incomplete function.
+- **Classification:** Test-only patch error; compile blocker; regression-test deletion.
+- **Pros/cons:** The intended overlap test is useful, but the change as committed removes broad coverage and makes the datadir test file invalid. The next repair restores the deleted coverage, but the incident means the code/test diff should have been checked for full-file replacement/truncation before commit.
+- **Tests/validation:** The new overlap test itself is present, but the Go test file does not parse at this exact SHA. `[skip ci]`; no successful test run is claimed.
+- **Follow-up:** #238 adds the production persistent-data overlap guard; #239 adds active-root tests but inherits the truncated test file; #241 restores the file and all displaced tests.
+
+## Commit #238 — exclude persistent application data from previous-cache staging roots
+
+- **SHA:** [f1eb294f77bbbe91e023c8db38522cc819c1d543](https://github.com/silicon-valley-mafia/TDrive/commit/f1eb294f77bbbe91e023c8db38522cc819c1d543)
+- **Message/date:** fix(datadir): exclude persistent data from staging recovery roots [skip ci] — Deepesh J, 2026-12-08 11:20:38 UTC.
+- **Files:** backend/datadir/cache_cleanup.go; 6 additions.
+- **Code changes:** Before opening a previous cache root, joins the target base and child directory and calls `PathsOverlap` against the persistent config directory. If the cleanup target overlaps persistent data, it skips that target and does not return its mount-staging directory as a recovery candidate.
+- **Root cause/motivation:** A well-formed cleanup-journal entry might still point into the persistent application data tree; returning its staging path to the mount writer would blur the disposable-cache/persistent-data boundary.
+- **Status:** **Production persistent-data exclusion guard.**
+- **Classification:** Cache cleanup/recovery path validation; durable-data isolation.
+- **Pros/cons:** Reuses the shared overlap logic and fails closed for staging roots under persistent app data. This guard is separate from the earlier `PendingCacheStagingRoots` opened-root and marker checks; both are needed. The test file remains truncated at this point because #238 does not repair #237.
+- **Tests/validation:** No test file changed; #237 added the intended overlap test but the file is syntactically incomplete at that commit. `[skip ci]`; no passing test result claimed.
+- **Follow-up:** #239 adds tests for active-root exclusion and zero drive ID; #241 repairs the datadir test file.
+
+## Commit #239 — test active-cache exclusion and positive drive-ID validation
+
+- **SHA:** [e5b1105007d009e151dbe0eaf6ee91bd3ea6ea1f](https://github.com/silicon-valley-mafia/TDrive/commit/e5b1105007d009e151dbe0eaf6ee91bd3ea6ea1f)
+- **Message/date:** test(datadir): cover pending staging root selection — Deepesh J, 2026-12-08 11:21:45 UTC.
+- **Files:** backend/datadir/datadir_test.go; 34 additions and 33 deletions.
+- **Code changes/tests:** Adds `TestPendingCacheStagingRootsSkipsActiveCacheLocation`, creating a staging directory beneath the currently active cache, scheduling that same cache as a pending cleanup target and asserting no previous staging root is returned. It also verifies a zero drive ID is rejected. The patch relocates the overlap test from #237 near the top of the file, but it does not restore the rest of the truncated test tail: the file at #239 still ends inside `TestLoadCustomCacheLocationRejectsPersistentDataOverlap`.
+- **Root cause/motivation:** Cover the other two key selection boundaries for `PendingCacheStagingRoots`: never return the active cache, and never accept an invalid drive ID.
+- **Status:** **Test additions on top of a still-truncated test file.** The new test cases are useful, but the test package remains compile-broken at this exact revision; #241 repairs it.
+- **Classification:** Regression tests; active-vs-pending cache selection; invalid argument validation.
+- **Pros/cons:** Explicitly protects the active cache from being treated as a previous cleanup root. The diff's small 34/33 shape does not undo the 1,664-line loss from #237; only the next restoration commit does so.
+- **Tests/validation:** Adds active-cache and driveID-zero assertions; the overall datadir test file is still syntactically incomplete at this exact SHA. The commit message does not contain `[skip ci]`, but no exact check-run outcome is attributed here.
+- **Follow-up:** #241 restores the test file; #240 changes the active work order to add Phase R memory-limit design and implementation.
+
+## Commit #240 — add owner-mandated Phase R memory-limit work to the directive
+
+- **SHA:** [92fb6d9723debd7ed804150c5192b0995780bc6c](https://github.com/silicon-valley-mafia/TDrive/commit/92fb6d9723debd7ed804150c5192b0995780bc6c)
+- **Message/date:** review: directive adds owner item R (memory limit settings) [skip ci] — svm-mcp-reserve[bot], 2026-12-08 11:23:15 UTC.
+- **Files:** .review/DIRECTIVE.md; 7 additions and 1 deletion.
+- **Code changes:** Adds Phase R after Phase B and before the whole-PR Phase A bug-hunt sweep. R0 is design/inventory first: list worst-case memory consumers with file/line evidence, including upload concurrency×part size, download and streaming buffers, random-access decryptor chunking, media preview decoding, mount read-ahead/staging, `io.ReadAll` and `bytes.Buffer` whole-file paths. R1 requires a persisted Memory limit setting with Auto based on physical RAM and platform shares, fixed Low/Balanced/High presets, Custom MB, a minimum floor and hard maximum relative to RAM, plus an explanation of effective allocation. R2 requires an aggregate memory reservation budget shared by uploads, downloads, previews and staging, applying Go's `debug.SetMemoryLimit`, and backpressure/reduce concurrency/skip previews rather than OOM; large files must stream. R3 asks for reserve/release/cancel/error leak tests, injected RAM tests, floor/ceiling validation, overload stress and frontend selector tests. The bug hunt must include limit changes during transfers, low-RAM/mobile/32-bit, exact bounds and RAM detection failures.
+- **Root cause/motivation:** The owner adds an explicit memory safety requirement to prevent concurrent TDrive workloads from exhausting RAM and crashing, beyond the original cache-location focus.
+- **Status:** **Reviewer/owner scope expansion; no implementation in this commit.** It changes the active queue and adds a new system-wide resource-control requirement.
+- **Classification:** Owner directive; process memory budget; resource-governance feature.
+- **Pros/cons:** Requires a unified budget across independent memory consumers rather than a UI preference alone. This substantially expands PR scope and touches upload/download/media/mount paths; the key acceptance criterion is that all consumers reserve before allocating and release on every exit path, not just that `debug.SetMemoryLimit` is set.
+- **Tests/validation:** Review-only [skip ci]; no product changes. #243 records the design inventory and #244–#246 begin calculator, persistence and UI. No runtime safety budget is implemented yet at this commit.
+- **Follow-up:** #241 repairs the datadir test truncation; #243 records R0; #244 implements RAM-aware calculation; #245 preference persistence; #246 Settings UI.
