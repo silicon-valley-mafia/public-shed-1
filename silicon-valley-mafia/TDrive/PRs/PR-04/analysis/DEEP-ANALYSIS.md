@@ -6,7 +6,7 @@
 - **Base:** master — d1f8b257f2aecebbbc2da542b2f4d17df86d3c24
 - **Head at this checkpoint:** integration/pr2-pr3 — aa116db5aac68eb72e04f0a2c99f4c89200811dd
 - **Live PR metadata:** 1,079 commits; 663 changed files; +90,198 / −2,458; open, unmerged, not draft, and reported mergeable.
-- **Audit status:** In progress. The destination ledger contains commit records #1–#580 from earlier work; this session added detailed records #581–#585. Last audited source commit: fefbeeb0f588f5beeae934d6e26a517b8321955b. Next commit in the verified chronology: #586, 89375c262040f3ee3dcd391389e5c8f4bbcedc9b.
+- **Audit status:** In progress. The destination ledger contains records #1–#630 from earlier sessions; this session extended it through #660 with entries #631–#660. Last inspected source commit: #660, c44a359e28a26d2d9b544238877f9d7e6d8b4f99. Next source commit #661: 77fe7faa73f8e134ff8e714c26dd23003b1c7220.
 - **Count qualification:** The exact base-to-head compare for the recorded base and head returned `ahead_by=1079`, `total_commits=1079`, and a merge base equal to the exact base SHA. The 1,079 commit inventory count is therefore verified for this head. Re-run the compare if the PR head moves. The earlier 580 records were present in the archive before this session and have not all been independently re-audited in this session.
 
 ## Objective and scope
@@ -43,7 +43,7 @@ The integration description says the CLI exposes cache and import machine comman
 
 ## Cross-commit patterns observed so far
 
-The earlier PR4 ledger contains detailed entries for commits #1–#580. The five records added in this session illustrate several different change classes:
+The earlier PR4 ledger contains entries through #630. The first 30 entries added after that checkpoint (#631–#660) span browser drag handling, selected-cache ownership for MountDAV resume uploads, and a write-path test matrix for file uploads. The preceding #581–#585 records are summarized above.
 
 - **#581** adds tests requiring pasted URL lists to remain review-first even when browser-file immediate mode is selected, and requiring a second URL list to append to an existing review. It is test coverage, not a product fix.
 - **#582** adds a positive test that a staged browser File is not acquired until the user confirms the review. It is test coverage, not implementation.
@@ -52,6 +52,22 @@ The earlier PR4 ledger contains detailed entries for commits #1–#580. The five
 - **#585** records session recovery and an earlier CI matrix in the review log. It is handover documentation only.
 
 The #583 review log reports that a test-first run on #582 passed frontend typecheck/lint and ran 2,528 Vitest tests, with 2,519 passing and nine expected C-U3-7 behavior failures. This is an agent-log-reported red baseline, not a green result, and was not independently retrieved from Actions in this audit. The historical run described in #585 belongs to an earlier code SHA (300b37e1…), not #584 or #585. It reported nine passing jobs, two cancelled macOS jobs and one skipped Windows Store job; the overall workflow was therefore not fully green.
+
+## Additional patterns from commits #631–#660
+
+The 30 commits added to the ledger after #630 span three connected streams:
+
+- **Browser File drag handling (#636–#653):** a stale internal drag state originally allowed URL-like payloads to bypass the stale-state guard but still rejected Files. #636 reproduces this; #638 adds Files to the shared external payload set while keeping text/plain tdrive-move separate. Later tests cover native Wails path precedence, active-drive and virtual-view gates, nested file-list targets, outside-list drops, editable textareas and the mixed Files + internal move sentinel. #647 removes a brittle assertion about synthetic drop defaultPrevented after the first exact-head test run reported one failure; the expected product contract is tested at dragover plus absence of import side effects. The source log then reports four additional frontend assertion failures on run 48344887976, but that historical run could not be independently retrieved and its correction occurs after #660.
+- **MountDAV cache-root ownership (#642–#646):** #642 adds intermediate and assembled-file deletion tests that rename the original workspace and create replacements at the old path; the pinned store must delete from the original opened root and leave replacements intact. #643 tests writable Server.Start failure after the selected-volume marker changes, including an OS-temp sentinel check. #646 skips only the POSIX permission-bit assertion on Windows; it does not change production directory creation. Run 48341846881 is described in the source log as failing the Windows assertion on #643, with the test guard then added in #646. That run ID was not available from the current Actions API.
+- **Write-path/cache staging coverage (#648, #651, #655–#660):** #648 and #651 test the desktop encrypted multipart source-local staging exception, custom-cache precedence and fallback to the selected cache if the source parent disappears. #655 introduces a real file-service upload fixture; #656 adds multipart receipt measurement; #657 corrects its test fixture to 13 bytes with 4/4/4/1 part sizes; #658 checks plaintext versus encrypted staging and captures the actual cache_dir for ciphertext temp events. #660 applies the desktop Low memory calculation using a fixed 8 GiB input (256 MiB effective Go limit and a 70% transient budget) and verifies a 1 MiB multipart plaintext upload does not produce extra scratch files. These commits add tests, evidence and architecture notes; they do not themselves change the production upload or memory-limit algorithms.
+
+### CI evidence quality for this batch
+
+- The source log attributes run 48342261078 to #644 and says the frontend typecheck/lint passed, 2,545 tests passed and one new synthetic-drop assertion failed. #647 changes that test oracle; this is a source-log assertion, not an independently retrieved run result.
+- The source log attributes run 48344887976 to #653 and later reports four new boundary-test assertions failing (all tied to defaultPrevented expectations), with existing tests passing. At its initial poll, it reported multiple successful jobs and others in progress/queued. The exact run could not be fetched from the current Actions API; its final result is therefore unverified here.
+- Run 48341846881 is attributed to #643 and described as passing frontend, static, Linux, Android, bindings and browser checks while failing the Windows POSIX-mode assertion. #646 changes the test guard. The exact run was not independently retrievable.
+
+No local Go, frontend, race, build or platform test execution was performed during this documentation session. Do not turn an agent-log poll into a final green CI claim.
 
 ## Overall status and resolution
 
@@ -83,9 +99,9 @@ No local Go, frontend, race, build or platform tests were run as part of this do
 
 ## Continuation checkpoint
 
-- **Documented through:** commit #585, fefbeeb0f588f5beeae934d6e26a517b8321955b.
-- **Next source commit:** #586, 89375c262040f3ee3dcd391389e5c8f4bbcedc9b.
-- **Remaining by verified compare count:** 494 commits after #585 at the recorded head; rerun the compare if the PR head moves.
-- **Next action:** fetch and inspect #586's full commit metadata and diff, then continue in bounded chronological batches. Update this summary and the shared tracker only when supported by the newly audited evidence.
+- **Documented through:** commit #660, c44a359e28a26d2d9b544238877f9d7e6d8b4f99.
+- **Next source commit:** #661, 77fe7faa73f8e134ff8e714c26dd23003b1c7220.
+- **Remaining by verified compare count:** 419 commits after #660 at the recorded head; rerun the compare if the PR head moves.
+- **Next action:** fetch and inspect #661's full metadata and diff; continue in bounded chronological batches. Reconcile the latest U3 and W-write-path CI evidence before describing any new test as passed.
 
 See ../commits/COMMITS.md for the chronological commit ledger, ../../PROJECT-TRACKER.md for project status, and ../README.md / ../../METHODOLOGY.md for scope and documentation rules.
