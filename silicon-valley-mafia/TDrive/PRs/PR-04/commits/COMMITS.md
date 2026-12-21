@@ -6116,3 +6116,67 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Distinguishes a standalone compiler check from full project tests and avoids claiming queued jobs passed. It also clarifies a prior PR#3 run does not validate this PR.
 - **Tests/validation:** Source-log snapshot for 48242007818 on #464; exact-SHA check-runs for #465 returned zero.
 - **Follow-up:** Correct the event-coordinate union type issue found by the reviewer and await final #464 workflow results.
+
+## Commit #466 — reviewer identifies event-coordinate type error after structural drop narrowing
+
+- **SHA:** [22c8e0a54fc13ceb2fb923cd4ffd9c7e0c04dfa0](https://github.com/silicon-valley-mafia/TDrive/commit/22c8e0a54fc13ceb2fb923cd4ffd9c7e0c04dfa0)
+- **Message/date:** review: drop-overlay typecheck note [skip ci] — silicon-valley-mafia, 2026-12-09 06:17:12 UTC.
+- **Files:** .review/REVIEW.md; 18 additions.
+- **Changes:** Reviewer reports run 48242007818 on #464 failed typecheck at drop-overlay.ts line 72 because event.clientX/clientY were accessed on a ClipboardEvent | DragEvent union. Lines 67–68 already computed narrowed x/y values, but line 72 still passed event.clientX and event.clientY directly to consumeNativeFileDropMatch. Requested correction is to pass the narrowed x/y pair.
+- **Root cause/status:** Structural event detection was introduced to support DOM runtimes without a global DragEvent, but the correlator call retained unguarded union property access. Reviewer finding only; no product code changed.
+- **Classification:** TypeScript union narrowing; CI compile blocker.
+- **Pros/cons:** Pinpoints a small correction and aligns the marker call with already validated coordinates. It does not itself resolve or verify the issue.
+- **Tests/validation:** Reviewer report for run 48242007818 on #464: frontend typecheck failed; generated bindings, browser, race, Android, static/vulnerability and WebKit/iOS checks passed; Linux, Windows and macOS Wails were still active at the last poll. Exact-SHA check-runs returned zero.
+- **Follow-up:** #469 passes the computed x/y values to the correlator and adds explicit in-operator narrowing.
+
+## Commit #467 — document platform-specific Wails beta.22 non-file drag delivery evidence
+
+- **SHA:** [1e49db999211cfd9db30ea2b486f030b9a7b4a27](https://github.com/silicon-valley-mafia/TDrive/commit/1e49db999211cfd9db30ea2b486f030b9a7b4a27)
+- **Message/date:** U3: record pinned Wails drop delivery research [skip ci] — Deepesh J, 2026-12-09 06:20:15 UTC.
+- **Files:** .review/AGENT-LOG.md; 10 additions.
+- **Changes:** Records source research against pinned github.com/wailsapp/wails/v3 v3.0.0-beta.22. Windows WebView2 AllowExternalDrop governs external and internal HTML5 drag/drop; Wails' page-level runtime shim only intercepts transfers whose types contain Files, so URL/HTML-only payloads are left for DOM listeners, although actual formats still need a WebView2 test. Linux beta.22 GTK4 drop target accepts only GDK_TYPE_FILE_LIST and returns false for other GTypes; source does not prove whether WebKitGTK subsequently dispatches URL/HTML-only drops to DOM. macOS native overlay is registered only for NSFilenamesPboardType and processes filenames, but source does not settle whether AppKit falls through to WKWebView DOM handling for URL/HTML-only pasteboards.
+- **Root cause/motivation:** Clarify whether supported Wails platforms can deliver webpage URL/image/video payloads to the new DOM classifier; do not assume native file-drop support proves arbitrary browser drag delivery.
+- **Status:** **Source research and manual qualification plan only.**
+- **Classification:** Platform research; Wails drag/drop; browser acceptance criteria.
+- **Pros/cons:** Ties findings to the exact dependency version and separates Windows positive source evidence from Linux/macOS unresolved questions. No live platform test or universal web-page drop support is claimed.
+- **Tests/validation:** Review log only [skip ci]. It prescribes manual Windows WebView2, macOS WKWebView and Linux WebKitGTK tests for URI-list-only links, HTML img/video, data URI image, blob-only feedback and editable paste. No manual result is included. Exact-SHA check-runs returned zero.
+- **Follow-up:** Execute the OS/browser matrix and retain explicit unsupported status per platform if WebKitGTK/WKWebView do not deliver URL/HTML-only events.
+
+## Commit #468 — record the typecheck failure and verify pinned Wails source review
+
+- **SHA:** [58d7e6f9434e728c4804c530c0e8a8e2562e3be9](https://github.com/silicon-valley-mafia/TDrive/commit/58d7e6f9434e728c4804c530c0e8a8e2562e3be9)
+- **Message/date:** U3: record structural event typecheck finding [skip ci] — Deepesh J, 2026-12-09 06:20:50 UTC.
+- **Files:** .review/AGENT-LOG.md; 9 additions.
+- **Changes:** Records that run 48242007818 on #464 still failed TypeScript because clientX/clientY were read directly from ClipboardEvent | DragEvent. It says a standalone strict TypeScript snippet compiling explicit event.type and in-operator guards succeeded, but full repository checks could not be run locally because no full checkout/dependency tree was available. It re-confirms the pinned Wails v3.0.0-beta.22 source and platform notes from #467.
+- **CI snapshot:** Generated bindings, static/vulnerability, WebKit contracts, iOS, race and Android reported passed; Tests/frontend failed; Windows/macOS Wails were preparing media runtime; Linux Wails was building; browser contracts were running. This is a job-specific snapshot, not a full matrix pass.
+- **Root cause/motivation:** Preserve the remaining typecheck blocker and distinguish source research/standalone compiler testing from full repository validation.
+- **Status/classification:** Agent-log handover only; CI diagnosis, TypeScript narrowing and pinned Wails source review.
+- **Pros/cons:** Clearly states what the standalone check did and did not prove. The type error remained on the branch until #469.
+- **Tests/validation:** Agent-log snapshot for 48242007818 on #464; exact-SHA check-runs returned zero.
+- **Follow-up:** #469 implements the x/y narrowing correction; inspect the next workflow for exact-head results.
+
+## Commit #469 — narrow drag event coordinates before native-drop correlation
+
+- **SHA:** [714b42983fbe97d19815333c4a38ce3aa6d05d1c](https://github.com/silicon-valley-mafia/TDrive/commit/714b42983fbe97d19815333c4a38ce3aa6d05d1c)
+- **Message/date:** U3: narrow drag event coordinates — Deepesh J, 2026-12-09 06:23:26 UTC.
+- **Files:** frontend/src/modules/drop-overlay.ts; 3 additions and 3 deletions.
+- **Changes:** In the browser File path, computes x/y only when event.type is drop and the properties exist. The call to consumeNativeFileDropMatch now uses those narrowed x/y values instead of directly reading clientX/clientY from the ClipboardEvent | DragEvent union.
+- **Root cause/motivation:** #464's structural event narrowing computed guarded coordinates, but the correlator call bypassed those variables and caused TS2339 errors.
+- **Status:** **TypeScript typecheck correction.** No intended runtime behavior change beyond passing only validated coordinates.
+- **Classification:** TypeScript union narrowing; browser/native event arbitration.
+- **Pros/cons:** Removes unsafe union property reads and follows the existing coordinate guards. Number.NaN remains the sentinel for non-drop or coordinate-less events and cannot consume a native marker.
+- **Tests/validation:** No new test. Source log says run 48243381855 was created on exact head 714b4298 at 06:23:35 UTC and was queued; no result is claimed. Exact-SHA check-runs returned zero.
+- **Follow-up:** Check completed frontend/typecheck and platform matrix on #469; keep manual Wails drop-delivery verification open.
+
+## Commit #470 — record structural event narrowing fix and new queued CI run
+
+- **SHA:** [62d3266e66c5618c7b573a1625647a8af0f67bc5](https://github.com/silicon-valley-mafia/TDrive/commit/62d3266e66c5618c7b573a1625647a8af0f67bc5)
+- **Message/date:** U3: record structural event narrowing fix [skip ci] — Deepesh J, 2026-12-09 06:23:57 UTC.
+- **Files:** .review/AGENT-LOG.md; 9 additions.
+- **Changes:** Documents #469's TypeScript fix: explicit event.type drop check and in-operator guards for clientX/clientY, then use the narrowed x/y pair in consumeNativeFileDropMatch. It records that a standalone strict TypeScript snippet compiled but full repository checks were delegated to CI.
+- **CI evidence:** Run 48243381855 was created on exact head 714b42983fbe97d19815333c4a38ce3aa6d05d1c at 06:23:35 UTC and was queued at the source-log snapshot; no result was then known. The previous run 48242007818 remains tied to #464 and its typecheck failure, not #469.
+- **Root cause/motivation:** Preserve the exact tested head and distinguish the previous typecheck failure from the new correction's queued validation.
+- **Status/classification:** Agent-log handover only; CI status and TypeScript correction.
+- **Pros/cons:** Avoids claiming a pass before the new workflow completes. The standalone compiler snippet is not a full project check and does not validate Svelte/Vitest or platform builds.
+- **Tests/validation:** Agent-log snapshot for run 48243381855, queued; exact-SHA check-runs returned zero for #470.
+- **Follow-up:** Record the final matrix for 48243381855 on #469 and continue manual platform drop validation.
