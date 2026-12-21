@@ -10755,3 +10755,67 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** It tests the current public cleanup boundary in-process; it does not simulate abrupt process termination during logout or concurrent writers racing the cleanup.
 - **Tests / validation:** [skip ci]. Source AGENT-LOG reports the earlier run 48380653732 on #763 with Windows preference-path expectation failures; that run predates this test. No local Go test was run here.
 - **Follow-up:** #775 adds concurrent upload plus image-preview accounting; the W-21 test still requires exact-head CI.
+
+## Commit #775 — measure three simultaneous encrypted uploads while an image preview runs
+
+- **SHA:** [6bc18903206e69a9e9ec33d0ba56ef2dc85a42d5](https://github.com/silicon-valley-mafia/TDrive/commit/6bc18903206e69a9e9ec33d0ba56ef2dc85a42d5)
+- **Parent:** 06cd4460ef866810eca7f0a2a6f74831116e9747 (#774); W-22 write-path branch.
+- **Message:** W-22: measure three concurrent uploads with image preview [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:23:41 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (approximately 241 additions).
+- **Code changes:** Adds a blocking Telegram fake and TestWritePathHarnessThreeConcurrentUploadsAndPreview. It configures MaxConcurrentUploads=3, launches three encrypted uploads of distinct 128 KiB sources, and blocks their Telegram sends after ciphertext staging so the three cache temporaries coexist. While the sends remain blocked, it runs a real image-preview upload through the same service. The test measures the selected-cache peak and requires it to equal the sum of the three simultaneous ciphertext files, confirms three upload write events and preview payload correctness, and checks cleanup after release. It serializes the test's SQLite projection callback with a mutex; the actual Telegram fake and preview/upload operations remain concurrent. The W-22 SPEC-MATRIX row is updated with the test and asserted concurrency/cleanup invariants.
+- **Root cause / motivation:** Earlier tests measured isolated single uploads or previews; W-22 checks actual overlap and peak selected-cache occupancy when concurrent encrypted sends coexist with image preview work.
+- **Status:** **Test-only concurrency and write-path measurement; no production upload semaphore or preview code changed.**
+- **Classification:** Concurrent upload peak; image preview overlap; selected-cache accounting.
+- **Pros:** Exercises three real upload calls and a preview in the same service instance, and holds the sends to ensure ciphertext temporaries overlap during sampling.
+- **Cons / risks:** The test uses a controlled fake that blocks at the send boundary and serializes only the test DB projection callback. It does not simulate variable real Telegram network timing or filesystem quota pressure. The bounded context/release behavior is intended to avoid stranded test goroutines after failure.
+- **Tests / validation:** [skip ci]. This is the third code commit in the W-21/W-22/W-23 sequence described in the source log; no local Go test or exact-head terminal result for #775 was independently obtained here.
+- **Follow-up:** The next W-23 batch is expected to cover Windows non-ASCII and greater-than-260-character custom cache bases before exact-head validation.
+
+## Commit #776 — assert clipboard FileList and item-only File pastes reach the importer
+
+- **SHA:** [73212d8c3a60d609e40e417f7536250ad6bde274](https://github.com/silicon-valley-mafia/TDrive/commit/73212d8c3a60d609e40e417f7536250ad6bde274)
+- **Parent:** ccf5fef9cd249c8571f3f672d089a82d71d55a69 (#773); U3 clipboard branch.
+- **Message:** U3: assert clipboard File pastes reach importer [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:25:12 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (2 additions).
+- **Code changes:** Extends the clipboard File paste DOM test. In addition to asserting captureBrowserFileImport receives the FileList-based File and the File supplied only through DataTransfer.items, it now asserts importBrowserFilesForCurrentFolder is invoked for each one in sequence. URL and data-URI handlers remain asserted unused.
+- **Root cause / motivation:** The prior test verified only the capture stage, not that the returned import callback was actually executed for both clipboard File representations.
+- **Status:** **Test assertion strengthening only; no production paste behavior changed.**
+- **Classification:** Clipboard File path; importer callback verification.
+- **Pros:** Confirms both FileList and item-only clipboard routes progress from capture to the importer.
+- **Cons / risks:** This is synthetic DOM coverage; native clipboard permission and platform integration remain outside this test.
+- **Tests / validation:** [skip ci]. No local Vitest run was performed in this documentation task.
+- **Follow-up:** #777 records the clipboard path test; #778 expands the mixed-source review confirmation matrix.
+
+## Commit #777 — record clipboard File-paste importer coverage
+
+- **SHA:** [266cb0aceeb993b9ed087a499c8a3df1b2a49666](https://github.com/silicon-valley-mafia/TDrive/commit/266cb0aceeb993b9ed087a499c8a3df1b2a49666)
+- **Parent:** 73212d8c3a60d609e40e417f7536250ad6bde274 (#776).
+- **Message:** U3: record clipboard File paste path test [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:25:37 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (7 additions, 1 deletion).
+- **Code changes:** Records the strengthened clipboard assertion for both FileList and item-only File pastes and states that both reach importBrowserFilesForCurrentFolder while URL/data-URI handlers remain unused. It also records the prior run 48381508936 on #766 as passing all eight non-macOS lanes, with macOS/iOS/WebKit jobs still pending at the last handover. The latest reviewer sign-off is #772.
+- **Root cause / motivation:** Preserve a concrete statement of the clipboard File path and importer handoff in the U3 evidence log.
+- **Status:** **Agent-log handover only; no runtime or test behavior changed.**
+- **Classification:** Clipboard regression evidence; U3 handover.
+- **Pros:** Makes explicit that the File paste test covers both DataTransfer.files and item-only File payloads through to the importer.
+- **Cons / risks:** The CI summary relates to #766, not #776; it must not be treated as validation of this later assertion.
+- **Tests / validation:** [skip ci]. No local frontend test was run during this documentation task.
+- **Follow-up:** #778 provides a larger mixed-source review confirmation test; seek a new exact-head CI run for the later test batch.
+
+## Commit #778 — verify selective confirmation across URL, File and data-URI review sources
+
+- **SHA:** [e8e7530111d0272c34126acfc0aec348a7d60a61](https://github.com/silicon-valley-mafia/TDrive/commit/e8e7530111d0272c34126acfc0aec348a7d60a61)
+- **Parent:** 266cb0aceeb993b9ed087a499c8a3df1b2a49666 (#777).
+- **Message:** U3: verify selective mixed-source review confirmation
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:27:26 UTC.
+- **Files changed:** frontend/src/modules/transfers.dom.test.ts (62 additions).
+- **Code changes:** Adds a mixed-source review test with an initial URL, a dropped File and a pasted data URI. It stages the File and data URI into a single already-open modal, then confirms only the URL and data-URI review items. The test expects the URL import and data-URI importer to run, verifies the data-URI staged item is taken exactly once, and verifies the unselected File stage is discarded rather than taken or uploaded. The browser File importer must not be called.
+- **Root cause / motivation:** #771 established that an unselected staged File is discarded when a URL is retained; #778 generalizes the selective-review invariant to a mixed URL/File/data-URI list and ensures only selected sources are acquired.
+- **Status:** **Test-only transfer review coverage; no production transfer implementation changed.**
+- **Classification:** Multi-source import review; stage acquisition and discard semantics.
+- **Pros:** Verifies both positive and negative acquisition paths in one modal: selected URL/data-URI sources proceed, unselected File stage is discarded.
+- **Cons / risks:** The test mocks staging and the importer, so it checks orchestration/ownership rather than the full browser-to-disk staging pipeline or actual network transfer.
+- **Tests / validation:** No [skip ci] marker. No exact-head CI result for #778 is present in the inspected source history; no local Vitest run was performed here.
+- **Follow-up:** Continue from #779; inspect W-23 and further U3/test-review work, preserving branch ancestry between W-21/W-22 and the U3 review chain.
