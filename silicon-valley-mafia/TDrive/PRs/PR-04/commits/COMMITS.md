@@ -10819,3 +10819,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The test mocks staging and the importer, so it checks orchestration/ownership rather than the full browser-to-disk staging pipeline or actual network transfer.
 - **Tests / validation:** No [skip ci] marker. No exact-head CI result for #778 is present in the inspected source history; no local Vitest run was performed here.
 - **Follow-up:** Continue from #779; inspect W-23 and further U3/test-review work, preserving branch ancestry between W-21/W-22 and the U3 review chain.
+
+## Commit #779 — test Unicode Windows custom-cache bases beyond MAX_PATH
+
+- **SHA:** [f3ccbd5de7f3e88f95a9bb9bc2e64143afa1e9c3](https://github.com/silicon-valley-mafia/TDrive/commit/f3ccbd5de7f3e88f95a9bb9bc2e64143afa1e9c3)
+- **Parent:** 6bc18903206e69a9e9ec33d0ba56ef2dc85a42d5 (#775); W-23 cache-path branch.
+- **Message:** W-23: test Unicode Windows custom cache paths beyond MAX_PATH
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:27:32 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/datadir_test.go (81 additions).
+- **Code changes:** Adds Windows-only TestLoadCustomCacheLocationSupportsUnicodeLongWindowsBase. It builds a 12-component non-ASCII cache base whose rune count exceeds 260, writes the selected-volume marker and persisted preference, reloads via LoadCustomCacheLocation, checks canonical CacheBase and CacheDir values, creates a cache temp beneath the long path, verifies its parent by SameCacheDirectoryPath, writes and removes it through RemoveCacheTemp, and confirms the volume marker survives. Non-Windows systems skip this platform-specific test. The W-23 matrix row moves from missing to present with this test as evidence.
+- **Root cause / motivation:** Exercise selected-cache preference loading and temp creation under a Windows path that includes Unicode components and exceeds the traditional MAX_PATH length, rather than relying only on short-path alias tests.
+- **Status:** **Test-only Windows long-path coverage; no production code changed.**
+- **Classification:** Windows extended-length path; Unicode cache base; temp creation/removal.
+- **Pros:** Covers preference persistence/reload, cache path resolution, temp creation, identity comparison, cleanup and marker preservation under one long Unicode path.
+- **Cons / risks:** The test is Windows-only and depends on the runner supporting extended-length path semantics; a skipped non-Windows test cannot validate that behavior. This commit also does not finish Windows path expectations in other packages identified by #782.
+- **Tests / validation:** No [skip ci] marker. Source AGENT-LOG says this is the fourth W-23 code commit and intended exact-head CI trigger. Run 48386144220 later reported two Windows 8.3 expected-path failures in updater and services/file; no local Go test was run during this audit.
+- **Follow-up:** #782 lists the remaining package-level expected-path fixes; #756/#760 handled the datadir package expectations but the broader test sweep was still needed.
+
+## Commit #780 — record mixed-source review CI and the next U3 state
+
+- **SHA:** [43d6e84ffb0b45993a59e0a3cd85b1088ea95288](https://github.com/silicon-valley-mafia/TDrive/commit/43d6e84ffb0b45993a59e0a3cd85b1088ea95288)
+- **Parent:** e8e7530111d0272c34126acfc0aec348a7d60a61 (#778); parallel U3 review branch.
+- **Message:** U3: record mixed-source review evidence and CI [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:29:05 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Records the completed mixed-source test batch at #778: fresh-module Review/Immediate setting persistence, removed File stage never acquired, clipboard FileList and item-only File paste callbacks reaching the importer, and mixed URL/File/data-URI confirmation acquiring only selected sources. It records exact-head run 48386121416 on #778. At first poll all 11 jobs existed with no failures; frontend, Linux, Browser, Android, Windows, generated bindings, race and static jobs were active, while iOS/Darwin/WebKit were queued. The handover says not to mark the review requirement tested or U3 complete until the core jobs finish.
+- **Root cause / motivation:** Preserve the exact #778 validation target and avoid confusing a no-failure first poll with completed CI.
+- **Status:** **Agent-log/CI handover only; no code changed.**
+- **Classification:** Mixed-source review handover; exact-head CI snapshot.
+- **Pros:** Captures the test cases and the exact source SHA/run relationship.
+- **Cons / risks:** First poll is not a terminal result. Later #783 records the core frontend result and status of other lanes.
+- **Tests / validation:** [skip ci]. Run 48386121416 is reported only as a first-poll snapshot in this commit.
+- **Follow-up:** #781 updates the requirement matrix based on frontend evidence; #783/#784 record the subsequent U3 completion review.
+
+## Commit #781 — mark mixed review confirmation and clipboard File paste as tested
+
+- **SHA:** [99de275a2075815ecf9a5ad8b0c4969eee0f43ca](https://github.com/silicon-valley-mafia/TDrive/commit/99de275a2075815ecf9a5ad8b0c4969eee0f43ca)
+- **Parent:** 43d6e84ffb0b45993a59e0a3cd85b1088ea95288 (#780).
+- **Message:** U3: mark mixed review and clipboard paste requirements tested [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:35:31 UTC.
+- **Files changed:** .review/SPEC-MATRIX.md only (2 additions, 2 deletions).
+- **Code changes:** Changes SPEC-MATRIX rows P6-12 (mixed batch review/removal/confirmation) and P6-13 (clipboard image/File paste) to Tested. P6-12 evidence names removed File stage never acquired, one mixed URL/File/data-URI review where only selected sources are acquired, appended dropped File, settings default/restart persistence and run 48386121416 frontend success. P6-13 cites FileList and item-only ClipboardEvent File paths reaching the importer on the same frontend result.
+- **Root cause / motivation:** Update requirement status only after the source log says frontend coverage, build, Go tests and vet have passed on the exact #778 batch head.
+- **Status:** **Specification-matrix status update only; no application code changed.**
+- **Classification:** Requirement evidence; selective transfer review; clipboard import.
+- **Pros:** Links each tested requirement to named tests and a concrete run/head rather than a broad completion statement.
+- **Cons / risks:** It is a source SPEC-MATRIX update; the complete platform matrix was still not all terminal at the last checkpoint.
+- **Tests / validation:** Source handover attributes run 48386121416 frontend Tests (typecheck, lint, full coverage, build, Go tests and Go vet) as green. This is attributed CI evidence; Linux/Windows/Darwin and iOS/WebKit were still in progress or queued in the associated status snapshot.
+- **Follow-up:** #783 and #784 record U3 completion and the next backend URL preflight phase.
+
+## Commit #782 — identify two remaining Windows 8.3 expected-path failures outside datadir tests
+
+- **SHA:** [1eba6d31d4e6d4eaaf25d7cb2025749f99986177](https://github.com/silicon-valley-mafia/TDrive/commit/1eba6d31d4e6d4eaaf25d7cb2025749f99986177)
+- **Parent:** f3ccbd5de7f3e88f95a9bb9bc2e64143afa1e9c3 (#779); W-23 review branch.
+- **Message:** review: 2 Windows 8.3 test failures left on f3ccbd5 (updater, services/file) [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 19:35:45 UTC.
+- **Files changed:** .review/REVIEW.md only (20 additions).
+- **Code changes:** Records two remaining failures on Windows Wails build, run 48386144220, after the datadir package path expectations had been fixed. TestDefaultCacheDirUsesCentralCacheResolver in backend/updater/cache_test.go:38 and TestCreateTempWithFallbackUsesConfiguredCacheRoot in backend/services/file/service_cache_location_test.go:239 both expected the raw t.TempDir 8.3 spelling while the product correctly returned the canonical long path. The reviewer recommends canonicalizing cacheBase once with EvalSymlinks or deriving the expected value from the exported datadir getter, then sweeping other SetCache(tempdir) exact-string comparisons across app, updater, photo backup, import, mountdav, thumbnails and mountcontroller tests.
+- **Root cause / motivation:** W-18's package-local canonical test helpers in datadir_test.go cannot be reused by other packages, so two more tests retained the same short-vs-long spelling assumption.
+- **Status:** **Reviewer finding only; no source or test code changed.**
+- **Classification:** Windows path expectation audit; cross-package test portability.
+- **Pros:** Confirms the earlier datadir failures are gone and scopes the remaining failures to two specific package tests, with a broader sweep list.
+- **Cons / risks:** The broader sweep list represents candidate assertions to inspect, not evidence each one is failing. The two known failures require a follow-up test-only correction.
+- **Tests / validation:** Reviewer attributes both failures to run 48386144220 on #779; this was not independently retrieved as a terminal result in this documentation task.
+- **Follow-up:** Inspect the subsequent W-23 path-expectation commits and exact-head Windows CI before treating cross-package W-18 path validation as complete.
+
+## Commit #783 — record U3 mixed-review test evidence and completion handover
+
+- **SHA:** [f662e949937c6fe16dfbc178a8745d70962dc191](https://github.com/silicon-valley-mafia/TDrive/commit/f662e949937c6fe16dfbc178a8745d70962dc191)
+- **Parent:** 99de275a2075815ecf9a5ad8b0c4969eee0f43ca (#781).
+- **Message:** U3: record mixed review and stale drag verification [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:37:08 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (9 additions, 1 deletion).
+- **Code changes:** Records that #781 marks P6-12/P6-13 Tested based on the mixed URL/File/data-URI review, removed-stage non-acquisition, clipboard FileList/item-only File import and fresh-module settings persistence. It records run 48386121416 frontend Tests and Browser contracts as passed, plus Android, generated bindings, targeted race and static/security jobs. Linux Wails, Windows Wails and Darwin Wails were still active, while iOS and WebKit were queued at the 19:36 UTC poll. The source log notes diff-check success and keeps the AppImage apt retry as an unresolved owner-scope question because the Dockerfile is unchanged from master.
+- **Root cause / motivation:** Preserve the status split between the completed frontend requirements and the wider still-running platform matrix.
+- **Status:** **Agent-log handover only; no runtime or test behavior changed.**
+- **Classification:** U3 completion handover; CI state.
+- **Pros:** Explicitly documents U3's test matrix, selected-stage ownership and stale drag-state URL behavior.
+- **Cons / risks:** Do not infer that the overall workflow matrix or all platform jobs completed successfully. Native WKWebView/WebKitGTK drag remains an owner-manual check.
+- **Tests / validation:** Source-log evidence says Tests/frontend, Browser, Android, bindings, race and static/vulnerability passed on run 48386121416. Linux/Windows/Darwin were still in progress and iOS/WebKit queued at that checkpoint.
+- **Follow-up:** #784 records the U3 review closure and hands off to Phase F1 backend URL preflight.
+
+## Commit #784 — record U3 review completion and transition to URL preflight
+
+- **SHA:** [a3b1cd73855ea8e49115f5edc43f9c1fd36917b9](https://github.com/silicon-valley-mafia/TDrive/commit/a3b1cd73855ea8e49115f5edc43f9c1fd36917b9)
+- **Parent:** f662e949937c6fe16dfbc178a8745d70962dc191 (#783).
+- **Message:** U3: record review and stale drag completion
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:38:10 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (23 additions, 1 deletion).
+- **Code changes:** Records C-U3-7 and R-U3-3 as done at the #778 code head. It inventories modal review cleanup, staged-source single acquisition/discard, appending into one review session, twenty-item capacity, destination identity, FileList and clipboard item-only paths, browser URL payload formats, contenteditable inheritance and the Wails cancellation origin. It records the stale dragState URI-list drop regression as passing in Tests/frontend. It explicitly leaves native browser-tab and physical OS drag delivery for owner-manual validation. It says run 48386121416 frontend/browser tests passed, while Linux/Windows/Darwin were active and iOS/WebKit queued at the last poll. The next task is Phase F1 backend URL preflight, beginning with httptest state classification and SSRF no-dial contracts.
+- **Root cause / motivation:** Close the targeted U3 review/test work after the evidence was added, while keeping physical native drag integration separate from the synthetic test result.
+- **Status:** **Agent-log review completion record; no code changed.**
+- **Classification:** U3 reviewer closure; handover to URL preflight.
+- **Pros:** Consolidates the covered transfer UI, cleanup, destination and drag/drop edges and preserves the exact limitations of DOM-only evidence.
+- **Cons / risks:** “Done” applies to the reviewed U3 requirements and frontend test result, not the entire PR #4, not native drag testing and not all outstanding platform jobs.
+- **Tests / validation:** Source log attributes frontend and Browser success to run 48386121416. Other platform lanes were still active or queued at the recorded checkpoint; no local test was run in this documentation task.
+- **Follow-up:** #785 begins F1 with test-first URL preflight result states and SSRF protections.
+
+## Commit #785 — add the test-first URL preflight result model and baseline HTTP tests
+
+- **SHA:** [17184926275105ee65d1e8ab7715c08e5655c281](https://github.com/silicon-valley-mafia/TDrive/commit/17184926275105ee65d1e8ab7715c08e5655c281)
+- **Parent:** a3b1cd73855ea8e49115f5edc43f9c1fd36917b9 (#784); F1 backend URL preflight branch.
+- **Message:** F1: add test-first URL preflight baseline [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:43:47 UTC.
+- **Files changed:** backend/services/file/url_download.go (26 additions); backend/services/file/url_download_test.go (162 additions).
+- **Code changes:** Introduces URLImportPreflightState values for valid, unknown-size, invalid, unsupported-scheme, unsafe, inaccessible and too-large outcomes, and URLImportPreflightResult carrying URL, state, name, content type and size. Adds a Resolve method as a deliberately incomplete stub returning invalid/size -1 so tests compile but fail behaviorally. Adds httptest cases requiring metadata-only HEAD, fallback to GET with Range bytes=0-0 when HEAD is refused, invalid/unsupported URL classification, private DNS rejected without dialing, HTTP failure/size-cap classification and private redirect revalidation before dialing.
+- **Root cause / motivation:** Establish an explicit result contract for URL import preflight before implementation, with emphasis on not downloading/staging a body during metadata inspection and not contacting private or redirected private addresses.
+- **Status:** **Test-first API/schema and failing stub; not a functional preflight implementation.**
+- **Classification:** Backend URL acquisition; metadata preflight; SSRF policy regression tests.
+- **Pros:** The tests make the intended state vocabulary and security contract executable and check both request shape and absence of private-address dial attempts.
+- **Cons / risks:** Resolve remains a placeholder in this commit. It does not yet make the HEAD/Range requests, apply the configured URL policy, or implement the classification.
+- **Tests / validation:** [skip ci]. The source log explicitly says the tests are expected to fail until implementation. No local Go tests were run in this documentation task.
+- **Follow-up:** #786 sets the per-URL timeout contract; #787 adds unknown-size/DNS/timeout coverage; #788 introduces bounded multi-URL preflight scheduling as another test-first seam.
+
+## Commit #786 — define the per-URL preflight timeout budget
+
+- **SHA:** [fcde60122d9c6fbe3c788efd2c69644ac75fa33e](https://github.com/silicon-valley-mafia/TDrive/commit/fcde60122d9c6fbe3c788efd2c69644ac75fa33e)
+- **Parent:** 17184926275105ee65d1e8ab7715c08e5655c281 (#785).
+- **Message:** F1: pin per-URL preflight timeout contract [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:45:05 UTC.
+- **Files changed:** backend/services/file/url_download.go (2 additions).
+- **Code changes:** Adds a 10-second default constant for URL preflight timeout and a PreflightTimeout field to URLDownloader so tests can override the budget deterministically. The resolver is still the deliberately incomplete stub from #785; this commit defines the budget, not its enforcement.
+- **Root cause / motivation:** A preflight phase must have an independent bounded duration per URL and must not inherit unbounded waits from DNS or a slow server.
+- **Status:** **Configuration contract only; no preflight network logic implemented.**
+- **Classification:** URL preflight timeout; downloader configuration.
+- **Pros:** Makes the intended default explicit and permits deterministic short-deadline tests.
+- **Cons / risks:** Adding a field does not enforce a deadline by itself; enforcement and context handling remain outstanding.
+- **Tests / validation:** [skip ci]. The commit message says the resolver remains a test-first stub. No local Go test was run in this documentation task.
+- **Follow-up:** #787 adds deterministic tests for unknown size, DNS failure and timeout.
+
+## Commit #787 — test unknown-size, DNS-failure and deadline preflight states
+
+- **SHA:** [f76e24e08b2405c9dff6b9fff34e3517dde80f8d](https://github.com/silicon-valley-mafia/TDrive/commit/f76e24e08b2405c9dff6b9fff34e3517dde80f8d)
+- **Parent:** fcde60122d9c6fbe3c788efd2c69644ac75fa33e (#786).
+- **Message:** F1: test unknown-size and preflight failure states [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:45:39 UTC.
+- **Files changed:** backend/services/file/url_download_test.go (51 additions).
+- **Code changes:** Adds a failing resolver fake and tests that a successful response without Content-Length yields UnknownSize with Size=-1, DNS lookup failure yields Inaccessible, and a slow preflight respects an override of 30 ms and returns Inaccessible within a one-second outer bound. The timeout test blocks until request context cancellation to prove deadline propagation rather than relying on a fixed sleep-only assertion.
+- **Root cause / motivation:** Distinguish unknown size from zero and ensure DNS/HTTP timeouts produce a typed inaccessible result rather than hang indefinitely or fabricate metadata.
+- **Status:** **Test-only addition to the red F1 baseline; no working preflight implementation added.**
+- **Classification:** URL preflight result states; timeout/DNS failure handling.
+- **Pros:** Uses deterministic local HTTP and resolver fakes for the key failure states.
+- **Cons / risks:** These tests deliberately fail against the current stub until #785's Resolve method is implemented. No live external service test is included.
+- **Tests / validation:** [skip ci]. The source log identifies the resolver and ResolveMany as intentionally incomplete scaffolds at this stage. No local Go test was run in this documentation task.
+- **Follow-up:** #788 adds ResolveMany's ordering and maximum-parallelism contract; subsequent F1 implementation commits must make the full red baseline pass.
+
+## Commit #788 — add test-first bounded multi-URL preflight scheduling
+
+- **SHA:** [0b7dfd633aa3b092cf40da44c10aa18d86b1a7b8](https://github.com/silicon-valley-mafia/TDrive/commit/0b7dfd633aa3b092cf40da44c10aa18d86b1a7b8)
+- **Parent:** eb6a63503aab206b493001a29aad385db39afe17 (#788's prior F1 test-state commit); F1 preflight branch.
+- **Message:** F1: test bounded multi-URL preflight scheduling
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:51:50 UTC.
+- **Files changed:** backend/services/file/url_download.go (9 additions); backend/services/file/url_download_test.go (45 additions).
+- **Code changes:** Adds ResolveMany that currently loops sequentially through input URLs and adds a test with eight local URLs that records active requests atomically, measures the peak overlap, requires exactly four simultaneous requests, and verifies all eight results preserve input order. The source commit message explicitly says the sequential implementation is a deliberate stub expected to fail; this is the fourth code commit in the test-first baseline and the CI trigger.
+- **Root cause / motivation:** Specify the batch contract for multi-URL preflight: bounded concurrency of four, exactly one result per input and stable input ordering.
+- **Status:** **Test-first scaffold only; ResolveMany is sequential here and does not satisfy the tested parallelism contract.**
+- **Classification:** Multi-URL preflight; bounded concurrency; result ordering.
+- **Pros:** Establishes a deterministic concurrency test with atomic active/max/request counters and verifies ordering independently of completion order.
+- **Cons / risks:** The implementation is intentionally incomplete and should fail the exact-four concurrency assertion until a worker-pool/semaphore implementation is added. It also uses a timing window (25 ms handler sleep) to create overlap, so the exact concurrency run should be repeated on supported CI environments.
+- **Tests / validation:** No [skip ci] marker. The commit message says it is the fourth code commit and triggers the red test-first baseline. No local Go test or exact-head terminal CI result for #788 was obtained here.
+- **Follow-up:** Continue F1 implementation from this explicit red baseline. Preserve the security requirements: private and redirect-to-private addresses must not be dialed, metadata requests should not stage a body, unknown size stays distinct from zero, and per-URL/batch work remains bounded and order-preserving.
