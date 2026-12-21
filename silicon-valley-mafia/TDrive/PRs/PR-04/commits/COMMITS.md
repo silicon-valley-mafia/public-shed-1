@@ -12484,3 +12484,87 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The commit does not indicate whether tests passed; retrieve terminal results from the associated workflow.
 - **Tests / validation:** No terminal CI result is asserted by the commit metadata.
 - **Follow-up:** #884 expands the destination picker and import workflow.
+
+## Commit #884 — add new folders, recent destinations, cross-drive switching, retry and duplicate handling
+
+- **SHA:** [796abb77f27c18468c8ce07ab41186c5b62b0f07](https://github.com/silicon-valley-mafia/TDrive/commit/796abb77f27c18468c8ce07ab41186c5b62b0f07)
+- **Parent:** dd1a6db5d960323b577127399f6f1a3a6caf4150 (#883).
+- **Message:** feat(import): new folder, recents, cross-drive, retry, file/clipboard links, duplicate check, Archive filter
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 20:18:16 UTC.
+- **Files changed:** Archive selection model; import-destination preferences/module/tests; import retry state; URL modal and transfer logic/tests; ImportDestinationPicker.svelte and UrlImportModal.svelte.
+- **Code changes:** The destination picker gains New folder creation, recently used folders (up to five per drive), an optional start-at-last-folder preference and a drive menu that can switch to another personal/shared drive while retaining current review rows, selections and results. A bounded retry registry stores failed/canceled URL and Archive items; retries target the same drive/folder and reuse folders created by the first attempt rather than generating duplicate folders. The URL modal can load links from text/CSV/list files and can offer links discovered on the desktop clipboard, but clipboard suggestions are added only after explicit user action. Before queueing, it checks entries whose name and size are known against files already in the destination and presents Import anyway, Skip or Back choices. The Archive picker adds a filter with up to 20 comma/space-separated terms; substring and glob matching are case-insensitive against file name or path, and filtered folder counts/selections include only matching descendants.
+- **Root cause / motivation:** Expand imports for practical batch use: destination creation/history, cross-drive selection, safe retry, controlled link intake, duplicate warnings and efficient Archive filtering.
+- **Status:** **Major production frontend import-workflow expansion with supporting model/DOM tests.**
+- **Classification:** Destination management; cross-drive review; retry state; file/clipboard link intake; duplicate detection; Archive filtering.
+- **Pros:** Keeps clipboard intake user-initiated, bounds retry offers to 20 finished activities, remembers at most five destinations per drive with bounded storage parsing, and avoids retrying browser-staged bytes whose one-shot staging has already been consumed.
+- **Cons / risks:** Duplicate detection is heuristic (same name and size), not content identity; users can override it. Cross-drive switching is blocked while an upload run is active and must preserve review state while refreshing destination identity. Clipboard-derived links are suggestions, not silently queued. Retry state is in-memory and bounded, so it does not survive a full app restart.
+- **Tests / validation:** No [skip ci] marker. Adds/extends destination, Archive, transfer and import-helper tests, but no local frontend tests were run in this documentation task.
+- **Follow-up:** #885 removes Array.prototype.at use for the ES2020 lib; #886 prevents list-file/clipboard links from duplicating entries already in the modal.
+
+## Commit #885 — avoid Array.prototype.at in the Archive transfer test for ES2020
+
+- **SHA:** [9236faaed047493f0e689975d76a11574b25c04a](https://github.com/silicon-valley-mafia/TDrive/commit/9236faaed047493f0e689975d76a11574b25c04a)
+- **Parent:** 796abb77f27c18468c8ce07ab41186c5b62b0f07 (#884).
+- **Message:** test: avoid Array.prototype.at for the ES2020 lib
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 20:23:17 UTC.
+- **Files changed:** frontend/src/modules/transfers.archive.dom.test.ts (2 additions, 1 deletion).
+- **Code changes:** Replaces Array.prototype.at(-1) in a test with index-based access using length minus one. The frontend TypeScript library target is ES2020, which does not include Array.prototype.at in its declarations.
+- **Root cause / motivation:** Keep the Archive transfer DOM test compatible with the repository's declared ES2020 TypeScript library target.
+- **Status:** **Test-only compatibility correction; no product behavior changed.**
+- **Classification:** TypeScript lib-target compatibility.
+- **Pros:** Removes a type/library mismatch without changing the tested behavior.
+- **Cons / risks:** The regular frontend typecheck is still needed to verify the target configuration.
+- **Tests / validation:** No [skip ci] marker. No local TypeScript test was run in this documentation task.
+- **Follow-up:** #886 deduplicates imported text-file and clipboard links against the existing review list.
+
+## Commit #886 — skip file/clipboard links already present in the URL review
+
+- **SHA:** [10fab70736eb59cd31311aa6770d68742137c654](https://github.com/silicon-valley-mafia/TDrive/commit/10fab70736eb59cd31311aa6770d68742137c654)
+- **Parent:** 9236faaed047493f0e689975d76a11574b25c04a (#885).
+- **Message:** fix(import): file/clipboard links skip ones already listed; test fixtures use drop ids
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 20:28:07 UTC.
+- **Files changed:** frontend/src/ui/modals/UrlImportModal.svelte; frontend/src/ui/modals/url-import-destination.dom.test.ts.
+- **Code changes:** When loading URL lists from a file or adding offered clipboard links, the modal ignores URLs already represented in the current review rather than appending duplicate rows. The associated destination-modal test fixture is updated to use the same dropped-item ID shape as the transfer layer.
+- **Root cause / motivation:** List-file and clipboard ingestion can repeat URLs already typed or appended from another intake path. Duplicate rows would inflate the queue count and download the same URL more than once.
+- **Status:** **Frontend duplicate-ingestion correction and test-fixture alignment; no backend behavior changed.**
+- **Classification:** URL review deduplication; file/clipboard intake.
+- **Pros:** Keeps the modal list idempotent across typed, file-loaded and clipboard-suggested sources.
+- **Cons / risks:** Deduplication follows the URL identity used by the current review; distinct URLs serving the same content can still be duplicated, and differently encoded equivalents may not collapse.
+- **Tests / validation:** [skip ci]. No local Vitest run was performed in this documentation task.
+- **Follow-up:** #887 documents the expanded destination/retry/duplicate/link-ingestion flow; #888 adds the larger import-tools feature set.
+
+## Commit #887 — document the expanded import destination and retry workflow
+
+- **SHA:** [309dc262239ac4ecd8e08178fbca416571c05efe](https://github.com/silicon-valley-mafia/TDrive/commit/309dc262239ac4ecd8e08178fbca416571c05efe)
+- **Parent:** 10fab70736eb59cd31311aa6770d68742137c654 (#886).
+- **Message:** docs: import destination picker, retry, duplicates, file/clipboard links, Archive filter [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 20:28:27 UTC.
+- **Files changed:** docs/architecture/transfers-and-mounts.md (43 additions, 7 deletions).
+- **Code changes:** Documents the opt-in destination picker, recent folders per drive, optional last-used-folder startup, drive switching while preserving the active review, same-drive drop aggregation, failed/canceled URL and Archive retries, parent-folder reuse, .txt/.csv link loading, explicit clipboard link addition, duplicate name-and-size confirmation and Archive glob/substring filter behavior.
+- **Root cause / motivation:** Keep the transfer architecture guide aligned with the broader destination/retry and link-intake features in #884–#886.
+- **Status:** **Architecture documentation only; no runtime code changed.**
+- **Classification:** Transfer architecture; import destination and retry lifecycle.
+- **Pros:** Consolidates the workflow and records bounded/opt-in behavior for future maintainers.
+- **Cons / risks:** Documentation describes the current branch state and must be updated if retry persistence, duplicate identity or destination semantics change.
+- **Tests / validation:** [skip ci]. No tests apply to this documentation-only change.
+- **Follow-up:** #888 adds playlist import, download-ahead, speed limits, response checksums, filters, history, presets, pause and keyboard shortcuts.
+
+## Commit #888 — add playlists, download-ahead, speed limits, checksums and import workflow tools
+
+- **SHA:** [052513f6f1c64c5d6585b00b241062b73b4f2355](https://github.com/silicon-valley-mafia/TDrive/commit/052513f6f1c64c5d6585b00b241062b73b4f2355)
+- **Parent:** 309dc262239ac4ecd8e08178fbca416571c05efe (#887).
+- **Message:** URL import: playlists, download-ahead, speed limit, checksums, rename, filters, history, presets, pause, shortcuts
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:00:40 UTC.
+- **Files changed:** Backend URL acquisition/download plus new url_import_limits.go, url_import_limits_test.go and url_playlist.go; frontend API; Archive selection model; new download-preference, filter, format-preset, link-history, review-tool and shortcut modules; transfer flow; settings and Archive picker.
+- **Code changes:** Adds YouTube playlist/channel preflight using yt-dlp flat-playlist mode without downloading media. It lists at most 50 public videos, skips invalid/duplicate/unavailable IDs, returns title/duration/watch URL and reports truncation. A watch URL with a list query remains one video rather than expanding the playlist. The backend adds a process-wide URL-import rate limit shared across direct URLs, platform media and Archive downloads, with a 32 KiB/s minimum when positive and zero meaning unlimited. Go HTTP readers use a shared token-bucket gate; external helper downloads divide the cap among active helper processes. The overall timeout is stretched to allow a rate-limited maximum-size transfer while idle-timeout protection remains.
+
+  Adds download-ahead: while one item uploads, the transfer layer may prefetch the next one or two URLs/Archive files, for a setting of one to three downloads at once; Telegram uploads remain serial. The backend prefetch uses the active batch budget and staged data is reused when its item's upload turn arrives. A failed prefetch leaves the item to download normally when reached. Pause in the Activity queue lets the active file finish but blocks the next item; resume continues the queue.
+
+  Adds response checksum support for RFC 9530 Repr-Digest/Content-Digest, RFC 3230 Digest and Content-MD5. It selects the strongest supported published algorithm (SHA-512 over SHA-256 over MD5), ignores checksums when non-identity content encoding means the digest describes different bytes, hashes the staged file and fails with ErrURLChecksumMismatch when the published and received payload digests differ. Adds optional file rename, file-kind and maximum-size filters (unknown sizes pass the size filter), saved format presets per platform/media kind, bounded URL link history and keyboard shortcuts. Saved history holds at most 50 direct HTTP(S) links with bounded URL/name lengths and excludes URLs containing common signature/token/auth query keys. Format presets are capped at 24 entries and label length at 120. Speed-limit choices are bounded from unlimited through 50 MiB/s; concurrent download count is clamped to 1–3.
+- **Root cause / motivation:** Expand URL/Archive import from a simple sequential queue into a configurable acquisition workflow with efficient overlap, user controls, integrity checks and playlist selection, while retaining one shared batch budget.
+- **Status:** **Major backend and frontend feature expansion.** Adds production rate limiting, playlist resolution, response-digest verification, prefetch orchestration, pause handling, import preferences, filters, presets, history and shortcuts, alongside tests.
+- **Classification:** Playlist preflight; concurrent prefetch; global rate cap; checksum integrity; rename/filter; safe recent-link history; format presets; pause and keyboard shortcuts.
+- **Pros:** Caps playlist discovery, keeps media downloads user-selected, overlaps download and serial upload, applies one shared rate cap and batch budget, supports stronger server-published digest algorithms, and avoids storing URLs that appear signed or credential-bearing in local history.
+- **Cons / risks:** The global token bucket and external-tool rate-share accounting are concurrency-sensitive. Prefetch must not exceed the shared batch item/byte budget or leave staged files on cancellation. Checksums are only available when servers publish supported digest headers and do not prove publisher identity. Link-history query-key detection is heuristic and may miss unusual credential parameters or exclude benign URLs using common names. Playlist listing is capped at 50 and unavailable/private entries are intentionally omitted. Pause is between items; it does not promise to stop an active network transfer mid-file.
+- **Tests / validation:** Adds url_import_limits_test.go and frontend import-review-tools DOM tests; no local Go/Vitest/typecheck was run in this documentation task. No [skip ci] marker is shown in this commit; a later exact-head run is needed.
+- **Follow-up:** Continue from #889. Inspect subsequent validation and implementation commits for playlist UI, rate-limiter/checksum behavior, prefetch cleanup, generated bindings and Settings integration.
