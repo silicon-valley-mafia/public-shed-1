@@ -4688,3 +4688,79 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Preflight remains subject to server variability: servers can misreport Content-Length/Content-Range or change metadata between preflight and download. A ranged fallback must be carefully closed without downloading more than necessary. The helper still relies on transport policy and configured resolver correctness. This commit does not implement the frontend review UI or its confirm gating.
 - **Tests / validation:** [skip ci]. Implements the HEAD/Range, private DNS/redirect, classification and timeout contracts introduced in #314–#316. The preceding run 48390911292 tested only the deliberate stubs and is not evidence for this production implementation.
 - **Follow-up:** Verify the rebased implementation with the next exact-head CI run; audit the four-worker ResolveMany scheduler, per-batch cancellation/quota behavior and App bridge in their own commits; then wire preflight to initial, typed and appended URL rows in the frontend.
+
+
+## Commit #323 — implement four-worker ordered URL preflight
+
+- **SHA:** [2da277c4afd1ad05abfcabc81bf8cc5575289fb2](https://github.com/silicon-valley-mafia/TDrive/commit/2da277c4afd1ad05abfcabc81bf8cc5575289fb2)
+- **Message:** F1: cap URL preflight concurrency at four [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:12:37 UTC
+- **Files:** backend/services/file/url_download.go; backend/services/file/url_download_test.go.
+- **Code changes:** Replaces the sequential ResolveMany stub with a worker pool capped at four (or fewer when the batch contains fewer than four URLs). Each worker resolves a distinct input index, storing results at the same index to preserve order. The test is strengthened from a timing-based overlap to a deterministic first-wave barrier: it waits until exactly four requests are active before releasing the server, then verifies all eight requests complete, the maximum active count is exactly four, and results remain in input order.
+- **Root cause / motivation:** Implements the multi-URL review requirement for bounded parallel metadata preflight, ensuring a batch doesn't issue unbounded concurrent requests or serialize all checks.
+- **Status:** **Production scheduler implemented.** The shared metadata resolver arrives in #322; #323 adds bounded parallelism and deterministic coverage.
+- **Classification:** Backend concurrency; ordered worker pool; resource bound.
+- **Pros:** Enforces a hard four-worker cap; uses indexed result slots to preserve request order; makes the concurrency test deterministic with a barrier rather than relying on a sleep.
+- **Cons / risks:** ResolveMany currently enqueues all indices before waiting; cancellation is observed inside each Resolve, but the feeder itself does not select on ctx cancellation. The worker result slots are safe because each worker owns a unique index, but caller-level cancellation semantics should be tested.
+- **Tests / validation:** [skip ci]. The concurrency test checks request count, exact maximum concurrency and ordered results. No passing test output claimed here.
+- **Follow-up:** #324 adds a batch-owned cancellable context without consuming transfer quota; #326 records the first implementation CI.
+
+## Commit #324 — expose the active batch context without reserving quota
+
+- **SHA:** [f245ddc2b295c001ae72fcb87dbffced8035feb2](https://github.com/silicon-valley-mafia/TDrive/commit/f245ddc2b295c001ae72fcb87dbffced8035feb2)
+- **Message:** F1: expose cancellable preflight batch context [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:12:52 UTC
+- **Files:** internal/app/url_import_budget.go; internal/app/url_import_budget_test.go.
+- **Code changes:** Adds contextFor(id), which locks the budget, validates the active batch using activeLocked, and returns its context without incrementing item count or byte usage. Adds a test that verifies the context is initially live, no item/byte quota is reserved, ending the batch cancels the context, and requesting the context for the ended batch returns unavailable.
+- **Root cause / motivation:** Preflight must be tied to the modal/review batch lifecycle and cancelled when that review closes, but checking metadata must not spend the acquisition quota before user confirmation.
+- **Status:** **Batch context accessor implemented and unit test added.**
+- **Classification:** Backend lifecycle; cancellation; quota accounting.
+- **Pros:** Reuses existing batch cancellation ownership while keeping metadata preflight separate from confirmed acquisition accounting.
+- **Cons / risks:** Callers must stop using a returned context once the batch ends; the accessor returns the underlying context and does not itself reserve or lock the batch for the duration of resolution.
+- **Tests / validation:** [skip ci]. New test verifies live context, zero quota use, cancellation after EndURLImportBatch and unavailable lookup after end. No local test output claimed.
+- **Follow-up:** #325 exposes the resolver through App; #326 records the combined backend push and exact-head CI state.
+
+## Commit #325 — expose the batch-bound URL preflight API through App
+
+- **SHA:** [d4bf9defd2c8da99b7429d8721c21b84d43c0496](https://github.com/silicon-valley-mafia/TDrive/commit/d4bf9defd2c8da99b7429d8721c21b84d43c0496)
+- **Message:** F1: expose batch-bound URL preflight bridge
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:13:06 UTC
+- **Files:** internal/app/app.go only.
+- **Code changes:** Adds ResolveURLImports(rawURLs, expectedChannelID, batchID). Rejects batches exceeding the existing URL import item cap, rejects missing/changed active destination, obtains the active batch context without reserving acquisition quota, constructs the URLDownloader and calls ResolveMany. The method returns structured preflight results plus error to the Wails bridge.
+- **Root cause / motivation:** Connects the downloader-level preflight to the application ownership boundary. The API must be bound to the review's active batch/destination so closing or switching the destination cannot let stale preflight continue as if still current.
+- **Status:** **App bridge added.** The UI adapter/modal integration remains a separate outstanding task.
+- **Classification:** Backend/App API; session binding; destination validation.
+- **Pros:** Applies the existing max-item limit, validates the expected destination, and ties all preflight requests to the same cancellable batch context without charging acquisition quota.
+- **Cons / risks:** The bridge itself creates a new downloader instance for each call; any shared injected resolver/test configuration must be passed or constructed consistently. Destination identity uses the active channel ID; folder-level destination identity is handled in the frontend/session layer.
+- **Tests / validation:** This is the fourth code commit in the F1 backend batch and intentionally omits [skip ci], triggering run 48395097962 on exact head d4bf9de. No local Go test result claimed.
+- **Follow-up:** #326 records push/CI state; #327 describes the frontend adapter and modal state machine still required.
+
+## Commit #326 — record backend preflight push and exact-head CI state
+
+- **SHA:** [08951cf73f6cfc50f35e797ef0d87b35909922a2](https://github.com/silicon-valley-mafia/TDrive/commit/08951cf73f6cfc50f35e797ef0d87b35909922a2)
+- **Message:** F1: record backend preflight push and CI state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:14:06 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the actual remote branch head at d4bf9de after pushing four backend commits, and names the final rebased code SHAs for shared transport/Resolve, four-worker ResolveMany, batch context and the App bridge. Records exact-head run 48395097962 starting on d4bf9de; its first poll had Linux, Windows, Android, Browser, static/vulnerability, frontend, race and generated bindings in progress, with Darwin/iOS/WebKit queued.
+- **Root cause / motivation:** Preserve the pushed implementation commit sequence and exact CI-run identity.
+- **Status:** **Documentation only.** The first workflow poll is not a completed validation result.
+- **Classification:** CI handover; rebase provenance; phase progress.
+- **Pros:** Corrects previous local/rebased SHA references and ties CI to the exact fourth code commit.
+- **Cons / risks:** No terminal CI state is given in this commit; frontend integration is still unfinished.
+- **Tests / validation:** [skip ci]. Run 48395097962 is the first implementation run on d4bf9de; initial status only.
+- **Follow-up:** #327 records frontend work and the generated-bindings blocker; inspect the later workflow outcome before considering backend F1 stable.
+
+## Commit #327 — record frontend preflight batch handover and generated-bindings failure
+
+- **SHA:** [e1857549ef2f49c22213565800fe2a0f5217d2e0](https://github.com/silicon-valley-mafia/TDrive/commit/e1857549ef2f49c22213565800fe2a0f5217d2e0)
+- **Message:** F1: record frontend preflight batch handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:32:59 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records that a four-commit frontend/session batch was developed locally at 8318df1 on top of the then-remote d4bf9de state. The batch includes test-first modal status/confirm-gating cases, a typed preflight API model/wrapper, an independent cancellable preflight-session manager with tests that it does not cancel acquisition, modal preflight for initial/typed/appended URLs in groups of at most four, destination capture, and transfer/docs integration. It explicitly lists remaining exact-head CI, generated Wails bindings, translation sweep and additional verification.
+- **Root cause / motivation:** Hand over frontend F1 integration work while preserving the generated-code and CI acceptance constraints.
+- **Status:** **Documentation-only handover; frontend implementation is described as locally committed but not yet validated/pushed at this point.** F1 remains in progress.
+- **Classification:** Frontend integration handover; generated-code/CI risk; phase state.
+- **Pros:** Lists the complete intended frontend scope and states that generated files must be produced by the generator, never hand-edited.
+- **Cons / risks:** Run 48395097962 on backend head d4bf9de had generated bindings failure because the new preflight DTO/state and ResolveURLImports changed expected generated output. Darwin/iOS/WebKit were queued in the referenced poll. The locally described frontend batch still needs a push, generated bindings regeneration and exact-head validation.
+- **Tests / validation:** [skip ci]. The log reports run 48395097962: Tests/frontend, Browser, targeted race, Android, Linux, Windows and static/vulnerability passed; Generated bindings failed with a diff for the new Wails API/DTO; Darwin, iOS and WebKit queued. No local test output claimed.
+- **Follow-up:** Inspect #328–#331 for frontend implementation commits, exact generated-binding output and workflow recovery; do not hand-edit generated bindings or mark F1 complete until all modal states and confirm gates are validated.
