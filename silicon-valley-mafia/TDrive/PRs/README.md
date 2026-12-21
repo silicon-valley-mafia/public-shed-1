@@ -126,3 +126,18 @@ The detailed audit now covers **96 of 423 commits**. Recent U3 commits add backe
 The #92 implementation was not immediately green: #93 found missing generated exports/mocks, malformed-base64 error classification and a broken no-DOM HTML fallback. #94 repairs the exports/mocks and error classification and adds a bounded fallback; #95 corrects its regex escaping. CI #96 records that the run created for #95 had all 11 jobs queued, not passed. The earlier #311 run was for #87 and reported adjacent test/import failures. Thus browser File byte intake exists in source, but the latest code repairs still need completed validation. Real browser/WebView delivery on Windows, macOS and Linux remains separate from unit tests; Linux GTK3 URI-list interception is an outstanding platform concern.
 
 **Last audited:** #96, `3dad38775954dbf803af32c86c1331c0a314b0fc`. **Next:** #97, `dc87ea8d0ffc4baab66f1e9d146177e16aa31e21`. **327 commits remain.** Current PR #3 is open, unmerged, mergeable and not draft. A current-head check query on 2026-12-21 returned no check runs; the PR description claims a later all-green run, but that claim remains distinct from independently observed check data.
+
+
+## PR #3 audit completion — all 423 commits (2026-12-21)
+
+The commit-by-commit documentation is complete for **423/423 source commits**, from `44b53d768ec4e6c1ce578dc2e2bf544b8534410e` through final head `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a`. The ledger has headings 1–423 with no gaps/duplicates and 423 distinct source SHAs. See [PR-03 commit ledger](PR-03/commits/COMMITS.md).
+
+PR #3 is still **open, unmerged and not draft**. The observed metadata reports 423 commits, 133 changed files, +24,924/−93, and mergeable/clean. The current-head check query returned `no_checks` (0 check runs). The PR body mentions an older full-green run on an earlier head; that is not evidence for the final commit. Audit completion is not approval or merge readiness.
+
+Important review findings retained in the ledger:
+- Scope expanded materially beyond the initial direct-file F1 proposal: X/YouTube resolvers, yt-dlp/aria2c/FFmpeg, resumable downloads, Internet Archive, cloud shares, Telegram source-copy, CLI, prefetch, playlists and extra review controls.
+- The source `.review/` control directory was deleted before these feature additions were complete, removing the branch-local directive and CI handover record.
+- Remaining technical concerns include helper-tool rate shares not forming a strict aggregate bandwidth cap; preflight free-space checks not reserving combined bytes for concurrent prefetch; CLI JSON output serializing raw signed URLs despite terminal redaction; in-memory retry and simplified restart-pending state; and native browser/WebView behavior requiring real-platform verification.
+- No merge, approval, close or ready action was performed.
+
+**Completed audit counts:** PR #1 35/35; PR #2 522/522; PR #3 423/423; PR #6 7/7. **Next audit target: PR #4.** PRs #4–#5 and #7–#18 remain pending.
