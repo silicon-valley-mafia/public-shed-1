@@ -6,8 +6,8 @@
 - **Base:** master — d1f8b257f2aecebbbc2da542b2f4d17df86d3c24
 - **Head at this checkpoint:** integration/pr2-pr3 — aa116db5aac68eb72e04f0a2c99f4c89200811dd
 - **Live PR metadata:** 1,079 commits; 663 changed files; +90,198 / −2,458; open, unmerged, not draft, and reported mergeable.
-- **Audit status:** In progress. The destination ledger contains records #1–#630 from earlier sessions; this session extended it through #660 with entries #631–#660. Last inspected source commit: #660, c44a359e28a26d2d9b544238877f9d7e6d8b4f99. Next source commit #661: 77fe7faa73f8e134ff8e714c26dd23003b1c7220.
-- **Count qualification:** The exact base-to-head compare for the recorded base and head returned `ahead_by=1079`, `total_commits=1079`, and a merge base equal to the exact base SHA. The 1,079 commit inventory count is therefore verified for this head. Re-run the compare if the PR head moves. The earlier 580 records were present in the archive before this session and have not all been independently re-audited in this session.
+- **Audit status:** In progress. The destination ledger contained records #1–#630 before this work session; this session extended it through #700 with entries #631–#700. Last inspected source commit: #700, 3e99ec5ab05aa1a15b3212d95e4a4dddb546a347. Next source commit #701: 2efb0d85c3118d899a2b016d5d1566a874521207.
+- **Count qualification:** The exact base-to-head compare for the recorded base and head returned `ahead_by=1079`, `total_commits=1079`, and a merge base equal to the exact base SHA. The 1,079 commit inventory count is therefore verified for this head. Re-run the compare if the PR head moves. Earlier commit entries were present before this session or covered by previous checkpoints; they have not all been independently re-audited in this session.
 
 ## Objective and scope
 
@@ -43,7 +43,7 @@ The integration description says the CLI exposes cache and import machine comman
 
 ## Cross-commit patterns observed so far
 
-The earlier PR4 ledger contains entries through #630. The first 30 entries added after that checkpoint (#631–#660) span browser drag handling, selected-cache ownership for MountDAV resume uploads, and a write-path test matrix for file uploads. The preceding #581–#585 records are summarized above.
+The earlier PR4 ledger contains entries through #679. The 21 records added after that checkpoint (#680–#700) extend the editable-target and row-drag protocols and the write-path measurement matrix. The preceding #631–#679 records are summarized in the adjacent subsection.
 
 - **#581** adds tests requiring pasted URL lists to remain review-first even when browser-file immediate mode is selected, and requiring a second URL list to append to an existing review. It is test coverage, not a product fix.
 - **#582** adds a positive test that a staged browser File is not acquired until the user confirms the review. It is test coverage, not implementation.
@@ -68,6 +68,22 @@ The 30 commits added to the ledger after #630 span three connected streams:
 - Run 48341846881 is attributed to #643 and described as passing frontend, static, Linux, Android, bindings and browser checks while failing the Windows POSIX-mode assertion. #646 changes the test guard. The exact run was not independently retrievable.
 
 No local Go, frontend, race, build or platform test execution was performed during this documentation session. Do not turn an agent-log poll into a final green CI claim.
+
+## Additional patterns from commits #661–#700
+
+These 40 commits continue the same three cross-cutting audit streams:
+
+- **Contenteditable and browser File intake (#663, #673–#686, #678):** #663 removes brittle negative defaultPrevented assertions from synthetic DOM tests, keeping checks on actual capture/import side effects. #676 first introduces nearest-ancestor editable-state classification; #680 exposes the HTML inheritance gap for invalid contenteditable values; #681 corrects it by walking ancestors until a recognized state (false, empty, true or plaintext-only) is found. #683 tests the default non-editable root and inherited plaintext-only state; #686 tests case-insensitive keyword values. #678 separately verifies clipboard FileList and item-only File pastes reach the shared File capture/import path. These are tests and a focused frontend behavior fix; they do not establish actual native WebView clipboard/drag payload delivery.
+- **Internal row drag versus external folder drops (#688, #692, #697–#698):** #688 reproduces stale dragState causing folder-row drop handling to consume an external File drop before the window importer. #692 adds the intermediate text/plain tdrive-move guard at drop. #697 adds dragover/bubbling tests for external Files, URI-list and plain URLs while requiring positive internal fixtures to carry an explicit private marker. #698 adds application/x-tdrive-row-move with value 1 at dragstart and requires that marker type for folder dragover, and both the private value and the existing text/plain sentinel at drop. This makes the internal row protocol distinct from browser-originated payloads; native OS/WebView delivery of the custom MIME marker still requires platform testing.
+- **Write-path coverage (#667, #670, #672, #685, #689, #694, #696, #699):** #667 measures encrypted upload cancellation at 0/50/99%; #670 tests deterministic Telegram send-failure cleanup; #672 tests destination-local single-file download cancellation and documents same-directory atomic rename. #685 repairs a missing io test import. #689 measures image preview bytes and in-memory video range-cache hits without disk writes; #694 measures persistent image thumbnails and generated video-frame caching beneath default/custom selected cache roots; #696 measures rendition source staging, encrypted-source ciphertext-only disk staging, sidecar publication and idempotent retry. #699 fixes a Go vet/format-argument error in the W-10 diagnostic. These are predominantly test harness and architecture evidence, not production changes to upload, download, preview or rendition behavior.
+- **CI environment scope (#690–#691):** the reviewer suggested bounded apt retries for the AppImage smoke Docker build after recurring Ubuntu security mirror 404s. The accompanying log says the Dockerfile was unchanged from upstream master; no Dockerfile change was made in this PR, and the question was left to owner scope decision.
+
+### CI evidence quality for commits #661–#700
+
+- Run 48353346344 is reported in the source log as terminal for core frontend, Browser, targeted race, bindings, static, Android, Linux and Windows checks on #686's head, while iOS/Darwin/WebKit remained queued. This is a source-log report, not an independently retrieved Actions result.
+- Run 48357535634 is reported on #698's exact SHA with 11 jobs created; eight were in progress and three Apple/WebKit jobs queued at the first poll. No failures were reported then, but this is not a final green workflow.
+- Run 48356654073 is reported on #696's exact SHA with Linux and Windows compile/vet failures caused by a Fatalf argument mismatch; #699 fixes the mismatched diagnostic arguments. The run could not be retrieved independently through the current Actions API.
+- No local Go, frontend, race, build or platform test execution was performed for this batch. Agent-log polls remain attributed historical evidence, not a substitute for exact-head terminal CI results.
 
 ## Overall status and resolution
 
@@ -99,9 +115,9 @@ No local Go, frontend, race, build or platform tests were run as part of this do
 
 ## Continuation checkpoint
 
-- **Documented through:** commit #660, c44a359e28a26d2d9b544238877f9d7e6d8b4f99.
-- **Next source commit:** #661, 77fe7faa73f8e134ff8e714c26dd23003b1c7220.
-- **Remaining by verified compare count:** 419 commits after #660 at the recorded head; rerun the compare if the PR head moves.
-- **Next action:** fetch and inspect #661's full metadata and diff; continue in bounded chronological batches. Reconcile the latest U3 and W-write-path CI evidence before describing any new test as passed.
+- **Documented through:** commit #700, 3e99ec5ab05aa1a15b3212d95e4a4dddb546a347.
+- **Next source commit:** #701, 2efb0d85c3118d899a2b016d5d1566a874521207.
+- **Remaining by verified compare count:** 379 commits after #700 at the recorded head; rerun the compare if the PR head moves.
+- **Next action:** inspect #701's full metadata/diff and continue in bounded chronological batches. Reconcile exact-head CI for the private drag-marker and W-10 batches before describing their tests as passed.
 
 See ../commits/COMMITS.md for the chronological commit ledger, ../../PROJECT-TRACKER.md for project status, and ../README.md / ../../METHODOLOGY.md for scope and documentation rules.
