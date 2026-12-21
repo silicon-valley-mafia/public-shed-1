@@ -41,10 +41,10 @@ Document every commit in fork PRs #1–#19 with a deep analysis per PR and detai
 | #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 522/522 diff-audited; complete |
 | #3 | `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` | 423 | 423/423 diff-audited; complete |
 | #4 | `aa116db5aac68eb72e04f0a2c99f4c89200811dd` | 1079 | 1078 uniquely numbered records; one compare-entry mismatch under reconciliation |
-| #5 | `44fd5662d66da797778df3a58a6f1a14f37856a1` | 423 | Not started; scratch timing baseline for #3 |
+| #5 | `44fd5662d66da797778df3a58a6f1a14f37856a1` | 423 | 423/423 documented; closed, unmerged scratch timing baseline for #3 |
 | #6 | `f326ed332eb84fd7de4fc7455a11306ffc729b96` | 7 | Complete |
-| #7 | `e996883b3bc883ed0d43fb16c09762ab19704d5b` | 953 | Not started; CI-only check, fast-forwarded integration/pr2-pr3 |
-| #8 | `9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f` | 956 | Not started; CI-only settings polish |
+| #7 | `e996883b3bc883ed0d43fb16c09762ab19704d5b` | 953 | 952/953 documented; one compare SHA unmatched; CI-only mirror |
+| #8 | `9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f` | 956 | 955/956 documented; one compare SHA unmatched; CI-only settings polish |
 | #9 | `b9d4558c4c1b6d01638bd611456678748a78037b` | 984 | 28 incremental commits documented; 983/984 cumulative coverage via PR #8 ledger; CI/artifact unverified; do not merge |
 | #10 | `6aeea5a3209a571ff5cca5c38dae6ea8cab191cf` | 986 | 3 incremental commits documented; 985/986 cumulative via PR #8/#9 ancestry; CI/artifact unverified; do not merge |
 | #11 | `5ab2662eb4eb5c6da78c4ce83b9f194ea3777c06` | 1027 | Not started; CI-only screenshot capture, do not merge |
