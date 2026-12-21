@@ -3155,3 +3155,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Requires a unified budget across independent memory consumers rather than a UI preference alone. This substantially expands PR scope and touches upload/download/media/mount paths; the key acceptance criterion is that all consumers reserve before allocating and release on every exit path, not just that `debug.SetMemoryLimit` is set.
 - **Tests/validation:** Review-only [skip ci]; no product changes. #243 records the design inventory and #244–#246 begin calculator, persistence and UI. No runtime safety budget is implemented yet at this commit.
 - **Follow-up:** #241 repairs the datadir test truncation; #243 records R0; #244 implements RAM-aware calculation; #245 preference persistence; #246 Settings UI.
+
+
+## Commit #241 — restore the truncated datadir test suite
+
+- **SHA:** [93aeca940ed6371d4bf34be50e6756c060bc1f6b](https://github.com/silicon-valley-mafia/TDrive/commit/93aeca940ed6371d4bf34be50e6756c060bc1f6b)
+- **Message/date:** test(datadir): restore truncated cache location tests [skip ci] — Deepesh J, 2026-12-08 11:25:26 UTC.
+- **Files:** backend/datadir/datadir_test.go only; 1,759 additions and 63 deletions.
+- **Code changes:** Restores the test-file tail lost in #237, including the incomplete `TestLoadCustomCacheLocationRejectsPersistentDataOverlap` function, symlink/base/persistent-data tests, cache directory and marker identity tests, Windows APPDATA/LOCALAPPDATA profile tests, cache temp cleanup, upload source identity, cache tracing and other existing regressions. Moves the two previous-cache staging-root tests from the file tail to the top near the new journal tests. The resulting file is again a full test suite rather than a 31 KB truncated fragment.
+- **Root cause/motivation:** #237 accidentally committed a 1,664-line deletion and left a Go test function syntactically incomplete; the exact-head run 270 subsequently reported `unexpected EOF` in `backend/datadir/datadir_test.go:855`.
+- **Status:** **Repair of the #237 test-suite compile blocker.** It restores the deleted tests and the incomplete tail. This commit does not add product behavior.
+- **Classification:** Test-file recovery; compile-blocker repair; regression-suite restoration.
+- **Pros/cons:** Restores extensive prior coverage, including Windows-specific path and cache tests. The large +1,759/-63 patch is almost entirely restoration, but it follows a destructive accidental edit that should have been caught by file-size/diff review before #237 was pushed.
+- **Tests/validation:** Restores the source tests but is marked `[skip ci]`; no new green workflow is attached. The review log in #243 states run 270 had failed on the truncated file and that this commit repaired the full 86,282-byte test file.
+- **Follow-up:** #242 retains explicit tests for previous-root safety; #243 documents run 270 failure and the correction. The directive at #247 still says the next code commit must trigger CI because no post-repair verification run exists.
+
+## Commit #242 — cover previous-cache staging-root overlap and active-root exclusion
+
+- **SHA:** [53e96339cead2c99c2c1a739f6b08dce290af206](https://github.com/silicon-valley-mafia/TDrive/commit/53e96339cead2c99c2c1a739f6b08dce290af206)
+- **Message/date:** test(datadir): cover previous-cache staging root safety [skip ci] — Deepesh J, 2026-12-08 11:27:24 UTC.
+- **Files:** backend/datadir/datadir_test.go; 62 additions and 63 deletions.
+- **Code changes/tests:** Keeps `TestPendingCacheStagingRootsRejectsPersistentDataOverlap` and `TestPendingCacheStagingRootsSkipsActiveCacheLocation` near the beginning of the file. The first ensures a cleanup journal pointing into persistent data never returns that staging path. The second schedules the active cache itself, expects no previous-cache roots, and verifies drive ID zero is rejected. The delete/re-add diff relocates those two tests rather than removing them.
+- **Root cause/motivation:** Provide direct tests for the two filters in `PendingCacheStagingRoots`: exclude persistent data and exclude the active cache; only old, marker-valid roots may be returned for mount recovery.
+- **Status:** **Test organization and coverage correction.** The complete test file has already been restored by #241.
+- **Classification:** Go regression tests; mount staging recovery boundary; active/previous cache distinction.
+- **Pros/cons:** Makes the security boundary explicit and covers invalid drive IDs. Tests use a synthetic filesystem layout; Windows and removable-media behavior still depend on the platform CI matrix.
+- **Tests/validation:** Two Go tests are retained/relocated; `[skip ci]`, no execution result claimed at this commit.
+- **Follow-up:** #243 records the memory inventory and CI chronology; #244 begins the RAM-aware calculator.
+
+## Commit #243 — record Phase R memory-consumer inventory and design assumptions
+
+- **SHA:** [7eba2dfd9cfbfe95c40a02907ce1a179a991933f](https://github.com/silicon-valley-mafia/TDrive/commit/7eba2dfd9cfbfe95c40a02907ce1a179a991933f)
+- **Message/date:** docs: record Phase R memory inventory and budget design [skip ci] — Deepesh J, 2026-12-08 11:37:30 UTC.
+- **Files:** .review/AGENT-LOG.md; 50 additions.
+- **Code changes:** Records the run-268, run-269 and run-270 job matrices and explains the sequence: run 268 was 9 successful groups with iOS/WebKit not completed; run 269 failed due the `os.Root`/`*os.File` mismatch and Svelte `$derived.by` store-subscription issue introduced in #235; #236 fixed those; run 270 then failed on the #237 truncated datadir test file, repaired by #241. Adds a memory-consumer inventory with source references and worst-case estimates. Examples: file-service upload concurrency 3 by default (8 max), immutable photo-upload snapshots up to 30 MiB each (90 MiB default / 240 MiB max before decode/copies); Telegram part uploads up to 8×512 KiB; streaming crypto 64 KiB per active stream; multipart download requests up to 12×1 MiB; preview downloads can buffer up to 10 MiB ciphertext plus 10 MiB plaintext; thumbnail local source copy up to 30 MiB plus up to 24 MP RGBA (~96 MiB); direct media image admission up to 32 MP (~128 MiB RGBA); range caches were noted as 64 MiB per session with no aggregate cap. It also lists mount staging, preview, renditions and whole-file buffering sites, then outlines a shared transient-memory reserve and Go soft-limit plan.
+- **Root cause/motivation:** Owner-requested Phase R needs an evidence-based inventory before a memory-limit design is implemented; counting only explicit upload buffers would miss decode surfaces and per-session caches that multiply across sessions.
+- **Status:** **Design/inventory only.** No memory budget or runtime guard is implemented in this commit.
+- **Classification:** Resource inventory; memory design; CI evidence and known build/test failures.
+- **Pros/cons:** Quantifies several major buffers and identifies range-cache multiplication as a material risk. Several estimates are upper bounds rather than measured RSS and do not include all native/WebView/mpv allocations; the UI/runtime must not promise an absolute system OOM guarantee. The process ownership split remained a reviewer question at this point.
+- **Tests/validation:** Review log only `[skip ci]`; no application changes. The recorded run states are taken from AGENT-LOG, not independently rerun. It explicitly records run 269 compile failures and run 270 unexpected EOF, and the restoration commits #241/#242; no post-restoration green run is claimed.
+- **Follow-up:** #244 adds the platform RAM detector and calculation model; #247 answers the process-share/hard-cap questions; #248 audits missing runtime application and binding generation.
+
+## Commit #244 — add platform physical-RAM detection and a bounded memory-limit calculator
+
+- **SHA:** [dab4ae474a77238a95835505f5f7b81699d81cea](https://github.com/silicon-valley-mafia/TDrive/commit/dab4ae474a77238a95835505f5f7b81699d81cea)
+- **Message/date:** feat(memory): add RAM-aware memory limit calculator [skip ci] — Deepesh J, 2026-12-08 11:41:45 UTC.
+- **Files:** New backend/memorylimit package, platform RAM detection files and limit tests; 411 additions.
+- **Code changes:** Adds `DetectPhysicalRAM` for Linux/Android via `unix.Sysinfo`, Darwin/iOS via `hw.memsize`, and Windows via `GlobalMemoryStatusEx`; unsupported platforms return an error for the caller to handle with a safe fallback. Adds Auto, Low, Balanced, High and Custom modes. Desktop Auto uses 10% physical RAM, mobile Auto 5%; desktop Max is 15% clamped to 2,048 MiB, mobile Max is 8% clamped to 512 MiB. Unknown RAM falls back to 128 MiB desktop / 64 MiB mobile. Custom floor is 128 MiB desktop / 64 MiB mobile and becomes unavailable where Max is below the floor. Presets are 256/512/1,024 MiB desktop and 96/192/384 MiB mobile, each clamped to Max. The calculator returns the effective value, device RAM, Max, Custom floor, platform, detection status and an explanation string.
+- **Root cause/motivation:** Convert Phase R's proposed UI choices into a deterministic RAM-aware calculator that can be tested with injected physical-memory values rather than relying on the local test runner's hardware.
+- **Status:** **Calculator and hardware detection only.** The package comment explicitly says it does not reserve memory; no consumer is throttled and no Go soft limit is set here.
+- **Classification:** Platform resource detection; memory preference calculation; unit tests.
+- **Pros/cons:** Separates the math from UI/runtime and makes platform fallback deterministic. The initial 8-GiB mobile test has a concrete mismatch: it expects `MaxMiB = 655` (8% of 8 GiB) even though the implementation also clamps mobile Max to 512 MiB. #248 identifies this expected test failure. Thus the calculator/test pair is not internally consistent at this commit. Presets also only describe a target; they do not enforce concurrent resource allocation.
+- **Tests/validation:** Adds tests for desktop/mobile 8-GiB shares, low-RAM Auto/presets, Custom floor/ceiling, unknown RAM fallback and invalid modes. The mobile 8-GiB assertion expects 655 MiB instead of the code's 512-MiB absolute cap. `[skip ci]`; no passing run is attached.
+- **Follow-up:** #245 persists the preference; #246 adds the Settings UI; #248 identifies that the bridge is missing and neither process applies the setting at startup.
+
+## Commit #245 — persist validated memory-limit preferences
+
+- **SHA:** [66cada4ee44f31abf3b17271b22f5a2a0044eda1](https://github.com/silicon-valley-mafia/TDrive/commit/66cada4ee44f31abf3b17271b22f5a2a0044eda1)
+- **Message/date:** feat(memory): persist validated memory limit preferences [skip ci] — Deepesh J, 2026-12-08 11:42:57 UTC.
+- **Files:** internal/app/memory_limit.go and memory_limit_test.go; 217 additions.
+- **Code changes:** Adds App `GetMemoryLimit` and `SetMemoryLimit`. Both call the physical RAM detector (falling back to an injected zero-RAM calculation if detection fails); Set validates with `memorylimit.Calculate` before saving. Stores `memory-limit.json` in the persistent datadir. Loader Lstats and requires a regular file, opens and JSON-decodes one preference, and attempts to reject trailing JSON values. Writer creates a temp file in the data directory, encodes, Syncs and closes it, then renames to the preference path; the temp is removed on exit. Tests cover persistence across App instances, invalid Custom not replacing the prior preference, safe fallback on RAM-detection failure, and symlink/trailing-JSON rejection.
+- **Root cause/motivation:** Make the calculated memory profile persistent across app launches so Settings can return the same user preference after restart.
+- **Status:** **Persistence/API implementation only; not applied to runtime.** It does not set `debug.SetMemoryLimit` or load/apply the preference during GUI or daemon startup.
+- **Classification:** Persistent settings; App Wails methods; file safety; Go tests.
+- **Pros/cons:** Validates the new preference before replacing the last good value and uses a temp-write/sync/rename pattern. The preference read is not size-bounded and does not pin/compare the opened file to the earlier Lstat, leaving a replacement race and potential unbounded decode. The writer uses CreateTemp defaults but does not explicitly chmod/test the intended private mode or test replace failure preserving the prior file. Concurrent calls are last-writer-wins without an explicit mutex. The second JSON Decode only rejects when it returns nil; malformed non-whitespace trailing bytes return a syntax error and are accepted at this revision, corrected in #246.
+- **Tests/validation:** Adds four tests for persistence, invalid-value preservation, RAM fallback and symlink/trailing-JSON behavior. Exact runtime effect remains absent, and no passing workflow is attributed to this `[skip ci]` commit.
+- **Follow-up:** #246 wires the UI and fixes malformed trailing JSON detection; #247 clarifies the required CI trigger and process-sharing/hard-cap policy; #248 identifies the missing generated Wails bindings and runtime startup application.
+
+## Commit #246 — add Memory limit controls to Settings → Storage
+
+- **SHA:** [785be0167f090b28376cb18daa2a9f24d64bce6c](https://github.com/silicon-valley-mafia/TDrive/commit/785be0167f090b28376cb18daa2a9f24d64bce6c)
+- **Message/date:** feat(memory): add Storage controls for memory profiles [skip ci] — Deepesh J, 2026-12-08 11:47:14 UTC.
+- **Files:** frontend/src/api.ts, new api/memory-limit.ts, SettingsWindow.svelte, settings-window.dom.test.ts and internal/app/memory_limit.go / tests; 223 additions and 40 deletions.
+- **Code changes:** Exports getMemoryLimit/setMemoryLimit wrappers from the frontend API. Adds Memory profile selector with Auto/Low/Balanced/High/Custom, Custom MiB numeric input constrained by server-provided minimum and Max, effective/Max/physical-RAM display, safe-default notice when RAM detection is unavailable, save/error/status feedback and restart-required copy. Exposes Settings Storage on mobile as well, while keeping desktop-only cache-location controls hidden and not calling cache APIs on mobile. Adds DOM tests for saving Balanced (expecting 512 MiB), restart notice and mobile availability. Fixes memory preference parsing so a second JSON decode must return `io.EOF`; a second JSON value or malformed trailing bytes now fail instead of being ignored.
+- **Root cause/motivation:** Complete the user-facing R1 settings control after the calculator and persistence API were introduced.
+- **Status:** **Settings UX and one preference-parse correction; significant runtime integration gaps remain.** The UI saves a preference and says restart is required, but the preference still is not wired into `runtime/debug.SetMemoryLimit` or backend startup on either the GUI or `tdrived` process. The generated Wails bridge file has not been regenerated in the source tree at this commit; #248 flags that GetMemoryLimit/SetMemoryLimit are missing from committed generated bindings.
+- **Classification:** Settings UI; responsive Storage section; typed API wrappers; DOM tests; JSON parsing correction.
+- **Pros/cons:** Exposes the same setting on mobile and desktop while preserving desktop-only cache controls, and validates Custom against effective Min/Max values. However, it can currently persist and display a limit without enforcing it, and the API import is not build-complete until generated Wails bindings are created. The display copy says “how much memory TDrive can use for managed work” before there is a shared budget, so it risks overpromising. The Settings control alone does not enforce reservations or cover native WebView/mpv/decoder allocations.
+- **Tests/validation:** Adds DOM coverage for profile saving/effective limit and mobile Storage behavior; adds malformed trailing-bytes test to backend preference loader. Test mocks define API methods, so they do not prove the missing generated production binding. `[skip ci]`; no successful workflow evidence.
+- **Follow-up:** #247 revises R1 process split and UI boundary; #248 lists the missing generated bridge, no runtime/debug.SetMemoryLimit application, no daemon startup path, the mobile Max test mismatch and persistence-hardening gaps. #250 questions whether the requested 70/30 split is needed because GUI and daemon are mutually exclusive under processlock.
+
+## Commit #247 — answer Phase R design questions and require CI on the next code commit
+
+- **SHA:** [40d12bb42fb8cac822ac5fa4928b049a80cb0e5a](https://github.com/silicon-valley-mafia/TDrive/commit/40d12bb42fb8cac822ac5fa4928b049a80cb0e5a)
+- **Message/date:** review: directive answers the two R design questions; next code commit runs CI [skip ci] — Deepesh J, 2026-12-08 11:49:35 UTC.
+- **Files:** .review/DIRECTIVE.md; 20 additions and 1 deletion.
+- **Code changes:** Sets an explicit CI correction: the four-code and fifth code commits after run 270 both carried `[skip ci]`; the next code commit must omit it and trigger the first CI after test-file restoration and R work. Answers Q1 with a split memory limit across GUI and `tdrived` if both were active: a single process receives 100%; if both run, each has a share that sums to no more than the device total, with 70% assigned to transfers/mounts and 30% to the other as fallback if code-owner inventory cannot refine it. Settings must show total and per-process shares; tests must cover sum/rounding, single-process case and change propagation. Answers Q2 by keeping OS-level hard caps/job objects/cgroups/RLIMIT out of scope and requiring accurate UI/PR wording that the setting limits TDrive-managed working memory, not total RSS/system OOM. Requires aggregate media range-cache LRU, direct-image pixel reservation with preview fallback, fMP4 segment cap/charge and thumbnail decode reservation, each with tests.
+- **Root cause/motivation:** Resolve design questions before Phase R implementation and ensure the long unverified batch runs CI on the next code change.
+- **Status:** **Reviewer direction and CI trigger requirement only.** No code. The process split instruction is later questioned by #250 because the current processlock prevents GUI and daemon from running simultaneously for the same data directory.
+- **Classification:** Resource-governance design; process-sharing decision; native-memory boundary; CI budget enforcement.
+- **Pros/cons:** Defines concrete aggregate protections beyond a soft Go heap target and explicitly disclaims OS-level OOM prevention. The 70/30 fallback may be unnecessary if the process exclusivity invariant is proven and maintained; see #250. It also means a memory limit without a shared in-process budget is not enough to constrain allocations before they occur.
+- **Tests/validation:** Review-only `[skip ci]`; no product changes. It states run 270 was red and no CI ran on the restored test file or R code. It requires the next code commit to trigger CI.
+- **Follow-up:** #248 audits the initial implementation and identifies blockers; #250 supplies processlock evidence and asks whether 100% single-owner allocation should replace the 70/30 split.
+
+## Commit #248 — record memory-setting audit blockers and the process-ownership question
+
+- **SHA:** [8387c9826f2295a9695a0af1d8340918e87d8a41](https://github.com/silicon-valley-mafia/TDrive/commit/8387c9826f2295a9695a0af1d8340918e87d8a41)
+- **Message/date:** docs: record memory setting audit findings [skip ci] — Deepesh J, 2026-12-08 12:03:13 UTC.
+- **Files:** .review/AGENT-LOG.md; 22 additions.
+- **Code changes:** Records audit of #244–#246 and identifies: generated Wails bridge missing GetMemoryLimit/SetMemoryLimit; no `runtime/debug` import or `debug.SetMemoryLimit` application; neither GUI nor daemon startup loads the preference; GUI and daemon have separate Go heaps and need a process-ownership decision; 8-GiB mobile Max test expects 655 MiB while the 512-MiB absolute mobile cap makes expected 512; preference writer should explicitly enforce/test private permissions and replacement failure; Custom/unknown RAM UI cases need validation; and restart wording must remain accurate unless a safe live IPC update reaches both processes. It records a bug-hunt table for low-RAM, unknown RAM, Windows/macOS path behavior, concurrent settings calls and native decoder memory.
+- **Root cause/motivation:** A UI and persisted JSON file do not constitute an operative memory limit; reviewers need a source-level gap list before implementing the actual allocator/runtime guard.
+- **Status:** **Audit note only; Phase R remains incomplete.**
+- **Classification:** Design review; blocking defect inventory; process ownership and runtime integration.
+- **Pros/cons:** Prevents the feature from being represented as effective before startup application and aggregate budgeting exist. It remains a reviewer/agent note and does not itself fix any blocker.
+- **Tests/validation:** Review log only `[skip ci]`; no product changes. States no code change or workflow run was made in the audit.
+- **Follow-up:** #249 creates a fresh URL-import review directive; #250 documents processlock ownership and asks the reviewer to decide whether a broker/split is needed.
+
+## Commit #249 — establish the next URL-import/browser-drop review loop
+
+- **SHA:** [44b53d768ec4e6c1ce578dc2e2bf544b8534410e](https://github.com/silicon-valley-mafia/TDrive/commit/44b53d768ec4e6c1ce578dc2e2bf544b8534410e)
+- **Message/date:** review: set up the review loop for URL import and browser drop [skip ci] — Deepesh J, 2026-12-08 12:05:42 UTC.
+- **Files:** Adds .review/AGENT-LOG.md, .review/DIRECTIVE.md and .review/README.md; 117 additions.
+- **Code changes:** Creates a new review loop for one direct URL import, browser drag/drop and clipboard-pasted files. Explicitly identifies PR branch `feature/url-import` as based on master `d1f8b257` rather than the older research base `fc01ebf3`. Limits initial scope to research phases 1 (direct HTTP/HTTPS URL), 2 (multiple URLs/queue) and 06 (browser drag-and-drop/paste); explicitly excludes yt-dlp/X/YouTube page resolution, aria2c/resumable, FFmpeg/format picking, cookies/logins and channel monitoring. Gives a phased plan for baseline, design, direct URL flow, multiple URLs, browser drops/paste, translations, whole-feature bug sweep and wrap-up. Defines reviewer-owned GO/STOP/WAIT directive, append-only logs, heartbeat, no status words in commit subjects, and owner-only merge/status governance. The AGENT-LOG skeleton initially starts a new log for the URL-import workstream.
+- **Root cause/motivation:** Owner requested a separate URL-import/browser-drop feature and the same evidence-driven implementation/review loop, rather than continuing to treat cache-location and new direct-import work as one unstructured task.
+- **Status:** **Review/process setup only.** No product feature code or tests changed in this commit.
+- **Classification:** New feature scope; branch review protocol; phased engineering directive; CI budget and merge governance.
+- **Pros/cons:** Establishes clear initial scope and protects the original F1 direct-download feature from early platform/media expansion. However, this review control material is introduced inside the PR #4 integration history and its log is again initially labelled for PR #3, so maintainers should distinguish the branch's integration PR from the logical feature workstream. The source repo history later removes `.review/` and the feature scope expands significantly in subsequent commits.
+- **Tests/validation:** Review-only `[skip ci]`; no app tests changed.
+- **Follow-up:** #250 raises the memory process-ownership question while the new URL-import review loop is active; subsequent commits should be judged against the current directive and later scope changes, not this initial narrow scope alone.
+
+## Commit #250 — question whether a GUI/daemon memory split is necessary under the process lock
+
+- **SHA:** [be3f89974149739e374800f3f86bf3f65c8fb771](https://github.com/silicon-valley-mafia/TDrive/commit/be3f89974149739e374800f3f86bf3f65c8fb771)
+- **Message/date:** docs: record memory process ownership question [skip ci] — Deepesh J, 2026-12-08 12:09:15 UTC.
+- **Files:** .review/AGENT-LOG.md; 21 additions.
+- **Code changes:** Adds process-ownership evidence: GUI App startup acquires `processlock.Acquire("gui")` before constructing the shared core.Engine; CLI daemon startup acquires `processlock.Acquire("daemon")` before constructing that same engine. Both use the same per-user datadir path and `.guard` inode; the second process receives `ErrAlreadyRunning`. CLI operates as a daemon client and does not construct a second engine while GUI is active. Based on that invariant, proposes that the single active backend owner receives 100% of the total memory budget and the inactive owner gets 0%, rather than applying an arbitrary 70/30 split; the 70% transient reserve remains internal to the active process. Asks reviewer Q1 to confirm keeping the existing exclusive-owner contract or explicitly changing processlock to allow concurrent GUI/daemon engines. Reiterates that WebView/mpv/native decoders sit partly outside Go heap budget and UI help must describe TDrive-managed working memory, not total process/system memory.
+- **Root cause/motivation:** The #247 reviewer instruction assumes simultaneous GUI and daemon processes are possible, but existing code's exclusive per-user data-dir lock appears to make that state impossible. A fixed 70/30 split would unnecessarily reduce the only active engine's available budget unless the lock contract changes.
+- **Status:** **Design question; no runtime memory enforcement.** It recommends 100% to the active single process but awaits reviewer confirmation.
+- **Classification:** Process ownership; memory budget allocation; design clarification; daemon/GUI lock invariant.
+- **Pros/cons:** Grounds the decision in concrete startup and processlock call sites and avoids inventing a cross-process broker for mutually exclusive engines. The conclusion depends on all GUI and daemon launch paths acquiring the same lock for the full engine lifetime; future multi-instance or distinct data-directory behavior would need a new model.
+- **Tests/validation:** Review log only `[skip ci]`; no code/test changes.
+- **Follow-up:** Await the reviewer answer to Q1; do not call Phase R complete until generated bindings, preference application in GUI/daemon, aggregate memory reservations, image/thumbnail pixel reservations, range-cache aggregate LRU, fMP4 segment budget and required stress/error/cancel tests are implemented and verified.
