@@ -24,7 +24,7 @@ This directory contains an evidence-based history of fork PRs #1–#19 in [silic
 | #6 | [PR-06/](PR-06/) | 7 | 7 | Complete |
 | #7 | [PR-07/](PR-07/) | 953 | 952 (1 unmatched) | In progress |
 | #8 | [PR-08/](PR-08/) | 956 | 955 (1 unmatched) | In progress |
-| #9 | [PR-09/](PR-09/) | Pending | Pending | Pending |
+| #9 | [PR-09/](PR-09/) | 984 | 28 incremental (983 cumulative; 1 inherited unmatched) | Incremental docs complete; CI/artifact unverified |
 | #10 | [PR-10/](PR-10/) | Pending | Pending | Pending |
 | #11 | [PR-11/](PR-11/) | Pending | Pending | Pending |
 | #12 | [PR-12/](PR-12/) | Pending | Pending | Pending |
@@ -39,6 +39,7 @@ This directory contains an evidence-based history of fork PRs #1–#19 in [silic
 * PR #4's exact base/head compare reports 1,079 commits ahead. Its ledger has 1,078 numbered records; one compare SHA remains unmatched.
 * PR #7's exact base/head compare reports 953 commits ahead. The inherited integration ledger has 952 detailed records through its head `e996883b3bc883ed0d43fb16c09762ab19704d5b` (PR #4 ledger commit #952); one source compare SHA is still unmatched. PR #7 therefore remains in progress, not complete.
 * PR #8's exact base/head compare reports 956 commits ahead. Its ledger has 955 detailed records through head `9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f`; one source compare SHA remains unmatched.
+* PR #9's exact base/head compare reports 984 commits ahead; comparing it with PR #8 confirms 28 incremental commits (#957–#984). The PR #9 ledger links to PR #8 for inherited history; 983 of 984 cumulative compare commits are documented, with the inherited mismatch preserved. PR #9 is closed, unmerged and explicitly `[DO NOT MERGE]`; its final workflow replaces normal CI with screenshot capture and grants `contents: write`. No exact-head Actions run/checks or current scratch screenshot branch were found, so CI/artifact success is unverified.
 * PR #19 has an exact 2-commit inventory and is fully documented. It is a closed, unmerged `[DO NOT MERGE]` CI-only PR; workflow run #559 failed in `govulncheck` due to Go 1.26.11 standard-library findings (fixed version reported by the tool: Go 1.26.12).
 
 See [PROJECT-TRACKER.md](PROJECT-TRACKER.md) for the cross-session checkpoint and [METHODOLOGY.md](METHODOLOGY.md) for the required commit template.

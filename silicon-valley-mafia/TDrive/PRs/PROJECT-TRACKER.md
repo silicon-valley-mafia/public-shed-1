@@ -2,9 +2,9 @@
 
 ## Objective
 
-Document every commit in fork PRs #1–#18 with a deep analysis per PR and detailed commit-by-commit records.
+Document every commit in fork PRs #1–#19 with a deep analysis per PR and detailed commit-by-commit records. PR #9 uses an incremental ledger linked to PR #8 for the shared ancestor history.
 
-## Current checkpoint — 2026-12-21
+## Historical checkpoint — 2026-12-21 (before PR #9)
 
 - Destination: `silicon-valley-mafia/public-shed-1`, branch `main`, under `silicon-valley-mafia/TDrive/PRs/`.
 - Source: `silicon-valley-mafia/TDrive`, branch `master`; source remains read-only for this documentation task.
@@ -45,7 +45,7 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 | #6 | `f326ed332eb84fd7de4fc7455a11306ffc729b96` | 7 | Complete |
 | #7 | `e996883b3bc883ed0d43fb16c09762ab19704d5b` | 953 | Not started; CI-only check, fast-forwarded integration/pr2-pr3 |
 | #8 | `9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f` | 956 | Not started; CI-only settings polish |
-| #9 | `b9d4558c4c1b6d01638bd611456678748a78037b` | 984 | Not started; CI-only screenshots, do not merge |
+| #9 | `b9d4558c4c1b6d01638bd611456678748a78037b` | 984 | 28 incremental commits documented; 983/984 cumulative coverage via PR #8 ledger; CI/artifact unverified; do not merge |
 | #10 | `6aeea5a3209a571ff5cca5c38dae6ea8cab191cf` | 986 | Not started; CI-only screenshot capture, do not merge |
 | #11 | `5ab2662eb4eb5c6da78c4ce83b9f194ea3777c06` | 1027 | Not started; CI-only screenshot capture, do not merge |
 | #12 | `91289dc9c28bfe187a4e9eb3853122d368eb6a2e` | 1029 | Not started; CI-only screenshot capture after mount row fix |
@@ -1011,3 +1011,12 @@ These are integration-lineage snapshots with a single compare/list discrepancy p
 ### Next work
 
 Continue sequentially with **PR #9**. PR #19 is the requested additional PR beyond the original #1–#18 range and is now documented. Continue to preserve source `silicon-valley-mafia/TDrive` as read-only; write only to `silicon-valley-mafia/public-shed-1` on `main`. Use `README.md`, this tracker and `METHODOLOGY.md` as the active handoff set.
+
+## Current checkpoint — 2026-12-21 (after PR #9)
+
+- PR #9 exact base-to-head compare: 984 commits; PR #8 head is merge base; 28 incremental commits (#957–#984) are recorded in `PR-09/commits/COMMITS.md`; analysis is in `PR-09/analysis/DEEP-ANALYSIS.md`.
+- PR #8 inherited ledger covers 955/956 source compare commits. PR #9 therefore records 983/984 cumulatively; keep the single inherited unmatched SHA unresolved.
+- PR #9 is closed, draft, unmerged and explicitly DO NOT MERGE. Its final workflow replaces normal CI with screenshot-only capture and grants `contents: write`. Exact-head Actions/check-run queries returned zero; current scratch ref returns 404. Screenshot execution/artifact delivery remain unverified.
+- PRs #4, #7 and #8 still each have one unmatched compare SHA. PRs #1, #2, #3, #5, #6 and #19 have complete inventories; PR #19's CI failed `govulncheck`.
+- Pending sequential audit: PRs #10–#18. **Next target: PR #10.**
+- Source `silicon-valley-mafia/TDrive` remains read-only. Write only to `silicon-valley-mafia/public-shed-1` on `main`.
