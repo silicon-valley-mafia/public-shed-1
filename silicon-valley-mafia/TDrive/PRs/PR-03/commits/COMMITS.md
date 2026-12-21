@@ -5581,3 +5581,67 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros/cons:** Removes obsolete “cannot cross drives” description and explains the new workflows and limits. The duplicate section says known-size links and Archive files are checked before queueing, but implementation is a best-effort immediate-folder name+size comparison and fails open when listing fails; readers should not treat it as content-hash deduplication. Retry remains in-memory and excludes consumed browser File bytes.
 - **Tests/validation:** [skip ci]; no code/tests changed.
 - **Follow-up:** #384 introduces a broader import pipeline (playlist expansion, download-ahead, speed limit, checksums, rename, filters, history, presets, pause and shortcuts); audit each backend/UI subsystem and test contract separately.
+
+
+## Commit #384 — add advanced import controls, playlists, checksums and download-ahead
+
+- **SHA:** [052513f6f1c64c5d6585b00b241062b73b4f2355](https://github.com/silicon-valley-mafia/TDrive/commit/052513f6f1c64c5d6585b00b241062b73b4f2355)
+- **Message:** URL import: playlists, download-ahead, speed limit, checksums, rename, filters, history, presets, pause, shortcuts [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:00:40 UTC.
+- **Files:** 23 files across backend URL acquisition/download/limits/playlist, App prefetch, frontend API/transfer/model, Archive picker, URL modal, settings, feature layer, and focused tests; 2,448 additions and 62 deletions.
+- **Code changes — rate control and integrity:** Adds a configurable process-wide URL-import speed limit, clamps non-zero values to an implementation-defined floor/maximum, applies a shared token bucket to Go HTTP readers, and stretches the overall timeout to accommodate the cap. External helper processes receive a rate share calculated when each starts. Adds parsing for Repr-Digest, Content-Digest, legacy Digest and Content-MD5; supported checksums are ranked by strength and the selected digest is verified against the staged file when the response is not content-encoded.
+- **Code changes — playlists:** Adds YouTube playlist/channel recognition and flat listing through yt-dlp, capped at 50 video entries. It preserves title/duration/total/truncation metadata, filters duplicates and unavailable/private/deleted entries, and normalizes selected videos into ordinary video watch URLs.
+- **Code changes — prefetch:** Adds an App-owned prefetch manager for URL/platform and Archive file acquisition. It deduplicates a prefetch by batch/source key, caps pending downloads at two per batch, tracks progress/stage, and lets the import path take the staged result once. Batch cancellation/removal cancels still-owned prefetches and asynchronously removes their staging directories. Prefetch calls reserve normal item/byte budget before acquisition.
+- **Code changes — review tools:** Adds per-item filename overrides; playlist selection; one-copy-per-file Archive mode; file-type/size filters; download speed/concurrency and download-ahead preferences; media format presets; bounded recent-link history with URL-secret redaction; and a keyboard shortcut to open import review. Settings expose these preferences and the URL modal carries per-item options through the shared transfer path.
+- **Root cause / motivation:** Extend URL import from preflight-and-queue into a richer review and acquisition pipeline with playlist expansion, staged downloads ahead of queue order, user-configurable download behavior, integrity verification and more granular selection.
+- **Status:** **Broad feature implementation.** #385 updates generated bindings, #386 corrects enum/UI placement and #387 documents the new behavior. CI on this feature head is not established by the inspected commits alone.
+- **Classification:** Backend download controls; checksum validation; playlist resolver; prefetch lifecycle; review tooling; user preferences; keyboard integration.
+- **Pros:** Digest verification can detect byte mismatches when a supported digest is published; prefetch can overlap user review/earlier uploads with later download work; the prefetch queue is bounded and handover is one-shot; playlists are bounded; per-item name/format/filter settings improve selection.
+- **Cons / risks:** The speed limit is not a strict aggregate cap across all acquisition owners. Go HTTP readers use one shared token bucket, but urlToolRateLimit assigns a rate to each external helper only when it starts; an already-running helper is not rebalanced when another starts or exits. A first helper can therefore continue at the original full limit while a second helper starts at a divided rate, temporarily exceeding the configured aggregate. A dynamic shared scheduler or explicit documentation is needed. Digest verification is skipped for content-encoded responses and when no supported digest is present. YouTube playlist support is capped at 50 and depends on yt-dlp. Prefetch consumes batch item/byte budget before the user confirms import and transfers ownership out of the manager at take; the importing path must guarantee staged cleanup on every success/failure/cancellation path. The helper process rate floor can itself make the sum exceed the cap if enough helpers run concurrently. Recent-link secret redaction is best-effort. This commit adds many unrelated user-facing controls and meaningfully expands the scope from the earlier F1-only direction.
+- **Tests / validation:** Adds Go tests for checksum selection/mismatch, cancellation-aware pacing, helper-rate calculation and YouTube playlist recognition/parsing; adds prefetch lifecycle tests for single handover, max two pending, batch-drop cleanup and cancellation. Adds frontend review-tool tests. Tests cover selected helper/rate cases, but do not demonstrate live YouTube compatibility, strict aggregate bandwidth scheduling across a changing helper set, every encoded/checksum case, or every prefetch cleanup race. No post-#384 all-green CI result is claimed.
+- **Follow-up:** #385 regenerates bindings; #386 fixes enum/control placement; #387 documents advanced behavior. Continue auditing whether the transfer path cleans staged results after prefetch is taken, and whether rate changes are applied to already-running helpers.
+
+## Commit #385 — regenerate Wails bindings for advanced URL import APIs
+
+- **SHA:** [1840540d08e6335d7860871bc496abd7eaaec86e](https://github.com/silicon-valley-mafia/TDrive/commit/1840540d08e6335d7860871bc496abd7eaaec86e)
+- **Message/author/date:** Regenerate bindings for URL import options, prefetch, speed limit and playlists — svm-mcp-reserve[bot], 2026-12-11 21:08:40 UTC.
+- **Files/code:** Updates generated backend file models/index and App model/index bindings. Adds URLImportPlaylist/URLImportPlaylistEntry DTOs, the playlist preflight enum value, URLImportRequest, ImportURLWithOptions, PrefetchArchiveFile, PrefetchURLImport and SetURLImportSpeedLimit. It also updates the EndURLImportBatch generated comment to mention unused prefetch cleanup.
+- **Motivation/status:** Synchronizes TypeScript generated bindings with the backend API and DTOs introduced in #384. Generated-code-only change.
+- **Classification:** Wails binding regeneration; API contract sync.
+- **Pros/cons:** Gives frontend typed access to new playlist/request/prefetch methods. This commit initially places the playlist enum entry in the middle of the generated enum block; #388 moves it to the end, so #385’s exact generated enum layout is not the final form.
+- **Tests/validation:** No test changes and no independent generator/CI result attached to this commit.
+- **Follow-up:** #386 corrects enum placement and filter control styling; #388 regenerates the enum ordering again.
+
+## Commit #386 — correct playlist state enum placement and separate the filter control
+
+- **SHA:** [d8bbc55dd202149698ca3e2cf04522b2c8eb31c7](https://github.com/silicon-valley-mafia/TDrive/commit/d8bbc55dd202149698ca3e2cf04522b2c8eb31c7)
+- **Message/author/date:** Keep the playlist preflight state in the main enum block; separate filter select from variant selects [skip ci] — svm-mcp-reserve[bot], 2026-12-11 21:23:50 UTC.
+- **Files/code:** Changes backend/services/file/url_media.go and url_playlist.go plus frontend/src/ui/modals/UrlImportModal.svelte. Moves the playlist-state constant into the primary preflight enum/type block and separates the file-filter select presentation from media-variant selectors.
+- **Motivation/status:** Correct the playlist state declaration/layout and avoid applying media-format selector styling/behavior to the file filter control. Small implementation/UI correction.
+- **Classification:** Backend enum organization; frontend control styling.
+- **Pros/cons:** Makes the state part of the normal preflight vocabulary and improves the visual distinction between filtering and format selection. This commit is superseded by #388’s generated binding adjustment to place the playlist enum at the end of the generated enum block.
+- **Tests/validation:** No test additions and no workflow result attached.
+- **Follow-up:** #387 documents the controls; #388 contains the follow-up generated binding layout correction.
+
+## Commit #387 — document playlists, prefetch, speed limits and review tools
+
+- **SHA:** [8010ac8e3294f83bdbf4164bb86d742c56f46241](https://github.com/silicon-valley-mafia/TDrive/commit/8010ac8e3294f83bdbf4164bb86d742c56f46241)
+- **Message/author/date:** Document playlists, prefetch, speed limits, checksums and review tools [skip ci] — svm-mcp-reserve[bot], 2026-12-11 21:24:36 UTC.
+- **Files/code:** Updates docs/architecture/transfers-and-mounts.md to describe playlist expansion, item options/renaming, checksum validation, download-ahead, configurable rate/concurrency, format presets, filters, recent-link history, keyboard entry and staged-result transfer from prefetch to normal import.
+- **Motivation/status:** Architecture documentation only; aligns the design guide with #384–#386.
+- **Classification:** Architecture documentation; feature handover.
+- **Pros/cons:** Gives maintainers a high-level explanation of the expanded workflow. The rate-limit section should not imply a strict aggregate cap while helper processes are assigned static launch-time shares and are not dynamically rebalanced. Prefetch ownership and budget consumption also require careful description.
+- **Tests/validation:** Documentation-only change; no CI result claimed.
+- **Follow-up:** #388 adjusts the generated playlist enum entry; later commits should be checked for prefetch cleanup, rate scheduling and playlist correctness.
+
+## Commit #388 — regenerate playlist enum bindings at the end of the generated enum
+
+- **SHA:** [323aa6296e21e1287fcf6b03e98a2e8839a586ce](https://github.com/silicon-valley-mafia/TDrive/commit/323aa6296e21e1287fcf6b03e98a2e8839a586ce)
+- **Message/author/date:** Regenerate bindings — svm-mcp-reserve[bot], 2026-12-11 21:29:12 UTC.
+- **Files/code:** frontend/bindings/TDrive/backend/services/file/models.ts only. Removes the URLImportPreflightPlaylist enum entry from immediately after Archive and adds it at the end after Unavailable; one line added and five removed.
+- **Root cause / motivation:** Aligns generated enum ordering with the backend source declaration after #386 moved the playlist constant to the end of the state block.
+- **Status:** **Generated binding correction.** No runtime implementation change.
+- **Classification:** Generated code; enum declaration synchronization.
+- **Pros/cons:** Keeps generated TypeScript enum layout aligned with source order. The patch is limited to the generated enum and avoids unrelated churn.
+- **Tests/validation:** No tests changed; no workflow result supplied by the commit.
+- **Follow-up:** Continue with #389’s transport/SSRF and filename hardening; verify generated bindings from the official generator after further backend DTO/API changes.
