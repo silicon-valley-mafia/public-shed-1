@@ -11315,3 +11315,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** This commit does not itself implement the complete network request, cancellation or final Queue gate. The DOM tests need the subsequent adapter/modal changes before they should pass.
 - **Tests / validation:** [skip ci]. No exact-head run for #809 or local Vitest run was independently obtained in this documentation task.
 - **Follow-up:** Continue from #810; inspect subsequent commits for typed API adapter, preflight-session cancellation, initial/typed/appended URL resolution, destination binding and generated Wails binding changes.
+
+## Commit #810 — expose the validated URL preflight DTO and typed frontend API wrapper
+
+- **SHA:** [379db3ae9dc103ce5e812b8c764873fcd99b1301](https://github.com/silicon-valley-mafia/TDrive/commit/379db3ae9dc103ce5e812b8c764873fcd99b1301)
+- **Parent:** c8b1fcb361b2111c545c381faa5a2f36a1483042 (#809); F1 frontend API branch.
+- **Message:** F1: expose validated URL preflight API [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:35:08 UTC.
+- **Files changed:** frontend/src/api/files.ts (49 additions); frontend/src/modules/url-import-model.ts (17 additions).
+- **Code changes:** Defines the frontend URLImportPreflightState union (valid, invalid, unsupported-scheme, unsafe, inaccessible, too-large, unknown-size) and URLImportPreflightResult DTO (url, name, content_type, size, state). Adds a reflected Wails binding for ResolveURLImports and a typed wrapper. The wrapper checks result cardinality, rejects unknown states, non-string URLs and sizes other than -1 or non-negative safe integers, and maps each result back to the corresponding input URL by index.
+- **Root cause / motivation:** Provide a validated typed frontend boundary for backend metadata-preflight results instead of passing untrusted/generated binding values directly into modal state.
+- **Status:** **Production frontend API/model addition.** At this stage the binding still uses the upload batch ID; #816 later switches resolution to an independent preflight-session ID.
+- **Classification:** Frontend API adapter; typed DTO; backend result validation.
+- **Pros:** Validates result count, known states and size representation before returning typed data; preserves input/result ordering.
+- **Cons / risks:** This adds the adapter but not independent session begin/end wrappers or the modal request lifecycle. The adapter associates each result with the original input URL at the same index.
+- **Tests / validation:** [skip ci]. No local frontend typecheck or Vitest run was performed in this documentation task.
+- **Follow-up:** #811 specifies independent session cancellation; #816 changes ResolveURLImports to consume a preflight-session ID rather than the acquisition-batch ID.
+
+## Commit #811 — define independent preflight-session lifecycle and cancellation tests
+
+- **SHA:** [b323aa62ddf2b7907d54f596bac923c5078913f5](https://github.com/silicon-valley-mafia/TDrive/commit/b323aa62ddf2b7907d54f596bac923c5078913f5)
+- **Parent:** 379db3ae9dc103ce5e812b8c764873fcd99b1301 (#810).
+- **Message:** F1: specify independent preflight session lifecycle [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:35:40 UTC.
+- **Files changed:** internal/app/url_import_preflight_test.go (new, 109 additions).
+- **Code changes:** Adds tests for the planned preflight-session manager: two sessions receive distinct IDs; ending one cancels only its own context; an active acquisition-budget batch remains live; parent App-context cancellation propagates; and empty, unknown, ended or canceled IDs return the unavailable error. This is test-first: the manager implementation is added later in #814.
+- **Root cause / motivation:** Metadata preflight needs its own cancellable review lifecycle. Reusing the acquisition-budget context would make reviews interfere and conflate speculative metadata lookup with quota-bearing acquisition.
+- **Status:** **Test-first backend lifecycle coverage; no production implementation changed in this commit.**
+- **Classification:** Cancellation isolation; preflight/acquisition lifecycle separation.
+- **Pros:** Explicitly tests cross-session isolation, App-parent cancellation, ended-session lookup and non-interference with the existing upload quota batch.
+- **Cons / risks:** These tests describe a manager not yet implemented in this commit; they do not establish behavior until the follow-up code and exact-head tests pass.
+- **Tests / validation:** [skip ci]. No local Go test was run in this documentation task.
+- **Follow-up:** #813 records a split integration recovery plan; #814 implements the manager tested here.
+
+## Commit #812 — exercise failed WebDAV PUT recovery and cleanup after remote staging
+
+- **SHA:** [bcfa7ff17ec86159e8c0581776f36a01ff12334e](https://github.com/silicon-valley-mafia/TDrive/commit/bcfa7ff17ec86159e8c0581776f36a01ff12334e)
+- **Parent:** 8a5033e6fe4ef4c95572ce66e2a61280f7bb37f7 (#808); parallel W-11 write-path branch.
+- **Message:** W-11: verify WebDAV failure recovery removes staging and buffer temps
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:40:31 UTC.
+- **Files changed:** .review/AGENT-LOG.md (10 additions); .review/SPEC-MATRIX.md (1 addition, 1 deletion); backend/datadir/writepaths_test.go (166 additions, 26 deletions).
+- **Code changes:** Extends the real chunked WebDAV PUT/mount-staging harness with a second 2 MiB request that fails after the remote hidden-upload stage has been written. The fake mount remote now supports injectable RecoverHidden and DiscardHidden behavior and counts recovery, discard and commit calls. The scenario verifies the staged bytes/hash, recovers a valid hidden-upload receipt, discards it exactly once, performs no second commit, and checks the pinned mount stage plus tdrive-mountdav-put request buffer are removed. The successful 64 MiB PUT path retains its exact remote bytes/hash and peak-overlap assertions. SPEC-MATRIX records both success and failure-recovery coverage.
+- **Root cause / motivation:** W-11 previously exercised a successful large PUT and coexistence of its WebDAV request buffer and mount staging file, but did not prove cleanup after remote hidden staging succeeded and the operation later failed.
+- **Status:** **Test/telemetry harness expansion; no production WebDAV or mount-write behavior changed.**
+- **Classification:** WebDAV failure recovery; hidden receipt disposal; selected-cache temporary cleanup.
+- **Pros:** Checks recover/discard lifecycle counts, absence of a second commit, removal of both temporary artifacts and preservation of the successful 64 MiB path.
+- **Cons / risks:** Uses a controlled fake remote and injected failure after staging; it does not exercise an actual remote server's uncertain-commit behavior or network partition.
+- **Tests / validation:** The initial test expected HTTP 500. Reviewer #819 later records that the typed ErrWriteUnavailable path returns 503 and asks that the status be checked against the API contract. #818 updates the test to expect 503; this changes the assertion, not the production handler. No local Go tests were run in this documentation task.
+- **Follow-up:** #818 corrects write-path event expectations and parser assumptions; #819 documents four harness failures from the earlier head.
+
+## Commit #813 — record the split F1 frontend integration recovery plan
+
+- **SHA:** [827ce58a8c618702adc264f107bf93f1ae6fdd78](https://github.com/silicon-valley-mafia/TDrive/commit/827ce58a8c618702adc264f107bf93f1ae6fdd78)
+- **Parent:** b323aa62ddf2b7907d54f596bac923c5078913f5 (#811); F1 frontend/session branch.
+- **Message:** F1: record split integration recovery plan [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:42:00 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (10 additions).
+- **Code changes:** Records that the complete local integration commit d93984b84c84975a15098bdd48a5a8e942b7fdf1 was not pushed. A dry-run had found 60 KB response truncation while reading two large transfer TypeScript files; the log explicitly says no partial file contents were committed. It also records that the connector's protected-path guard denied git_push, so the remaining work should use bounded server-side patches rather than copying entire large blobs. The safe sequence was changed to deliver the independent manager first, then App/API/session/modal wiring in smaller commits, with generated bindings regenerated from generator output rather than hand-edited.
+- **Root cause / motivation:** Avoid corrupting large frontend files or pushing a partial version of a large local integration. Keep the remote source complete and create a recoverable smaller commit sequence.
+- **Status:** **Agent-log/recovery checkpoint only; no runtime code changed.**
+- **Classification:** Integration recovery; protected-write boundary; generated-binding workflow.
+- **Pros:** Explicitly states that the truncated local integration was not pushed and that no partial contents were committed; provides a safe patch-based recovery path.
+- **Cons / risks:** The intended full frontend transfer/modal integration was not yet on the remote branch at this point. The retained local commit was an intermediate reference, not an authoritative remote commit.
+- **Tests / validation:** [skip ci]. This is a handover record, not test evidence. No local Go/frontend test was run in this documentation task.
+- **Follow-up:** #814 adds the independent session manager; #816 wires it into App; typed API and full modal integration follow in subsequent commits.
+
+## Commit #814 — implement independent cancellable preflight sessions
+
+- **SHA:** [4637b875eacede98d82417ef0aec55efa74652b3](https://github.com/silicon-valley-mafia/TDrive/commit/4637b875eacede98d82417ef0aec55efa74652b3)
+- **Parent:** 827ce58a8c618702adc264f107bf93f1ae6fdd78 (#813).
+- **Message:** F1: add independent preflight session manager
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:42:28 UTC.
+- **Files changed:** internal/app/url_import_preflight.go (new, 78 additions).
+- **Code changes:** Adds a mutex-protected session manager that creates 128-bit random IDs using crypto/rand, stores each session's context/cancel function, and returns its active context by ID. End removes and cancels only the selected session. Begin inherits the supplied parent context (or Background when nil), rejects an already-canceled parent, and prunes expired entries before registering a new session. Unknown, empty, ended or canceled IDs return a shared unavailable error.
+- **Root cause / motivation:** Implement the independent lifecycle contract in #811, so review-time metadata work can be canceled without replacing or consuming the acquisition-budget batch context.
+- **Status:** **Production App-layer lifecycle primitive added.** The manager is not yet owned by App or exposed through the public App API until #816.
+- **Classification:** Cancellable session manager; per-review isolation; lifecycle cleanup.
+- **Pros:** Uses unpredictable IDs, mutex-protected lookup and independent contexts; cleans expired sessions during subsequent starts.
+- **Cons / risks:** Expired sessions are lazily pruned when another session begins or when looked up/ended; no background reaper is added here. App wiring and modal end-on-dismiss lifecycle arrive later.
+- **Tests / validation:** No [skip ci] marker. Source handover says run 48400760419 was triggered on #814 and at first poll Browser, frontend tests, targeted race, Linux, Windows, Android and static/security were in progress, with generated bindings and Apple/WebKit jobs queued. This is not a terminal pass. No local Go test was run in this documentation task.
+- **Follow-up:** #815 records the manager CI state; #816 adds the manager to App and redirects ResolveURLImports to its independent context.
+
+## Commit #815 — record the independent preflight-manager CI trigger and follow-up plan
+
+- **SHA:** [6c39d76b0b581cbc103e99f1564459e0ac77932f](https://github.com/silicon-valley-mafia/TDrive/commit/6c39d76b0b581cbc103e99f1564459e0ac77932f)
+- **Parent:** 4637b875eacede98d82417ef0aec55efa74652b3 (#814).
+- **Message:** F1: record independent preflight manager CI state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:43:14 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions).
+- **Code changes:** Records the F1 session-manager stage as complete and names exact-head run 48400760419 on #814. At first poll Browser, Tests/frontend, race, Linux, Windows, Android and static/security were in progress; generated bindings, Darwin, iOS and WebKit were queued. It also records that App/API/session/modal integration was not yet all on the remote branch and lays out the follow-up sequence.
+- **Root cause / motivation:** Keep the manager's validation head distinct from the next App/API/frontend wiring work and avoid treating first-poll queue states as green.
+- **Status:** **Agent-log/CI checkpoint only; no runtime behavior changed.**
+- **Classification:** F1 cycle checkpoint; exact-head CI handover.
+- **Pros:** Names the CI-trigger SHA and states which integration pieces were still outstanding.
+- **Cons / risks:** The source log's internal cycle numbering is not identical to overall PR commit numbering; it must not be used to renumber the chronological ledger.
+- **Tests / validation:** [skip ci]. Run 48400760419 is a first-poll report in the source log, not independently retrieved terminal evidence.
+- **Follow-up:** #816 binds App to the new manager; #817 records the App integration state.
+
+## Commit #816 — bind URL preflight to an independent App-owned review session
+
+- **SHA:** [8c7a130008d242f250dea4b21b147607d7e1bed2](https://github.com/silicon-valley-mafia/TDrive/commit/8c7a130008d242f250dea4b21b147607d7e1bed2)
+- **Parent:** 6c39d76b0b581cbc103e99f1564459e0ac77932f (#815).
+- **Message:** F1: bind URL preflight to independent review sessions [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:43:57 UTC.
+- **Files changed:** internal/app/app.go (19 additions, 8 deletions).
+- **Code changes:** Adds urlImportPreflightSessions to App and exposes BeginURLImportPreflight and EndURLImportPreflight. ResolveURLImports now treats its final ID as a preflight session ID and calls the new manager's contextFor instead of looking up the upload acquisition-budget batch context. It retains the 20-item cap and checks that the captured expected channel remains the active destination before resolving URLs.
+- **Root cause / motivation:** The first App bridge in #800 tied preflight cancellation to the same batch used for actual URL acquisition. The independent manager lets dismissing/replacing the metadata review cancel only preflight requests, leaving the acquisition budget untouched.
+- **Status:** **Production App API/lifecycle integration.**
+- **Classification:** App bridge; independent cancellation; destination binding.
+- **Pros:** Separates two lifetimes with distinct IDs and cancellation semantics while retaining destination identity and maximum-item validation at the native boundary.
+- **Cons / risks:** Generated Wails bindings and frontend wrappers are not updated in this commit; source handover says generated output must come from the generator, not manual edits.
+- **Tests / validation:** [skip ci]. Run 48400760419 was on #814, not this later App commit; no local Go test was run in this documentation task.
+- **Follow-up:** #817 records App integration state; #820 later adds frontend API bindings for independent session methods.
+
+## Commit #817 — record App preflight-session integration and split-cycle status
+
+- **SHA:** [3cca50686309200d822ec52776380e76bc85296f](https://github.com/silicon-valley-mafia/TDrive/commit/3cca50686309200d822ec52776380e76bc85296f)
+- **Parent:** 8c7a130008d242f250dea4b21b147607d7e1bed2 (#816).
+- **Message:** F1: record App preflight bridge state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:45:27 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions).
+- **Code changes:** Records that App now owns the independent preflight session manager, exposes Begin/EndURLImportPreflight, and resolves metadata using the independent session context while preserving expected-channel checks. It records that run 48400760419 was still on #814 and did not include #816; the logged jobs were in progress or queued. It then lists the remaining frontend wrapper, transfer review lifecycle and modal preflight integration tasks.
+- **Root cause / motivation:** Preserve the separation between App integration now on the remote branch and still-incomplete frontend lifecycle/modal wiring.
+- **Status:** **Agent-log checkpoint only; no runtime behavior changed.**
+- **Classification:** F1 App integration handover; generated-binding planning.
+- **Pros:** Clearly states which App methods exist and which frontend integration pieces remain.
+- **Cons / risks:** The older CI run does not validate App changes in #816. The log also records the connector write limitation encountered by the earlier full-file attempt; later commits use smaller patches.
+- **Tests / validation:** [skip ci]. No local Go/frontend tests were run in this documentation task.
+- **Follow-up:** #820 adds frontend API wrappers for the independent session methods; subsequent commits attach them to transfer review and the modal.
+
+## Commit #818 — align write-path assertions with emitted event and HTTP contracts
+
+- **SHA:** [346e97a31ac3fc7c06917e79034161f7c6fdb3dc](https://github.com/silicon-valley-mafia/TDrive/commit/346e97a31ac3fc7c06917e79034161f7c6fdb3dc)
+- **Parent:** bcfa7ff17ec86159e8c0581776f36a01ff12334e (#812); parallel W-11/W-07/W-09 harness-fix branch.
+- **Message:** fix: align write-path tests with emitted event contracts [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:50:46 UTC.
+- **Files changed:** .review/AGENT-LOG.md (11 additions); .review/SPEC-MATRIX.md (3 additions, 3 deletions); backend/datadir/writepaths_test.go (32 additions, 13 deletions).
+- **Code changes:** Fixes three test-harness assumptions identified on the previous write-path run. The encrypted-download test maps component download-ciphertext to emitted category download-cipher instead of assuming component and category strings are identical. Folder-download cancellation now expects two destination-local events: a zero-byte folder-download-workspace staging event and the nested download-final temp event with its partial byte count. The event parser uses strconv.QuotedPrefix before strconv.Unquote to isolate quoted cache_dir from following error_class/error_type fields. The WebDAV failure test now expects HTTP 503 for the typed ErrWriteUnavailable result rather than 500. SPEC-MATRIX rows W-07, W-09 and W-11 are revised.
+- **Root cause / motivation:** The write-path harness had conflated component names with telemetry categories, ignored a real zero-byte staging event, and parsed the rest of a structured log line as part of the quoted cache path. The WebDAV handler returns 503 for a typed unavailable-write condition, so the expected status was out of sync.
+- **Status:** **Test/telemetry parser corrections only; no production write-path or WebDAV handler code changed.**
+- **Classification:** Write-path test-oracle correction; telemetry log parsing; retryable HTTP status assertion.
+- **Pros:** Reflects the emitted component/category schema, accounts for both workspace and file events, and handles quoted paths with trailing structured fields.
+- **Cons / risks:** Reviewer #819 cautions that 503 is retryable while 500 is permanent; the source agent log identifies ErrWriteUnavailable as the retryable unavailable condition mapped to 503/Retry-After. An exact-head run is still required.
+- **Tests / validation:** [skip ci]. Reviewer #819 attributes four harness failures to run 48400399597 on the earlier #812 head; these assertion mismatches are addressed here. This audit did not run Go tests or independently retrieve the exact-head terminal result for #818.
+- **Follow-up:** #819 records the earlier failure diagnosis and the W-23 Windows tests not reached; later validation must confirm both harness corrections and the cross-package Windows path expectations.
+
+## Commit #819 — record four write-path harness failures and the unvalidated W-23 Windows tests
+
+- **SHA:** [58b810645084f89a6c25b2a3cf7dfa04c4f220aa](https://github.com/silicon-valley-mafia/TDrive/commit/58b810645084f89a6c25b2a3cf7dfa04c4f220aa)
+- **Parent:** 346e97a31ac3fc7c06917e79034161f7c6fdb3dc (#818).
+- **Message:** review: 4 harness reds on bcfa7ff (1 masked test bug); W-23 still unvalidated on Windows [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 20:50:47 UTC.
+- **Files changed:** .review/REVIEW.md only (12 additions).
+- **Code changes:** Adds a reviewer diagnosis for run 48400399597 on #812's head. The four failures were: encrypted-download event expected component rather than the emitted download-cipher category; folder cancellation emitted both workspace and nested final-temp events while the test expected one; failed-video-thumbnail event path parsing included error metadata after quoted cache_dir; and failed WebDAV PUT returned 503 while the test expected 500. The reviewer cautions that 503 is retryable and 500 permanent, so the test should reflect the specified handler contract rather than merely copy the observed result. It also states W-23 Windows updater and file-service tests were not reached because earlier datadir tests stopped that job; their prior green status must not be inferred.
+- **Root cause / motivation:** Preserve the exact failing test inventory and prevent unrelated or not-yet-executed Windows path tests from being described as validated.
+- **Status:** **Reviewer finding only; no code changed.** The first three harness issues and the status expectation were addressed as test-side changes in #818; the contract concern still requires confirmation against the WebDAV error specification and a rerun.
+- **Classification:** CI failure review; test-oracle defects; incomplete Windows path validation.
+- **Pros:** Gives concrete failure locations and separates write-path harness defects from production cache routing. Clearly identifies that W-23 validation did not reach the relevant Windows packages.
+- **Cons / risks:** The run is historical and #819 does not show terminal all-job results. The HTTP status question remains open until checked against the intended API behavior. W-23 remains unvalidated on Windows at this point.
+- **Tests / validation:** [skip ci]. Reviewer attributes the failures to run 48400399597. The test corrections in #818 post-date that run and were not validated by it. No local Go test was run in this documentation task.
+- **Follow-up:** Continue at #820. Confirm the WebDAV error-status contract and inspect the exact-head Windows log for TestDefaultCacheDirUsesCentralCacheResolver and TestCreateTempWithFallbackUsesConfiguredCacheRoot after the datadir harness failures no longer stop the job.
