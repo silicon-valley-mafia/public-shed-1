@@ -11778,3 +11778,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Marked [skip ci], so a later exact-head workflow is still needed to establish generated-binding equality and lint success. This commit does not include later modal error-state regression tests.
 - **Tests / validation:** [skip ci]. The source handover attributes the binding diff and lint failure to run 48407072354 on #832. No local wails3 generation, ESLint or Vitest was run in this documentation task.
 - **Follow-up:** #840 records the SvelteSet/generated-binding fix and next frontend regression work.
+
+## Commit #840 — record the SvelteSet and generated-binding correction
+
+- **SHA:** [14132e0f469d0a60a1b0ff280294b9eb10d32dd3](https://github.com/silicon-valley-mafia/TDrive/commit/14132e0f469d0a60a1b0ff280294b9eb10d32dd3)
+- **Parent:** da2a86efa6e3018b19e45e57aeeb94276ec7c2cd (#839); F1 frontend branch.
+- **Message:** F1: record SvelteSet and generated bindings fix [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:27:24 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (10 additions).
+- **Code changes:** Records #839 as the first code commit in the next F1 cycle: URL-request deduplication now uses SvelteSet and the exact three-file Wails generated-binding diff from run 48407072354 is committed. The handover says the generated output matches the runner diff. It describes run 48407072354 on #832 as nonterminal: TypeScript/svelte-check passed, ESLint and generated bindings failed on the issues corrected by #839; Browser, Windows, Linux, Android, targeted race and static/security were reported passing at the last poll, while Darwin/iOS/WebKit remained queued.
+- **Root cause / motivation:** Preserve the precise lint/binding fixes and the next work on malformed/credentialed URL review candidates and per-row error-state UI.
+- **Status:** **Agent-log checkpoint only; no runtime code changed.**
+- **Classification:** F1 implementation handover; lint and generated-binding follow-up.
+- **Pros:** Captures why SvelteSet and generated output were changed, and separates completed jobs from queued platform lanes.
+- **Cons / risks:** The CI summary is a source-log snapshot on the earlier #832 head; it does not validate the #839 fixes or establish a terminal all-platform pass.
+- **Tests / validation:** [skip ci]. No local Wails generator, ESLint or Vitest was run in this documentation task.
+- **Follow-up:** #841 and #842 remove the temporary .review handover directory; subsequent commits continue the platform resolver/acquisition phase.
+
+## Commit #841 — remove the first group of temporary PR review handover files
+
+- **SHA:** [204c3c475830c589eed36f7f4937ccad72a39fc8](https://github.com/silicon-valley-mafia/TDrive/commit/204c3c475830c589eed36f7f4937ccad72a39fc8)
+- **Parent:** 7235e5ad2c7020124ffa3066aa91bc409b1ea4a9 (#838); W-20 cleanup branch.
+- **Message:** Delete .review directory
+- **Author/date:** Deepesh J — 2026-12-09 21:37:03 UTC.
+- **Files changed:** .review/AGENT-LOG-RECOVERED.md, .review/AGENT-LOG.md, .review/DIRECTIVE.md, .review/PROMPT.md and .review/README.md (2,934 deletions total).
+- **Code changes:** Deletes the recovered agent-log append file and the main agent log, directive, fixed prompt and review README. The recovered log contained earlier handover records restored alongside the full log. This is repository housekeeping of the temporary reviewer/agent workflow, not a product-code change.
+- **Root cause / motivation:** Retire the PR-local review machinery after its phase of use and remove the large handover artifacts from the source branch.
+- **Status:** **Documentation/housekeeping-only deletion; no application code changed.**
+- **Classification:** Review artifact cleanup; repository metadata.
+- **Pros:** Removes process-only files from the product branch rather than shipping them as runtime documentation.
+- **Cons / risks:** Removes the live append-only handover record and directive from the source branch. The content remains in Git history, but future auditing must use repository commits and the separately maintained audit ledger.
+- **Tests / validation:** No tests are applicable to this deletion-only commit. The source commit does not establish product CI status.
+- **Follow-up:** #842 removes the remaining .review artifacts, including REVIEW, SPEC-MATRIX and START-HERE.
+
+## Commit #842 — remove the remaining PR-local review and specification artifacts
+
+- **SHA:** [953e2fd8f4185d6ea46a1ed33eb646aae233a650](https://github.com/silicon-valley-mafia/TDrive/commit/953e2fd8f4185d6ea46a1ed33eb646aae233a650)
+- **Parent:** 14132e0f469d0a60a1b0ff280294b9eb10d32dd3 (#840); F1 handover branch.
+- **Message:** Delete .review directory
+- **Author/date:** Deepesh J — 2026-12-09 21:37:30 UTC.
+- **Files changed:** .review/AGENT-LOG.md, .review/DIRECTIVE.md, .review/PROMPT.md, .review/README.md, .review/REVIEW.md, .review/SPEC-MATRIX.md and .review/START-HERE.md (3,291 deletions total).
+- **Code changes:** Deletes the remaining review directive, prompt, workflow README, reviewer findings, requirement matrix, start-here instructions and agent log. Together with #841, this removes the temporary .review directory from the PR head. No product-code modification is included.
+- **Root cause / motivation:** Complete the repository housekeeping begun in #841 so temporary reviewer/agent process files are not part of the product tree.
+- **Status:** **Documentation/housekeeping-only deletion; no application behavior changed.**
+- **Classification:** Review artifact cleanup; requirement-matrix retirement.
+- **Pros:** Leaves the source head without the temporary process-control and review files.
+- **Cons / risks:** The working review matrix and live directive are no longer available in the source tree at this head. Their deletion does not imply every listed requirement was independently verified or that the PR is ready; the chronological Git history and this audit ledger remain the evidence sources.
+- **Tests / validation:** No tests are applicable to a deletion-only commit. No product CI result is asserted.
+- **Follow-up:** #843 fixes the Windows W-18 error-message assertion; #844/#845 fix asynchronous state in F1 modal tests.
+
+## Commit #843 — match the Windows cache-child test to the loader's actual error
+
+- **SHA:** [90c43dacb1d78f611908a9feabde3032c3e92d8b](https://github.com/silicon-valley-mafia/TDrive/commit/90c43dacb1d78f611908a9feabde3032c3e92d8b)
+- **Parent:** 204c3c475830c589eed36f7f4937ccad72a39fc8 (#841); W-18 cache-test branch.
+- **Message:** test: match the Windows cache-child rejection message emitted at load [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:04:46 UTC.
+- **Files changed:** backend/daemon/cache_location_test.go (1 addition, 1 deletion).
+- **Code changes:** Changes the Windows assertion in TestDaemonUnavailableCustomCacheDoesNotFallbackOrWriteTemp from the phrase configured cache directory is not a real directory to the actual loader diagnostic substring must be a real directory. The expected failure point remains LoadCustomCacheLocation when a regular file occupies the selected base/TDrive child path.
+- **Root cause / motivation:** The Windows fixture asserted wording that did not match the error emitted by the cache preference loader. This is a test-message correction, not a change to the loader or fail-closed policy.
+- **Status:** **Test-only assertion correction; no production cache behavior changed.**
+- **Classification:** Windows test diagnostic; cache-child fail-closed assertion.
+- **Pros:** Aligns the test with the actual error contract and preserves the Windows-specific load-time rejection check.
+- **Cons / risks:** Matching the diagnostic substring does not establish that the test passes on Windows; an exact-head run is still needed.
+- **Tests / validation:** [skip ci]. No local Go test was run in this documentation task.
+- **Follow-up:** #846 is the CI validation commit for this Windows cache-child correction.
+
+## Commit #844 — reset the URL preflight resolver mock between modal tests
+
+- **SHA:** [5a0cab74330058dffb0c69cb43dcb441f0334dc2](https://github.com/silicon-valley-mafia/TDrive/commit/5a0cab74330058dffb0c69cb43dcb441f0334dc2)
+- **Parent:** 953e2fd8f4185d6ea46a1ed33eb646aae233a650 (#842); F1 modal-test branch.
+- **Message:** test: reset the preflight resolver mock between modal tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:05:35 UTC.
+- **Files changed:** frontend/src/ui/modals/url-import-modal.dom.test.ts (1 addition).
+- **Code changes:** Adds apiMocks.resolveURLImports.mockReset() to the modal test beforeEach before installing the default resolved-result implementation. This clears queued one-shot implementations and call history left by earlier tests, ensuring each test starts from the declared default resolver behavior.
+- **Root cause / motivation:** Prevent test-order contamination from a resolver mock implementation or one-shot result left behind by a preceding URL-preflight modal test.
+- **Status:** **Frontend test isolation correction only; no production modal behavior changed.**
+- **Classification:** Vitest mock lifecycle; test determinism.
+- **Pros:** Explicitly resets resolver state before the default mock behavior is reinstalled.
+- **Cons / risks:** A clean mock reset does not address asynchronous Svelte render timing; #845 covers that separate issue.
+- **Tests / validation:** [skip ci]. No local Vitest run was performed in this documentation task.
+- **Follow-up:** #845 waits for preflight status rendering before asserting modal output.
