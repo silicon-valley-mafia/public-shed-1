@@ -7145,3 +7145,69 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Consolidates filename safety into one policy and prevents bidi/C1 characters from changing visual interpretation. It explicitly says drop control/bidi runes rather than replace them with visible underscores, while retaining underscores for Windows-invalid punctuation. Needs to be applied consistently to download names, browser files and data URI display names.
 - **Tests/validation:** Reviewer-only [skip ci]. D5/D6 run evidence is source-review reported above; exact check-runs for this review commit returned zero.
 - **Follow-up:** #548 provides test-first coverage for D7/R-U3-8; then implement shared path policy and single-pass decoding. Owner-ratified C-U3-7 review-mode implementation remains after D7.
+
+
+## Commit #546 — add source-versus-gofmt context to the formatter regression failure
+
+- **SHA:** [24e18264797d5930a69d1809903dd1fa7c595e8a](https://github.com/silicon-valley-mafia/TDrive/commit/24e18264797d5930a69d1809903dd1fa7c595e8a)
+- **Message/date:** D-R4-3: report exact gofmt mismatch context — Deepesh J, 2026-12-09 11:40:08 UTC.
+- **Files:** gofmt_test.go; 14 additions.
+- **Code changes:** Enhances TestReviewedGoFilesRemainGofmtClean. When source bytes differ from go/format.Source output, it splits both versions into lines, finds the first differing line, and logs a small context window around it from both source and formatter output before failing. The strict byte-for-byte assertion remains unchanged.
+- **Root cause/motivation:** The existing formatter guard identified which file was not gofmt-clean but did not show the exact differing source/formatter lines, so the follow-up was manually comparing five files to find a few alignment errors.
+- **Status:** **Diagnostic-only test improvement.** No formatter policy was relaxed and no source file formatting was changed.
+- **Classification:** CI diagnostic quality; Go formatter regression guard.
+- **Pros/cons:** Makes future formatting failures directly actionable and retains strict rejection. The comparison is line-index based rather than a general diff algorithm; when line insertions/deletions shift positions, the first-different-line may show a wider mismatch than the true minimal diff, but it is sufficient for the small alignment errors targeted here.
+- **Tests/validation:** No test execution claimed. Run 48291966039 on #543's parent was reported as failing only the formatter guard in Tests/frontend and race, with Static passing; the new diagnostic is on this subsequent commit. Exact-SHA check-runs returned zero.
+- **Follow-up:** #547 records the run-354 state; #549 later records that the remaining file was internal/app/cache_location.go. #550 adds the Go toolchain version and quoted line values.
+
+## Commit #547 — record the remaining exact gofmt mismatch and diagnostic handover
+
+- **SHA:** [f64835f245afb5e95cdb30bfa68cbd26168cd879](https://github.com/silicon-valley-mafia/TDrive/commit/f64835f245afb5e95cdb30bfa68cbd26168cd879)
+- **Message/date:** D-R4-3: record formatter diagnostic handover [skip ci] — Deepesh J, 2026-12-09 11:40:27 UTC.
+- **Files:** .review/AGENT-LOG.md; 8 additions.
+- **Code changes:** Records D-R4-3 diagnostics and run 48291966039 on code head 0722aa3: Tests/frontend and race failed only because internal/app/cache_location.go remained not gofmt-clean, while the other four files in the new guard passed. Static/vulnerability passed; Browser, Generated bindings, Android, Windows, Linux and iOS passed; macOS Wails was in progress and WebKit queued in the reported snapshot. It notes #546 adds source-versus-gofmt line context and that RV-31 remains U until the remaining formatting correction passes.
+- **Root cause/motivation:** Ensure the next agent uses the actual formatter output and does not hand-wave away the final failed file after four others pass.
+- **Status:** **Agent-log-only diagnostic state.** Formatter issue remains open.
+- **Classification:** CI evidence; gofmt gate; recovery handover.
+- **Pros/cons:** Narrows the residual issue to one specific file and preserves the exact workflow context. The source note says #546 had a prior push/skip-ci state sequence, so no verification is claimed for the diagnostic code itself.
+- **Tests/validation:** Agent-log-reported run 48291966039 on #543: Tests/frontend FAIL and targeted race FAIL only due formatter mismatch in internal/app/cache_location.go; Static/vulnerability PASS; Browser, bindings, Android, Windows, Linux and iOS PASS; macOS in progress; WebKit queued. Exact-SHA check-runs returned zero.
+- **Follow-up:** #550 improves diagnostics to include Go runtime version and quoted source/gofmt line text; apply only the remaining alignment correction after seeing that output.
+
+## Commit #548 — add test-first coverage for bidi/C1 filename controls, shared Windows names and double decoding
+
+- **SHA:** [b07e168c4794640127f787b1277c1e1442a3e090](https://github.com/silicon-valley-mafia/TDrive/commit/b07e168c4794640127f787b1277c1e1442a3e090)
+- **Message/date:** U3: test bidi and shared device-name rules — Deepesh J, 2026-12-09 11:42:22 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/mountpath/path_test.go; backend/services/file/url_download_test.go; internal/app/browser_file_import_test.go; 113 additions and one deletion.
+- **Code changes:** Adds URL filename tests for RFC 5987 filename* with U+202E RIGHT-TO-LEFT OVERRIDE, U+2066/U+2069 isolate controls, U+0085 C1 NEXT LINE, an all-bidi filename that falls back to the URL basename, Windows aliases CLOCK$, CONIN$, CONOUT$ (each should be prefixed with underscore), and filename*=UTF-8''100%2525.txt remaining 100%25.txt to prove no second percent decode. Adds safeURLImportDisplayName tests to exercise bidi/C1 sanitation through the common display-name path, and browser_file_import_test.go exercises both browser File and data URI stage-name paths with bidi/C1 input to require the same sanitized display name. Extends mountpath.IsWindowsReservedComponent test vectors with CONIN$, CONOUT$ and extension/case variants.
+- **Root cause/motivation:** Reviewer D-U3-7 identifies bidi/C1 controls remaining in downloaded names and two separate reserved-device policy lists. R-U3-8 notes RFC 2231 filename* was decoded by mime.ParseMediaType then PathUnescape ran a second time. The same sanitation must apply to browser File and data-URI staging names, not only HTTP Content-Disposition.
+- **Status:** **Test-first coverage only; the implementation fixes are not present in this commit.** The parent sanitizer is expected to fail these tests.
+- **Classification:** Unicode filename security; visual spoofing; shared path policy; RFC 2231 filename parsing; browser/data import boundary.
+- **Pros/cons:** Covers source and staging boundaries, including fallback for names that become empty, and extends the shared path helper tests to Windows console device aliases. It deliberately tests data URI names through the backend staging store rather than relying only on frontend validation. The new tests span multiple packages; a subsequent fix must avoid package cycles when reusing mountpath from file services.
+- **Tests/validation:** Adds TestSafeURLDownloadFilenameStripsBidiAndC1Controls, TestSafeURLDownloadFilenameUsesSharedWindowsReservedNames, TestSafeURLDownloadFilenameDoesNotDecodeExtendedFilenameTwice, TestSafeURLImportDisplayNameStripsBidiAndC1Controls, TestBrowserFileImportStageSanitizesBrowserAndDataURINames, and extends TestIsWindowsReservedComponentMatchesDeviceAliases. Agent log says no local Go run; CI confirmation pending on this test-only head. Exact-SHA check-runs returned zero.
+- **Follow-up:** Run the test-only parent to establish red results on Linux and Windows, then implement shared Windows alias handling, Unicode control/bidi removal and single-pass filename* parsing. The tests should establish the same sanitizer at download, browser File and data URI staging boundaries.
+
+## Commit #549 — record the exact-head formatter failure and run-354 job ledger
+
+- **SHA:** [a7c6630a93a03e847dec11c97fc77b5fb1f1cefa](https://github.com/silicon-valley-mafia/TDrive/commit/a7c6630a93a03e847dec11c97fc77b5fb1f1cefa)
+- **Message/date:** D-R4-3: record exact-head formatter failure and runner ledger [skip ci] — Deepesh J, 2026-12-09 11:50:15 UTC.
+- **Files:** .review/AGENT-LOG.md; 9 additions.
+- **Code changes:** Records run 48291966039 on code head 0722aa3: Tests/frontend and targeted race failed solely because TestReviewedGoFilesRemainGofmtClean reported internal/app/cache_location.go unformatted; the other four reviewed files passed. Static/vulnerability, Browser, Generated bindings, Android, Windows, Linux and iOS passed; macOS Wails was still in progress. It records that #546 had diagnostic line context but the diagnostic version did not trigger CI because the final state commit was [skip ci]; no verification is claimed for #546. Exact next step: make a new code push running the diagnostic on its own head, inspect source-vs-gofmt context, then apply only the remaining whitespace correction. It refers to a prepared next source tree hash 9b09b6a9595027e51a31cbfad00a2c5a1b802dd5, not an audited compare commit in this ten-commit range.
+- **Root cause/motivation:** Prevent a false green from a prior code head and ensure formatter diagnosis runs on the exact current Go source.
+- **Status:** **Agent-log-only CI closeout; RV-31 remains U.**
+- **Classification:** CI bookkeeping; gofmt evidence; session handover.
+- **Pros/cons:** Precisely isolates the remaining file and distinguishes the failed test/race gate from green Static and platform checks. Notes the missed workflow trigger for the diagnostic version so it is not counted as verified.
+- **Tests/validation:** Agent-log-reported run 48291966039 on #543: Tests/frontend FAIL, race FAIL only the formatter assertion; Static/vulnerability, browser, bindings, Android, Windows, Linux, iOS PASS; macOS Wails in progress; WebKit queued. Exact-SHA check-runs returned zero.
+- **Follow-up:** #550 adds Go runtime version and quoted line diagnostics; the next subsequent code head must carry that test and trigger a fresh workflow before D-R4-3 can close.
+
+## Commit #550 — include the Go formatter toolchain version and quoted first mismatch in failure output
+
+- **SHA:** [762d71dbec58bbd8d419c20724eeea03034e6593](https://github.com/silicon-valley-mafia/TDrive/commit/762d71dbec58bbd8d419c20724eeea03034e6593)
+- **Message/date:** D-R4-3: report exact formatter mismatch lines — Deepesh J, 2026-12-09 11:54:53 UTC.
+- **Files:** gofmt_test.go; 3 additions.
+- **Code changes:** Imports runtime and, before logging the surrounding source/gofmt windows, logs runtime.Version() plus the first mismatching line number and quoted source/gofmt byte strings. The strict byte-for-byte formatter check remains unchanged.
+- **Root cause/motivation:** The previous diagnostic exposed context but did not identify the Go toolchain version or make invisible tabs/spaces/newlines obvious. Since formatting output can vary with toolchain version and the local formatter is unavailable, the runner version and quoted line text are essential to reproduce the difference.
+- **Status:** **Diagnostic enhancement only.** RV-31 remains U pending a CI run that compiles the test and proves all five files match the runner's gofmt output.
+- **Classification:** Go format diagnostic; CI reproducibility; test failure reporting.
+- **Pros/cons:** Logs exact Go runtime version and makes whitespace differences visible in quoted text, while retaining strict byte equality. It improves diagnostics but does not fix the remaining alignment mismatch in internal/app/cache_location.go; a later exact formatter output is still needed.
+- **Tests/validation:** No local Go run claimed; no exact-SHA check-run entries returned. The prior run 48291966039 was on #543 and failed only the formatter guard; the diagnostic changes from #546/#550 have not yet been demonstrated in a completed exact-head run.
+- **Follow-up:** The next formatter guard run should print Go version plus the exact source/gofmt mismatch; correct only that field alignment, rerun the five-file guard, then mark RV-31 T with exact-head evidence.
