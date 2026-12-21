@@ -4764,3 +4764,79 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Run 48395097962 on backend head d4bf9de had generated bindings failure because the new preflight DTO/state and ResolveURLImports changed expected generated output. Darwin/iOS/WebKit were queued in the referenced poll. The locally described frontend batch still needs a push, generated bindings regeneration and exact-head validation.
 - **Tests / validation:** [skip ci]. The log reports run 48395097962: Tests/frontend, Browser, targeted race, Android, Linux, Windows and static/vulnerability passed; Generated bindings failed with a diff for the new Wails API/DTO; Darwin, iOS and WebKit queued. No local test output claimed.
 - **Follow-up:** Inspect #328–#331 for frontend implementation commits, exact generated-binding output and workflow recovery; do not hand-edit generated bindings or mark F1 complete until all modal states and confirm gates are validated.
+
+
+## Commit #328 — define modal preflight status and Queue-gating tests
+
+- **SHA:** [c8b1fcb361b2111c545c381faa5a2f36a1483042](https://github.com/silicon-valley-mafia/TDrive/commit/c8b1fcb361b2111c545c381faa5a2f36a1483042)
+- **Message:** F1: specify URL review preflight states and queue gates [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:34:43 UTC
+- **Files:** frontend/src/ui/modals/url-import-modal-store.ts; frontend/src/ui/modals/url-import-modal.dom.test.ts.
+- **Code changes:** Adds optional preflightID and expectedChannelID to URLImportPayload. Introduces test mocks for resolveURLImports and adds modal tests for unsafe/too-large states disabling Queue, valid/unknown-size states allowing Queue, newly typed URLs being preflighted before Queue, and growing URL lists being requested in groups of at most four. Existing tests that open the modal are updated with a preflight session ID and expected channel ID.
+- **Root cause / motivation:** Define the frontend contract for F1: each URL needs a resolved classification before confirm/Queue; unsafe and too-large entries must block queuing, while a valid or unknown-size item may proceed.
+- **Status:** **Test-first modal contract.** This commit adds the payload fields and tests but no full modal implementation.
+- **Classification:** Frontend state-machine contract; confirmation gating; preflight UX.
+- **Pros:** Specifies the critical allowed/blocked states and enforces the same four-at-a-time batch limit as the backend.
+- **Cons / risks:** Tests mock the API and do not prove cancellation on modal close, destination changes, or preflight-session isolation; separate session work follows.
+- **Tests / validation:** [skip ci]. New DOM tests describe preflight status rendering, typed URL handling and batching. No passing result claimed.
+- **Follow-up:** #329 adds the typed API wrapper/model; #330 tests independent preflight-session lifecycle; #332 implements the session manager.
+
+## Commit #329 — add typed frontend URL preflight API and result validation
+
+- **SHA:** [379db3ae9dc103ce5e812b8c764873fcd99b1301](https://github.com/silicon-valley-mafia/TDrive/commit/379db3ae9dc103ce5e812b8c764873fcd99b1301)
+- **Message:** F1: expose validated URL preflight API [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:35:08 UTC
+- **Files:** frontend/src/api/files.ts; frontend/src/modules/url-import-model.ts.
+- **Code changes:** Adds URLImportPreflightState and URLImportPreflightResult types to the shared URL import model. Adds a ResolveURLImportsBinding signature and obtains the Wails App binding via Reflect.get. Exposes resolveURLImports(rawURLs, expectedChannelID, batchID), validates that the backend returns an array of exactly matching length, validates each state against the known state set and validates size as -1 or a nonnegative safe integer, then normalizes each result's URL from the corresponding original input rather than trusting returned URL text.
+- **Root cause / motivation:** Give the modal a typed, defensive frontend API while avoiding unchecked backend bridge payloads and maintaining one result per request in order.
+- **Status:** **Typed API adapter implemented.** This expects the generated binding for ResolveURLImports to be present; generated bindings were not hand-edited.
+- **Classification:** Frontend API integration; runtime binding validation; data model.
+- **Pros:** Validates state/size/result cardinality and maps results to original input ordering; centralizes the state vocabulary.
+- **Cons / risks:** String coercion for result.name/content_type can normalize malformed values to empty strings rather than fail; API adapter relies on the generated Wails App binding existing at build time.
+- **Tests / validation:** [skip ci]. No explicit new tests in this commit; #328 supplies modal tests using a mocked function.
+- **Follow-up:** #330 adds session lifecycle tests; later generation CI must verify Wails bindings match the new API signature.
+
+## Commit #330 — specify independent preflight session lifecycle
+
+- **SHA:** [b323aa62ddf2b7907d54f596bac923c5078913f5](https://github.com/silicon-valley-mafia/TDrive/commit/b323aa62ddf2b7907d54f596bac923c5078913f5)
+- **Message:** F1: specify independent preflight session lifecycle [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:35:40 UTC
+- **Files:** internal/app/url_import_preflight_test.go (new).
+- **Code changes:** Adds tests requiring distinct preflight session IDs, cancellation of only the selected session, continued liveness of another preflight session, no cancellation of the separate acquisition batch when one preflight session ends, inheritance of parent App cancellation, and rejection of empty/unknown/cancelled session IDs.
+- **Root cause / motivation:** Metadata preflight has its own lifecycle; closing/replacing one modal must cancel only that modal's metadata requests and must not cancel confirmed acquisition or another open preflight session.
+- **Status:** **Test-first lifecycle contract.** The manager implementation is added by #332.
+- **Classification:** Backend lifecycle tests; cancellation isolation; session identity.
+- **Pros:** Covers independent session cancellation, acquisition-batch isolation and app shutdown propagation.
+- **Cons / risks:** These tests exercise the in-memory manager only; App bridge wiring and frontend lifecycle need separate integration tests.
+- **Tests / validation:** [skip ci]. No local Go test output claimed.
+- **Follow-up:** #331 records the split/recovery constraint; #332 adds the independent manager implementation.
+
+## Commit #331 — record split integration recovery after large-file push blocker
+
+- **SHA:** [827ce58a8c618702adc264f107bf93f1ae6fdd78](https://github.com/silicon-valley-mafia/TDrive/commit/827ce58a8c618702adc264f107bf93f1ae6fdd78)
+- **Message:** F1: record split integration recovery plan [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:42:00 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the F1 frontend/session batch position: #328 modal gate/status tests, #329 typed DTO/API adapter, #330 independent preflight lifecycle tests (3/4 code commits). It documents that a larger local integration commit was not pushed because a connector dry-run truncated roughly 60KB responses in large transfer TypeScript files and the connector's push guard denied the attempted push. It states the local integration commit was retained only for reference and no remote changes were made from it. The revised plan was to make #332 the fourth code commit by adding only the manager and tests, without new exported App methods, then wire App/session/UI integration in a separate batch.
+- **Root cause / motivation:** Avoid incomplete or partial file mutations caused by truncation and stay within the CI trigger cadence.
+- **Status:** **Documentation-only recovery plan.** The failed push attempt did not update the source branch; the fourth code change is deliberately split into a smaller self-contained commit.
+- **Classification:** Workflow/process recovery; connector limitation; commit-splitting plan.
+- **Pros:** Clearly records what was and was not pushed; prevents mistakenly treating the unpushed full integration as part of the source branch.
+- **Cons / risks:** Large-file patch operations remain risky; follow-up work should use small server-side patches and verify final commit contents.
+- **Tests / validation:** [skip ci]. No product code changed. The log attributes the previous run 48395097962 to backend head d4bf9de: frontend, Browser, targeted race, Android, Linux, Windows and static/vulnerability passed; generated bindings failed with the expected DTO/App API diff; Apple jobs were queued.
+- **Follow-up:** #332 is the 4/4 isolated manager implementation; the next batch must add App begin/end/Resolve integration, frontend lifecycle, transfer and modal state wiring, then regenerate bindings through the official generator.
+
+## Commit #332 — implement independent cancellable preflight-session manager
+
+- **SHA:** [4637b875eacede98d82417ef0aec55efa74652b3](https://github.com/silicon-valley-mafia/TDrive/commit/4637b875eacede98d82417ef0aec55efa74652b3)
+- **Message:** F1: add independent preflight session manager
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:42:28 UTC
+- **Files:** internal/app/url_import_preflight.go (new).
+- **Code changes:** Adds a manager that owns a map of opaque session IDs to context/cancel pairs. begin inherits a supplied parent context (or background), rejects an already-cancelled parent, generates a 128-bit random ID, prunes expired sessions and stores the new cancellable context. contextFor rejects empty, unknown or cancelled IDs and returns the live context. end removes the selected session under lock and cancels it after releasing the lock.
+- **Root cause / motivation:** The existing acquisition budget owns one active upload batch and cannot be reused for multiple concurrent review modals without coupling their cancellation. F1 needs independent metadata preflight lifecycles that do not consume acquisition quota or cancel confirmed transfers.
+- **Status:** **Manager implementation added.** App bridge wiring and frontend integration are still separate.
+- **Classification:** Backend session manager; context lifecycle; cancellation isolation.
+- **Pros:** Uses cryptographically random opaque IDs; locks map operations; gives each session an independent context and parent cancellation; ends only the requested session.
+- **Cons / risks:** There is no explicit maximum active-session count; expired sessions are pruned on the next begin or context lookup rather than by a timer. Random ID generation errors are returned directly, with no fallback.
+- **Tests / validation:** This is code commit 4/4 after #328–#330 and is the CI-triggering commit. The test-first cases are in #330. No local Go test result claimed.
+- **Follow-up:** #333 records exact-head CI for the manager; next batch wires App APIs and frontend begin/end/preflight lifecycle without reusing the acquisition batch.
