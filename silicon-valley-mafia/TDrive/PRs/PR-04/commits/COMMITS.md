@@ -406,3 +406,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** The temp is created by the opened directory handle, not a newly resolved absolute path; exclusive random names and 0600 mode constrain collision and privacy risks. The custom naming helper must preserve the expected semantics of all existing CreateCacheTemp patterns; it allows a path-free prefix/suffix and uses the last wildcard, so pattern compatibility should be kept covered as callers evolve. The path-replacement test skips Windows because it renames an opened directory.
 - **Tests/validation:** Adds TestCreateCacheTempUsesOpenedCacheDirectoryAfterPathReplacement; Windows skip for opened-directory rename. Exact-SHA check-runs query returned zero runs.
 - **Follow-up:** Continue at commit #31; check later changes for any remaining cache-temp creation or cleanup path that still resolves absolute paths after validation.
+
+
+## Commit #31 — change cache-directory permissions through opened handles
+
+- **SHA:** [dc2a9d21edf4f2314c1537d9d65355dbd5e61d7a](https://github.com/silicon-valley-mafia/TDrive/commit/dc2a9d21edf4f2314c1537d9d65355dbd5e61d7a)
+- **Message/date:** fix: chmod cache directories through opened handles — Deepesh J, 2026-12-01 03:16:21 UTC.
+- **Files:** backend/datadir/datadir.go; backend/updater/cache.go and cache_test.go; 69 additions and 2 deletions.
+- **Code changes:** In datadir.ensureCacheDirOnOpenBase, after creating/verifying the TDrive cache child, opens the child relative to the selected base root, stats the opened handle and verifies it is the same directory previously observed before calling File.Chmod(0700). The updater ensureCacheDirWithValidator follows the same pattern for its updates child: Root.Open, Stat/SameFile, handle Chmod(0700), close, then revalidate the selected volume. Adds TestEnsureCacheDirWithValidatorDoesNotChmodReplacementTarget, which swaps the updates path for a symlink to an outside directory during validation and verifies its 0755 mode remains unchanged.
+- **Root cause/motivation:** #27/#29 moved child creation to opened roots, but still used Root.Chmod(name) directly after checking a path. A swapped directory/symlink target needed an opened child descriptor and SameFile verification before changing permissions.
+- **Status:** **Filesystem permission hardening plus updater regression test.**
+- **Classification:** Directory permission safety; opened-handle chmod; symlink substitution defense.
+- **Pros/cons:** Ensures chmod applies to the same inode that was checked as a directory, rather than an entry subsequently replaced at the same name. Requires careful close/error handling for the opened descriptor; Windows and other platform permission semantics remain CI-dependent.
+- **Tests/validation:** Adds a replacement-symlink chmod test; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #32 documents the CreateCacheTemp API contract; #33 pins updater payload deletion to opened roots.
+
+## Commit #32 — test the absolute temp name and safe cleanup contract
+
+- **SHA:** [0905ae9a5f37b41d1f4dc4220d1282f4fbb80498](https://github.com/silicon-valley-mafia/TDrive/commit/0905ae9a5f37b41d1f4dc4220d1282f4fbb80498)
+- **Message/date:** test: verify rooted cache temp names and cleanup [skip ci] — Deepesh J, 2026-12-01 03:17:30 UTC.
+- **Files:** backend/datadir/datadir_test.go; 25 additions.
+- **Code changes/tests:** Adds TestCreateCacheTempReturnsAbsoluteNameAndRemovesSafely. With a selected cache directory, it creates a temp through CreateCacheTemp, asserts os.File.Name remains an absolute path for existing callers, writes a payload, calls RemoveCacheTemp and verifies the pathname no longer exists.
+- **Root cause/motivation:** #30 replaced os.CreateTemp with root-relative creation, so the externally visible `*os.File` contract needed a regression proving callers still receive a usable absolute Name while deletion follows the safer root-relative implementation.
+- **Status:** **Test-only compatibility coverage.**
+- **Classification:** Temp-file API contract; cleanup lifecycle regression.
+- **Pros/cons:** Tests the compatibility contract relied on by callers that inspect `tmp.Name()`, alongside the new safe removal path. It exercises a valid-volume path, not a replacement race (covered by #30).
+- **Tests/validation:** One Go test added; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #33 applies root-relative deletion to updater release payloads beyond the `.part` file.
+
+## Commit #33 — remove updater payloads through validated cache roots
+
+- **SHA:** [ee1970a4039cc2827fb54246ea5432a2d58a0feb](https://github.com/silicon-valley-mafia/TDrive/commit/ee1970a4039cc2827fb54246ea5432a2d58a0feb)
+- **Message/date:** fix: remove updater payloads through pinned cache roots [skip ci] — Deepesh J, 2026-12-01 03:18:29 UTC.
+- **Files:** backend/updater/cache.go and cache_test.go; backend/updater/service.go; docs/architecture/cache-storage.md; 100 additions and 13 deletions.
+- **Code changes:** Adds removeCacheFileWithValidator(dir, name, validate): rejects empty/dot/path-containing names, opens a validated cache root, checks the selected entry is a regular file, confirms the absolute path still identifies the same inode, revalidates volume identity, rechecks the root-relative entry and removes it via Root.Remove. Migrates updater release-resolution cleanup, transition to up-to-date, failed verification/checksum cleanup and post-install payload deletion away from os.Remove(payload). Adds TestRemoveCacheFileWithValidatorPinsRootAgainstPathReplacement, simulating the updater directory being renamed and replaced while a same-name unrelated payload is written at the original path; the helper removes only from the originally opened root. Architecture docs add cached-payload deletion to the root-relative cleanup contract.
+- **Root cause/motivation:** #24 hardened `.part` lifecycle and final publication, but completed updater payloads were still deleted by absolute path in service.go after validation.
+- **Status:** **Updater payload deletion hardening and adversarial test.**
+- **Classification:** Updater cache cleanup; root-relative deletion; service integration.
+- **Pros/cons:** Brings payload deletion into the same cache-root identity model as partial downloads and pruning. Helper accepts a basename only and requires a regular file; callers intentionally ignore some cleanup errors, so stale payloads may remain for later pruning.
+- **Tests/validation:** Adds a path-replacement test, skipped on Windows due opened-directory rename constraints. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #34 tightens the cache-temp deletion API to reject files outside the configured cache directory and pins volume validation to the opened base.
+
+## Commit #34 — constrain cache-temp cleanup to the configured cache root
+
+- **SHA:** [8b84b9f749890740550cec8dd70e83ea8721a10a](https://github.com/silicon-valley-mafia/TDrive/commit/8b84b9f749890740550cec8dd70e83ea8721a10a)
+- **Message/date:** fix: constrain cache temp cleanup and validation [skip ci] — Deepesh J, 2026-12-01 03:20:42 UTC.
+- **Files:** backend/datadir/datadir.go and datadir_test.go; 87 additions and 1 deletion.
+- **Code changes:** ValidateCacheVolume now opens the selected custom base as an os.Root, captures its FileInfo and delegates to validateCacheVolumeOnOpenBase, which checks the pathname still refers to the opened base before and after marker/root validation. RemoveCacheTemp now resolves CacheDir and requires the temp file's path to be a direct child of that configured cache directory (not an arbitrary file elsewhere or nested path) before opening the parent root and attempting safe removal. Adds tests for validation through a replaced base even if the replacement copies the same marker, and for refusing to delete a temp file created outside the configured cache directory.
+- **Root cause/motivation:** A valid volume marker by itself is insufficient if a different directory is swapped into the selected base path and given a copied marker; likewise, a generic `*os.File` passed to RemoveCacheTemp must not authorize deletion outside TDrive's configured scratch root.
+- **Status:** **API scope and base-identity hardening.**
+- **Classification:** Cache-volume validation; cleanup path confinement; same-file base identity.
+- **Pros/cons:** Closes two important gaps: validates the opened base itself, not just marker contents, and confines cleanup to one direct cache child. This makes RemoveCacheTemp unsuitable for callers whose scratch file is nested or intentionally source-local; the caller migration should keep using the helper only for its documented cache-temp files.
+- **Tests/validation:** Adds TestValidateCacheVolumeRejectsReplacedBaseHandle and TestRemoveCacheTempRejectsFilesOutsideConfiguredCacheDirectory. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #35 ports thumbnail writes and directory creation onto opened roots; #40 later strengthens cleanup-parent validation against symlinks.
+
+## Commit #35 — pin thumbnail cache creation, writes and metadata updates to opened roots
+
+- **SHA:** [e0628d4126d4396daf6b8189eb4a78825bf30bfd](https://github.com/silicon-valley-mafia/TDrive/commit/e0628d4126d4396daf6b8189eb4a78825bf30bfd)
+- **Message/date:** fix: pin thumbnail cache writes to opened roots — Deepesh J, 2026-12-01 03:23:24 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 385 additions and 71 deletions.
+- **Code changes:** Refactors cache-root acquisition into openCacheRoot(create). It opens the cache parent, validates that parent with SameFile, optionally creates the thumbnail child relative to that parent, Lstats and opens the child relative to the parent, and verifies the child descriptor and path identify the same directory. Adds root-relative helpers for relative-path confinement, shard checks, directory/file chmod, random temp creation, cleanup, timestamp changes and cache-file publication. ensureEntryDirectory now creates each shard with Root.Mkdir and rejects symlink/non-directory components. Put opens the shard root, verifies identity, creates a private random temp with Root.OpenFile, writes and Syncs it, checks its inode before rename, atomically renames it within the opened shard, checks the published entry identity, applies mode/time via descriptor-relative helpers, then updates the LRU/byte accounting under the mutex. Get/Has timestamp refreshes use root-relative Chtimes. Directory mode repair now routes through opened directory handles rather than absolute os.Chmod. It also replaces the previous best-effort absolute-path startup directory chmod logic with rooted chmod helpers.
+- **Root cause/motivation:** #20 pinned destructive thumbnail operations, but shard creation, temp creation, rename/publication, chmod and timestamp updates still resolved paths outside an opened root. A replaced cache parent or shard path could redirect cache writes/metadata changes.
+- **Status:** **Large production thumbnail-cache write-path hardening.** #36–#40 refine compile details, tests, concurrent same-key writes, best-effort chmod and symlinked parent checks.
+- **Classification:** Thumbnail cache create/write/rename; LRU and budget accounting; descriptor-relative filesystem security.
+- **Pros/cons:** Extends the opened-root model to the full thumbnail write lifecycle and keeps temporary bytes reserved in the LRU budget while being written. It adds substantial helper complexity. At this revision, the post-rename SameFile comparison can reject a valid concurrent same-key Put if another writer replaces the just-published entry before the first writer checks it; #38 relaxes this to allow another regular thumbnail to have won the same-name race. Several metadata operations are best-effort by design.
+- **Tests/validation:** Adds TestCacheOpenRootPinsDirectoryAgainstPathReplacement. The test renames the opened cache directory, creates a replacement at the old path, then writes through the opened root and asserts the replacement gets no file. Windows skip for directory rename. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #36 removes an unused local path result; #37 adds a Put-level replaced-parent test; #38 handles concurrent same-key writers; #39 restores best-effort chmod behavior.
+
+## Commit #36 — drop an unused thumbnail-cache path variable
+
+- **SHA:** [9c2b715a3a8810150fd5360f34029873523d2433](https://github.com/silicon-valley-mafia/TDrive/commit/9c2b715a3a8810150fd5360f34029873523d2433)
+- **Message/date:** fix: drop unused thumbnail cache path [skip ci] — Deepesh J, 2026-12-01 03:24:08 UTC.
+- **Files:** backend/thumbnail/cache.go; one addition and one deletion.
+- **Code changes:** In GetLimited, changes the second result from openEntryFile(name) to `_` because the path string is no longer used; the descriptor is the object actually read.
+- **Root cause/motivation:** The rooted cache refactor made the returned absolute path unnecessary in this call site.
+- **Status:** **Dead-variable cleanup only.** No runtime behavior change.
+- **Classification:** Go cleanup; unused return value.
+- **Pros/cons:** Removes a misleading unused path binding. No downside beyond a one-line diff.
+- **Tests/validation:** No test change; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #37 adds the Put-specific cache-parent replacement test.
+
+## Commit #37 — test thumbnail Put after cache-parent replacement
+
+- **SHA:** [66c9b65541ff242b412d5bcd1f114563b0917c6b](https://github.com/silicon-valley-mafia/TDrive/commit/66c9b65541ff242b412d5bcd1f114563b0917c6b)
+- **Message/date:** test: cover thumbnail writes after cache path replacement [skip ci] — Deepesh J, 2026-12-01 03:25:14 UTC.
+- **Files:** backend/thumbnail/cache_test.go and docs/architecture/cache-storage.md; 39 additions.
+- **Code changes/tests:** Adds TestCachePutRejectsReplacedParentBeforeWriting. During cache validation, the test renames the TDrive cache parent and replaces the original path with a new directory. Put must return an error, the replacement must not receive the expected hash shard, and the original opened parent must contain the thumbnail cache root. Docs now state that shard directories and entries are created, renamed, secured and timestamped through opened roots.
+- **Root cause/motivation:** #35's open-root primitive was directly tested, but the high-level Put path also needed a regression showing it does not write under a replacement parent.
+- **Status:** **Adversarial test and documentation update.**
+- **Classification:** Thumbnail write path; parent replacement; regression.
+- **Pros/cons:** Exercises the public cache write path rather than an isolated helper. The test skips Windows due opened-parent rename support and initially asserted only that a shard was absent; #38 strengthens that oracle to verify the replacement cache root itself was not created.
+- **Tests/validation:** Adds one Go test; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #38 relaxes the post-rename identity check for legitimate concurrent same-key writes and adjusts the replacement-path test.
+
+## Commit #38 — preserve concurrent thumbnail writes to the same key
+
+- **SHA:** [c16a03793d4a49b63360f49525c8c5b93baf70a2](https://github.com/silicon-valley-mafia/TDrive/commit/c16a03793d4a49b63360f49525c8c5b93baf70a2)
+- **Message/date:** fix: preserve concurrent thumbnail cache writes [skip ci] — Deepesh J, 2026-12-01 03:26:17 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; four additions and four deletions.
+- **Code changes:** After Put atomically renames its temp file to the key-derived filename, it no longer requires that the new name still identify that particular caller's temp inode; it requires only that the published entry is a regular file. This handles a concurrent Put for the same key replacing the entry between rename and Lstat. The test for #37 is also tightened to assert the replacement thumbnail directory itself does not exist.
+- **Root cause/motivation:** Two concurrent writes to the same thumbnail key each use a private temp. One can atomically replace the other's publication before that first caller performs its post-rename check. Strict SameFile with the first temp descriptor incorrectly reports a failure even though the key now has a valid regular thumbnail.
+- **Status:** **Concurrency behavior correction.**
+- **Classification:** Thumbnail cache concurrency; same-key atomic publication.
+- **Pros/cons:** Allows concurrent Put calls for the same key to complete when a regular file is present at the key path, while budget accounting later stats the file actually on disk. The post-rename check is weaker than SameFile and could accept another regular file substituted by a same-user process within the opened cache directory; the security boundary is path confinement/regular-file checking, not proof that this particular writer won.
+- **Tests/validation:** Adjusts the replacement-parent test assertion; no new dedicated concurrent-writer test in this commit. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #39 restores prior best-effort behavior for permission repair on platforms that do not permit chmod through opened directory handles.
+
+## Commit #39 — keep thumbnail directory permission repair best-effort
+
+- **SHA:** [6ddf88202d4bd2f624d40fc246a934dbec29b858](https://github.com/silicon-valley-mafia/TDrive/commit/6ddf88202d4bd2f624d40fc246a934dbec29b858)
+- **Message/date:** fix: preserve best-effort thumbnail directory permissions — Deepesh J, 2026-12-01 03:26:59 UTC.
+- **Files:** backend/thumbnail/cache.go; 5 additions and 9 deletions.
+- **Code changes:** Changes the three directory chmod operations in Put (cache root, parent shard and entry shard) from fatal-return handling to ignored errors. The new comments explain that this retains the previous best-effort permission behavior on platforms that do not permit changing a directory mode through an open handle.
+- **Root cause/motivation:** #35 had turned directory mode repair into a hard prerequisite; opened-handle chmod may fail on some platforms even when cache writes remain safe and usable.
+- **Status:** **Cross-platform behavior compatibility adjustment.**
+- **Classification:** Thumbnail cache permissions; platform compatibility; best-effort metadata.
+- **Pros/cons:** Avoids making optional permission repair block thumbnail writes, matching the prior cache semantics. A permission-tightening failure is now silently ignored, so the code cannot guarantee 0700 on every platform/filesystem; cache contents still depend on directory creation mode and filesystem behavior.
+- **Tests/validation:** No new test; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #40 strengthens symlink-parent rejection in cleanup and removes an explicit temp-file Sync call.
+
+## Commit #40 — reject symlinked shard parents during thumbnail cleanup
+
+- **SHA:** [566b93e0eed2f0fac38633070ceadf5a6042216d](https://github.com/silicon-valley-mafia/TDrive/commit/566b93e0eed2f0fac38633070ceadf5a6042216d)
+- **Message/date:** fix: reject symlinked thumbnail cleanup parents [skip ci] — Deepesh J, 2026-12-01 03:28:14 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 60 additions and 20 deletions.
+- **Code changes:** removeRelativeFile now opens the pinned cache root first and uses checkEntryParentOnRoot to walk every parent shard component through Root.Lstat, rejecting a symlink or non-directory before any removal. It then checks the file's inode relative to that same root, revalidates and calls Root.Remove. removeEmptyDirectory and touchFileOnRoot likewise validate parent components through the opened root before changing or removing a path. Adds TestCacheRemovalRejectsSymlinkedShardParent, which creates an outside directory/file, symlinks a shard parent to it and proves cleanup rejects the path without removing the outside file. The commit also removes tmp.Sync() from Put before close/rename.
+- **Root cause/motivation:** Although #35 pinned the cache root, an intermediate shard path could itself be a symlink and redirect relative traversal outside the intended cache subtree. All parent components must be checked within the opened root, not only the final entry. The sync removal is an additional change not called out by the commit subject.
+- **Status:** **Production path-validation hardening plus an adverse symlink test.**
+- **Classification:** Symlink traversal defense; thumbnail cleanup; cache write durability/performance.
+- **Pros/cons:** Makes cleanup and timestamp paths reject symlinked shard parents. The new test is skipped on Windows and also skips if symlink creation is unavailable. Removing tmp.Sync reduces write durability across sudden power loss/crash; since this is a disposable thumbnail cache, that may be an acceptable performance trade-off, but it is a behavioral change that should be intentional/documented rather than hidden in a symlink-hardening commit.
+- **Tests/validation:** Adds TestCacheRemovalRejectsSymlinkedShardParent; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Continue with #41; audit other thumbnail operations for parent-component checks and determine whether the dropped Sync is an approved cache durability trade-off.
