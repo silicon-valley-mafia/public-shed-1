@@ -2503,3 +2503,69 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Removes avoidable formatting drift; no functional trade-off.
 - **Tests/validation:** No test change. Exact-SHA check-runs query returned zero runs. The agent log attributes run 255 to #184 and run 257 to #187; neither is independently retrievable from the current workflow API connection.
 - **Follow-up:** Continue with #191; inspect reviewer response to Phase A and the queued/cancelled CI outcomes before marking F4/F5 verified.
+
+
+## Commit #191 — correct the F5 CI status after run 257 completed
+
+- **SHA:** [5e053e675db150946ab514c3c8e0a55954cce484](https://github.com/silicon-valley-mafia/TDrive/commit/5e053e675db150946ab514c3c8e0a55954cce484)
+- **Message/date:** docs: correct CI status and record completed tests [skip ci] — Deepesh J, 2026-12-08 08:28:00 UTC.
+- **Files:** .review/AGENT-LOG.md; 8 additions.
+- **Code changes:** Adds a correction that updates the earlier description of run 257 from queued to completed/cancelled after a newer push. The agent log states that before cancellation, the Linux Wails job completed native cache/auth/media tests, native biometric tests and daemon/mount/folder-download tests successfully; later platform-specific vet and wider build/validation jobs were cancelled. It also reports run 258 targeting head f0060076 as queued while its job listing showed jobs initialized/running, and explicitly refuses to treat that conflicting state as a pass/failure.
+- **Root cause/motivation:** Correct the stale queued status recorded after #187 and distinguish useful native test steps that completed from the overall cancelled workflow.
+- **Status:** **Review log only; run 257 is agent-reported cancelled with some successful Linux steps.**
+- **Classification:** CI status correction; evidence attribution; platform coverage.
+- **Pros/cons:** Preserves partial successful test evidence without misrepresenting a cancelled overall workflow as green. Workflow API queries for this commit and the earlier code SHAs returned no run objects in the current audit, so the detailed job sequence is not independently retrievable here.
+- **Tests/validation:** Reports three successful Linux test groups before cancellation. Exact-SHA check-runs and PR workflow-run queries returned zero entries.
+- **Follow-up:** #193 records the browser contract failure in run 258 and a Wails mock fix; #194 gives the final run-258 matrix and says it was overall cancelled.
+
+## Commit #192 — normalize void Wails mock results to valid JSON null
+
+- **SHA:** [3689da562c8b307f3fb09a58a80cb6b74e124144](https://github.com/silicon-valley-mafia/TDrive/commit/3689da562c8b307f3fb09a58a80cb6b74e124144)
+- **Message/date:** F8: return valid JSON for void Wails methods — Deepesh J, 2026-12-08 08:33:51 UTC.
+- **Files:** frontend/e2e/wails-mock.ts; one addition and one deletion.
+- **Code changes:** Changes the E2E mock's jsonResponse helper to serialize an undefined response body as JSON null: JSON.stringify(body === undefined ? null : body). Previously JSON.stringify(undefined) returned JavaScript undefined, and passing that to new Response produced an empty response body rather than valid JSON.
+- **Root cause/motivation:** Run 258's browser artifact showed the Settings Storage journey failing after Use default. The Wails mock marked the void UseDefaultCacheLocation bridge as fulfilled but returned an empty response, so the runtime's JSON parser raised Unexpected end of input; the UI then showed an alert and removed the expected status row.
+- **Status:** **Browser-test harness defect corrected; the fix was committed after run 258 and still needs a later CI verification.**
+- **Classification:** E2E transport mock; void method serialization; browser contract stability.
+- **Pros/cons:** Gives void bridge methods a valid JSON response (null) while preserving ordinary JSON serialization for methods that return values. It fixes the test harness rather than changing product UI code. Commit subject labels it F8, but the reviewer later says this is not review finding F8; it should be tracked as F2a-3.
+- **Tests/validation:** No new test file changed; the existing Settings E2E journey is the affected consumer. The agent log attributes the failure to the run-258 browser artifact and notes this commit post-dates that run. Exact-SHA check-runs query returned zero.
+- **Follow-up:** #193 documents the root cause and run-258 matrix; #196 instructs that this be relabelled F2a-3 rather than treated as the separate deferred F8 review item.
+
+## Commit #193 — record the run-258 browser failure and clarify what the mock fix does
+
+- **SHA:** [b6b6c94d019b0d01a8b8c7fea0c3ad84aaaa2f66](https://github.com/silicon-valley-mafia/TDrive/commit/b6b6c94d019b0d01a8b8c7fea0c3ad84aaaa2f66)
+- **Message/date:** docs: record browser harness fix and CI evidence [skip ci] — Deepesh J, 2026-12-08 08:34:49 UTC.
+- **Files:** .review/AGENT-LOG.md; 6 additions.
+- **Code changes:** Adds a correction identifying the failing browser test as the Settings E2E path after clicking Use default. The mock serialized undefined as an empty body; the Wails runtime reported Unexpected end of input, which surfaced as a Settings alert and caused the expected inline restart status element to disappear. It notes that resetCacheLocation() itself is correct and the component DOM test covers the equivalent sequence. It points to #192's normalization to JSON null and says CI run 258 cannot validate a fix committed after that run. The log lists successful Tests/frontend build, Generated bindings, Static/vulnerability analysis, Targeted race detector and Android checks; Linux Wails app/CLI/offline smoke mostly passed before AppImage cancellation; Windows CLI checks passed before Windows Wails app cancellation; browser frontend contracts failed; macOS/iOS/WebKit jobs were cancelled by concurrency.
+- **Root cause/motivation:** Give the reviewer a precise account of the one browser contract failure and distinguish it from product logic or the earlier F6a failures.
+- **Status:** **Evidence/log update only; the browser mock fix remains unverified by CI.**
+- **Classification:** CI artifact diagnosis; browser test harness; status/evidence record.
+- **Pros/cons:** Links the failure to an invalid mock response rather than guessing at the Settings component. It also preserves the successes of individual jobs without pretending the whole workflow passed. These details are recorded in the branch log; current workflow-run API queries for exact commits returned no objects.
+- **Tests/validation:** Agent-reported run 258 evidence: browser contract failed on e2e/settings.spec.ts after Use default; the other listed jobs had the reported success/cancelled states. No test execution is claimed for #192 itself.
+- **Follow-up:** #194 summarizes the final run-258 outcome; #196 formally relabels the mock issue F2a-3 and gives the next work order.
+
+## Commit #194 — record the final run-258 matrix and its cancelled overall conclusion
+
+- **SHA:** [2276f0b74211ca8cc64c4f49ed069774551463ff](https://github.com/silicon-valley-mafia/TDrive/commit/2276f0b74211ca8cc64c4f49ed069774551463ff)
+- **Message/date:** docs: record final CI 258 conclusions [skip ci] — Deepesh J, 2026-12-08 08:35:22 UTC.
+- **Files:** .review/AGENT-LOG.md; 4 additions.
+- **Code changes:** Appends the final state summary for run 258: successful Tests/frontend build, Generated bindings, Static/vulnerability analysis, Targeted race detector and Android build; Browser frontend contracts failed (explained by #192 after the run); Linux and Windows Wails packaging, macOS/iOS packaging, standalone WebKit contracts and Windows Store package were cancelled. It says the overall workflow was cancelled on an older head due to subsequent branch commits/concurrency, and therefore platform coverage is incomplete. It records the then-current head as the follow-up AGENT-LOG-only commit and says no manual dispatch/rerun was issued.
+- **Root cause/motivation:** Make the validation boundary unambiguous: selected checks passed, the browser check failed, and the overall run did not complete green.
+- **Status:** **Evidence-only correction; run 258 overall cancelled, not green.**
+- **Classification:** CI matrix summary; cancelled-run attribution; coverage status.
+- **Pros/cons:** Prevents a handful of successful jobs from being promoted into a claim that the whole PR is validated. The summary compresses some Linux/Windows package details that #193 listed more granularly; preserve #193's job detail when explaining the exact partial successes.
+- **Tests/validation:** Reviewer/agent log states the above matrix; no independent check-run data returned for this SHA in the current API connection.
+- **Follow-up:** #195 asks the reviewer to choose the safe lifecycle for deleting superseded cache roots; #196 makes a specific deferred-startup-journal design the next required work.
+
+## Commit #195 — request reviewer direction on cleanup of a superseded cache root
+
+- **SHA:** [4efc53ea5d5c8dc2719c081dabf81a058247ae2d](https://github.com/silicon-valley-mafia/TDrive/commit/4efc53ea5d5c8dc2719c081dabf81a058247ae2d)
+- **Message/date:** docs: ask reviewer for safe old-cache cleanup lifecycle [skip ci] — Deepesh J, 2026-12-08 08:35:49 UTC.
+- **Files:** .review/AGENT-LOG.md; 6 additions.
+- **Code changes:** Adds an explicit F5 question: current logout behavior is best-effort and the missing-volume test removes persistent account files, but the application does not yet delete the previous custom cache after a settings-location change. Because cache-backed services and mounted sessions hold the startup cache root, recursive deletion from the settings callback is unsafe. It asks whether to persist a pending-old-cache cleanup record and consume it only after services are stopped on next startup, or synchronously drain/shutdown cache services and delete both the process-start and configured cache roots during logout. The agent says it will not add recursive deletion until ownership/lifecycle is explicit and testable.
+- **Root cause/motivation:** F5 was only partially implemented; a missing-volume-safe logout did not solve old-cache residue after switching locations.
+- **Status:** **Open design question in the log; no code change.**
+- **Classification:** Lifecycle design; privacy/cache residue; reviewer decision request.
+- **Pros/cons:** Correctly avoids deleting a cache tree while open roots or active mount writers might still use it. Leaves the privacy residue issue unresolved until the reviewer picks a safe drain/deferred cleanup path.
+- **Tests/validation:** Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #196's directive chooses deferred startup cleanup and sets precise journal, marker, root confinement and test requirements.
