@@ -195,3 +195,37 @@ At the latest source review-log checkpoint (#96), there is no completed validati
 - Next: #97, `dc87ea8d0ffc4baab66f1e9d146177e16aa31e21` — CI/drop fallback status log.
 - 327 commits remain.
 - PR #3 remains open, unmerged and audit-in-progress. Do not infer a complete green matrix solely from the PR body; independently reconcile the latest run and exact head.
+
+
+## Final audit assessment — PR #3, 423/423 commits (2026-12-21)
+
+### Repository and commit-history integrity
+
+The source PR is https://github.com/silicon-valley-mafia/TDrive/pull/3. Base/merge-base is d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; final branch head is e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a. GitHub PR metadata reports 423 commits, 133 changed files, +24,924/−93. The completed ledger has sequential headings 1 through 423, no numbering gaps or duplicates, and 423 distinct SHA fields. The source repository remained read-only; all documentation was written to public-shed-1.
+
+### Review conclusion
+
+The commit history has been audited; this is not a statement that the feature is accepted or merge-ready. PR metadata still reports open, unmerged, not draft and mergeable/clean. A current-head status query returned no checks (zero runs). The PR description references a green workflow on an earlier SHA, but the final head is later than that evidence. There is no independently observed full green matrix on e82ffb0.
+
+The feature scope expanded far beyond direct-file URL import into X/YouTube platform resolution, yt-dlp/aria2c/FFmpeg, resumable downloads, Internet Archive collections, cloud-share rewriting, Telegram native source-copy, CLI, playlists, prefetch and multiple review/preferences features. The source .review directive/control directory was deleted before the new expansion was complete, so later work no longer has the branch-local process/CI ledger. The external commit ledger preserves the previously known scope and handovers.
+
+### Principal technical follow-ups retained
+
+1. **Aggregate bandwidth:** Go HTTP readers share a token bucket, but external helpers receive static rate shares at process launch. Existing helper processes are not rebalanced when another helper starts/exits; configured speed is not a strict aggregate cap across mixed owners.
+2. **Cache-space reservations:** preflight checks every result against the same available cache space independently. Two concurrent prefetches may each pass even when their combined expected bytes exceed headroom; no aggregate reservation is taken at preflight.
+3. **CLI URL secrecy:** terminal errors redact credentials/query/fragment, but machine JSON serializes the raw input URL in the per-file result, potentially exposing signed query strings or userinfo.
+4. **Restart/retry semantics:** URL/Archive retry state and unfinished-import recovery are in-memory or simplified; exact variants, rename, encryption and destination metadata are not fully restored, and the pending list can be cleared before review reopening is known to succeed.
+5. **Provider destinations:** Telegram native copies are placed in My Drive (root if another drive is active) and encryption is refused; ensure the UI communicates that before queueing.
+6. **Archive freshness/integrity:** manifest metadata is cached for two minutes; MD5 compares against Archive metadata and is not authenticity proof. Architecture text should not overstate per-file fresh manifests.
+7. **Native drag/paste:** DOM tests do not prove Windows WebView2, macOS WKWebView or Linux WebKitGTK delivery. Physical browser/OS tests remain necessary.
+8. **Scope/acceptance:** the platform/media/tool and archive/CLI expansions are broader than the initial F1-only direction; retain owner acceptance and final requirement-matrix evidence as separate acceptance items.
+
+### Audit status and next target
+
+- PR #1: 35/35 complete.
+- PR #2: 522/522 complete.
+- PR #3: 423/423 complete.
+- PR #6: 7/7 complete.
+- PR #4 is the next audit target; #5 and #7–#18 remain pending.
+
+No PR approval, merge, close, retarget or ready action was taken. The source branch remains untouched.
