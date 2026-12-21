@@ -14656,3 +14656,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The supported MIME list is explicit; new Android decoders or formats that honor sampling must be added consistently. Device/vendor decoder behavior can vary, so Android testing remains important.
 - **Tests / validation:** No test file is changed in this commit; no local Android/Go test was run in this documentation task.
 - **Follow-up:** Continue at #1019, keeping the source history's chronological and parent relationships intact.
+
+## Commit #1019 — match a Linux GVFS mount by its DAV path prefix as well as host and port
+
+- **SHA:** [57b576a4a0e6d890587d5504e3f8c4bc4463afc3](https://github.com/silicon-valley-mafia/TDrive/commit/57b576a4a0e6d890587d5504e3f8c4bc4463afc3)
+- **Parent:** b67e7c16e63120196cf538f673a36fc06ab18152 (#1018).
+- **Message:** fix: match the GVFS mount prefix to the current endpoint path
+- **Author/date:** silicon-valley-mafia — 2026-12-15 00:09:11 UTC.
+- **Files changed:** backend/mountos/connector_linux.go (26 additions, 5 deletions); connector_linux_test.go (18 additions, 11 deletions).
+- **Code changes:** Extends linuxGVFSMountPath and linuxGVFSMountSpecMatches to compare the DAV URI's path prefix as well as hostname and port. GVFS encodes the mount prefix in its GMountSpec as a percent-encoded prefix attribute; the code decodes it and normalizes trailing slashes before comparing. A mount spec without a prefix represents the server root and does not match TDrive's capability-scoped DAV endpoint. Tests add a stale mount with the same host/port but a different prefix and ensure only the current endpoint is returned. Invalid prefix escaping and mismatched prefixes are rejected; both XDG_RUNTIME_DIR/gvfs and legacy ~/.gvfs lookup remain covered.
+- **Root cause / motivation:** A previous GVFS mount on the same host/port but with a different DAV endpoint prefix could be mistaken for the current TDrive mount, returning a stale path.
+- **Status:** **Production Linux mount-inspection correctness fix plus tests.**
+- **Classification:** GVFS mount discovery; DAV endpoint identity; path-prefix matching.
+- **Pros:** Prevents false matching based on host/port alone and explicitly rejects old capability-prefix mounts.
+- **Cons / risks:** The comparison assumes GVFS's GMountSpec represents the prefix in its percent-encoded prefix attribute. Changes in GVFS attribute serialization need corresponding test updates.
+- **Tests / validation:** Adds exact prefix, stale prefix, invalid escape and runtime/legacy-root cases. No local Linux GVFS mount test was run in this documentation task.
+- **Follow-up:** #1020 prunes unreferenced staging files left behind in a previous cache location after mount-write recovery.
+
+## Commit #1020 — prune unreferenced legacy mount-write staging files after recovery
+
+- **SHA:** [ef010f9226859625b637db6a9d127839b81fae5e](https://github.com/silicon-valley-mafia/TDrive/commit/ef010f9226859625b637db6a9d127839b81fae5)
+- **Parent:** 57b576a4a0e6d890587d5504e3f8c4bc4463afc3 (#1019).
+- **Message:** fix: remove unreferenced legacy staging files after recovery
+- **Author/date:** silicon-valley-mafia — 2026-12-15 00:15:52 UTC.
+- **Files changed:** backend/mountwrite/recovery.go (32 additions); staging.go (42 additions, 3 deletions); staging_test.go (53 additions).
+- **Code changes:** After the mount-write coordinator finishes recovery, it optionally calls PruneLegacy on staging stores that support the interface. It queries the journal's recoverable operations and builds a keep set from every operation not marked done/aborted, including each current staged key. The disk staging store inventories legacy files at construction time; PruneLegacy removes only those inventoried files whose keys are absent from the keep set. Files created after the store opened are not included and are left untouched. Removal is performed through the validated legacy-root mechanism; successful removal or an already-missing path also decrements the legacy byte accounting. If the journal query or a path/root validation fails, cleanup is skipped/that file is retained rather than guessing.
+- **Root cause / motivation:** When the user changes the mount staging location, mount-write recovery can still read old stage files from legacy roots. After recovery, unreferenced crash leftovers and half-written legacy stages continued to count against the staging quota indefinitely.
+- **Status:** **Production mount-write recovery cleanup plus tests.**
+- **Classification:** Legacy staging migration cleanup; journal reachability; staging quota accounting.
+- **Pros:** Preserves stage files for unfinished journal operations, prunes only old files inventoried at store-open time, and avoids deleting files that appeared later.
+- **Cons / risks:** The keep set depends on ListRecoverable correctly returning every unfinished operation and stage key. The inventory is a snapshot, so files created after store initialization are intentionally not pruned. Failures leave leftovers for later cleanup rather than risking data loss.
+- **Tests / validation:** Adds a test with a referenced legacy stage, an orphan and a half-written temp file, plus a late-created file; only the two inventoried unreferenced files should be removed and quota accounting updated. No local Go/filesystem test was run in this documentation task.
+- **Follow-up:** #1021 adds a cache reclaimer so image and HLS memory admission can evict droppable media range blocks.
+
+## Commit #1021 — let image and HLS memory admission reclaim shared media range-cache blocks
+
+- **SHA:** [9bb48bc6fe16a26588a9a8318f3a29296bf319e4](https://github.com/silicon-valley-mafia/TDrive/commit/9bb48bc6fe16a26588a9a8318f3a29296bf319e4)
+- **Parent:** ef010f9226859625b637db6a9d127839b81fae5e (#1020).
+- **Message:** fix: let image and HLS admission reclaim the shared range cache
+- **Author/date:** silicon-valley-mafia — 2026-12-15 00:16:02 UTC.
+- **Files changed:** backend/media/cache.go; new cache_reclaim_test.go; image_preview.go; media/remux/fmp4.go and stream.go; media/service.go; memorylimit/budget.go; new memorylimit/reclaim.go and reclaim_test.go.
+- **Code changes:** Adds a Reclaimer registry to the process memory Budget. TryReserveReclaiming first attempts ordinary non-blocking admission; if that fails but the request is not larger than the whole budget, it calls registered reclaimers outside the budget lock and retries. The media range block cache registers an LRU reclaimer; it evicts cached blocks until the requested reservation can fit, but does nothing if non-cache memory alone already leaves insufficient room. Blocks currently being copied retain their memory charge until their reader finishes. The media service registers its range cache. Image preview decoded-pixel reservations and HLS source/output segment reservations use TryReserveReclaiming, allowing them to discard cached range blocks rather than fail while reclaimable cache memory fills the budget. Cache clear unregisters its callback.
+- **Root cause / motivation:** Image preview and HLS remux admission could fail even when the process memory budget was held by cached range blocks that could safely be dropped. Those reservations should be able to reclaim the idle media cache before rejecting a request.
+- **Status:** **Production memory-budget/reclaimer addition plus focused tests.**
+- **Classification:** Process memory budget; cache eviction; image/HLS memory admission; LRU reclaim.
+- **Pros:** Keeps ordinary TryReserve semantics unchanged, invokes reclaimers without holding the budget mutex, evicts least-recently-used blocks only as needed and avoids flushing cache when other live allocations mean the request still cannot fit.
+- **Cons / risks:** Reclaimer callbacks add concurrency/lock-order concerns; clear/unregister must remain safe while a reservation is trying to reclaim. Only callers switched to TryReserveReclaiming can benefit; other allocations retain their existing policy.
+- **Tests / validation:** Adds memorylimit tests for reclaimer invocation/removal/impossible requests and media tests for LRU eviction/no-benefit preservation. No local Go or race test was run in this documentation task.
+- **Follow-up:** #1022 extends reclaim-before-wait to blocking memory reservations.
+
+## Commit #1022 — reclaim idle cache blocks before a memory reservation waits
+
+- **SHA:** [ad24315acf2767f1f91a1f5ab33f36484c1f806e](https://github.com/silicon-valley-mafia/TDrive/commit/ad24315acf2767f1f91a1f5ab33f36484c1f806e)
+- **Parent:** 9bb48bc6fe16a26588a9a8318f3a29296bf319e4 (#1021).
+- **Message:** fix: reclaim cached media before a memory reservation waits
+- **Author/date:** silicon-valley-mafia — 2026-12-15 00:25:56 UTC.
+- **Files changed:** backend/memorylimit/budget.go (8 additions); reclaim_test.go (25 additions, 1 deletion).
+- **Code changes:** At the start of Budget.Reserve, when the context is not already canceled, the method now calls TryReserveReclaiming and returns immediately if cache eviction makes room. Only if it still cannot fit does it continue through the normal condition-variable wait/cancellation path. Adds TestReserveReclaimsBeforeWaiting to prove that a request succeeds without waiting when the full budget is held entirely by a registered reclaimable cache reservation.
+- **Root cause / motivation:** #1021 enabled non-blocking callers to reclaim cached blocks, but a blocking Reserve call could still wait indefinitely while an idle cache held droppable memory and no other operation would release it.
+- **Status:** **Production blocking-admission policy correction plus test.**
+- **Classification:** Memory reservation wait; cache reclaim before blocking.
+- **Pros:** Avoids waiting on memory that a registered cache can immediately release while preserving the existing wait behavior for allocations held by non-reclaimable active work.
+- **Cons / risks:** This changes Reserve admission order by consulting all registered reclaimers before waiting; callbacks must remain fast, bounded and free of lock inversion with memory budget operations.
+- **Tests / validation:** Adds a bounded-time test of successful reclaim-before-wait. No local Go or race test was run in this documentation task.
+- **Follow-up:** #1023 adds a regression test for the URL rename identity fix introduced in #1011.
+
+## Commit #1023 — prove URL rename remains attached to its link after another row is removed
+
+- **SHA:** [dc2b270be50c443e7bfa77c10d4e603d9c68841c](https://github.com/silicon-valley-mafia/TDrive/commit/dc2b270be50c443e7bfa77c10d4e603d9c68841c)
+- **Parent:** ad24315acf2767f1f91a1f5ab33f36484c1f806e (#1022).
+- **Message:** test: keep a link rename on its link after another row is removed
+- **Author/date:** silicon-valley-mafia — 2026-12-15 00:38:02 UTC.
+- **Files changed:** frontend/src/ui/modals/UrlImportModal.svelte (2 additions, 1 deletion); url-import-modal.dom.test.ts (26 additions).
+- **Code changes:** Updates the modal comment to describe renames keyed by URL or URL-plus-media-ID rather than positional row IDs. Adds a DOM test that renames the second URL, removes the first URL, confirms the renamed name stays on the second row and verifies the queued item contains the correct URL/name pair.
+- **Root cause / motivation:** #1011 changed the rename model, but no regression test explicitly demonstrated that removing an earlier row cannot transfer a rename to the remaining row.
+- **Status:** **Frontend test coverage and explanatory-comment correction; no new production behavior beyond the already-landed keying change.**
+- **Classification:** URL review rename identity; DOM regression.
+- **Pros:** Exercises the precise row-removal sequence that previously caused a rename to move to another link.
+- **Cons / risks:** The test uses direct URL rows; platform media rename identity is separately keyed by URL plus media ID and still relies on unique stable media IDs.
+- **Tests / validation:** Adds one URL modal DOM test; no local Vitest run was performed in this documentation task.
+- **Follow-up:** #1024 documents legacy mount staging pruning and the new memory-cache reclaimer.
+
+## Commit #1024 — document legacy staging cleanup and media-cache reclaim behavior
+
+- **SHA:** [25206bf3a5a5a2f1826663a143ad34befffcaee7](https://github.com/silicon-valley-mafia/TDrive/commit/25206bf3a5a5a2f1826663a143ad34befffcaee7)
+- **Parent:** dc2b270be50c443e7bfa77c10d4e603d9c68841c (#1023).
+- **Message:** docs: describe cache reclaim and legacy staging cleanup
+- **Author/date:** silicon-valley-mafia — 2026-12-15 00:38:11 UTC.
+- **Files changed:** docs/architecture/cache-storage.md (5 additions); docs/architecture/media-streaming.md (6 additions).
+- **Code changes:** Documents that after mount-write recovery, previous-root staging files not referenced by unfinished journal operations are removed, while unfinished operation stages are retained. The media streaming guide now records that cached blocks are charged to the process memory budget and that image-open, HLS-segment, upload, download or mount-write reservations can first ask the cache to evict least-recently-used blocks. If even an empty cache would not provide enough room, blocks are retained and admission continues through its normal wait/failure path.
+- **Root cause / motivation:** Keep cache and media-streaming architecture documentation aligned with the cleanup and memory-admission changes in #1020–#1022.
+- **Status:** **Architecture documentation only; no runtime code changed.**
+- **Classification:** Cache storage lifecycle; memory budget and reclaim architecture.
+- **Pros:** Explains why legacy files are removed only after journal reference analysis and why reclaim avoids evicting data when it cannot help.
+- **Cons / risks:** Documentation describes the intended implementation and must remain consistent with journal states, reclaimer registration and memory-budget callers. No test result is established by the docs.
+- **Tests / validation:** No tests apply to this documentation-only change.
+- **Follow-up:** #1025 allows users to explicitly reselect TDrive's existing OS-default cache directory.
+
+## Commit #1025 — allow selecting the existing OS-default TDrive cache folder
+
+- **SHA:** [2bb26c637b7faafb86a520090a38d6990b13c592](https://github.com/silicon-valley-mafia/TDrive/commit/2bb26c637b7faafb86a520090a38d6990b13c592)
+- **Parent:** 25206bf3a5a5a2f1826663a143ad34befffcaee7 (#1024).
+- **Message:** fix: accept the default TDrive cache folder as a chosen location
+- **Author/date:** silicon-valley-mafia — 2026-12-15 00:38:20 UTC.
+- **Files changed:** internal/app/cache_location.go (21 additions); cache_location_test.go (29 additions).
+- **Code changes:** Adds isDefaultCacheDirectory, which compares the candidate directory and datadir.DefaultCachePath using os.Stat/os.SameFile so aliases, short names and symlinked ancestors still identify the same actual directory. foreignCacheDirectory now permits an existing non-empty TDrive folder without a volume marker only when it is the actual OS-default TDrive cache. The existing rule remains: a non-empty unmarked TDrive child elsewhere is treated as foreign and refused.
+- **Root cause / motivation:** #1008 correctly refused adopting unmarked non-empty TDrive folders because cleanup could remove unrelated data. However, a user who explicitly selected the existing default TDrive cache folder was incorrectly blocked, despite that folder being known to contain TDrive-owned files.
+- **Status:** **Production cache-location validation refinement plus test.**
+- **Classification:** Cache folder ownership; default-location exception; path identity.
+- **Pros:** Restores the ability to choose the existing default cache folder while preserving protection against foreign unmarked folders.
+- **Cons / risks:** The exception relies on OS-default path identity and the trust that the default TDrive folder contains only TDrive-managed content. It should not expand to arbitrary directories merely named TDrive.
+- **Tests / validation:** Adds a regression creating a file in the OS-default cache and verifying that the parent base is accepted; no local Go/filesystem test was run in this documentation task.
+- **Follow-up:** #1026 refreshes screenshots for the current branch, including the newly visible Mount Settings panel.
+
+## Commit #1026 — refresh desktop screenshots and add the Mount Settings capture
+
+- **SHA:** [00cd0d49895c186abc9168b6586d9d22c03d9e5a](https://github.com/silicon-valley-mafia/TDrive/commit/00cd0d49895c186abc9168b6586d9d22c03d9e5a)
+- **Parent:** 2bb26c637b7faafb86a520090a38d6990b13c592 (#1025).
+- **Message:** docs: refresh PR 217 screenshots
+- **Author/date:** silicon-valley-mafia — 2026-12-15 00:47:04 UTC.
+- **Files changed:** docs/screenshots/pr-217 desktop PNG captures for media gallery, albums, Settings Account/Imports/Appearance/Language/Backup/Encryption/Mount/Updates/Storage, password-reset modes and Telegram channel, plus INDEX.md (14 image updates, one newly added Mount image).
+- **Code changes:** Refreshes selected screenshot artifacts from the current branch and adds the previously missing Settings > Mount desktop capture. Updates INDEX.md to link the new Mount image and describe the “Encrypt new files saved to the mounted drive” switch.
+- **Root cause / motivation:** Keep the committed visual-review screenshot set aligned with the current Settings/UI state, especially the new mount encryption preference.
+- **Status:** **Visual screenshot documentation only; no application code changed.**
+- **Classification:** Desktop screenshot refresh; Mount Settings visual artifact.
+- **Pros:** Adds a navigable visual reference for the newly introduced Mount preference and refreshes several changed Settings pages.
+- **Cons / risks:** Screenshots reflect mocked browser state; they are not evidence that mount write behavior or Settings persistence functions correctly on an actual OS mount.
+- **Tests / validation:** Updated PNG artifacts and screenshot index were committed; no local screenshot run was performed in this documentation task.
+- **Follow-up:** #1027 aligns the Mount encryption switch with standard Settings-row indentation.
+
+## Commit #1027 — inset the Mount encryption switch consistently with other Settings rows
+
+- **SHA:** [78c79f3066e49c194a34e711b3ab5b05ac8f855f](https://github.com/silicon-valley-mafia/TDrive/commit/78c79f3066e49c194a34e711b3ab5b05ac8f855f)
+- **Parent:** 00cd0d49895c186abc9168b6586d9d22c03d9e5a (#1026).
+- **Message:** fix: inset the mount encryption switch like other settings rows
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-15 00:48:24 UTC.
+- **Files changed:** frontend/src/ui/mount/MountEncryptionSetting.svelte (7 additions, 1 deletion).
+- **Code changes:** Adds a mount-encryption-setting wrapper class and applies the same 12 px vertical/16 px horizontal inset and zero border radius used by grouped Settings switch rows. It keeps the existing description/error area styling.
+- **Root cause / motivation:** The Mount encryption control sits inside a wrapper between the Settings group and its switch row, so the usual direct-child inset selector did not affect it.
+- **Status:** **Frontend styling-only adjustment; no mount behavior changed.**
+- **Classification:** Mount Settings row layout; consistent switch insets.
+- **Pros:** Aligns the switch with other Settings rows without altering its state/update semantics.
+- **Cons / risks:** This relies on the rendered child class ui-switch-row; if SwitchRow markup changes, the wrapper selector may stop matching.
+- **Tests / validation:** No local Svelte/browser visual test was run in this documentation task.
+- **Follow-up:** #1028 refreshes the Mount Settings screenshot to reflect the corrected inset.
+
+## Commit #1028 — refresh the Mount Settings screenshot after the indentation fix
+
+- **SHA:** [0251f3fb9da3ab97d226cf6a6e49c932ac6ca34c](https://github.com/silicon-valley-mafia/TDrive/commit/0251f3fb9da3ab97d226cf6a6e49c932ac6ca34c)
+- **Parent:** 78c79f3066e49c194a34e711b3ab5b05ac8f855f (#1027).
+- **Message:** docs: refresh the Settings > Mount screenshot
+- **Author/date:** silicon-valley-mafia — 2026-12-15 01:08:52 UTC.
+- **Files changed:** docs/screenshots/pr-217/25-settings-mount-desktop.png (binary screenshot update).
+- **Code changes:** Replaces the Mount Settings desktop screenshot to reflect the corrected indentation of the encrypted-mount new-file preference.
+- **Root cause / motivation:** Keep the visual-review artifact synchronized with the latest Settings row layout.
+- **Status:** **Screenshot artifact update only; no application code changed.**
+- **Classification:** Visual documentation; Mount Settings capture refresh.
+- **Pros:** Keeps the screenshot consistent with the current component layout.
+- **Cons / risks:** Screenshot reflects the mocked UI and does not test real mount policy behavior.
+- **Tests / validation:** No local screenshot capture was run in this documentation task.
+- **Follow-up:** Continue at #1029 with the encrypted mount save/rename lifecycle and later Copy retry fixes.
