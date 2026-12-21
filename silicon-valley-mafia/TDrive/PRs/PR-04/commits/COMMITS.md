@@ -1,15 +1,15 @@
 # PR #4 — commit-by-commit documentation
 
 - **Source PR:** https://github.com/silicon-valley-mafia/TDrive/pull/4
-- **Audit status:** In progress; numbered records #1–#1078 have been written. The final numbered record is the live PR head SHA.
-- **Commit inventory:** GitHub's exact base-to-head compare reports 1,079 commits ahead. The numbered ledger has 1,078 contiguous entries with distinct SHA labels; one compare-entry SHA remains unmatched and must be reconciled before the audit is marked complete.
+- **Audit status:** Complete SHA inventory: all 1,079 source compare commits are represented by 1,078 numbered legacy records plus the supplemental, unnumbered record at source compare position #698. The final numbered record remains the live PR head SHA.
+- **Commit inventory:** GitHub's exact base-to-head compare reports 1,079 commits ahead. The ledger now contains all 1,079 distinct source SHAs: 1,078 numbered legacy records plus one supplemental record for `df4030a98717dab2179ab53fd41edb91af18723b` at compare position #698. No source SHA is missing or extra.
 
 ## Audit policy
 Every commit in the verified compare series will receive an individual record with its full SHA, subject, author/date when available, source link, files changed, behavior-level code changes, motivation/root cause (distinguishing stated from inferred), fixed/partially fixed/unfixed/unverified status, classification, pros/cons, test and CI evidence, and relationship to later commits. Missing or truncated evidence will be stated explicitly.
 
 ## Commit records
 
-The numbered commit records below document the source history in sequence. The compare-count discrepancy described above remains open; do not infer full inventory closure from the presence of the head commit as #1078.
+The numbered commit records below retain their original legacy identifiers. The unnumbered supplemental record at source compare position #698 is inserted at its exact source-order location. To preserve established cross-references, numbered headings after that point are legacy identifiers, not source compare ordinals.
 
 
 ## Commit #1 — add a desktop-configurable cache location
@@ -9523,6 +9523,20 @@ The numbered commit records below document the source history in sequence. The c
 - **Cons / risks:** This test commit uses synthetic DataTransfer payloads. Native OS drag compatibility and any WebView filtering of custom MIME types require platform-specific validation. The tests do not implement the private marker.
 - **Tests / validation:** [skip ci]. No local Vitest or exact-SHA CI result for #697.
 - **Follow-up:** #698 adds the private MIME marker to actual row dragstart and requires it in list dragover/drop while retaining the plain-text marker used by drop-overlay.
+
+## Supplemental source commit at compare position #698 — folder-drag marker CI handover
+
+- **Source compare ordinal:** 698. This supplemental entry is intentionally unnumbered so the existing legacy commit identifiers and their many cross-references remain stable.
+- **SHA:** [df4030a98717dab2179ab53fd41edb91af18723b](https://github.com/silicon-valley-mafia/TDrive/commit/df4030a98717dab2179ab53fd41edb91af18723b)
+- **Parent:** [9fb06efb13ecc04cc1333b12f950057c33b4cf6b](https://github.com/silicon-valley-mafia/TDrive/commit/9fb06efb13ecc04cc1333b12f950057c33b4cf6b), the preceding source compare commit and existing legacy record #697.
+- **Message:** U3: record folder drag marker CI handover [skip ci]
+- **Author/committer:** svm-mcp-reserve[bot] — 2026-12-09 17:05:33 UTC.
+- **Files changed:** `.review/AGENT-LOG.md` only (+8/−1).
+- **Change details:** Appends a 17:05 UTC handover snapshot for the U3/R-U3-3 folder-row drag batch. It records the three preceding code commits (`dcd4cac` external File-drop bubbling tests, `1d42cf6` the folder-drop text/plain sentinel guard, and `9fb06ef` external File/URI-list/plain-URL dragover/drop coverage with positive internal-row payload fixtures). It reports run `48353346344` on earlier SHA `8a8b565`: Tests/frontend, Browser frontend contracts, targeted race, generated bindings, static/vulnerability, Android, Windows Wails and Linux Wails/AppImage were reported successful; iOS, Darwin and WebKit were still queued. It also records that the earlier Linux AppImage apt-mirror failure on run `48351341134` did not recur on `48353346344`, and that the AppImage Dockerfile remained blob-identical to master. The state note repeats the reviewer directive and identifies the remaining fourth code commit: add `application/x-tdrive-row-move` at row dragstart and require it for folder dragover/drop while retaining the `text/plain: tdrive-move` sentinel.
+- **Motivation:** Preserve the exact test-batch/CI handover and next-step state for the private row-drag marker work.
+- **Status:** **Documentation and CI handover only.** This commit changes no application code and adds no tests. Its `[skip ci]` marker means it did not itself trigger validation.
+- **CI evidence quality:** The Actions conclusions above are recorded in the source agent log and concern an earlier SHA, not this commit. They were not independently retrieved as terminal check results in this audit; the queued Apple/WebKit lanes were not passes. Do not describe this SHA as CI-validated.
+- **Relationship to adjacent commits:** It is the direct child of legacy record #697. The following implementation commit [d5dd6782de557e45185789ae9e938522fe29294d](https://github.com/silicon-valley-mafia/TDrive/commit/d5dd6782de557e45185789ae9e938522fe29294d), retained below as legacy record #698, names this SHA as its parent. The source compare sequence is therefore #697 → supplemental source position #698 → legacy record #698 (source compare position #699).
 
 ## Commit #698 — tag internal row drags with a private MIME marker and require it on folder dragover/drop
 
