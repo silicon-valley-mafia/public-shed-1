@@ -8404,3 +8404,92 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The Set and predicate are module-level policy. Future supported browser formats must update the Set and have positive/negative tests; this commit does not itself add tests or prove every browser engine exposes the MIME type consistently.
 - **Tests / validation:** No [skip ci] marker; agent log #629 planned this fourth code commit as the CI trigger. No exact-SHA workflow result or local frontend test result was available in this audit.
 - **Follow-up:** Verify the next exact-head CI run includes the tests from #626–#628 and that existing file drops, plain-text rules and internal row moves remain unchanged. Native WKWebView/WebKitGTK non-file delivery remains a separate manual check.
+
+
+## Commit #631 — record the stale browser-drag regression matrix and exact-head CI handoff
+
+- **SHA:** [ab7bc98e2a1bf38de07fb39ab66ffd1cd28a8379](https://github.com/silicon-valley-mafia/TDrive/commit/ab7bc98e2a1bf38de07fb39ab66ffd1cd28a8379)
+- **Parent:** 8843b96b8417f9a322c5e665eec5bf0d87a04b52.
+- **Message:** U3: record stale drag matrix and exact-head CI trigger [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:18:06 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (11 additions, 1 deletion).
+- **Code changes:** Removes the prior no-newline ending and adds a 15:17 UTC state entry. It records the completed four-code-commit browser URL drag batch from 795dd6e: Mozilla URL/data-URI tests (8e3bafb, 2f00a1d), HTML URL test (27e4c8e), and shared MIME-policy refactor (8843b96). It describes the matrix: stale dragState with text/uri-list, text/x-moz-url, HTML image URL and HTML image data URI; dragover followed by drop; preservation of the internal tdrive-move text/plain sentinel; and negative target cases for no active drive, virtual Photos view and editable textarea. It also records that the fourth code commit omitted [skip ci] and triggered workflow run 48334391111 on exact SHA 8843b96.
+- **Root cause / motivation:** Preserve the implementation/test matrix and provide a precise handover to inspect the CI run before another code batch. The note also records the distinction between the browser URL payload policy and the internal move sentinel.
+- **Status:** **Documentation/handover only; no product behavior changed.** The commit neither modifies the drag implementation nor adds tests. It records that the previous code batch was complete and that exact-head CI needed inspection.
+- **Classification:** Review log; test-matrix inventory; CI handover.
+- **Pros:** Consolidates positive URL payload coverage and negative target-boundary coverage; records the intended CI checkpoint and the exact SHA that triggered it.
+- **Cons / risks:** The run result was not established by this commit. The later log says the run was still in progress/queued at the first poll. The current Actions lookup did not return run 48334391111 (direct run lookup returned 404), so no final conclusion can be drawn from the log alone. Native WKWebView/WebKitGTK non-file drag delivery remained an owner-manual check.
+- **Tests / validation:** [skip ci]. No test or production source changed. The log says run 48334391111 had 11 jobs created; at its first poll several jobs were in progress and Static/iOS/Darwin/WebKit were queued, with no failures observed at that poll. This is an attributed historical snapshot, not a verified final workflow result.
+- **Follow-up:** #634 adds a further audit finding about actual Files payloads being rejected under stale drag state. Keep the URL payload matrix and internal-move protection while extending coverage to real Files drags.
+
+## Commit #632 — record W-B3 cache-root resume-store handover and run-380 status
+
+- **SHA:** [12e1a36f3c9eeb446b77d5c2e7493870dc945212](https://github.com/silicon-valley-mafia/TDrive/commit/12e1a36f3c9eeb446b77d5c2e7493870dc945212)
+- **Parent:** bd67560c8968d3db41d93dae21e6163e779f5299 (the earlier W-B3 test-first commit #613); this commit is on that work line, not a direct child of #631.
+- **Message:** W-B3: record session recovery and run 380 [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 15:25:27 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions).
+- **Code changes:** Adds a 15:25 UTC recovery checkpoint. It records that W-B1 was considered CI-verified on af044595 and summarizes W-B2 run 380 (48326956520): Tests/frontend, Static/vulnerability, Generated bindings, Browser contracts, WebKit contracts, Windows, Darwin, Android and targeted race were reported passing; Linux Wails failed during AppImage smoke Docker setup because the Ubuntu security mirror returned 404 for dbus packages; iOS was cancelled and Windows Store sideload skipped. It records the W-B3 test-first commit #613 (bd67560) as adding selected-cache/pinned-root contract tests plus a test-only adapter that still used the old OS-temp constructor. Production resume.go, writable server startup and final assembled-file cleanup were explicitly still unchanged. It also records the required next implementation steps and the local runner limitation (Git available, Go/gofmt unavailable).
+- **Root cause / motivation:** Preserve the state of the W-B3 cache-boundary task and prevent a later session from mistaking test scaffolding for a completed production change. The immediate implementation requirement was to pin mountdav resume scratch under the selected cache root and remove files relative to that pinned root.
+- **Status:** **Documentation/handover only; W-B3 remains unimplemented in this commit.** The production bug is not fixed by #632. The run-380 matrix and W-B1 status are claims copied from the agent log; they were not independently retrieved from Actions during this audit.
+- **Classification:** Review log; CI handover; implementation sequencing.
+- **Pros:** Explicitly distinguishes the test-first state from production implementation and preserves platform-specific CI outcomes, including failures, cancellations and skips.
+- **Cons / risks:** Run 380's summary is historical and agent-log-attributed. A Linux AppImage environment failure is not evidence that the application tests failed, but it also cannot be called a green workflow. The test-only adapter means the selected-cache tests were not yet exercising the real constructor at this point.
+- **Tests / validation:** [skip ci]. No source/test behavior changed. No local Go/gofmt execution. Run 380 is documented in the source log but was not independently verified here.
+- **Follow-up:** #635 implements the cache-root resume store and removes the test-only adapter. Review the resulting pinned-root cleanup and unavailable-volume tests there.
+
+## Commit #633 — restate the four-code-commit CI budget and cancellation policy
+
+- **SHA:** [4fb64ba8443db65264ddac27bbe83d7ab6f45bb2](https://github.com/silicon-valley-mafia/TDrive/commit/4fb64ba8443db65264ddac27bbe83d7ab6f45bb2)
+- **Parent:** ab7bc98e2a1bf38de07fb39ab66ffd1cd28a8379.
+- **Message:** REVIEW: CI budget reminder (max 4 code commits per CI run) [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 15:38:56 UTC.
+- **Files changed:** .review/REVIEW.md only (8 additions).
+- **Code changes:** Adds a reviewer note restating the rule of at most four code commits per CI run, with the fourth code commit at the push HEAD and without [skip ci]. It records four runs triggered in a short interval and cancelled as superseded, then notes that seven code commits carrying [skip ci] accumulated before 8843b96 triggered CI. It clarifies that .review-only commits do not count toward the code-commit budget and instructs the next batch to wait for the current run before adding more code.
+- **Root cause / motivation:** CI capacity and attribution discipline. Too many closely spaced workflows queued behind one another; conversely, too many code changes were accumulated before the next run, making failures harder to localize.
+- **Status:** **Process documentation only; no product issue fixed and no runtime behavior changed.** It records an owner/reviewer workflow constraint for subsequent work.
+- **Classification:** Review policy; CI process; project governance.
+- **Pros:** Makes the batch-size and trigger rule explicit; improves failure attribution and reduces redundant queued/cancelled workflows.
+- **Cons / risks:** The rule depends on accurate counting of code commits and correct placement of [skip ci] on the pushed HEAD. The run cancellation counts and IDs are claims in the review note; the Actions connection did not independently expose run 48334391111 in this audit.
+- **Tests / validation:** [skip ci]. No application or test code changed. No test run is applicable to this documentation-only commit.
+- **Follow-up:** #634 records the next drag/drop audit finding while preserving the instruction to wait for the exact-head CI run before further code changes.
+
+## Commit #634 — record the stale-state Files drag/drop audit finding
+
+- **SHA:** [6dc54e7d020f720435d0e130615a7c5934909617](https://github.com/silicon-valley-mafia/TDrive/commit/6dc54e7d020f720435d0e130615a7c5934909617)
+- **Parent:** 4fb64ba8443db65264ddac27bbe83d7ab6f45bb2.
+- **Message:** U3: record stale Files drag audit [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:45:14 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (9 additions, 1 deletion).
+- **Code changes:** Replaces the prior final line and appends a 15:43 UTC state entry. It records the existing URL drag matrix and identifies a new audit finding: when stale state.dragState is present, hasBrowserURLDragPayload recognizes only URL MIME types, so a real HTML5 Files dragover may not be prevented and the browser drop may not be delivered through the intended path. It records the next test-first step: add a stale-dragState Files dragover/drop regression, then allow external Files while continuing to protect the internal text/plain tdrive-move sentinel. It also updates the source log's poll of run 48334391111: eight jobs were reported green (bindings, race, browser contracts, static/vulnerability, Android, Linux, frontend/Go and Windows), while iOS, Darwin and WebKit remained queued; no failures were reported at that poll.
+- **Root cause / motivation:** The previous stale-state exception was designed around browser URL MIME types and did not account for actual File objects. That leaves a potential regression in drag/drop handling for files from the desktop or file manager when internal drag state is stale.
+- **Status:** **Audit finding documented; not fixed by this commit.** No production drag/drop code or tests changed. The identified Files-payload gap remains open at this commit.
+- **Classification:** Review log; bug investigation; test-first planning; CI status handover.
+- **Pros:** Finds a distinct payload-class gap not covered by the URL-focused matrix; preserves the internal move sentinel as a constraint for the eventual fix.
+- **Cons / risks:** The finding is a reviewer/agent-log observation, not a reproduced test in this commit. The eight-green/three-queued workflow snapshot is attributed to the source log; exact run 48334391111 could not be retrieved from the current Actions API, so its final outcome remains unverified here.
+- **Tests / validation:** [skip ci]. No test or production code changed. The log's CI status is a point-in-time report, not a completed workflow result independently confirmed in this audit.
+- **Follow-up:** The next U3 code change should add the stale-state Files regression and permit external Files payloads without accepting internal move text as an external import.
+
+## Commit #635 — pin mountdav resume scratch storage to the selected cache root
+
+- **SHA:** [4e0afb6dbc78a3735ea30d3d99e4cc1aaa0c3fba](https://github.com/silicon-valley-mafia/TDrive/commit/4e0afb6dbc78a3735ea30d3d99e4cc1aaa0c3fba)
+- **Parent:** 12e1a36f3c9eeb446b77d5c2e7493870dc945212.
+- **Message:** W-B3: pin mountdav resume scratch to selected cache [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 15:45:36 UTC.
+- **Files changed:** .review/AGENT-LOG.md; backend/mountdav/resume.go; backend/mountdav/resume_test.go; backend/mountdav/server.go; backend/mountdav/writes.go (157 additions, 38 deletions overall).
+- **Code changes:**
+  - Replaces the production OS-temp constructor with newResumeStoreInCache. It calls datadir.CreateCacheDir("tdrive-mountdav-resume-*") to create a private 0700 workspace directly under the selected TDrive cache root and captures the created directory's FileInfo identity.
+  - Opens the selected cache root with datadir.OpenCacheDir, verifies that the workspace is a direct child, compares opened-root and path identities with os.SameFile, rejects symlinks/non-directories, and revalidates the selected volume and path identities before returning the store.
+  - Constructs mountscratch.NewStore with ParentRoot and RootRelative so subsequent file operations are anchored to an opened root handle rather than repeatedly resolving an untrusted absolute pathname. The mountscratch implementation opens the child relative to the parent root and checks that the opened child still matches the directory entry.
+  - Adds removeResumeScratchFile, which removes a direct child through the mountscratch store. Replaces path-based os.Remove calls for incomplete/conflicting chunks, rewind failures, seed-copy failures and discarded sequences with this root-relative removal.
+  - Moves closeAndRemoveResumeFile onto the resumeStore receiver so the completed assembled file is removed through the same pinned store.
+  - Changes resumeStore.Close to close entry files, close the pinned scratch store, and call datadir.RemoveCacheDirIfSame with the original directory identity. The existing generic constructor path retains its legacy cleanup fallback when no owned-root identity is recorded.
+  - Switches writable mountdav server startup from newResumeStoreInTemp to newResumeStoreInCache; PUT-resume completion now defers application.resume.closeAndRemoveResumeFile.
+  - Removes the test-only newResumeStoreInCache adapter that previously called the OS-temp constructor. Existing cache-backed tests now exercise the real production implementation, including selected-cache placement, private mode, cleanup on close, rejection when the selected-volume marker changes, no fallback into a sentinel OS temp directory, and preservation of a replacement directory.
+- **Root cause / motivation:** MountDAV resumable PUT uploads were still placing intermediate and assembled content under the OS temp directory. That bypassed the user's selected cache location and could continue writing outside the selected storage boundary if a removable cache volume disappeared. Path-based cleanup also risked acting on a replacement path after the original workspace was detached or replaced.
+- **Status:** **Production cache placement and pinned-root file operations implemented in this commit.** Writable server startup now uses the selected-cache constructor, and failure to validate the selected cache prevents startup of the writable resume path instead of silently falling back to OS temp. The associated contract tests now call the real constructor. However, this commit is marked [skip ci], and no local Go test/gofmt run or exact-SHA CI result was available here; implementation status is established from the diff, not from an executed test result.
+- **Classification:** Bug fix; filesystem security hardening; storage-boundary correction; resumable-upload lifecycle refactor; test adapter removal.
+- **Pros:** Keeps resumable upload intermediates within the configured cache; binds file creation/open/removal to an opened directory root; checks volume-marker and path identity around workspace creation; rejects symlink/replacement scenarios; prevents OS-temp fallback when the selected volume is unavailable; centralizes assembled-file cleanup on the owning store.
+- **Cons / risks:** The constructor performs multiple path/handle/volume checks, increasing complexity and the number of failure points. If the selected volume becomes unavailable, cleanup intentionally fails closed and may leave the old workspace on that volume rather than risk deleting a different directory now mounted at the same path. The generic non-owned resumeStore path still uses legacy path-based cleanup by design and must remain clearly separated from the production cache-backed path. The new constructor depends on os.Root semantics and platform behavior that require real cross-platform CI coverage.
+- **Tests / validation:** [skip ci]. The commit activates the cache-root tests introduced earlier (including the selected-cache, unavailable-volume, and replacement-directory cases) and updates helper calls. No local Go tests or exact-SHA Actions result was independently available. The agent log says the last run 380 had frontend/static/bindings/browser/WebKit/Windows/Darwin/Android/race lanes pass, Linux AppImage setup fail due an external apt mirror 404, iOS cancelled and Windows Store skipped; treat that as attributed historical evidence, not validation of #635.
+- **Follow-up:** Continue with the remaining W-B3 tests and cache-root callers, inspect final/intermediate cleanup under replacement races, and audit the separate media thumbnail/mpv workspace owners. Do not infer that all temporary writes in TDrive now use the selected cache merely because MountDAV resume storage has been corrected.
