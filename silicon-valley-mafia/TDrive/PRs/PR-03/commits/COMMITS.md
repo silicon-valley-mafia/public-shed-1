@@ -5371,3 +5371,41 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** The special case handles parsed text/html and application/xhtml+xml content types; malformed/missing Content-Type HTML depends on body sniffing at download time. A landing page with yt-dlp installed but an unclassified extraction error receives a generic no-media message.
 - **Tests / validation:** [skip ci]. Adds an httptest asserting an HTML page with no yt-dlp tool is marked inaccessible with a web-page explanation.
 - **Follow-up:** Inspect the hardening-round CI and continue with later preflight edge cases; preserve the documented scope and network-policy caveats.
+
+## Commit #368 — trigger CI after the URL-import error-reason round
+
+- **SHA:** [beeae2afaa5f4c78fc80d5eecc385e3cf5aff58f](https://github.com/silicon-valley-mafia/TDrive/commit/beeae2afaa5f4c78fc80d5eecc385e3cf5aff58f)
+- **Message/author/date:** ci: run checks for URL-import error-reason round — svm-mcp-reserve[bot], 2026-12-11 18:27:05 UTC.
+- **Files/code:** No file changes; empty CI-trigger commit.
+- **Motivation/status:** Establishes a validation point after #366–#367 (presigned URL fallback, error-reason refinement, safe filenames and HTML landing-page rejection). CI orchestration only; it does not alter product behavior.
+- **Classification:** CI trigger.
+- **Pros/cons:** Easy to associate a run with the hardening round, but the source .review CI log had already been deleted at #345 and this commit has no terminal workflow result. Do not infer success.
+- **Tests/validation:** No changed files; exact workflow outcome is not yet established.
+- **Follow-up:** #369 and later archive commits postdate this trigger and are not validated by a run on #368.
+
+## Commit #369 — implement Internet Archive item, folder and collection import
+
+- **SHA:** [185458830138ad82fb060d7f42b9f001ca3965b5](https://github.com/silicon-valley-mafia/TDrive/commit/185458830138ad82fb060d7f42b9f001ca3965b5)
+- **Message:** feat(url-import): Internet Archive item, folder and collection import [skip ci]
+- **Author/date:** svm-mcp-reserve[bot], 2026-12-11 19:00:35 UTC.
+- **Files:** Adds backend/services/file/url_archive.go (867 lines), url_archive_test.go (345), frontend/src/modules/archive-import-model.ts (372), archive-import-model.test.ts (140), api.archive.test.ts (90); modifies backend/services/file/url_download.go, backend/services/folder/service.go and frontend/src/api/files.ts.
+- **Code changes:** Recognizes archive.org/www.archive.org item detail/download URLs and optional item-relative paths. Leaves direct ia*.us.archive.org file hosts in the normal single-file flow. Validates identifiers and rejects traversal, dot/empty segments, backslashes, controls/bidi controls, encoded separators/dots/NUL, excessive path depth/length. Fetches metadata via shared policy HTTP client (32 MiB cap, 45s timeout); parses flexible metadata fields defensively; classifies original/derivative/metadata/unclassified; excludes private records and unsafe paths; NFC-normalizes and sanitizes display paths, merges case/Unicode-fold equivalent folders and renames collisions. Bounds one item to 5,000 entries and collections to 200 paginated members, deduplicating results and marking truncation. A linked file/folder can be preselected. API normalization independently validates identifiers, paths, groups, MD5 and sizes, and bounds warnings/results.
+- **Acquisition:** Re-reads the item manifest, finds the selected source path, compares expected size/MD5, constructs an escaped Archive download URL, downloads through the shared policy client, verifies final byte count and MD5, and deletes staged output on integrity failure. MD5 is an Archive metadata integrity hint, not proof of authenticity. A global cache keeps up to 16 manifests for two minutes to reduce repeated metadata fetches across files.
+- **Tests:** Eight Go tests cover URL/path recognition, traversal, safe/collision-free listing, metadata typing, item preflight and preselection, collection pagination, manifest/checksum verification and URL escaping. Frontend tests cover model selection/tree and API normalization/bridge args.
+- **Motivation/status:** Adds safe multi-file/archive collection discovery and selection while reusing the existing download policy, budget and upload pipeline. Backend and pure selection model implemented here; picker/queue integration is completed in #371–#374.
+- **Classification:** New source provider; manifest ingestion; path security; multi-file import; collection browsing; integrity validation.
+- **Pros:** Bounded metadata/listing sizes, sanitized collision-free names, no unsafe/private entries, reuses policy client, verifies source manifest and downloaded bytes before upload, supports file/folder/item/collection selection.
+- **Cons/risks:** Acquisition uses a process-wide TTL cache; first acquisition re-fetches after preflight, but subsequent files from the same item may reuse that cached manifest for two minutes, so not literally every file triggers a fresh metadata fetch. MD5 is weak and only compares against Archive metadata. Unicode/case folding and collisions require cross-platform consistency. Collection and item results are intentionally truncated at 200/5,000. Concurrent cache misses may duplicate manifest requests.
+- **Tests/validation:** [skip ci]. Tests added but no CI result attached here; mocked/test-server Archive data does not prove all live Archive variants or throttling behavior.
+- **Follow-up:** #370 regenerates Wails bindings; #371 fixes picker lint; #372 tests nested folders/partial failure; #373 documents caps and flow; #374 completes transfer test mocks. Confirm the scope expansion is accepted and test with real public items/collections.
+
+## Commit #370 — regenerate Wails bindings for Internet Archive import
+
+- **SHA:** [2b816fd2ff00e4e2f058ceca57cbae55e48ce47c](https://github.com/silicon-valley-mafia/TDrive/commit/2b816fd2ff00e4e2f058ceca57cbae55e48ce47c)
+- **Message/author/date:** chore(bindings): regenerate for Internet Archive import [skip ci] — svm-mcp-reserve[bot], 2026-12-11 19:11:22 UTC.
+- **Files/code:** Updates generated file index/models and App bindings with URLImportArchive, URLImportArchiveEntry and URLImportArchiveMember DTOs, plus BeginURLImportBatchFor, CreateImportFolderForDrive, ImportArchiveFileToDriveFS and ResolveArchiveItem exports/call IDs. Also formats a composite literal in url_archive_test.go.
+- **Motivation/status:** Synchronizes generated TypeScript bindings with the new backend DTOs and bridge APIs. Generated-code update only; no new feature logic.
+- **Classification:** Wails binding regeneration.
+- **Pros/cons:** Allows typed UI calls into the archive APIs; generated IDs and signatures must stay in sync with backend output. Includes a minor test formatting change.
+- **Tests/validation:** [skip ci]. No generator/CI result is included in the commit.
+- **Follow-up:** #371 fixes an archive picker lint issue; #372 tests queue integration and batch sizing.
