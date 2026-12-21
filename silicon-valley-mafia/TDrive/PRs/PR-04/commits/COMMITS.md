@@ -9571,3 +9571,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Run 48357535634 is only an initial poll in the source log. The historical run ID could not be independently retrieved through Actions in this audit; final completion and queued Apple/WebKit results remain unverified. Actual custom MIME marker delivery in native OS/WebView drags still requires physical platform validation.
 - **Tests / validation:** [skip ci]. No code/test files changed. The source log says run 48357535634 had 11 jobs created, eight in progress and three queued, with no failures at the first poll. Do not treat that as a final all-green workflow.
 - **Follow-up:** Continue with #701 after inspecting the later folder-row/DataTransfer follow-ups and exact CI terminal state. Preserve the native WKWebView/WebKit limitation unless a real platform run resolves it.
+
+## Commit #701 — correct TypeScript fixture types for external drag payload tests
+
+- **SHA:** [2efb0d85c3118d899a2b016d5d1566a874521207](https://github.com/silicon-valley-mafia/TDrive/commit/2efb0d85c3118d899a2b016d5d1566a874521207)
+- **Parent:** 3e99ec5ab05aa1a15b3212d95e4a4dddb546a347 (#700).
+- **Message:** U3: type external drag payload test fixtures [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:10:01 UTC.
+- **Files changed:** frontend/src/modules/file-list.desktop.dom.test.ts (2 additions, 2 deletions).
+- **Code changes:** Adds explicit TypeScript annotations to two mixed external-drag payload fixtures in the desktop file-list DOM tests. The literals combine an offered DataTransfer type list and a string-value map. Explicit typing prevents TypeScript from inferring a narrow literal-array/object shape incompatible with the test helper's more general payload contract. The change is confined to test fixtures; production drag handling is untouched.
+- **Root cause / motivation:** The private row-drag marker tests around #697 added mixed payloads containing application/x-tdrive-row-move, Files and/or text/plain. The inferred fixture types were too narrow and caused TS2345 during typechecking.
+- **Status:** **Test fixture typecheck correction; no product behavior fixed or changed.**
+- **Classification:** Frontend test compile fix; explicit type annotation; test harness maintenance.
+- **Pros:** Keeps the test helper's intended flexible payload shape while preventing overly narrow literal inference; no production code change.
+- **Cons / risks:** The correction only fixes the fixture typing that produced the compile error. It does not validate the actual custom MIME marker protocol or native drag delivery.
+- **Tests / validation:** [skip ci]. The source log says the prior run 48357535634 failed frontend typecheck due to these TS2345 fixture errors on #698; other core checks were reported successful or still running/queued. This commit itself has no run result and was not locally typechecked in this audit.
+- **Follow-up:** #702 adds negative cases for incomplete or forged private row markers. The next CI result must validate both these annotations and the test matrix.
+
+## Commit #702 — reject incomplete or forged private row-drag marker values in tests
+
+- **SHA:** [4df822fafadb1472329039a08fe3bdbdb6a9a13d](https://github.com/silicon-valley-mafia/TDrive/commit/4df822fafadb1472329039a08fe3bdbdb6a9a13d)
+- **Parent:** 2efb0d85c3118d899a2b016d5d1566a874521207 (#701).
+- **Message:** U3: reject incomplete private row-drag markers [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:11:02 UTC.
+- **Files changed:** frontend/src/modules/file-list.desktop.dom.test.ts (24 additions).
+- **Code changes:** Adds desktop DOM cases for malformed internal row-drag DataTransfer combinations. The fixtures exercise cases where the application/x-tdrive-row-move type is absent, present with an incorrect value, or otherwise incomplete alongside the text/plain marker. The tests assert that folder hover/drop logic does not call canDropOnFolder, setDropHighlight or performDropMove unless the private MIME marker and expected text sentinel are both present. These are test additions; no runtime predicate changes in this commit.
+- **Root cause / motivation:** #698 made the private marker type necessary for folder dragover and the private marker value plus text/plain sentinel necessary for folder drop. Positive internal-drag tests alone would not prove that malformed or spoofed marker combinations are rejected.
+- **Status:** **Negative protocol regression coverage added; production behavior not changed.** The acceptance rule is implemented in #698; this commit tests the rejection side.
+- **Classification:** Frontend DOM regression test; private MIME protocol validation; malformed payload rejection.
+- **Pros:** Covers incomplete/invalid marker combinations and makes the private marker's value meaningful rather than merely checking for MIME type presence.
+- **Cons / risks:** Synthetic DataTransfer tests do not prove that the custom MIME type survives all native OS/WebView drag bridges. Any future marker-version change must update both accepted and rejected cases.
+- **Tests / validation:** [skip ci]. No local Vitest or exact-SHA CI result for #702.
+- **Follow-up:** #703 records the private-marker negative matrix. #705 extends it with sentinel-only hover and File-only folder-drop cases.
+
+## Commit #703 — record the private row-drag marker rejection matrix
+
+- **SHA:** [bb64ffe07a5fc1c5434ca620248addd775b28df1](https://github.com/silicon-valley-mafia/TDrive/commit/bb64ffe07a5fc1c5434ca620248addd775b28df1)
+- **Parent:** 4df822fafadb1472329039a08fe3bdbdb6a9a13d (#702).
+- **Message:** U3: record incomplete private marker rejection tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:11:42 UTC.
+- **Files changed:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a review-log checkpoint recording the malformed private-marker cases from #702 and the distinction between the private MIME marker and the legacy text/plain sentinel. It records the next intended negative cases: a text/plain sentinel without the private MIME type must not cause folder hover, and an external File-only payload must continue to bubble to the global importer. It also preserves the source log's current CI-batch state.
+- **Root cause / motivation:** Keep the private drag protocol's negative cases explicit before the test suite is expanded to include hover and File-only payloads.
+- **Status:** **Documentation/handover only; no runtime or test behavior changed.**
+- **Classification:** Agent-log update; test coverage inventory; implementation handover.
+- **Pros:** Records why the private marker is required at both dragover and drop, and identifies the next missing cases.
+- **Cons / risks:** CI statuses in the source log are point-in-time agent reports; they are not independent evidence that #701/#702 passed.
+- **Tests / validation:** [skip ci]. No test or production file changed; no tests apply to this documentation-only commit.
+- **Follow-up:** #705 adds sentinel-only hover and File-only folder-drop coverage; #706 records the corrected marker batch.
+
+## Commit #704 — measure a 64 MiB WebDAV PUT buffer under the selected cache
+
+- **SHA:** [4fbb14db4c13aac602b41e18772e5ddf53c692c6](https://github.com/silicon-valley-mafia/TDrive/commit/4fbb14db4c13aac602b41e18772e5ddf53c692c6)
+- **Parent:** 0e2cc24ac1b84bd4baef4b3992a6d9edabb44c2e (#699); this is the W-11 write-path branch, parallel to U3 #701–#703.
+- **Message:** W-11: measure WebDAV PUT buffer and mount staging bytes [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 17:11:44 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go.
+- **Code changes:** Adds a write-path scenario that starts the real writable MountDAV server with a test write coordinator, then sends a 64 MiB WebDAV PUT. The scenario observes the request-buffer temp file and the mountwrite disk-staging file, checks that both are beneath the selected default/custom TDrive cache root, and validates the staged/committed bytes against the expected content digest. The SPEC-MATRIX is updated with W-11 evidence for the PUT buffer and the mounted-drive staging write. The initial version's peak sampling needed a later deterministic callback correction in #707.
+- **Root cause / motivation:** The mount write path temporarily owns more than one large representation of the same PUT payload: the WebDAV request buffer and the mount adapter's staged object. The write-path inventory needs to prove that both write locations honor the selected cache and to measure their overlapping peak rather than only observing final file placement.
+- **Status:** **Write-path test added; no production WebDAV or mountwrite code changed.** Its initial peak-measurement approach was incomplete and was refined in #707; do not treat #704 alone as proof that simultaneous peak was deterministically sampled.
+- **Classification:** Backend integration test; WebDAV PUT write-path measurement; mount staging/cache validation.
+- **Pros:** Exercises a real HTTP PUT into the writable MountDAV server, checks large payload integrity and both temporary/staging destinations under default and custom cache roots.
+- **Cons / risks:** Peak measurement can miss a short overlap if it relies on periodic sampling; #707 adds an explicit sample point after both staged representations are known to be live. The test uses local server/client and test mount services rather than an external OS-mounted drive.
+- **Tests / validation:** [skip ci]. No local Go test or exact-SHA CI result for #704. The W-11 scenario remains pending until the later deterministic sampling change and exact-head CI.
+- **Follow-up:** #707 injects a deterministic peak sample while both files are live; #710 adds the W-12 archive-import measurement in the same write-path sequence.
+
+## Commit #705 — test sentinel-only hover rejection and external File-only folder-drop propagation
+
+- **SHA:** [ad4129ae0fc178f4a9c13b39e5858925c1c36a69](https://github.com/silicon-valley-mafia/TDrive/commit/ad4129ae0fc178f4a9c13b39e5858925c1c36a69)
+- **Parent:** bb64ffe07a5fc1c5434ca620248addd775b28df1 (#703).
+- **Message:** U3: cover sentinel-only hover and File-only folder drops [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:13:16 UTC.
+- **Files changed:** frontend/src/modules/file-list.desktop.dom.test.ts (30 additions).
+- **Code changes:** Adds negative tests for a folder row when stale internal drag state is present. A DataTransfer with only text/plain=tdrive-move but without application/x-tdrive-row-move must not be treated as an internal folder hover: canDropOnFolder and setDropHighlight stay unused. A File-only external DataTransfer must not be treated as an internal folder drop: it must not call canDropOnFolder or performDropMove and must bubble to the window-level handler. The tests directly exercise dragover and drop boundaries.
+- **Root cause / motivation:** The new private marker is intended to prevent stale drag state and spoofed/legacy text payloads from making a folder row claim external drops. #702 tests malformed values; #705 adds the sentinel-without-private-type and File-only cases.
+- **Status:** **Negative regression coverage added; no production code changed.**
+- **Classification:** Frontend DOM regression tests; private row-move protocol boundary; external File propagation.
+- **Pros:** Covers hover and drop separately; ensures the old text sentinel alone is not enough for internal folder hover, while external Files remain available to the global importer.
+- **Cons / risks:** The cases use synthetic DataTransfer objects and do not prove custom MIME marker behavior in native drag bridges. The tests depend on the private marker values remaining stable.
+- **Tests / validation:** [skip ci]. No local Vitest or exact-SHA CI result for #705.
+- **Follow-up:** #706 records the corrected batch and next implementation/validation state.
+
+## Commit #706 — record private-marker boundary test coverage and the W-11 sampling task
+
+- **SHA:** [ba4bc7bde16737391a01d51e17f2b29378d67f81](https://github.com/silicon-valley-mafia/TDrive/commit/ba4bc7bde16737391a01d51e17f2b29378d67f81)
+- **Parent:** ad4129ae0fc178f4a9c13b39e5858925c1c36a69 (#705).
+- **Message:** U3: record private marker test batch correction [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:14:25 UTC.
+- **Files changed:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds an agent-log checkpoint that records the malformed-marker cases from #702 and sentinel-only hover/File-only folder-drop cases from #705. It notes the production implementation still distinguishes private marker type/value and the text sentinel, and records the next U3 bug-hunt step and review state.
+- **Root cause / motivation:** Preserve the test matrix and make the private-marker protocol's positive and negative requirements explicit before the next CI-triggering commit.
+- **Status:** **Documentation/handover only; no runtime or test behavior changed.**
+- **Classification:** Agent-log update; test matrix and CI handover.
+- **Pros:** Provides a concise record of the intended acceptance/rejection table and keeps the U3 workstream separate from W-11.
+- **Cons / risks:** Workflow state is historical source-log text, not independent proof that the batch passed.
+- **Tests / validation:** [skip ci]. No source/test behavior changed.
+- **Follow-up:** #708 aligns the drop-overlay internal-move fixture with the private marker; #707 adds deterministic W-11 peak sampling in a parallel branch.
+
+## Commit #707 — sample peak usage while WebDAV PUT buffer and mount staging files coexist
+
+- **SHA:** [825b19035e5c2cb9c142a4b0f024092407444996](https://github.com/silicon-valley-mafia/TDrive/commit/825b19035e5c2cb9c142a4b0f024092407444996)
+- **Parent:** 4fbb14db4c13aac602b41e18772e5ddf53c692c6 (#704).
+- **Message:** W-11: sample peak while PUT and mount staging coexist [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 17:14:34 UTC.
+- **Files changed:** .review/AGENT-LOG.md; backend/datadir/writepaths_test.go.
+- **Code changes:** Adds a samplePeakBytes callback to the write-path harness and invokes it in the fake MountDAV upload wrapper after both the WebDAV PUT buffer and the mountwrite staging object have been observed live. The test now triggers a deterministic peak measurement at that point instead of relying solely on the periodic size sampler to catch a short overlap. It also removes redundant payload hashing in the callback and asserts the request body's recorded digest against the expected digest. The scenario continues to check the 64 MiB staged object and the WebDAV PUT buffer under the selected cache.
+- **Root cause / motivation:** The earlier W-11 test comment claimed deterministic sampling, but the actual callback only re-hashed the payload and did not invoke the harness's peak sampler. A short-lived period where both large files coexist could therefore be missed by a ticker. #707 adds a direct measurement call at the point where both are live.
+- **Status:** **Test-measurement defect corrected; no production WebDAV or mountwrite behavior changed.** It makes the test's peak-byte assertion correspond to an explicitly sampled coexistence point.
+- **Classification:** Test harness instrumentation fix; write-path measurement accuracy; WebDAV/mount staging regression.
+- **Pros:** Deterministically samples simultaneous disk occupancy; checks request integrity via digest rather than duplicate hashing; preserves default/custom cache coverage.
+- **Cons / risks:** It verifies peak bytes through a controlled local fake/server timing point, not under arbitrary OS scheduling or concurrent unrelated writes. The test's reported peak still depends on the harness's path classification and scan limits.
+- **Tests / validation:** [skip ci]. The source log states this is code commit 3/4 in the W-11 batch, with #710 as the next exact-head CI trigger. No local Go test or exact-SHA CI result for #707.
+- **Follow-up:** #710 adds W-12 archive import, and then an exact-head CI run should validate the W-11 sampling correction.
+
+## Commit #708 — update the drop-overlay test fixture to carry both internal row-move markers
+
+- **SHA:** [4a9559dcdfe92a1e6089d0dfd7020b086c362b8a](https://github.com/silicon-valley-mafia/TDrive/commit/4a9559dcdfe92a1e6089d0dfd7020b086c362b8a)
+- **Parent:** ba4bc7bde16737391a01d51e17f2b29378d67f81 (#706).
+- **Message:** U3: preserve row-move sentinel through drop overlay
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:18:15 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (2 additions, 2 deletions).
+- **Code changes:** Updates the existing internal row-move drop-overlay test fixtures for both dragover and drop. The DataTransfer now advertises text/plain and application/x-tdrive-row-move, with values tdrive-move and 1. No production drop-overlay handler is changed.
+- **Root cause / motivation:** #698 changed the internal row-drag protocol to include a private MIME marker. Existing drop-overlay tests still simulated only the legacy text/plain sentinel, so their fixture no longer represented a real internal row drag as generated by the file list.
+- **Status:** **Test fixture updated; no product code changed.**
+- **Classification:** Frontend DOM test maintenance; internal drag protocol fixture update.
+- **Pros:** Ensures the test uses the complete protocol now emitted by dragstart; avoids false failures caused by a stale fixture.
+- **Cons / risks:** The test only validates existing overlay behavior using synthetic DataTransfer values; it does not establish native custom MIME transfer compatibility.
+- **Tests / validation:** No [skip ci] marker. The source log says this was the fourth U3 code commit after #701/#702/#705 and triggered run 48359974356 on this exact SHA. The first poll reported 11 jobs created, with most core jobs active and iOS/Darwin/WebKit queued; no failures at that poll. No exact terminal result was independently retrieved.
+- **Follow-up:** #709 records the exact-head handover; reconcile the later run result and native WebView behavior before classifying the private marker batch as validated.
+
+## Commit #709 — record exact-head CI state for the private row-drag marker batch
+
+- **SHA:** [f8512f4ff330f98240644cc81f2028493b7e48df](https://github.com/silicon-valley-mafia/TDrive/commit/f8512f4ff330f98240644cc81f2028493b7e48df)
+- **Parent:** 4a9559dcdfe92a1e6089d0dfd7020b086c362b8a (#708).
+- **Message:** U3: record exact-head private marker CI handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:19:01 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Adds a 17:18 UTC handover entry recording the four-code-commit batch: #701 test fixture TypeScript annotations; #702 incomplete/forged private marker rejection tests; #705 sentinel-only hover and File-only folder-drop coverage; #708 drop-overlay fixture updated with private marker plus text sentinel. It records the previous run 48357535634 as terminal for core Linux/Windows/Browser/race/Android/bindings/static lanes while iOS/Darwin/WebKit were queued or not run, and records run 48359974356 on #708 as started with 11 jobs and no failures at the first poll.
+- **Root cause / motivation:** Preserve the exact source head and CI relationship, and prevent later sessions from treating the first poll as a terminal green result.
+- **Status:** **Documentation/handover only; no source or test behavior changed.**
+- **Classification:** Agent-log update; CI handover; test-batch status.
+- **Pros:** Records which exact commit triggered CI and keeps platform queue state separate from completed core jobs.
+- **Cons / risks:** The run is only a first-poll snapshot in the source log. Direct Actions retrieval for this historical run was unavailable in this session; terminal result remains unverified.
+- **Tests / validation:** [skip ci]. No test or production code changed. No final exact-head CI outcome independently retrieved.
+- **Follow-up:** #710 triggers a separate W-11/W-12 write-path batch on its branch; #711 should be inspected next, with U3 private marker validation retained as a separate outstanding item.
+
+## Commit #710 — measure ZIP archive-import staging, extracted bytes and cleanup under default and custom cache roots
+
+- **SHA:** [ebc0becb6be219351b0f961346aa47d12911d62c](https://github.com/silicon-valley-mafia/TDrive/commit/ebc0becb6be219351b0f961346aa47d12911d62c)
+- **Parent:** 825b19035e5c2cb9c142a4b0f024092407444996 (#707); this is the W-12 write-path branch.
+- **Message:** W-12: measure archive import bytes under default and custom cache
+- **Author/date:** Deepesh J — 2026-12-09 17:20:41 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (168 additions, 2 deletions).
+- **Code changes:** Adds a ZIP fixture with two files: source/readme.txt containing 9 bytes (archive-a) and source/nested/data.bin containing 5 bytes; the extracted payload totals 14 bytes. Adds TestWritePathHarnessMeasuresArchiveImportDefaultAndCustom, which runs Service.RunImport under default and custom cache settings. It supplies a deterministic CreateFolder callback that writes folder projection metadata into the test database. The callback samples peak bytes after archive extraction completes and while the extracted entries are still present, before folder/file upload finishes. The test verifies the fake Telegram client receives two uploaded entries with sizes 9 and 5, no unclassified writes, no lingering file deltas and no removal of pre-existing files. It checks a workspace creation event plus one extraction event per file, with component/category, TDrive cache storage, exact selected cache_dir and expected byte count. The peak for archive-import workspace must equal 14 bytes. It scans the selected cache after import and fails if any tdrive-import-* workspace remains. It also extends the path classifier so nested children below tdrive-import-* workspaces are categorized as archive-import workspace files rather than unknown paths.
+- **Root cause / motivation:** Archive import creates a staging workspace and multiple extracted files before uploading them. W-12 measures the extracted bytes and simultaneous live workspace peak, confirms staging uses the selected cache, and proves cleanup after the files have been handed to the upload pipeline.
+- **Status:** **Write-path regression test and classifier coverage added; no production archive-import implementation changed.** The test exercises the existing RunImport implementation; exact-head test success remains to be verified.
+- **Classification:** Backend service integration test; archive extraction and cleanup; write-path telemetry classification; cache placement measurement.
+- **Pros:** Covers default and custom cache roots; verifies extracted entry sizes and actual uploaded files; deterministically samples the 14-byte coexistence peak; checks workspace/per-file cache events and absence of leftover archive workspaces.
+- **Cons / risks:** The test uses a tiny deterministic ZIP and fake Telegram upload client, so it does not test large archive limits, decompression bombs, path traversal handling or live Telegram failures. The folder callback is test-controlled and acts as the point at which peak bytes are sampled.
+- **Tests / validation:** No [skip ci] marker; the source log describes this as the fourth W-11/W-12 code commit intended to trigger a fresh exact-head CI run. The earlier run 394 (48356654073) failed Linux/Windows vet on a W-10 diagnostic format mismatch later corrected by #699; it is not validation for #710. No local Go test or exact-head terminal CI result was independently available in this audit.
+- **Follow-up:** Inspect the next PR #4 source commit after #710 and retrieve the exact workflow result for the W-11/W-12 batch. Continue W-13/W-14 and retain W-12 as unverified until its own compile/test evidence is available.
