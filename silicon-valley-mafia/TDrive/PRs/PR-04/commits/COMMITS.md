@@ -10211,3 +10211,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The issue is documented but not yet fixed by the commits through #740.
 - **Tests / validation:** [skip ci]. It references prior run 48371667802 as source-log evidence, not a terminal result independently obtained here. No local Go test was run in this documentation task.
 - **Follow-up:** #741 should be checked for the first corrective action on CacheDir/SetCache/SetCustomCache canonicalization and pending-cache cleanup alias handling.
+
+## Commit #741 — remove defaultPrevented assertions from the private-marker drag test
+
+- **SHA:** [d21271890c7f67964d8a3b0aa1d269b91bd49477](https://github.com/silicon-valley-mafia/TDrive/commit/d21271890c7f67964d8a3b0aa1d269b91bd49477)
+- **Parent:** b5dc1691e5ba2c84aabd7d08416078c7fc974269 (#737); U3 drag/drop branch.
+- **Message:** U3: assert internal marker outcome rather than drag cancellation flag [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:27:22 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (2 deletions).
+- **Code changes:** Removes the two assertions that dragover and drop events carrying Files + text/plain + the private row-move marker must have defaultPrevented=false. The assertions that the overlay remains hidden and that browser File, URL, data-URL and notification callbacks are not invoked remain.
+- **Root cause / motivation:** The source log attributes run 48372808062's only failure to the synthetic dragover defaultPrevented assertion. The commit message argues that a host/browser could set the cancellation flag independently of the overlay.
+- **Status:** **Test-only assertion removal; no production code changed.**
+- **Classification:** Frontend DOM test adjustment; private marker behavior.
+- **Pros:** Keeps the behavioral assertions for no overlay and no browser-import side effects.
+- **Cons / risks:** The assertion was removed without establishing who called preventDefault. The subsequent reviewer (#742) points out that this DOM test has no native/Wails drag path and that an unexpected app listener or leaked test listener could be responsible. Removing the assertion therefore risks masking the defect.
+- **Tests / validation:** [skip ci]. The commit message attributes the failure to run 48372808062 on #736; no local Vitest run was done in this audit.
+- **Follow-up:** #742 requires restoring the assertions and tracing the actual preventDefault caller before weakening the test.
+
+## Commit #742 — require root-cause tracing before weakening the drag cancellation assertion
+
+- **SHA:** [0f55cf7e95e0e934c5a57047bebe4412f63a7a2d](https://github.com/silicon-valley-mafia/TDrive/commit/0f55cf7e95e0e934c5a57047bebe4412f63a7a2d)
+- **Parent:** d21271890c7f67964d8a3b0aa1d269b91bd49477 (#741).
+- **Message:** review: find the preventDefault caller before dropping the assert [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 18:27:51 UTC.
+- **Files changed:** .review/REVIEW.md only (8 additions).
+- **Code changes:** Adds a reviewer note analyzing the same run 48372808062 failure. It states that the production drop-overlay listener returns early when the private marker is present, and the file-list dragover handler returns when dragState is null; neither should call preventDefault for this payload. The reviewer also notes that a synthetic DOM test cannot receive a native Wails drag handler, so a different code listener or a leaked listener from an earlier test is the likely source. The note requests restoring the cancellation assertion, tracing Event.prototype.preventDefault with an event-specific stack, and auditing event listener disposal/teardown.
+- **Root cause / motivation:** Distinguish a genuine unexpected preventDefault call from host behavior before changing the test oracle.
+- **Status:** **Reviewer finding only; no source/test code changed.**
+- **Classification:** Review finding; potential leaked event listener; test validity.
+- **Pros:** Provides a concrete, event-scoped diagnostic and warns against turning a failing assertion into a vacuous test.
+- **Cons / risks:** The precise caller is not identified by this documentation-only change; an instrumented rerun is required.
+- **Tests / validation:** [skip ci]. The reviewer attributes the failure to run 48372808062. This is an inspected review note, not independent terminal CI verification.
+- **Follow-up:** #743 reinstates both assertions with event-scoped stack capture; #745 adds drag listener lifecycle tracking.
+
+## Commit #743 — restore cancellation assertions and capture preventDefault call stacks
+
+- **SHA:** [4359bbb69878c5d0a68de8abdcf00ec069c8ef50](https://github.com/silicon-valley-mafia/TDrive/commit/4359bbb69878c5d0a68de8abdcf00ec069c8ef50)
+- **Parent:** 0f55cf7e95e0e934c5a57047bebe4412f63a7a2d (#742).
+- **Message:** U3: trace the private-marker dragover preventDefault caller [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:30:24 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (27 additions, 9 deletions).
+- **Code changes:** Restores the dragover and drop defaultPrevented=false assertions. It maps the exact two synthetic events to labels, spies on Event.prototype.preventDefault, captures a stack only when the invoked event is one of those two tracked events, calls the original preventDefault implementation, and includes captured stack text in assertion failure output. The spy is restored in a finally block.
+- **Root cause / motivation:** Implement the reviewer-requested diagnosis so the next test failure identifies the actual listener and call site instead of suppressing the symptom.
+- **Status:** **Test instrumentation only; no production event handling changed.**
+- **Classification:** Frontend DOM diagnostic; event cancellation tracing.
+- **Pros:** Limits capture to the target events, preserves normal preventDefault behavior, and restores the prototype spy even if an assertion fails.
+- **Cons / risks:** The stack is useful only if the test is rerun and the captured failure is inspected; this commit alone does not identify the caller.
+- **Tests / validation:** [skip ci]. No local Vitest run or exact-head CI result for #743 was independently obtained here.
+- **Follow-up:** #745 tracks dragover/drop listener registration and removal to test the suspected cross-test leak as well.
+
+## Commit #744 — add a Windows-meaningful CacheDir spelling and cleanup-journal regression
+
+- **SHA:** [9baf24f5f130a7bae3d8b394c3525b092ddaa482](https://github.com/silicon-valley-mafia/TDrive/commit/9baf24f5f130a7bae3d8b394c3525b092ddaa482)
+- **Parent:** 7c063b76868a90fb8cd77b1b178181d325231af4 (#740); W-18 cache-path branch.
+- **Message:** W-18: test cache path stability across restart [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:31:11 UTC.
+- **Files changed:** .review/AGENT-LOG.md; backend/datadir/writepaths_test.go (20 additions, 7 deletions).
+- **Code changes:** Extends TestWritePathHarnessCrashRestartCleansOnlyOwnedCacheTemps to schedule the selected custom cache as a pending prior-cache cleanup target using the original caller spelling and the selected volume marker. It checks that the cleanup journal exists before simulated restart, clears process-local selection, reloads the persisted preference, requires exact CacheDir() string stability across the transition, and expects the pending cleanup journal entry for the now-active alias to be consumed rather than left pending or used to remove the active cache.
+- **Root cause / motivation:** Test-first regression for the reviewer's product concern: a cleanup record can preserve an 8.3 short-path spelling while the active cache after reload uses a canonical long-path spelling. They must still be recognized as the same cache root.
+- **Status:** **Test-first regression; no production cache code changed in this commit.**
+- **Classification:** Windows cache path stability; pending-cleanup safety.
+- **Pros:** Moves beyond equality of two test-created strings and exercises the actual persisted preference reload plus pending cleanup journal.
+- **Cons / risks:** The test was intentionally introduced before the production fix and is expected to expose the inconsistent spelling until #746. It uses an in-process restart simulation, not a new OS process.
+- **Tests / validation:** [skip ci]. The source log says the regression had not yet run at this point; no local Go test was executed during this audit.
+- **Follow-up:** #746 canonicalizes non-empty SetCache/SetCustomCache bases, #747 adds alias-aware path identity, and #748 adds the public shared comparator plus targeted coverage.
+
+## Commit #745 — track dragover/drop listener registration and teardown in DOM tests
+
+- **SHA:** [fd62cc73a3fd8d2d3767c4565b193cb60e13defc](https://github.com/silicon-valley-mafia/TDrive/commit/fd62cc73a3fd8d2d3767c4565b193cb60e13defc)
+- **Parent:** 4359bbb69878c5d0a68de8abdcf00ec069c8ef50 (#743); parallel U3 event-diagnostic branch.
+- **Message:** U3: assert drag listener teardown between DOM tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:32:27 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (52 additions, 1 deletion).
+- **Code changes:** Adds a tracked listener registry for dragover/drop EventTarget registrations. It wraps EventTarget.prototype.addEventListener and removeEventListener, records target/type/listener/capture state while respecting capture-option semantics, restores prototype mocks after the suite, and adds an afterEach assertion that the active drag listener registry is empty.
+- **Root cause / motivation:** The reviewer suspected a listener surviving between tests could call preventDefault on a later synthetic event. This commit checks lifecycle symmetry across window, document and element targets in addition to #743's event-specific stack trace.
+- **Status:** **Test instrumentation only; no production listener code changed.**
+- **Classification:** Frontend DOM test harness; event-listener leak detection.
+- **Pros:** Records exact target/type/listener/capture identity and checks that tracked dragover/drop listeners have been removed after each test.
+- **Cons / risks:** The assertion is currently in afterEach, while Svelte unmount/disposer completion may be asynchronous or may occur after the assertion. The later #750 handover flags this ordering as a defect in the test harness; the teardown must await unmount before asserting.
+- **Tests / validation:** [skip ci]. No local Vitest run or exact-head result for #745 was independently obtained here.
+- **Follow-up:** #750 records the unmount-order issue and requests async teardown while retaining the event-scoped stack trace.
+
+## Commit #746 — canonicalize process-local cache selections to match persisted reloads
+
+- **SHA:** [554993ea67c1ea2b839b40a366dd2fddc40ca7e6](https://github.com/silicon-valley-mafia/TDrive/commit/554993ea67c1ea2b839b40a366dd2fddc40ca7e6)
+- **Parent:** 9baf24f5f130a7bae3d8b394c3525b092ddaa482 (#744); W-18 cache-path branch.
+- **Message:** W-18: canonicalize selected cache base paths [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:33:12 UTC.
+- **Files changed:** .review/AGENT-LOG.md; backend/datadir/datadir.go (24 additions, 1 deletion).
+- **Code changes:** Adds canonicalCacheBase(base). For non-empty input, it uses resolveExistingPath to normalize the longest existing prefix and returns the canonical spelling; if resolution fails, it falls back to an absolute cleaned path (or cleaned input if Abs also fails), leaving normal cache-open/volume validation responsible for the error. SetCache and SetCustomCache now canonicalize the base before publishing the process-local override. Comments document that process-local selection now uses the same spelling policy as persisted preference reload.
+- **Root cause / motivation:** The reviewer found that SetCache/SetCustomCache retained caller-provided short-path spellings while LoadCustomCacheLocation canonicalized the persisted base, causing CacheDir() to return a different string for the same folder after restart.
+- **Status:** **Production datadir behavior change.** It stabilizes cache-base spelling across process-local overrides and persisted reload paths without creating missing directories.
+- **Classification:** Cache-location canonicalization; Windows 8.3 path consistency.
+- **Pros:** Aligns the two selection paths at their source and uses the existing longest-existing-prefix resolver rather than duplicating path-resolution behavior.
+- **Cons / risks:** When resolution fails, the function deliberately retains an absolute cleaned spelling and defers validation. Callers still need the normal fail-closed volume/root checks; the fallback itself does not prove the base is usable.
+- **Tests / validation:** [skip ci]. This is batch code commit 2/4 per source AGENT-LOG; no local Go test/compile was run in this audit.
+- **Follow-up:** #747 changes equality checks for aliases in cleanup and cache consistency paths; #748 exports the comparator and uses it in media, mountdav and updater code.
+
+## Commit #747 — compare cache paths by directory identity and matching unresolved suffix
+
+- **SHA:** [205c60b4eff0fda3ac0222469905b92bba92d8e5](https://github.com/silicon-valley-mafia/TDrive/commit/205c60b4eff0fda3ac0222469905b92bba92d8e5)
+- **Parent:** 554993ea67c1ea2b839b40a366dd2fddc40ca7e6 (#746).
+- **Message:** W-18: compare cache paths by directory identity [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:34:56 UTC.
+- **Files changed:** .review/AGENT-LOG.md; backend/datadir/cache_cleanup.go; backend/datadir/cache_location.go; backend/datadir/datadir.go.
+- **Code changes:** Adds sameDirectoryPath: it rejects empty inputs, cleans and checks lexical spelling first (case-insensitive on Windows), makes both paths absolute, enumerates existing path-prefix identities, then treats the paths as equal only when an existing prefix resolves to the same filesystem object by os.SameFile and the unresolved suffixes are equal. Replaces sameCacheCleanupPath's previous platform-specific string comparison with this helper. OpenCacheFile and CreateCacheDir use the same identity-aware comparison when validating that the selected cache did not change during an operation. It also documents that RemoveCacheDirIfSame compares the target entry identity relative to a pinned cache root.
+- **Root cause / motivation:** Canonicalizing setters addresses the source of the spelling mismatch, but cleanup journal entries and active cache checks may still encounter existing aliases. Those code paths must not infer distinct cache directories from alternate names for the same object.
+- **Status:** **Production path-comparison change.**
+- **Classification:** Filesystem identity; pending-cleanup overlap safety; active cache revalidation.
+- **Pros:** Handles Windows 8.3 aliases and junctions without incorrectly declaring different descendants of a shared parent identical; only the common existing prefix identity and the remaining suffix together determine equality.
+- **Cons / risks:** The helper depends on identifying existing prefixes and matching the remaining unresolved suffix exactly. Its correctness needs focused tests across aliases, missing components, junctions and non-Windows filesystems. The source log says this commit is code step 3/4 and is followed by an audit of remaining path-string checks.
+- **Tests / validation:** [skip ci]. No local Go tests or compile were run in this documentation task.
+- **Follow-up:** #748 exports the comparator, adds a symlink alias regression and updates the remaining cache-root comparisons in other packages.
+
+## Commit #748 — complete the alias-aware cache-path audit and add symlink regression coverage
+
+- **SHA:** [2f1ae0e42e150d07ea14dc6d38f86a13bfd4f45c](https://github.com/silicon-valley-mafia/TDrive/commit/2f1ae0e42e150d07ea14dc6d38f86a13bfd4f45c)
+- **Parent:** 205c60b4eff0fda3ac0222469905b92bba92d8e5 (#747).
+- **Message:** W-18: complete cache path identity audit and regression coverage
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:39:00 UTC.
+- **Files changed:** .review/AGENT-LOG.md; backend/datadir/cache_location.go; backend/datadir/datadir_test.go; backend/media/video_thumbnails.go; backend/mountdav/resume.go; docs/architecture/cache-storage.md; internal/app/updates.go.
+- **Code changes:** Exports SameCacheDirectoryPath as a shared wrapper over the new identity comparator. Adds TestSameCacheDirectoryPathRecognizesDirectoryAliases, which creates a physical directory plus a symlink alias, checks that both names compare equal, checks that the same unresolved child suffix under both aliases also compares equal, and checks that different child suffixes do not. Replaces raw cleaned-string comparisons in video-thumbnail workspace validation, both mountdav resume-store root checks and desktop updater cache validation with SameCacheDirectoryPath. Updates cache-storage documentation to describe shared canonicalization across process-local selection and persisted reload, plus alias-aware cache equality for cleanup, thumbnail workspaces, mountdav and updater validation.
+- **Root cause / motivation:** Finish the W-18 audit beyond the original daemon tests: cache-root identity comparisons also existed in media, WebDAV resume and updater code. The shared helper keeps alias semantics consistent across callers.
+- **Status:** **Production cross-package path-validation change plus unit regression and architecture documentation.** This is the W-18 batch's fourth code commit and the CI trigger (no skip marker).
+- **Classification:** Cross-package filesystem identity; cache cleanup safety; path alias regression.
+- **Pros:** Centralizes alias-aware comparisons, tests equal and unequal suffix cases, and updates the known raw string comparisons in affected packages.
+- **Cons / risks:** The unit symlink test skips when the platform cannot create a directory symlink; the Windows 8.3 integration depends on the test runner's path behavior. The exact-head CI is required to establish platform coverage.
+- **Tests / validation:** Source AGENT-LOG says run 48376410392 was created on exact head 2f1ae0e; at the next recorded poll all 11 jobs were pending/in progress. It is not a green result. No local Go tests/compile were run during this documentation task.
+- **Follow-up:** #749 records a later Windows daemon-path audit and run status; inspect that CI result before marking W-18 complete.
+
+## Commit #749 — record the Windows daemon cache-path audit and exact-head CI poll
+
+- **SHA:** [e066c18e3b6092e3be211e8bfd69de79ff777604](https://github.com/silicon-valley-mafia/TDrive/commit/e066c18e3b6092e3be211e8bfd69de79ff777604)
+- **Parent:** 2f1ae0e42e150d07ea14dc6d38f86a13bfd4f45c (#748).
+- **Message:** W-18: record Windows daemon test audit [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:41:08 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions).
+- **Code changes:** Adds a handover entry stating that the previously failing Windows daemon cache-location path assertions had already been corrected by #730/#731 using os.Stat plus os.SameFile. It reports run 48376410392 on #748 and lists all 11 jobs as pending/in progress at the poll; a Windows media parser/package step had passed, while Windows Go setup and multiple Linux/browser/static/test/bindings/race/Android jobs were still running and Apple/WebKit lanes queued. The log says no job conclusion was available.
+- **Root cause / motivation:** Preserve the status of the W-18 exact-head CI trigger and document that the older daemon path spelling failure is already addressed in the current code.
+- **Status:** **Agent-log/CI handover only; no runtime or test behavior changed.**
+- **Classification:** CI poll; Windows test audit.
+- **Pros:** Prevents the original daemon-path issue from being needlessly reopened and clearly says the new run had no final conclusion at the poll.
+- **Cons / risks:** The handover also contains a likely copy/paste label error referring to “PR #2 exact head” even though this is the PR #4 commit history. The run remained pending/in progress, so no overall pass can be inferred.
+- **Tests / validation:** [skip ci]. Run 48376410392 is cited as an exact-head run at commit #748; the reported statuses are a source-log snapshot, not terminal verification from this audit.
+- **Follow-up:** Inspect reviewer feedback and terminal CI outcomes for run 48376410392; #750 separately records the U3 preventDefault/listener teardown handover.
+
+## Commit #750 — record preventDefault tracing and drag-listener teardown requirements
+
+- **SHA:** [262ae6ab388183a6bf3917731d3da1bcbfa1c457](https://github.com/silicon-valley-mafia/TDrive/commit/262ae6ab388183a6bf3917731d3da1bcbfa1c457)
+- **Parent:** fd62cc73a3fd8d2d3767c4565b193cb60e13defc (#745); parallel U3 event-diagnostic branch.
+- **Message:** U3: record preventDefault trace and teardown handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:45:18 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Records that #743 instruments Event.prototype.preventDefault with a stack trace for the two synthetic events, and #745 tracks dragover/drop event listener lifecycle. The log points out that #745's afterEach assertion runs before Svelte unmount/disposer completion, so it may observe listeners that are about to be removed. It requests async teardown that awaits unmount before asserting the active listener registry is empty, while retaining both defaultPrevented assertions and the event-specific trace. It also records run 48372808062 on #736: one private-marker dragover cancellation assertion failed (2,565 passed, one failed); listed Browser/race/bindings/static/Android/Linux/Windows jobs passed, Apple/WebKit jobs queued.
+- **Root cause / motivation:** Ensure the suite identifies the actual unexpected preventDefault caller and does not misclassify legitimate asynchronous disposer timing as a leaked listener.
+- **Status:** **Agent-log handover only; no test or production code changed.**
+- **Classification:** Test teardown diagnosis; listener lifecycle; CI handover.
+- **Pros:** Retains the reviewer's root-cause requirement and identifies a concrete race in the teardown assertion timing.
+- **Cons / risks:** Neither the listener teardown ordering nor the caller stack has been resolved by this commit; the test must be rerun.
+- **Tests / validation:** [skip ci]. Run 48372808062 results are attributed to the source AGENT-LOG; no local Vitest run was performed here.
+- **Follow-up:** #751 should make the teardown asynchronous and await unmount before checking the tracked listener set; preserve the event-scoped preventDefault assertions.
