@@ -668,3 +668,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Separates strict cache temp cleanup from general owned temp cleanup while retaining SameFile checks and parent-root pinning. Cache-owned files still require volume validation; external fallback files can be removed when the cache is unavailable. Ownership is based on canonical path containment, so its symlink/alias logic must stay consistent with OpenCacheFile.
 - **Tests/validation:** Adds TestRemoveTempFileRemovesExternalFallbackWhenCacheVolumeIsUnavailable and TestRemoveTempFilePreservesCacheTempWhenVolumeIdentityChanges. Exact-SHA check-runs query returned zero runs.
 - **Follow-up:** Continue at #51; inspect whether source-local temp ownership and cleanup semantics are consistently applied to all fallback staging callers.
+
+
+## Commit #51 — route upload ciphertext and multipart cleanup through source-aware staging cleanup
+
+- **SHA:** [ffb9c151abed89b0de2880759d1d7f98a70e2449](https://github.com/silicon-valley-mafia/TDrive/commit/ffb9c151abed89b0de2880759d1d7f98a70e2449)
+- **Message/date:** fix: clean source-local upload staging safely — Deepesh J, 2026-12-01 04:43:44 UTC.
+- **Files:** backend/services/file/upload.go and docs/architecture/cache-storage.md; 18 additions and 12 deletions.
+- **Code changes:** Replaces direct calls to datadir.RemoveCacheTemp for encrypted-upload ciphertext and multipart part staging with the file service's discardStagedTemp wrapper (which now delegates to RemoveTempFile). Removes the direct datadir import from upload.go. Architecture docs distinguish cache-owned scratch cleaned through RemoveCacheTemp from desktop source-local staging cleaned through RemoveTempFile, with the latter validating the custom cache volume only when the source path resolves inside TDrive's cache.
+- **Root cause/motivation:** #50 broadened safe cleanup to source-local fallback files, but these upload call sites still used the cache-only helper and could leave staged ciphertext/parts behind when the temp was created beside the source.
+- **Status:** **Caller migration and architecture correction.**
+- **Classification:** Upload staging lifecycle; cache/source-local cleanup routing.
+- **Pros/cons:** Aligns cleanup with the actual temp-file origin and keeps external fallback cleanup independent of a missing cache volume. Callers continue to ignore many deferred cleanup errors, so an unsafe-to-remove file can remain for manual or later cleanup.
+- **Tests/validation:** No new test in this commit; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #52 makes discardStagedTemp return the underlying cleanup error instead of swallowing it.
+
+## Commit #52 — return staged-temp cleanup errors to callers/tests
+
+- **SHA:** [e0ea93ee3a7294c6270649fa21d61430f92bcc1b](https://github.com/silicon-valley-mafia/TDrive/commit/e0ea93ee3a7294c6270649fa21d61430f92bcc1b)
+- **Message/date:** fix: return staged-file cleanup errors — Deepesh J, 2026-12-01 04:44:38 UTC.
+- **Files:** backend/services/file/service.go and service_cache_location_test.go; 8 additions and 4 deletions.
+- **Code changes:** Changes discardStagedTemp from a void helper that discarded RemoveTempFile's error into an error-returning wrapper. Updates the changed-volume test to require an error and the valid-volume test to require nil.
+- **Root cause/motivation:** The cleanup wrapper hid whether a scratch file was safely removed or intentionally left in place because the volume/path identity check failed.
+- **Status:** **Error-propagation and test assertion improvement.** Existing deferred callers may still explicitly ignore the returned error.
+- **Classification:** Cleanup API contract; error visibility; regression tests.
+- **Pros/cons:** Tests and any caller that chooses to inspect the result can distinguish safe deletion from fail-closed retention. It does not automatically make every deferred cleanup failure visible to the user or logs.
+- **Tests/validation:** Strengthens TestDiscardStagedTempLeavesFileWhenCustomCacheVolumeChanges and TestDiscardStagedTempRemovesFileWhenCacheIsValid. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #53 tightens cache-symlink classification so a symlink inside the cache cannot escape to an external source.
+
+## Commit #53 — reject cache-owned source paths whose symlink resolves outside the cache
+
+- **SHA:** [7a744696234a9722b949dd6f288d434455c92caa](https://github.com/silicon-valley-mafia/TDrive/commit/7a744696234a9722b949dd6f288d434455c92caa)
+- **Message/date:** fix: reject cache symlinks escaping the selected root — Deepesh J, 2026-12-01 04:45:42 UTC.
+- **Files:** backend/datadir/datadir.go; 17 additions and 11 deletions.
+- **Code changes:** OpenCacheFile now records the spelled cache-root path and whether the supplied absolute path is lexically beneath it. It resolves the source path through EvalSymlinks and computes whether the resolved target remains inside the canonical cache root. If the original path was lexically inside the cache but resolves outside, it returns an explicit error instead of ErrPathOutsideCache. A symlink outside that points into the cache can still be treated as cache-owned after its target resolves inside.
+- **Root cause/motivation:** The earlier ownership classifier used resolved containment to support external symlinks into the cache, but could misclassify an in-cache symlink to an external file as an ordinary outside source, allowing openUploadSource to fall back to unrestricted os.Open.
+- **Status:** **Symlink escape classification fix.**
+- **Classification:** Cache ownership; symlink boundary; upload-source policy.
+- **Pros/cons:** Separates an external alias into the cache (acceptable cache-owned source) from a symlink stored under the cache that escapes outside (rejected). A path that cannot be resolved while lexically inside the cache fails rather than falling back. The next commit changes evaluation order so truly external paths do not depend on the cache root existing.
+- **Tests/validation:** No test change in this commit; #47 already covers both symlink directions. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #54 fixes path classification order when the cache root has not been created.
+
+## Commit #54 — classify external upload paths before resolving the cache root
+
+- **SHA:** [a7fa6825327b09a6c83ee53f44e0b9e6cb4e4923](https://github.com/silicon-valley-mafia/TDrive/commit/a7fa6825327b09a6c83ee53f44e0b9e6cb4e4923)
+- **Message/date:** fix: classify outside cache paths before resolving root — Deepesh J, 2026-12-01 04:46:44 UTC.
+- **Files:** backend/datadir/datadir.go; 11 additions and 12 deletions.
+- **Code changes:** OpenCacheFile first computes lexical containment against the configured cache directory spelling, then resolves the supplied source path. Only after the source exists and resolves does it canonicalize the cache root and compare resolved containment. If the requested path is external and the cache root has not been created, it returns ErrPathOutsideCache rather than failing to resolve the cache root. If the input was lexically inside the cache but the cache root/source cannot be resolved, it returns the real error instead of treating it as external.
+- **Root cause/motivation:** #53 canonicalized the cache root before knowing whether the caller's file belonged to it. A normal external file could therefore fail to open simply because the optional TDrive cache directory did not yet exist.
+- **Status:** **Path classification order correction.**
+- **Classification:** External-source fallback; path canonicalization; cache ownership.
+- **Pros/cons:** Keeps ordinary external uploads usable before cache initialization without weakening rejection of an in-cache symlink escape. The behavior relies on distinguishing lexical containment from resolved target containment; those branches are security-sensitive and should remain covered by tests.
+- **Tests/validation:** No test file changed; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #55 adds workflow concurrency cancellation; #56 preserves thumbnail index state through transient volume loss.
+
+## Commit #55 — cancel superseded CI runs for the same pull request
+
+- **SHA:** [a605df7012c0f2f5e5e9cbfdf9511335e7628adf](https://github.com/silicon-valley-mafia/TDrive/commit/a605df7012c0f2f5e5e9cbfdf9511335e7628adf)
+- **Message/date:** ci: cancel superseded pull request runs — Deepesh J, 2026-12-01 04:47:53 UTC.
+- **Files:** .github/workflows/ci.yml; five additions.
+- **Code changes:** Adds GitHub Actions concurrency configuration with group `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` and `cancel-in-progress: true`, grouping runs by workflow plus PR number for PR events or ref for other events.
+- **Root cause/motivation:** Avoid spending CI capacity on older validation runs after a newer commit has superseded them.
+- **Status:** **CI workflow behavior change.**
+- **Classification:** GitHub Actions concurrency; validation resource control.
+- **Pros/cons:** Limits duplicate concurrent runs for the same PR/ref and keeps resources focused on the newest head. It intentionally cancels in-flight validation when a newer run in the same group starts; a cancelled run is not evidence of pass/fail, and jobs that need immutable historical evidence must be associated with a retained exact-head run.
+- **Tests/validation:** Workflow configuration only; exact-SHA check-runs query returned zero runs for this commit. No workflow execution is claimed.
+- **Follow-up:** #56 changes thumbnail LRU index handling when cache volume validation fails transiently.
+
+## Commit #56 — preserve thumbnail cache descriptors/index across transient volume loss
+
+- **SHA:** [ca563f117c660e7df4fc685edf9769b8ded53e19](https://github.com/silicon-valley-mafia/TDrive/commit/ca563f117c660e7df4fc685edf9769b8ded53e19)
+- **Message/date:** fix: preserve thumbnail cache entries on volume loss — Deepesh J, 2026-12-01 05:02:47 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 54 additions and 2 deletions.
+- **Code changes:** In GetLimited, separates openEntryFile error handling from the subsequent cache-volume validation and registers `defer file.Close()` immediately after a successful open. This ensures an opened descriptor is closed even if the selected volume disappears during the next validation. In Has, separates path-check errors (which can mean the entry is missing/stale and can justify forgetting it) from a subsequent validator failure, which is treated as transient and must not remove the LRU/index record. Adds TestCacheHasPreservesIndexWhenVolumeValidationFailsAfterPathCheck, which injects a one-time validation failure after the path lookup, then verifies Has/Get recover the same cached entry when validation is restored.
+- **Root cause/motivation:** A combined `err != nil || checkDir() != nil` branch in Has treated a transient volume-validation failure like a missing file and evicted a valid cache index record. GetLimited also could return on validation failure before deferring file close, potentially leaving an open handle pinning a file on Windows.
+- **Status:** **Cache read/index lifecycle fix with regression test.**
+- **Classification:** Thumbnail cache volume-loss recovery; descriptor ownership; LRU/index integrity.
+- **Pros/cons:** Preserves cache metadata on transient volume loss and fixes descriptor close ownership. The distinction depends on the ordering of separate checks; a volume can still change between a successful check and the later index mutation, which #60 further addresses for lookup failures.
+- **Tests/validation:** Adds TestCacheHasPreservesIndexWhenVolumeValidationFailsAfterPathCheck. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #57 rejects custom cache roots that overlap or resolve into persistent application data and moves preference loading into shared datadir code.
+
+## Commit #57 — share cache-preference loading with the CLI daemon and reject persistent-data overlap
+
+- **SHA:** [7690ab93eeecdd059b9e1bc879466dd197e60a13](https://github.com/silicon-valley-mafia/TDrive/commit/7690ab93eeecdd059b9e1bc879466dd197e60a13)
+- **Message/date:** fix: reject cache symlinks into persistent data — Deepesh J, 2026-12-01 05:57:49 UTC.
+- **Files:** backend/daemon/server.go; new backend/datadir/cache_location.go; backend/datadir/datadir_test.go; docs/architecture/cache-storage.md; internal/app/cache_location.go; 309 additions and 83 deletions.
+- **Code changes:** Moves persisted cache-location preference loading from internal/app into shared datadir.LoadCustomCacheLocation, exporting CacheLocationConfigName. The loader reads cache-location.json from TDrive's persistent data directory, parses base and marker, sets the explicit cache override before probing the selected volume (so an unavailable selected volume remains fail-closed), validates the base directory/marker, canonicalizes paths, rejects cache/persistent-data overlap in either direction, rejects symlinked cache bases and TDrive cache-child symlinks that resolve into persistent data, then validates the selected volume. The GUI loader delegates to this shared function and still performs its desktop writability probe. backend/daemon/server.go invokes LoadCustomCacheLocation before core.New, so the CLI daemon uses the same saved cache preference instead of silently using its default cache.
+- **Root cause/motivation:** The GUI and CLI daemon are separate backend processes; loading the custom cache preference only in the GUI meant CLI upload/staging could use another volume. In addition, a selected base or cache-child symlink must not route disposable cache writes into persistent SQLite/session/encryption data.
+- **Status:** **Shared GUI/daemon preference loading and persistent-data overlap protection added.**
+- **Classification:** Startup preference loading; CLI/GUI integration; cache-root symlink policy; durable data separation.
+- **Pros/cons:** Gives both desktop backend owners a single loader and prevents cache roots/children from overlapping persistent application data, including through symlinks. The loader uses os.ReadFile without an explicit payload size bound in this revision; malformed JSON handling is improved in #59, but a very large preference file can still cause unbounded read allocation unless a later change adds a bound. Some unsafe overlap branches intentionally clear the custom override, while unavailable/mismatched volume branches keep it explicit and fail closed; these recovery choices should remain deliberate.
+- **Tests/validation:** Adds six datadir tests: apply a saved base; keep an unavailable override fail-closed; reject marker mismatch without fallback; reject persistent-data overlap; reject a cache-child symlink into persistent data; reject a symlinked base. Architecture docs updated. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #58 makes a canonical path expectation portable on Windows; #59 handles malformed/unreadable/dangling preference files fail-closed; #60 preserves thumbnail index entries when the cache volume is lost during path lookup.
+
+## Commit #58 — compare canonical cache paths in the Windows test
+
+- **SHA:** [09fe768f0ba0492f92a46aae7ba2a54a19b60958](https://github.com/silicon-valley-mafia/TDrive/commit/09fe768f0ba0492f92a46aae7ba2a54a19b60958)
+- **Message/date:** test: compare canonical cache paths on Windows — Deepesh J, 2026-12-01 06:10:17 UTC.
+- **Files:** internal/app/cache_location_test.go; two additions and four deletions.
+- **Code changes:** In TestLoadCacheLocationWithLegacyPreferenceFailsClosed, compares datadir.CacheBase against canonicalTestPath(t, base) instead of filepath.Abs(base), matching the path normalization the loader performs.
+- **Root cause/motivation:** The test assumed an absolute lexical path would equal the canonical path returned after resolving platform-specific aliases.
+- **Status:** **Test portability correction only.**
+- **Classification:** Cross-platform test path normalization.
+- **Pros/cons:** Aligns the expectation with canonicalization and avoids false negatives on platforms that expose path aliases. It does not alter loader behavior.
+- **Tests/validation:** One test assertion updated; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #59 makes invalid preference-file state explicitly fail closed.
+
+## Commit #59 — fail closed when a cache preference file exists but is invalid
+
+- **SHA:** [862b1bbe5af3b5dab6bf7c2b0615d07ae05eec3d](https://github.com/silicon-valley-mafia/TDrive/commit/862b1bbe5af3b5dab6bf7c2b0615d07ae05eec3d)
+- **Message/date:** fix: fail closed on invalid cache preference — Deepesh J, 2026-12-01 06:28:05 UTC.
+- **Files:** backend/datadir/cache_location.go and datadir_test.go; 59 additions and 3 deletions.
+- **Code changes:** Introduces failClosedCacheLocationPreference(configPath), which installs an unusable explicit cache override rooted at the preference-file path. LoadCustomCacheLocation distinguishes a truly absent preference (Lstat also says not-exist, so no override/default cache is selected) from a dangling symlink or unreadable/malformed file (preference exists but cannot be trusted). Read errors, JSON parse errors, empty base and base-resolution errors all install the fail-closed override before returning an error. Adds tests for malformed preference forcing the unusable override and for an absent preference preserving normal default behavior.
+- **Root cause/motivation:** Before this change, a malformed/unreadable cache-location.json could return an error before any custom override was installed, leaving the app able to fall back to the OS cache and conceal the invalid saved preference state.
+- **Status:** **Preference corruption/failure now blocks fallback.**
+- **Classification:** Startup fail-closed behavior; persisted settings error handling.
+- **Pros/cons:** Distinguishes no saved preference from a present-but-invalid preference and ensures the latter cannot silently route cache writes to another volume. It intentionally leaves an invalid custom override active; the UI must provide a way to reselect/reset the location. The preference read remains unbounded in this commit, so size limiting is still an open review item.
+- **Tests/validation:** Adds TestLoadCustomCacheLocationFailsClosedForMalformedPreference and TestLoadCustomCacheLocationKeepsDefaultWhenPreferenceIsAbsent. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #60 extends fail-closed recovery semantics to thumbnail LRU index records when filesystem lookup fails because the selected volume disappeared.
+
+## Commit #60 — preserve thumbnail LRU index entries when volume validation fails during lookup
+
+- **SHA:** [f6df02b7d0ff5ef37522c455f7a5eed259c3c8bc](https://github.com/silicon-valley-mafia/TDrive/commit/f6df02b7d0ff5ef37522c455f7a5eed259c3c8bc)
+- **Message/date:** fix: preserve thumbnail index during volume loss — Deepesh J, 2026-12-01 06:32:36 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 85 additions and 12 deletions.
+- **Code changes:** Replaces unconditional forgetLocked calls in GetLimited/Has error handling with forgetIfAvailable. The helper calls c.checkDir before acquiring the mutex and removing the index entry, so a path lookup failure caused by a transient unavailable volume should not make the cache forget a valid entry. Adds TestCachePreservesIndexWhenVolumeDisappearsDuringPathLookup for both Has and GetLimited: validation triggers a directory rename/replacement just before path lookup, the path lookup fails, a subsequent validation reports the volume unavailable, then the selected directory is restored and the same indexed entry must still be readable.
+- **Root cause/motivation:** #56 stopped treating an explicit post-path-check validator failure as a missing file, but the filesystem lookup itself could fail during an unmount/replacement before the caller's next volume check. The old code immediately forgot the index record on that lookup error.
+- **Status:** **Index-preservation recovery fix with adversarial test.**
+- **Classification:** Thumbnail cache LRU/index integrity; removable-volume recovery.
+- **Pros/cons:** Allows cache reads to resume after the same selected volume returns, instead of losing index state on transient path errors. The checkDir call is not atomic with the subsequent mutex/index update, so a volume change in the narrow interval after validation and before forgetLocked may still race; later locking/validator design should be assessed before treating this as a fully atomic guard.
+- **Tests/validation:** Adds TestCachePreservesIndexWhenVolumeDisappearsDuringPathLookup with Has and GetLimited subtests. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Continue at #61; review preference read bounds, cache-root validity and thumbnail-index state transitions against the later consolidated implementation.
