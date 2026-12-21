@@ -4863,3 +4863,136 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Identifies the exact loop termination condition and proposes a regression using a Unicode extension over 180 bytes. A robust fix must cap the extension too, remove complete UTF-8 runes, and keep the returned component valid UTF-8 rather than merely dropping the basename.
 - **Tests/validation:** Agent-log-only [skip ci]. Proposed TestSafeURLDownloadFilenameCapsLongExtensions; source log notes the current code fails it. Exact-SHA check-runs returned zero.
 - **Follow-up:** Fix total extension+basename truncation and test an extension alone exceeding 180 bytes plus ordinary multi-dot names and UTF-8 validity.
+
+
+## Commit #371 — ask the owner whether RAM-budget work remains in the cache-location PR
+
+- **SHA:** [283d33dc2e9737395a1edd629683d07815b4b5c6](https://github.com/silicon-valley-mafia/TDrive/commit/283d33dc2e9737395a1edd629683d07815b4b5c6)
+- **Message/date:** review: ask owner to confirm RAM budget scope [skip ci] — Deepesh J, 2026-12-08 17:35:35 UTC.
+- **Files:** .review/AGENT-LOG.md; nine additions.
+- **Code changes:** Records a direct owner decision request. The R1-CI-3 Go/frontend/race/Linux/Windows/Android/bindings/browser gate was green on run 48117569582 except staticcheck's unused wrapper, removed in #366 but not yet validated. The agent notes R2 has expanded the custom cache-location PR into a process-wide RAM-budget feature spanning media cache, image/thumbnail decode, fMP4, downloads, previews and photo snapshots. It asks whether this scope should stay in the current PR or be moved to a dedicated PR, and notes two remaining defects if retained: range fetch buffers allocated before reservation and source/output fMP4 overlap under-accounted.
+- **Root cause/motivation:** The implementation expanded significantly beyond custom cache storage, so the owner must explicitly accept or split the memory-management scope before additional work.
+- **Status:** **Owner decision request only.** No product code or PR metadata changed.
+- **Classification:** Scope governance; owner acceptance; memory-budget architectural boundary.
+- **Pros/cons:** Makes scope and remaining accounting defects visible before further feature work. It does not resolve whether RAM admission belongs here or whether a follow-up PR should own it.
+- **Tests/validation:** Agent-log-only [skip ci]. Run 48117569582 is described as passing the specified core Linux/Windows/race jobs apart from an older staticcheck U1000. Exact-SHA check-runs for this commit returned zero.
+- **Follow-up:** #377 fixes both outstanding R2 accounting defects. The actual owner scope decision is still not present in this commit.
+
+## Commit #372 — record proposal research and the Wails native drop-delivery boundary
+
+- **SHA:** [8996ac2071f5c4faf72b677603aa27b748e46dc4](https://github.com/silicon-valley-mafia/TDrive/commit/8996ac2071f5c4faf72b677603aa27b748e46dc4)
+- **Message/date:** D: record proposal research and Wails drop routing [skip ci] — Deepesh J, 2026-12-08 17:49:32 UTC.
+- **Files:** .review/AGENT-LOG.md; 53 additions.
+- **Code changes:** Records a read-through of the draft URL-import proposal package in public-shed-1, including master proposal, architecture, workflow, security/reliability, roadmap, decisions, verification matrix, direct-HTTP/multiple-URL/browser-intake phase issues and community notes on budgets/concurrency/bounded-memory encryption. The log says this package remains a draft, and the current U1/U2/Phase-6 review directives take precedence over the older five-phase/future roadmap; aria2c, extraction and FFmpeg are not part of the accepted scope. It identifies the intended Resolve → Acquire → Upload separation, request-indexed partial failures, no blind retry after unknown Telegram outcome, queue source ownership and the risk of persisting signed URLs. It notes a design deviation: the security proposal prefers opaque physical staging names plus display-name metadata, whereas current URL staging uses a sanitized remote basename inside a private per-transfer random directory because the existing path-oriented uploader derives the published name from the staged path. It also audits Wails v3.0.0-beta.22 source for drag-and-drop payload delivery: Windows WebView2 leaves non-Files URL/HTML drops to DOM handlers; macOS WKWebView's native overlay explicitly registers file-name pasteboard types only, so URL/HTML-only behavior remains unproven; Linux WebKitGTK claims text/uri-list as a file drop but converts only file:// URIs, so HTTP(S) webpage-image/video URI drops can be consumed and discarded before WebKit sees them. TDrive's native files_dropped event carries paths, not URL/HTML data.
+- **Root cause/motivation:** Reconcile the actual codebase with the proposal's accepted contracts and test whether the Wails native drop layer supports Phase 6 webpage image/video intake on all desktop platforms.
+- **Status:** **Research/evidence and open-question record only.** No TDrive or Wails code changed.
+- **Classification:** Architecture/spec research; scope reconciliation; cross-platform drag-and-drop compatibility.
+- **Pros/cons:** Establishes precise OS-specific limitations instead of assuming the browser DOM receives all external drags. Windows source supports URL/HTML non-file handling; Linux has a concrete URI-list consumption gap; macOS requires manual verification. It also documents deviations from opaque staging names and signed-URL privacy constraints. The package's own roadmap has inconsistent phase counts, so current reviewer directives—not old proposal labels—must remain the authority.
+- **Tests/validation:** Source inspection only; no product tests. Exact-SHA check-runs returned zero. The log explicitly requests manual Windows/WebView2, macOS/WKWebView and Linux/WebKitGTK checks for file, URL/HTML, HTTP(S) URI-list and image/video payloads.
+- **Follow-up:** Keep Linux HTTP(S) URI-list handling and macOS non-file drag behavior as open platform gates unless a Wails patch/upgrade or TDrive fallback proves the payload is delivered.
+
+## Commit #373 — enforce the 180-byte filename cap even when the extension alone is oversized
+
+- **SHA:** [742abaee4c3b9d7ca3ed5aab5ddb6822d11ba095](https://github.com/silicon-valley-mafia/TDrive/commit/742abaee4c3b9d7ca3ed5aab5ddb6822d11ba095)
+- **Message/date:** U1: enforce URL filename byte limit — Deepesh J, 2026-12-08 17:54:50 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go and url_download_test.go; 51 additions and 3 deletions.
+- **Code changes:** Changes safeURLDownloadFilename truncation so it first removes complete UTF-8 runes from the basename while the combined basename+extension exceeds 180 bytes; if the basename is empty and the extension alone remains too long, it then removes complete UTF-8 runes from the extension. Adds TestSafeURLDownloadFilenameCapsLongExtensions with a Unicode extension whose byte length alone exceeds the cap, asserting output <=180 bytes and valid UTF-8. The agent log also records final outcomes for run 48119658891: browser and Android passed, generated bindings passed; static/race/Go tests/Linux/Windows failed due syntax in the console alias test; macOS and WebKit cancelled, iOS success.
+- **Root cause/motivation:** #370 identified that the former loop only trimmed the base. If filepath.Ext(name) itself exceeded 180 bytes, the base became empty and the decoder loop exited with the oversized extension unchanged.
+- **Status:** **Filename byte-cap fix plus regression test.** The same commit's CI log shows the broader branch still had an unrelated Go test-fixture parser error.
+- **Classification:** Filename sanitation; UTF-8-safe byte bound; untrusted Content-Disposition hardening.
+- **Pros/cons:** Enforces a total component cap even for pathological extensions and keeps UTF-8 valid by deleting whole runes. It does not preserve the complete original extension when the extension alone exceeds the cap; this is unavoidable under the 180-byte component limit and the file remains safely bounded.
+- **Tests/validation:** Adds TestSafeURLDownloadFilenameCapsLongExtensions. Agent-log-reported run 48119658891 was failure overall due the malformed console-alias test literal, not the long-extension change. Exact-SHA check-runs for this commit returned zero.
+- **Follow-up:** #376 fixes the malformed alias-test literal; #379 records the next exact test gate result.
+
+## Commit #374 — record an unbounded URL-input length finding
+
+- **SHA:** [4ca537ee484410828b703cb16f9a03b2df1d912a](https://github.com/silicon-valley-mafia/TDrive/commit/4ca537ee484410828b703cb16f9a03b2df1d912a)
+- **Message/date:** U1: record URL input length boundary [skip ci] — Deepesh J, 2026-12-08 18:04:49 UTC.
+- **Files:** .review/AGENT-LOG.md; 23 additions.
+- **Code changes:** Logs that backend URLDownloader accepts a raw URL string and passes it to url.Parse without a raw input byte limit, while frontend url-import-model splits and retains all invalid textarea lines without a total textarea or per-line URL cap. The valid unique URL list has a 20-item cap, but that does not constrain one huge URL or a huge paste dominated by invalid lines. Proposes an 8 KiB backend URL limit checked before trim/parse, a matching frontend per-line limit and aggregate paste bound (roughly 20×8 KiB plus bounded newline overhead), summarized errors instead of retaining arbitrary invalid strings, and Go/Vitest regressions. It also records a then-current CI #303 snapshot on #373 with parser error from the console alias fixture; several completed jobs failed, some platform jobs remained queued.
+- **Root cause/motivation:** Bounds on response bytes, valid URL count and disk usage do not limit URL text parsing or retention of invalid pasted text in the renderer.
+- **Status:** **U1 finding only.** No URLDownloader/frontend code changed.
+- **Classification:** Input validation; resource-exhaustion boundary; frontend invalid-input retention.
+- **Pros/cons:** Identifies both backend and frontend allocation surfaces. The proposed exact 8 KiB/aggregate limit is a recommendation, not an accepted or implemented requirement yet; ensure signed CDN URLs remain supported within the chosen cap and reject before copying/retaining the large raw input.
+- **Tests/validation:** Agent-log-only [skip ci]. Proposes TestURLDownloaderRejectsOversizedURLInput and Vitest per-line/aggregate paste cases. Exact-SHA check-runs returned zero.
+- **Follow-up:** Owner/reviewer should decide the cap; implement before treating URL text input as bounded.
+
+## Commit #375 — reviewer blocks further U1 changes on a malformed filename test fixture
+
+- **SHA:** [d680d75084dcd554073445b82dc9c4b50a785d06](https://github.com/silicon-valley-mafia/TDrive/commit/d680d75084dcd554073445b82dc9c4b50a785d06)
+- **Message/date:** review: F8 test file compile error [skip ci] — silicon-valley-mafia, 2026-12-08 18:08:26 UTC.
+- **Files:** .review/REVIEW.md; eight additions.
+- **Code changes:** Reviewer identifies that TestSafeURLDownloadFilenamePrefixesWindowsConsoleAliases uses a Go double-quoted fmt.Sprintf string containing four backslashes before each quote. In Go, the first two backslashes form one literal backslash and the following escaped quote terminates the string, leaving an invalid remainder and causing a parser error. The correction must use the same one-backslash escaped quotes as the nearby valid filename fixture or use a raw string. Reviewer requests one small code commit with CI enabled, then wait for the run; no other U1 implementation work until the test/build result is green.
+- **Root cause/motivation:** The previously added Windows alias regression test did not parse as Go source and repeatedly caused Go tests, race, static analysis and native Linux/Windows builds to fail before test execution.
+- **Status:** **Reviewer build-blocker finding.** No code changed.
+- **Classification:** Test fixture syntax; build-blocking defect; reviewer gate.
+- **Pros/cons:** Isolates the actual parser failure and avoids chasing secondary staticcheck U1000 messages caused by an unparsed package. The directive constrains follow-up work to the syntax correction only until CI is green.
+- **Tests/validation:** Review-only [skip ci]. It references runs 48119658891 and 48123966530 failing at url_download_test.go:426; current exact-SHA check-runs returned zero.
+- **Follow-up:** #376 fixes the literal; #378–#380 record the subsequent CI result and final cancelled/queued platform states.
+
+## Commit #376 — fix the Windows console alias test string literal
+
+- **SHA:** [281face36d9df89649678b1901d9a5d95a35bff5](https://github.com/silicon-valley-mafia/TDrive/commit/281face36d9df89649678b1901d9a5d95a35bff5)
+- **Message/date:** U1: fix Windows console alias test literal — Deepesh J, 2026-12-08 18:10:13 UTC.
+- **Files:** .review/AGENT-LOG.md and backend/services/file/url_download_test.go; one test line changed plus five log lines.
+- **Code changes:** Replaces the four-backslash malformed fmt.Sprintf format string with the exact valid Go double-quoted string literal used by the adjacent superscript-device test: `attachment; filename=\"%s\"`. The agent log says the next run should be the single validation batch for this compile fix and no further U1 implementation should be added before the result.
+- **Root cause/motivation:** Implement the exact reviewer-requested syntax fix from #375.
+- **Status:** **Build-blocking test syntax correction.** No product behavior change.
+- **Classification:** Go test compile correction; Windows filename test.
+- **Pros/cons:** Minimal and directly addresses the parser error. It restores compilation but does not by itself prove the new CONIN$/CONOUT$ behavior on Windows; the platform test must still run.
+- **Tests/validation:** One-line fixture correction. Agent log says CI #304 was triggered; #378–#380 record outcomes. Exact-SHA check-runs returned zero.
+- **Follow-up:** Read the final CI matrix and distinguish succeeded jobs from macOS/iOS cancellations and WebKit queued state.
+
+## Commit #377 — reserve media range buffers before allocation and account source plus encoded fMP4 output
+
+- **SHA:** [f46e67662d89e85fb41e156693624a6a10ddec34](https://github.com/silicon-valley-mafia/TDrive/commit/f46e67662d89e85fb41e156693624a6a10ddec34)
+- **Message/date:** fix: account range and remux working sets — Deepesh J, 2026-12-08 18:14:01 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/media/cache.go, range_reader.go, range_reader_test.go, remux/fmp4.go and fmp4_test.go; 482 additions and 55 deletions.
+- **Code changes — pre-admission fetch buffers:** `blockCache.reserveTransient(ctx,size)` tries ProcessBudget.TryReserve before a range buffer is allocated, evicts LRU cache entries first, then waits cancellably for other transient reservations if eviction cannot free enough space. `RangeReader.fetchSpan` reserves the full range buffer before `make([]byte,limit)` and releases on cancellation/error. An impossible/oversized fetch is rejected before `ReadDocumentRange`.
+- **Code changes — leased cache entries:** Adds `blockLease` and reader counts to cache entries. RangeReader readers use acquire, copy from the lease and release; cache eviction/clear marks an entry evicted but keeps its reservation until its last active reader has finished. Flight waiters are counted under RangeReader.mu; when a flight is published its cache entry is pre-pinned for waiters, or the flight keeps the data/reservation alive until all waiters copy if the block cannot be retained. Cancelled waiters drop their reference. The cache-miss/flight-removal race is closed by checking cache/flight under the same RangeReader lock. This avoids releasing a reservation while a caller still reads the underlying byte slice.
+- **Code changes — fMP4 peak accounting:** Replaces the earlier incremental-difference reservation with a separate TryReserve for the entire estimated encoded output while the source cluster reservation remains live. EncodedSegment owns both reservations; HLS still defers Release until after writeHLS returns. The updated test rejects a budget that could fit max(source,output) but not their sum, then verifies exact-sum admission and complete release.
+- **Root cause/motivation:** #365 found two incomplete budget edges: RangeReader allocated per-flight buffers before charging the process budget, and fMP4 accounted approximately max(source,output) even though source samples and encoded output coexist during muxing.
+- **Status:** **Both identified R2 working-set gaps addressed in production code and regression tests.**
+- **Classification:** Process memory admission; cache/flight lifetime; read leases; fMP4 peak allocation accounting.
+- **Pros/cons:** Moves reservation before source allocation/network read, evicts retained cache entries to make room, supports cancellable wait under transient pressure, keeps cached entry charges until readers release, and separately charges simultaneous source and output fMP4 working sets. The cache read lease and flight waiter bookkeeping substantially increase concurrency complexity: correctness depends on increment/decrement symmetry across cache hits, failed flights, cancellation, publication, eviction, clear and multiple waiters. The new tests cover rejection-before-fetch, LRU eviction for a new buffer, cancellation while waiting and delayed release after an active reader. Further stress/race testing remains important.
+- **Tests/validation:** Adds TestRangeReaderReservesBlockBeforeFetching, TestRangeReaderEvictsCachedBlockBeforeReservingFetch, TestRangeReaderCancellationWhileWaitingForBudgetDoesNotFetch, TestBudgetedBlockCacheKeepsReservationUntilReaderReleasesEvictedEntry and TestMediaSegmentBudgetedCountsSourceAndOutputWorkingSetsTogether. Agent log reports CI #304 only for the filename literal fix, not for this #377 memory code. Exact-SHA check-runs for #377 returned zero; no CI pass claimed.
+- **Follow-up:** Ensure the next scheduled CI includes race coverage for multiple waiters, cancellation, cache eviction/clear and Service close; keep source+output reservation lifetime alive through actual HLS response completion.
+
+## Commit #378 — record progress for CI run 48127010449 after the filename test correction
+
+- **SHA:** [8988ff7bea67b4d6640ed69e07de15c220a01fc8](https://github.com/silicon-valley-mafia/TDrive/commit/8988ff7bea67b4d6640ed69e07de15c220a01fc8)
+- **Message/date:** U1: record CI 304 progress [skip ci] — Deepesh J, 2026-12-08 18:26:32 UTC.
+- **Files:** .review/AGENT-LOG.md; 18 additions.
+- **Code changes:** Records interim job state for run 48127010449 on #376: static/vulnerability, browser contracts, tests/frontend, Android, Windows, race and generated bindings completed successfully; Linux Wails was still in progress; macOS, iOS and WebKit remained queued at that poll.
+- **Root cause/motivation:** Track whether the corrected Go test file restores build/test execution after two previous parser failures.
+- **Status:** **Agent-log progress snapshot only.**
+- **Classification:** CI bookkeeping; compile-fix validation.
+- **Pros/cons:** Shows the core compile/test lanes succeeding while correctly keeping the remaining platform jobs queued/in progress. A progress snapshot cannot be used as final CI conclusion.
+- **Tests/validation:** Run 48127010449 agent-log snapshot. Exact-SHA check-runs returned zero.
+- **Follow-up:** #379 gives final test-gate accounting; #380 corrects final macOS/iOS status to cancelled rather than queued.
+
+## Commit #379 — record final CI #304 test gate results after the filename compile fix
+
+- **SHA:** [485e37d2536e70d8903d195e76d07f688341ea41](https://github.com/silicon-valley-mafia/TDrive/commit/485e37d2536e70d8903d195e76d07f688341ea41)
+- **Message/date:** U1: record CI 304 test gate results [skip ci] — Deepesh J, 2026-12-08 18:28:54 UTC.
+- **Files:** .review/AGENT-LOG.md; 23 additions.
+- **Code changes:** Records the completed job snapshot for run 48127010449 on #376. Tests/frontend (Go tests/vet, frontend typecheck/lint/coverage/build), static/vulnerability, targeted race, generated bindings, browser contracts, Android, Linux Wails/AppImage and Windows Wails/installer passed. macOS Wails and iOS were cancelled; WebKit remained queued; Windows Store sideload was skipped by draft-PR conditions. It asks whether iOS cancellation should be rerun on the same workflow or remain an unresolved platform gate.
+- **Root cause/motivation:** Close out the Go parser fix and differentiate executed green jobs from cancellations and unexecuted WebKit.
+- **Status:** **CI closeout for the test-fixture compile failure; platform gate still unresolved.**
+- **Classification:** CI test gate; platform job status; reviewer question.
+- **Pros/cons:** Records that the malformed source no longer blocks all jobs and the tests/frontend, race, static and major native lanes passed. MacOS/iOS cancellations are not passes, and WebKit was not executed; the later #380 correction confirms final statuses more precisely.
+- **Tests/validation:** Run 48127010449 agent-log report. Exact-SHA check-runs returned zero; the evidence is source-log reported and tied to #376's tested head.
+- **Follow-up:** #380 corrects the final queued-vs-cancelled status. A later run is still needed for current #377 memory changes and unresolved native platform gates.
+
+## Commit #380 — correct final CI #304 macOS/iOS/WebKit job states
+
+- **SHA:** [ab9177700e01b7d1c28104f6b4966d6fe6726310](https://github.com/silicon-valley-mafia/TDrive/commit/ab9177700e01b7d1c28104f6b4966d6fe6726310)
+- **Message/date:** U1: correct CI 304 platform job states [skip ci] — Deepesh J, 2026-12-08 18:30:12 UTC.
+- **Files:** .review/AGENT-LOG.md; 26 additions.
+- **Code changes:** Corrects the earlier #379 snapshot: final run 48127010449 states macOS Wails build was **cancelled**, iOS build was **cancelled**, WebKit media contracts remained **queued**, Linux Wails/AppImage passed, and the other executed jobs passed. Windows Store sideload was skipped. It asks the reviewer to rerun macOS/iOS or accept them as unresolved platform gates; it explicitly does not count either cancellation as a pass.
+- **Root cause/motivation:** The earlier report used a pre-completion snapshot and inaccurately described macOS/iOS as queued. This log captures the final job state.
+- **Status:** **CI bookkeeping correction only.** No product code changed.
+- **Classification:** CI result correction; platform verification status.
+- **Pros/cons:** Fixes the distinction between cancelled and queued: macOS/iOS had started and were cancelled; WebKit had not run. It avoids overstating platform readiness. No rerun result appears in this commit.
+- **Tests/validation:** Agent-log report for run 48127010449 on #376: Go/frontend tests, vet, race, static, bindings, browser, Android, Linux and Windows passed; macOS/iOS cancelled; WebKit queued; Store skipped. Exact-SHA check-runs returned zero.
+- **Follow-up:** Obtain reviewer decision/requeue for macOS and iOS; run WebKit; and obtain a later exact-head CI run for #377's range/fMP4 memory ownership changes.
