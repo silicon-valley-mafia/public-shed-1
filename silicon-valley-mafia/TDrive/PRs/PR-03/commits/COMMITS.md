@@ -2178,7 +2178,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Satisfies the review-first spec while retaining immediate import for users who prefer it.
 - **Cons / risks:** Requires persisted setting, modal integration, item merging, cancellation cleanup and careful prevention of premature acquisition.
 - **Tests / validation:** Documentation/reviewer instruction only; no code/tests changed.
-- **Follow-up:** #157 records D-U3-5 closure and schedules C-U3-7 after D6; #161 begins its test-first implementation.
+- **Follow-up:** #157 records D-U3-5 closure and schedules C-U3-7 after D6; #162 begins its test-first implementation.
 
 
 ## Commit #157 — record D-U3-5 CI completion and next work
@@ -2239,9 +2239,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Shows both named tests failing before and passing after the fix, including Windows job coverage; carries forward remaining platform caveats.
 - **Cons / risks:** Darwin/iOS/WebKit were not all completed in the snapshot; no physical device manual testing is implied. The review-before-import Settings behavior has not yet been implemented.
 - **Tests / validation:** Run 48288043876 on #159: Tests/frontend, race, static, generated bindings, browser, Android, Linux and Windows passed; Darwin in progress, iOS/WebKit queued; Store skipped.
-- **Follow-up:** #161 begins test-first coverage for the owner-ratified Settings review gate. V/X/T, integrated U1–U3 sweep and wrap-up remain outstanding.
+- **Follow-up:** #162 begins test-first coverage for the owner-ratified Settings review gate. V/X/T, integrated U1–U3 sweep and wrap-up remain outstanding.
 
-## Commit #161 — close D-U3-5/D-U3-6 and add D-U3-7 filename-control security defect
+## Commit #162 — close D-U3-5/D-U3-6 and add D-U3-7 filename-control security defect
 
 - **SHA:** [fd5f34caab24307f2b3d9af4bebbd61e2cf4e043](https://github.com/silicon-valley-mafia/TDrive/commit/fd5f34caab24307f2b3d9af4bebbd61e2cf4e043)
 - **Message:** review: D-U3-5/6 closed, new DEFECT D-U3-7 (bidi/C1 controls in downloaded names) + directive 11:45 UTC [skip ci]
@@ -2346,7 +2346,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Converts 33 non-T feature/behavior gaps into ten staged feature workstreams and a formal final test gate. Makes explicit that “all commits audited” is not equivalent to “PR satisfies spec.”
 - **Cons / risks:** Substantially increases scope and effort; feature IDs and underlying matrix rows must remain synchronized. Reviewer defaults are not owner decisions until confirmed. All F and Z statuses begin missing.
 - **Tests / validation:** Documentation-only. The commit itself omitted [skip ci] and triggered run 48304064489, which the reviewer later cancelled; #169 clarifies that only one workflow run is permitted per four code commits, so review-only commits must carry [skip ci].
-- **Follow-up:** #169 clarifies the owner CI budget; #161 test-first Settings review gate remains the next product implementation, followed by F1–F10, V/X/T, sweep and Z.
+- **Follow-up:** #169 clarifies the owner CI budget; #162 test-first Settings review gate remains the next product implementation, followed by F1–F10, V/X/T, sweep and Z.
 
 ## Commit #169 — re-confirm four-code-commit CI budget and push semantics
 
