@@ -1061,3 +1061,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Prevents writing against an incomplete inventory and charges failed-to-delete temp residue against cache quota. If a persistent non-volume traversal error remains, the cache stays uninitialized and new writes are blocked until a later scan succeeds—safe but unavailable. The scanner still uses filepath.WalkDir over the cache path and validates the volume repeatedly rather than holding one opened root for the entire scan; later root-pinning and scan changes should be assessed for remaining TOCTOU exposure.
 - **Tests/validation:** Adds TestCacheBlocksWritesWhenStaleTempCannotBeRemoved and TestCacheDoesNotCommitPartialIndexAfterTraversalError (the latter skips Windows due directory permission semantics). Exact-SHA check-runs query returned zero runs.
 - **Follow-up:** Continue with #81; trace how incomplete scans, stale-temp accounting, root pinning and active writer state interact in later thumbnail-cache changes.
+
+
+## Commit #81 — place the incomplete-scan test under a real thumbnail shard
+
+- **SHA:** [d78700ffc8bf798332e58372ff03604975a931cf](https://github.com/silicon-valley-mafia/TDrive/commit/d78700ffc8bf798332e58372ff03604975a931cf)
+- **Message/date:** test: hide a real thumbnail shard during index scan — Deepesh J, 2026-12-01 10:04:47 UTC.
+- **Files:** backend/thumbnail/cache_test.go; five additions and three deletions.
+- **Code changes:** Adjusts TestCacheDoesNotCommitPartialIndexAfterTraversalError so its unreadable directory is the first actual hash-shard component of a thumbnail key, rather than an arbitrary `zz-unreadable` directory that the scanner might never need to traverse as a shard containing an indexed thumbnail.
+- **Root cause/motivation:** The #80 test was meant to prove that a real cache shard cannot be read during index rebuild, but its prior synthetic directory did not model the exact shard hierarchy used by cache entries.
+- **Status:** **Test fixture correction only.**
+- **Classification:** Thumbnail index scan regression; test realism.
+- **Pros/cons:** Makes the failure exercise an actual first-level shard and its hidden descendant. It still relies on Unix directory mode semantics and skips where the test process can read a mode-000 directory.
+- **Tests/validation:** Updates TestCacheDoesNotCommitPartialIndexAfterTraversalError; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #82 marks the LRU index dirty when a temporary file cannot be removed during a Put failure/volume-loss path.
+
+## Commit #82 — mark thumbnail index dirty when failed temp cleanup leaves bytes behind
+
+- **SHA:** [3621c5895f5905d1ef0511a375b52a6a35ff522b](https://github.com/silicon-valley-mafia/TDrive/commit/3621c5895f5905d1ef0511a375b52a6a35ff522b)
+- **Message/date:** fix: account for cache temps after volume loss — Deepesh J, 2026-12-01 10:46:27 UTC.
+- **Files:** backend/thumbnail/cache.go, cache_test.go, docs/architecture/cache-storage.md; 160 additions and 19 deletions.
+- **Code changes:** Put now marks indexDirty if it successfully creates a temp but cannot Stat it, or if any later failure path cannot safely remove the temp using removeFileIfSameOnRoot. A new discardTemp closure closes the descriptor, attempts inode-pinned deletion and marks the index dirty if bytes may remain. Write, close, validation, identity-check and rename failures return errors.Join(primary, cleanup error) so both the operation failure and cleanup failure remain observable. Adds TestCacheReindexesWhenTempCleanupFailsDuringVolumeLoss: it removes the selected volume after a temp exists, requires Put to fail and leave one temp on the original volume, then simulates remount and verifies the next index rebuild deletes the orphan and retains only the valid indexed entry. Architecture docs now describe verified updater handoff from pinned cache payload to an install-side temporary file.
+- **Root cause/motivation:** #80 accounted for undeletable stale temps discovered during startup scans, but Put's own failure paths could leave a temp behind after an unmount/path replacement without telling the in-memory index it was dirty.
+- **Status:** **Put cleanup failures now trigger index rebuild and quota re-accounting.**
+- **Classification:** Thumbnail temp-file lifecycle; volume-loss recovery; cache capacity correctness.
+- **Pros/cons:** Propagates cleanup errors and ensures retained scratch files become visible to the next full scan before new writes are admitted. Cleanup is still best-effort on the immediate failure path; the correctness mechanism is deferred re-index/overflow accounting after the volume becomes available again.
+- **Tests/validation:** Adds TestCacheReindexesWhenTempCleanupFailsDuringVolumeLoss, skipped on Windows due opened-directory rename constraints. Docs updated. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #83 serializes Put's final publication with LRU eviction so a rename cannot race a deletion based on the previous file generation.
+
+## Commit #83 — serialize thumbnail file publication with LRU eviction
+
+- **SHA:** [71935cd9d1f5dd9515f5da65091fdf3a8514ec67](https://github.com/silicon-valley-mafia/TDrive/commit/71935cd9d1f5dd9515f5da65091fdf3a8514ec67)
+- **Message/date:** fix: serialize thumbnail publication with eviction — Deepesh J, 2026-12-01 10:56:27 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 140 additions and 11 deletions.
+- **Code changes:** Put now acquires c.mu before the final cache-volume validation and root-relative rename, then holds it through post-rename identity/volume checks, file metadata updates, pending-byte reservation conversion, previous-entry removal and new LRU insertion/accounting. On post-rename failures it sets indexDirty, forgets the key's prior index entry and unlocks before returning. This makes the file publication and its corresponding index transition one serialized section relative to eviction. Adds TestCacheEvictionCannotRemoveConcurrentUnindexedReplacement, which pauses an eviction after it has inspected the old generation, starts a replacement Put and verifies it cannot publish until eviction releases the mutex; both the replacement key and competing key must then be present.
+- **Root cause/motivation:** #65 compared fileInfo to protect an unindexed replacement, but the underlying race remained: removeLocked could validate the old file, then a concurrent Put could rename a new generation over it before the eviction's unlink. The file-identity check and rename need serialization with the same cache mutex used by eviction.
+- **Status:** **Publication and LRU eviction now serialized at the critical rename/accounting point.**
+- **Classification:** Thumbnail cache concurrency; atomic publication/index update; eviction synchronization.
+- **Pros/cons:** Closes the window between inspecting a file generation and deleting it by moving the publication transition under the LRU mutex. The lock is held across filesystem validation, rename, stat and metadata operations, increasing mutex hold time and potentially serializing slow I/O/volume checks with cache reads/eviction; keep those operations bounded and ensure no callback re-enters the cache mutex.
+- **Tests/validation:** Adds TestCacheEvictionCannotRemoveConcurrentUnindexedReplacement with coordinated concurrent Put/evict synchronization. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #84 removes the now-obsolete earlier race test superseded by this stronger synchronization scenario.
+
+## Commit #84 — remove the obsolete thumbnail replacement race test
+
+- **SHA:** [cc0c8e3e39a698689ed35adc481a14c607c95bb1](https://github.com/silicon-valley-mafia/TDrive/commit/cc0c8e3e39a698689ed35adc481a14c607c95bb1)
+- **Message/date:** test: remove obsolete thumbnail eviction race test — Deepesh J, 2026-12-01 11:29:38 UTC.
+- **Files:** backend/thumbnail/cache_test.go; 61 deletions.
+- **Code changes:** Removes TestCacheEvictionDoesNotRemoveConcurrentUnindexedReplacement, the earlier timing-based test introduced in #65. The newer #83 test coordinates eviction and replacement at the exact critical section and directly asserts the rename cannot occur while eviction holds c.mu.
+- **Root cause/motivation:** The old test depended on a validator hook observing the newer bytes after replacement, and tested a race that is now controlled more directly by the mutex serialization regression.
+- **Status:** **Test-suite cleanup only.**
+- **Classification:** Obsolete concurrency test removal.
+- **Pros/cons:** Removes a less deterministic/less directly targeted test in favor of the stronger #83 regression. The remaining suite should still retain broad independent coverage of stale lookup, file identity and volume-loss behaviors.
+- **Tests/validation:** Deletes one test function; no product changes. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #85 ensures a missing descendant shard during a cache index WalkDir is treated as an incomplete scan, not as an empty cache.
+
+## Commit #85 — reject incomplete thumbnail shard scans after a descendant disappears
+
+- **SHA:** [34a7207e5aa5660be84ee0c6230ad67cfdb5df64](https://github.com/silicon-valley-mafia/TDrive/commit/34a7207e5aa5660be84ee0c6230ad67cfdb5df64)
+- **Message/date:** fix: reject incomplete thumbnail shard scans — Deepesh J, 2026-12-01 11:33:39 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 50 additions and 4 deletions.
+- **Code changes:** ensureInitLocked now treats ENOENT from WalkDir as an empty cache only when the missing path is exactly the cache root. If a descendant shard disappears while walking, the scan returns an error, leaves the index dirty/uninitialized and blocks new writes until a complete retry. Adds TestCacheDoesNotCommitIndexWhenShardDisappearsDuringWalk, which relocates a real first-level shard during WalkDir and verifies Put is rejected until the shard is restored and the index can be rebuilt to find the hidden entry.
+- **Root cause/motivation:** #80 allowed every ENOENT traversal error to be skipped, but WalkDir can receive ENOENT for a descendant directory after it was enumerated and before it was descended. Treating that as harmless would silently omit still-existing entries from a partial index.
+- **Status:** **Incomplete descendant traversal now keeps index dirty and capacity closed.**
+- **Classification:** Thumbnail index scan integrity; concurrent directory disappearance; quota correctness.
+- **Pros/cons:** Distinguishes a missing cache root (legitimate empty cache) from a missing shard within an existing root (incomplete inventory). The test uses a validation-call counter to trigger a deterministic rename at a specific traversal step, so the counter sequence itself is coupled to implementation order and may need adjustment if the scan changes.
+- **Tests/validation:** Adds TestCacheDoesNotCommitIndexWhenShardDisappearsDuringWalk. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #86 replaces the remaining path-based thumbnail read with an opened-root read to reject symlinked shard parents.
+
+## Commit #86 — open thumbnail entries relative to the pinned cache root
+
+- **SHA:** [f858b03b186cf7b11fb8388d37c5b04c1952d6e2](https://github.com/silicon-valley-mafia/TDrive/commit/f858b03b186cf7b11fb8388d37c5b04c1952d6e2)
+- **Message/date:** fix: read thumbnails through pinned cache roots — Deepesh J, 2026-12-01 14:20:04 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 71 additions and 8 deletions.
+- **Code changes:** openEntryFile no longer calls checkEntryFile then os.Open on an absolute path. It opens the cache root with openPinnedRoot, walks/validates the relative entry's parent components through checkEntryParentOnRoot, Lstats the entry relative to the root, requires a regular file and opens it with Root.Open. It compares the original path entry, opened descriptor and re-Lstat entry using SameFile. The returned absolute path remains only as metadata; the bytes are read from the pinned descriptor. Adds TestCacheGetRejectsSymlinkedShardParent: creates a legitimate cached entry, relocates its shard and installs a symlink at the original shard path to an external directory containing a same-named file; Get must refuse the lookup and leave both the external file and original selected-cache file unchanged.
+- **Root cause/motivation:** Even though Has and cache mutation paths were pinned, Get/GetLimited still used an absolute os.Open after path validation. A shard could be replaced by a symlink between parent check and open, redirecting the read outside the selected cache.
+- **Status:** **Thumbnail reads now use the selected root handle.**
+- **Classification:** Cache read path; symlink traversal; descriptor pinning.
+- **Pros/cons:** Opens each entry relative to the pinned root and checks the final file identity after open, closing the remaining parent-symlink redirection path. It returns an absolute path string alongside the descriptor for callers that still need metadata; that path must not be reused to read bytes.
+- **Tests/validation:** Adds TestCacheGetRejectsSymlinkedShardParent; Windows and symlink-creation limitations cause skip. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #87 adjusts the stale-entry cleanup test's validation counter because Get now performs more root/volume checks before reporting ENOENT.
+
+## Commit #87 — update the stale-entry race test for the pinned read path
+
+- **SHA:** [82204bbec19a9646853fc3e1297ff45d9f8e4887](https://github.com/silicon-valley-mafia/TDrive/commit/82204bbec19a9646853fc3e1297ff45d9f8e4887)
+- **Message/date:** test: pause thumbnail lookup at stale-entry cleanup — Deepesh J, 2026-12-01 14:28:14 UTC.
+- **Files:** backend/thumbnail/cache_test.go; five additions and one deletion.
+- **Code changes:** Updates TestCacheDoesNotForgetConcurrentReplacementAfterLookupFailure to pause GetLimited at its sixth validator check instead of the third, and documents that GetLimited now opens/validates a pinned root (three checks) before observing ENOENT, then forgetIfAvailable performs the sixth check just before acquiring the index lock. Has continues pausing at its fifth check.
+- **Root cause/motivation:** #86 adds extra cache-root validation to the read path, so the old test's validator counter no longer blocked at the stale-entry cleanup point.
+- **Status:** **Test synchronization adjustment only.**
+- **Classification:** Concurrency regression test maintenance.
+- **Pros/cons:** Keeps the same intended concurrency assertion at the new implementation boundary. Reliance on exact validator-call counts is brittle if later refactors alter validation frequency; a dedicated synchronization hook would be more robust.
+- **Tests/validation:** Updates the existing Has/GetLimited concurrent replacement test; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #88 documents pinned thumbnail reads and full index-rebuild behavior.
+
+## Commit #88 — document pinned thumbnail reads and incomplete-index recovery
+
+- **SHA:** [cba49a388fd615f13799698a3a76ecefde21b1e5](https://github.com/silicon-valley-mafia/TDrive/commit/cba49a388fd615f13799698a3a76ecefde21b1e5)
+- **Message/date:** docs: describe pinned thumbnail reads and index recovery — Deepesh J, 2026-12-01 14:28:51 UTC.
+- **Files:** docs/architecture/cache-storage.md; 12 additions and 2 deletions.
+- **Code changes:** Documents that thumbnail reads open entries relative to a pinned cache root and compare opened identity with the still-named entry; a replaced shard symlink cannot redirect reads outside the selected cache. Also documents that the thumbnail index rebuild is committed only after a complete bounded scan; a disappearing shard or traversal error keeps it dirty and blocks writes until a complete retry.
+- **Root cause/motivation:** Bring architecture docs up to date with #85 incomplete-scan behavior and #86 pinned-read behavior.
+- **Status:** **Documentation only.**
+- **Classification:** Cache architecture documentation.
+- **Pros/cons:** Clarifies the security and availability contract for cache reads and LRU index recovery. The text describes intended behavior but is not an independent validation result.
+- **Tests/validation:** No product tests changed; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #89 refines Has so an unsafe shard path does not evict the still-existing index record.
+
+## Commit #89 — preserve thumbnail index entries on symlink/non-regular shard paths
+
+- **SHA:** [3c5e314a4b379abcbd0204603bab78110d84e3af](https://github.com/silicon-valley-mafia/TDrive/commit/3c5e314a4b379abcbd0204603bab78110d84e3af)
+- **Message/date:** fix: preserve thumbnail index on unsafe shard paths — Deepesh J, 2026-12-01 14:38:01 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 28 additions and 3 deletions.
+- **Code changes:** Has now calls forgetIfAvailable only when checkEntryParentOnRoot or root.Lstat reports ENOENT. Other errors, including symlinked/non-directory parent failures and non-regular final entries, return a miss but preserve the LRU entry. The shard-symlink test now also calls Has and requires false, then restores the original shard and verifies Get returns the original data from the preserved index.
+- **Root cause/motivation:** A symlinked or non-regular replacement at a shard path is not proof that the indexed selected-volume file no longer exists. Forgetting the key would lose the still-existing original entry if the legitimate shard is restored.
+- **Status:** **Index recovery behavior corrected for unsafe-but-not-missing paths.**
+- **Classification:** Thumbnail index integrity; symlink replacement; stale-entry policy.
+- **Pros/cons:** Distinguishes genuine absence (ENOENT) from unsafe path conditions and preserves the index for remount/path restoration. It may keep an entry indexed while a malicious or damaged shard path remains present, so callers see a miss until the path is repaired; this is safer than forgetting a valid selected-volume entry.
+- **Tests/validation:** Extends TestCacheGetRejectsSymlinkedShardParent to assert Has miss and successful recovery after restoring the real shard. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #90 makes GetLimited reject short/incomplete reads rather than returning truncated bytes as a valid hit.
+
+## Commit #90 — reject incomplete thumbnail-cache reads
+
+- **SHA:** [40f4ee4e99e9cc453ebe4233895586d28cb6e7a8](https://github.com/silicon-valley-mafia/TDrive/commit/40f4ee4e99e9cc453ebe4233895586d28cb6e7a8)
+- **Message/date:** fix: reject incomplete thumbnail cache reads — Deepesh J, 2026-12-01 14:47:06 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 48 additions and 5 deletions.
+- **Code changes:** Adds readCacheEntryLimited(reader, expectedSize, limit). It rejects nil/invalid bounds, read errors, contents over limit and any successful EOF read whose byte length differs from the stat-reported file size. GetLimited passes the opened descriptor and `info.Size()` to this helper. A read failure/short read no longer calls forgetIfAvailable because the descriptor was successfully opened and identity-checked; transient I/O or concurrent truncation is not evidence that the indexed file disappeared.
+- **Root cause/motivation:** io.ReadAll on a limited reader can return a shorter byte slice with nil error when a file is concurrently truncated and EOF is reached. The prior GetLimited could therefore report a truncated thumbnail as a successful cache hit.
+- **Status:** **Cache read integrity tightened; partial values are rejected.**
+- **Classification:** Bounded file read; thumbnail data integrity; transient I/O recovery.
+- **Pros/cons:** Requires the actual bytes read to exactly match the stat-reported size and preserves index state for retry after read errors. The size is captured before reading; a same-size concurrent rewrite after open remains tied to the opened inode, but content can still be modified in place by another writer unless writer/reader coordination prevents it.
+- **Tests/validation:** Adds TestReadCacheEntryLimitedRequiresCompleteContents for full read, short read, reader error and limit overflow. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Continue with #91; trace later changes to thumbnail read/write synchronization and filesystem-root lifetime.
