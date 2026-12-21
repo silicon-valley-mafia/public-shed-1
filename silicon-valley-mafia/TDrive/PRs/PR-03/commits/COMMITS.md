@@ -2256,6 +2256,20 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests / validation:** Documentation-only; no code changed. Cites exact test-first and fix-head runs for D-U3-5/6; D7 tests are the next required action.
 - **Follow-up:** #163 adds failing-parent tests for D-U3-7 and R-U3-8; #165 implements the sanitizer; #165 adds R-U3-9 for other Unicode format/separator characters.
 
+## Commit #162 — open D-U3-7 for bidi/C1 controls in downloaded filenames
+
+- **SHA:** [fd5f34caab24307f2b3d9af4bebbd61e2cf4e043](https://github.com/silicon-valley-mafia/TDrive/commit/fd5f34caab24307f2b3d9af4bebbd61e2cf4e043)
+- **Message:** review: D-U3-5/6 closed, new DEFECT D-U3-7 (bidi/C1 controls in downloaded names) + directive 11:45 UTC [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 11:35:20 UTC.
+- **Files:** .review/DIRECTIVE.md and .review/REVIEW.md; 29 additions and 3 deletions.
+- **Code changes:** Reviewer closes D-U3-5 (batch lock/renderer reload) and D-U3-6 (Windows reserved names/invalid punctuation), and adds D-U3-7 as the first queue item. Identifies that safeURLDownloadFilename drops only ASCII controls, DEL, colon, slash and backslash, while leaving Unicode bidi controls and C1 controls intact in untrusted Content-Disposition or URL-path filenames. The directive requires test-first coverage for RLO, bidi isolates, C1 NEXT LINE and reserved CLOCK$ handling; then drop control/bidi runes, use one shared Windows device-name predicate including CONIN$/CONOUT$, fall back if cleaning empties the name, and avoid double-decoding filename* (R-U3-8 if trivial). It also requires browser File and data-URI names to use the same sanitizer. Existing C-U3-7 Settings review/immediate requirement remains next after D-U3-7.
+- **Root cause/motivation:** Server-provided filenames are untrusted. Bidi controls can make an executable extension appear reversed in the UI, while C1/Unicode controls can cause deceptive or malformed filenames; duplicated reserved-device lists can drift between import and mount-path validation.
+- **Status:** **New defect/reviewer direction; no product code changed here.** The commit changes review directive and findings only.
+- **Classification:** Security defect report; Unicode filename spoofing; cross-package filename policy consolidation; test-first requirement.
+- **Pros/cons:** Gives concrete exploit examples and a bounded remediation/test plan, and extends the common path policy rather than adding another divergent list. The directive explicitly treats R-U3-8 as optional same-push work so it must not block the core D-U3-7 fix.
+- **Tests/validation:** Review-only [skip ci]; no product tests changed. The commit records the prior D-U3-5/#0cea51f and D-U3-6/#805ee08 runs as closed evidence, but D-U3-7 is newly opened and has no implementation result yet.
+- **Follow-up:** #163 adds the test-first bidi/C1, shared-device-name and RFC 2231 cases; #165 implements the sanitizer and shared reserved-name change; #166 later confirms D-U3-7 closure conditionally on exact-head CI and opens R-U3-9.
+
 ## Commit #163 — add test-first bidi/C1, shared-device-name and RFC 2231 regressions
 
 - **SHA:** [b07e168c4794640127f787b1277c1e1442a3e090](https://github.com/silicon-valley-mafia/TDrive/commit/b07e168c4794640127f787b1277c1e1442a3e090)
