@@ -3810,3 +3810,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Distinguishes completed green jobs from cancelled/skipped platform jobs and avoids calling a cancelled matrix fully green. The result belongs to #289's head and is not evidence for later commits.
 - **Tests/validation:** Source AGENT-LOG attributes these results to run 48076234809. No product code/tests changed.
 - **Follow-up:** Continue with #291 onward; retain the U1 platform limitation in the broader PR review and keep U3 manual drag/paste acceptance separate from direct URL import.
+
+
+## Commit #291 — reviewer confirms the U1 workflow result and retains macOS/iOS follow-up
+
+- **SHA:** [59b57170b12900e73e6705487cfa696bfb874620](https://github.com/silicon-valley-mafia/TDrive/commit/59b57170b12900e73e6705487cfa696bfb874620)
+- **Message/date:** review: U1 CI check at e74c613f — Deepesh J, 2026-12-08 14:34:10 UTC.
+- **Files:** .review/REVIEW.md; 7 additions.
+- **Code changes:** Records the outcome of run 48076234809 on commit e74c613. Says tests/frontend build, generated bindings, static/vulnerability analysis, race detector, browser and WebKit contracts, Linux/Windows/Android builds all passed. Explicitly records Darwin Wails and iOS as cancelled, with no logs, because GitHub macOS runners were queueing for more than 20 minutes. Directs that those two jobs need real results before U1 is called fully done.
+- **Root cause/motivation:** Distinguish a green executed subset from the overall workflow and preserve the remaining platform-verification gap.
+- **Status:** **Reviewer evidence/condition only.** U1's executed code/test lanes were green, but Darwin and iOS were still unverified.
+- **Classification:** Reviewer CI disposition; platform verification; acceptance criteria.
+- **Pros/cons:** Does not misrepresent cancelled jobs as passes and gives the missing platform work an explicit follow-up. The reviewer’s suggestion to rerun only those jobs is a historical instruction; later #300 imposes a temporary hold on CI pushes due shared macOS runner capacity.
+- **Tests/validation:** Review-only [skip ci]. Run 48076234809 is the evidence source; no test changes in this commit.
+- **Follow-up:** #292 fixes cancellation result classification; #300 later pauses new CI-triggering pushes until 17:45 UTC on the review date.
+
+## Commit #292 — normalize cancelled URL acquisitions without changing ambiguous upload outcomes
+
+- **SHA:** [3b48b866eec7eed84233893633cc649a7cce7732](https://github.com/silicon-valley-mafia/TDrive/commit/3b48b866eec7eed84233893633cc649a7cce7732)
+- **Message/date:** U1: normalize canceled URL import outcomes — Deepesh J, 2026-12-08 14:34:57 UTC.
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.ts; new url-import-outcomes.ts and tests; 62 additions and 2 deletions.
+- **Code changes:** Adds normalizeURLImportFailures(failures, operationCanceled). When the enclosing URL acquisition operation is cancelled, only a generic not_sent failure is converted to code canceled and retryable=false. outcome_unknown and other upload-stage results remain unchanged. uploadURLBatch calls this helper when the App operation result is not OK and derives its batch cancelled state from the operation error.
+- **Root cause/motivation:** Cancelling during URL acquisition produces an operation-level canceled error, while the backend's generic pre-send failure classifier labels the same not-yet-uploaded item as not_sent/retryable. Activity then displayed it as failed and included it in the failure count rather than as cancelled.
+- **Status:** **Cancellation outcome classification correction.** This is intentionally narrower than per-item cancellation itself, which is found to be broken in #293.
+- **Classification:** Frontend transfer result normalization; retry affordance correctness; unit tests.
+- **Pros/cons:** Corrects only the known-not-sent cancellation case and preserves outcome_unknown, which must not be blindly resent because Telegram may have accepted the request. Does not yet stop one selected URL independently from the rest of the list.
+- **Tests/validation:** Adds three tests: acquisition cancelled becomes canceled/non-retryable; outcome_unknown remains unchanged; ordinary not_sent remains retryable when the operation was not cancelled. The source log says this commit is the CI-triggering verification point; no local Go/Wails test run is claimed.
+- **Follow-up:** #293 traces the missing per-item cancellation behavior; #297 implements active/queued cancellation and event-ID isolation.
+
+## Commit #293 — record the per-item URL cancellation defect
+
+- **SHA:** [0b78849bef118fb5c7f8178af886f8e6a68523e2](https://github.com/silicon-valley-mafia/TDrive/commit/0b78849bef118fb5c7f8178af886f8e6a68523e2)
+- **Message/date:** U1: record per-item URL cancellation finding [skip ci] — Deepesh J, 2026-12-08 14:40:07 UTC.
+- **Files:** .review/AGENT-LOG.md; 8 additions.
+- **Code changes:** Documents that ActivityDetails exposes Cancel for active and queued file rows, but cancelActivityFile sent ordinary files to cancelSingleUpload(file.index). That calls App.CancelUploadByID, which delegates only to the upload service's CancelUpload(uploadID); URL acquisition instead runs under the App-wide uploadTransfer context, cancelled through App.CancelUpload. Each sequential ImportURLToDriveFS call invokes UploadWithFailures with the default idOffset zero, so each URL emits upload ID zero regardless of its Activity index. A queued row could be marked canceled in the UI but still be fetched/uploaded; active cancellation could miss the current URL fetch; later upload events could update the first Activity row.
+- **Root cause/motivation:** U2 reused the general Activity file row controls, but URL imports have a distinct acquisition context and each one-source upload restarts its internal upload ID at zero. The generic single-file cancellation/event mapping therefore cannot target URL rows correctly.
+- **Status:** **Defect investigation only.** No product code changes. The fix is specified in #296 and implemented in #297.
+- **Classification:** Cancellation lifecycle defect; Activity identity bug; upload event correlation.
+- **Pros/cons:** Identifies both the acquisition-vs-upload cancellation mismatch and the event-ID reuse issue. It distinguishes per-item Cancel from direction-wide Cancel, so the repair can stop one URL while allowing the rest of the batch to continue.
+- **Tests/validation:** Review log only [skip ci]; no application tests changed. Follow-up explicitly requires regression coverage for queued cancel, active download cancel, URL item N event ID zero and whole-batch cancel.
+- **Follow-up:** #296 expands the exact cancellation/result edge cases; #297 adds a dedicated active URL batch context and five DOM regressions.
+
+## Commit #294 — translate the memory-limit Settings copy across desktop locales
+
+- **SHA:** [5394bfb7fc7a6338c43797e0842ed123ba7ebf6b](https://github.com/silicon-valley-mafia/TDrive/commit/5394bfb7fc7a6338c43797e0842ed123ba7ebf6b)
+- **Message/date:** i18n: translate memory limit settings [skip ci] — Deepesh J, 2026-12-08 14:40:23 UTC.
+- **Files:** frontend/src/ui/i18n/catalogs/desktop locale JSON files; desktop-copy.test.ts; AppRoot.dom.test.ts; 480 additions and 437 deletions.
+- **Code changes:** Replaces the English fallbacks for 18 memory-limit UI keys across the 24 desktop locale catalogs with localized values, including the memory profile, Auto/Low/Balanced/High/Custom labels, effective/maximum/physical RAM values, custom range guidance, safe fallback and restart/background-service status. Extends AppRoot's Hindi-localization DOM test to verify the Open Settings action uses the Hindi catalog label. Adds a catalog-wide desktop-copy test that requires a non-English translation for each new source key and tries to compare placeholder names between English and translated strings.
+- **Root cause/motivation:** #258/#270 inserted the memory-specific copy as English fallback in every desktop catalog. Phase B requires those memory settings to be localized rather than merely present as English text in locale files.
+- **Status:** **Localization implementation across desktop catalogs; placeholder regression test has a defect.**
+- **Classification:** Internationalization; desktop Settings copy; localized AppRoot action; catalog regression test.
+- **Pros/cons:** Supplies translations for the new settings in the existing 24 locale catalogs and adds an all-locale completeness check. However, the placeholder-extraction regex in desktop-copy.test.ts is over-escaped: it searches for a backslash immediately before each brace, rather than matching ordinary placeholders such as {minimum} or {effective}. Consequently both source and translated messages can produce an empty placeholder list, so the assertion does not prove that placeholder names are preserved. It should use a regex that matches literal braces directly and include an explicit regression with different/missing placeholder names.
+- **Tests/validation:** Adds one all-locale translation/placeholder test and extends the Hindi AppRoot notice/action test. The test's translation-presence checks remain useful, but its placeholder equality portion is ineffective as written. [skip ci]; no exact workflow result claimed here.
+- **Follow-up:** #295 records the Phase B handoff but deletes a substantial portion of the existing AGENT-LOG; retain the findings in the external audit record. #296–#297 address per-item URL cancellation.
+
+## Commit #295 — record Phase B translation handoff while deleting prior append-only review history
+
+- **SHA:** [19955b11cde456245f7098ecabd0712f13ec8d3d](https://github.com/silicon-valley-mafia/TDrive/commit/19955b11cde456245f7098ecabd0712f13ec8d3d)
+- **Message/date:** docs: record Phase B translation handoff [skip ci] — Deepesh J, 2026-12-08 14:42:08 UTC.
+- **Files:** .review/AGENT-LOG.md only; 2 additions and 158 deletions.
+- **Code changes:** Rewrites the tail of AGENT-LOG.md to a compact Phase B translation handoff. The diff removes 158 existing lines, including the detailed R2 architecture questions, R1 defect inventory, process-ownership reasoning, CI budget/checkpoint, next-session handover, earlier CI run details and the then-current queue. Only a minimal two-line replacement is added at the end.
+- **Root cause/motivation:** Create a shorter handoff after Phase B translation work, presumably to reduce stale or duplicated session context.
+- **Status:** **Documentation rewrite with a process-protocol violation and loss of review evidence.** Earlier review protocol commits require AGENT-LOG and REVIEW to be append-only. This commit rewrites/removes prior material rather than appending a new checkpoint. The destination ledger retains many of the removed findings, but the source branch's append-only history file no longer does.
+- **Classification:** Review log maintenance; evidence retention; append-only protocol compliance.
+- **Pros/cons:** A shorter handoff can reduce navigation overhead, but deleting prior review evidence contradicts the branch's own append-only rule and removes context needed to understand Phase R scope, CI history and previous decisions. A better approach would be to append the handoff or move superseded detail into a separate archived file without rewriting the original log.
+- **Tests/validation:** Documentation only [skip ci]; no application tests changed. No test result is associated with this commit.
+- **Follow-up:** Preserve the deleted R1/R2 decisions in the external audit records; do not assume a later AGENT-LOG contains the removed details. #296 continues the URL cancellation review; #300 imposes a temporary CI hold.
+
+## Commit #296 — expand the per-item cancellation and event-identity requirements
+
+- **SHA:** [e5060f0152b531126dc1d9ac76723ee3c54dfaef](https://github.com/silicon-valley-mafia/TDrive/commit/e5060f0152b531126dc1d9ac76723ee3c54dfaef)
+- **Message/date:** U1: detail per-item URL cancellation paths [skip ci] — Deepesh J, 2026-12-08 14:45:56 UTC.
+- **Files:** .review/AGENT-LOG.md; 10 additions.
+- **Code changes:** Records the detailed source path for upload event IDs: the service assigns uploadID as idOffset + i and one-source ImportURLToDriveFS calls use idOffset zero; normal upload_start/progress/complete/accepted/error handlers therefore map every URL's upload ID zero to Activity file index zero unless a dedicated URL batch handler intercepts the event. Notes that App.CancelUpload cancels the app-wide uploadTransfer context, whereas CancelUploadByID/Service.CancelUpload only cancels an upload service ID and cannot interrupt the URL fetch stage. It also identifies that UploadWithFailures may return Result.OK=true and still include a Failures entry with code canceled, because canceled errors are deliberately excluded from the operation's fatal failure state.
+- **Root cause/motivation:** Expand #293 from the user-visible defect into concrete backend/frontend contracts so the repair covers fetch-stage cancellation, upload-stage cancellation and result envelopes.
+- **Status:** **Review/design record only.** No product source or tests changed.
+- **Classification:** Cancellation design; upload ID/event ownership; structured result semantics.
+- **Pros/cons:** Prevents a simplistic fix that only calls the service cancel API or only handles non-OK envelopes. Requires URL-specific Activity state and cancellation context because normal upload IDs are not unique across sequential URL calls.
+- **Tests/validation:** Review log only [skip ci]; no code changes. It specifies five regressions: cancel queued URL without calling backend, cancel active URL during download and continue with next, cancel during upload with OK envelope, global Cancel stops remainder, later URL upload events update the current row rather than the first.
+- **Follow-up:** #297 implements the URL-specific run state and adds those five DOM tests; #298/#299 record their CI run.
+
+## Commit #297 — implement per-item URL cancellation and isolate upload events to the current URL row
+
+- **SHA:** [6e752b2f7f56599b9b2ddfc149aae301aa25d958](https://github.com/silicon-valley-mafia/TDrive/commit/6e752b2f7f56599b9b2ddfc149aae301aa25d958)
+- **Message/date:** U1: fix per-item URL import cancellation — Deepesh J, 2026-12-08 14:58:30 UTC.
+- **Files:** frontend/src/modules/transfers.ts; frontend/src/modules/transfers.dom.test.ts; .review/AGENT-LOG.md; +159 additions and 1 deletion.
+- **Code changes:** Adds a dedicated activeURLImportRun record with the batch items, active index, a set of individually cancelled indices and a batch-level cancel function/state. cancelActivityFile now treats URL batch rows specially: queued URL items are marked in the cancelled-index set and skipped by the sequential runner without calling the backend; the active item invokes App.CancelUpload to abort the current fetch/upload request; the next URL continues unless the whole direction is being cancelled. The URL loop records the active index before each ImportURLToDriveFS request, checks the cancelled set before starting, normalizes structured failures on both OK and non-OK results, and clears the active run in finally. Upload event handlers detect activeURLImportRun and apply upload_start/progress/complete/accepted events to the current URL Activity row instead of mapping the per-call upload ID zero to Activity file index zero. Upload error events are ignored in this URL-specific handler because the returned structured result carries the correct item index and failure code.
+- **Root cause/motivation:** Fix #293's queued/active cancellation and repeated upload ID zero defects while preserving direction-wide Cancel and the distinction between acquisition cancellation and ambiguous Telegram upload outcomes.
+- **Status:** **Production cancellation/event-correlation fix with five focused DOM regressions.**
+- **Classification:** URL transfer state machine; per-item cancellation; activity event correlation; cancellation lifecycle tests.
+- **Pros/cons:** Separates one-item cancellation from batch cancellation, skips queued items without unnecessary fetches, uses the App-level cancel path for the active URL and lets the next URL continue. It also handles the important OK-result-envelope plus canceled failure case. Event routing is now intentionally URL-specific while a URL run is active; generic upload_failed events are not separately attributed because the URL result is authoritative. The batch's summary notification still uses literal dollar-brace placeholders inside a normal string; #299 calls this out as an unresolved UX bug. The new run state is module-level and must always be cleared on teardown/error, which the finally block handles for the normal function exit path.
+- **Tests/validation:** Adds five tests: queued URL cancellation while previous URL runs; cancel active URL download and proceed to next; canceled upload failure with an OK envelope; direction-wide cancellation stops remaining URLs; upload progress ID zero maps to the current URL instead of the first Activity row. Run 48088166739 is recorded in #298/#299: eight completed job groups passed, Darwin/iOS/WebKit were cancelled, Windows Store skipped; workflow overall failed due cancellations, not those executed tests.
+- **Follow-up:** #298/#299 record CI and additional bug-hunt findings; #299 identifies missing 1 GiB free-space headroom, aggregate U2 byte caps and literal failure summary. #300 temporarily holds further CI pushes.
+
+## Commit #298 — record the interim run-48088166739 matrix and browser-drop research
+
+- **SHA:** [a1c7c0fcd0aec444bde52a846dd93b1752fe9bb4](https://github.com/silicon-valley-mafia/TDrive/commit/a1c7c0fcd0aec444bde52a846dd93b1752fe9bb4)
+- **Message/date:** U1: record CI 285 and browser drop research [skip ci] — Deepesh J, 2026-12-08 15:11:01 UTC.
+- **Files:** .review/AGENT-LOG.md; 48 additions.
+- **Code changes:** Records an interim snapshot for run 48088166739 on #297: Generated bindings, Tests/frontend build/test, Browser contracts, static/vulnerability, targeted race, Android, Linux Wails/AppImage and Windows Wails/installer had passed. Darwin Wails, iOS and WebKit were still queued. Also adds a detailed Wails beta.22 source-inspection note: WebView2 enables native and HTML5 drag together and the shared runtime only handles Files payloads; WKWebView's native overlay accepts NSFilenamesPboardType and leaves URL-only drag delivery unproven; GTK3 WebKitGTK treats text/uri-list as native drag and may consume HTTP(S) URI list before DOM sees it. Lists manual WebView2/WKWebView/WebKitGTK tests still required.
+- **Root cause/motivation:** Preserve current CI state for the cancellation fix and add the native drop research requested for U3.
+- **Status:** **Progress/evidence log only.** This is an interim 15:11 UTC snapshot; #299 corrects the final count and statuses after the workflow completed.
+- **Classification:** CI evidence; browser/webview research; U3 test plan.
+- **Pros/cons:** Captures relevant source-level native/DOM distinctions. It must not be used as the final job matrix; the interim report says seven completed groups while #299 corrects the final completed pass count to eight.
+- **Tests/validation:** Review log only [skip ci]; outcomes are attributed to the source AGENT-LOG. No actual manual drag test is claimed.
+- **Follow-up:** #299 corrects the CI count and adds U1 bug-hunt gaps; #300 holds CI-triggering pushes temporarily.
+
+## Commit #299 — correct the CI count and record remaining U1 intake-budget and UX defects
+
+- **SHA:** [a3ea238141d5ac5a7d5d5c02ee0446f234a618dc](https://github.com/silicon-valley-mafia/TDrive/commit/a3ea238141d5ac5a7d5d5c02ee0446f234a618dc)
+- **Message/date:** U1: record CI 285 and remaining bug-hunt findings [skip ci] — Deepesh J, 2026-12-08 15:16:45 UTC.
+- **Files:** .review/AGENT-LOG.md; 36 additions.
+- **Code changes:** Records the final state of run 48088166739 on #297: eight completed job groups passed (Generated bindings; Tests/frontend including typecheck/lint/Vitest/build and Go tests/vet; Browser contracts; static/vulnerability; race; Android; Linux Wails/AppImage; Windows Wails/installer). Darwin, iOS and WebKit were cancelled; Windows Store was skipped. Corrects #298's earlier interim count of seven passes to eight. Adds three U1 findings: the downloader enforces a 2 GB per-file cap but does not preserve the required 1 GiB free-cache reserve; the U2 8 GiB aggregate intake budget is not implemented (the runner is serial, so concurrency is conservative, but cumulative bytes are not tracked); and there is no regression proving a first URL failure does not block the second URL. Identifies the failure toast bug: the string contains dollar-brace placeholders inside a normal single-quoted string, so the variables are shown literally instead of being interpolated. Requires named desktopText placeholders and a regression that expects a one-of-two message.
+- **Root cause/motivation:** Close the loop on the cancellation run's final result and retain the remaining correctness/resource findings discovered during the U1 bug hunt.
+- **Status:** **Review/evidence and bug-hunt log only.** No product code changes. Executed U1 tests passed on this head; three desktop platform jobs remain unverified and overall workflow conclusion is failure due cancellation.
+- **Classification:** CI evidence correction; storage reserve; aggregate batch quota; partial-failure UX; missing regression coverage.
+- **Pros/cons:** Corrects the interim run count and does not call cancelled platforms green. It identifies a meaningful storage safety gap: a URL under the per-file cap may still fill the cache and violate the earlier 1 GiB reserve. U2 aggregation is still unimplemented; one-at-a-time downloading reduces concurrent pressure but does not cap total accepted bytes. The literal summary string is visible to end users and should be fixed with a focused test.
+- **Tests/validation:** Review log only [skip ci]. Results are attributed to AGENT-LOG for run 48088166739. No manual WebView drag tests, no cache-reserve/aggregate-cap tests and no partial-failure continuation test had been run at this point.
+- **Follow-up:** #300 temporarily holds CI-triggering pushes until 17:45 UTC to reduce pressure on shared macOS runners. After the hold, fix the failure-summary interpolation, free-space reserve and aggregate U2 cap, and retain explicit Darwin/iOS/WebKit verification gaps.
+
+## Commit #300 — pause CI-triggering pushes until shared macOS runner capacity recovers
+
+- **SHA:** [25fc17437ef90d755e525b3401e3034517f536b2](https://github.com/silicon-valley-mafia/TDrive/commit/25fc17437ef90d755e525b3401e3034517f536b2)
+- **Message/date:** review: F7 hold CI pushes until 17:45 UTC (shared macOS runners) [skip ci] — svm-mcp-reserve[bot], 2026-12-08 15:17:38 UTC.
+- **Files:** .review/REVIEW.md; one addition.
+- **Code changes:** Adds F7: hold CI-triggering pushes until 2026-12-08 17:45 UTC (23:15 IST) because the account's macOS runners are shared with the github-mcp server and the service has a scheduled release before its 17:34 UTC handover. During the hold, continue work but make all commits (including code) with [skip ci]; do not rerun jobs or use workflow dispatch. After 17:45 UTC, push one commit without [skip ci] so the next batch runs once and also settles the cancelled F6 jobs.
+- **Root cause/motivation:** Avoid worsening constrained shared macOS runner availability while the connected GitHub MCP service is deploying a release.
+- **Status:** **Reviewer CI scheduling directive only.** No source/product code or tests changed. This was a historical time window on 2026-12-08, not a current restriction in this audit session.
+- **Classification:** CI resource coordination; reviewer directive; temporary workflow pause.
+- **Pros/cons:** Prevents unnecessary competition for shared macOS capacity and preserves the one-run batch rule. It delays fresh cross-platform evidence until the stated release window passes; the hold does not make any pending job green.
+- **Tests/validation:** Review-only [skip ci]; no workflow run triggered.
+- **Follow-up:** On the review date, resume with one deliberate CI-triggering batch after 17:45 UTC; record exact Darwin/iOS/WebKit outcomes. Continue the broader URL-import audit without treating cancelled jobs as passes.
