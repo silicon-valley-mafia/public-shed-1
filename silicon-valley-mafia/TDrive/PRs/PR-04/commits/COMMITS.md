@@ -13296,3 +13296,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The probe tests ordinary create/write/close/remove permissions but does not guarantee future writes will continue to work or that the storage will remain mounted. Candidate probing is platform-sensitive and must be covered on Windows/macOS/Linux.
 - **Tests / validation:** [skip ci]. Writable/read-only/file candidate tests are added in #934; no local Go test was run in this documentation task.
 - **Follow-up:** #934 surfaces PortableIssue in storage diagnostics and the cache CLI; #935 strengthens the URL import blocked-row queue gate.
+
+## Commit #934 — expose unusable portable-folder diagnostics in Settings and the cache CLI
+
+- **SHA:** [d808f9e134585a539cb695bc0961927419b83915](https://github.com/silicon-valley-mafia/TDrive/commit/d808f9e134585a539cb695bc0961927419b83915)
+- **Parent:** 9885eec3e5724a883d18754ffc5a84f910678407 (#933).
+- **Message:** portable: show an unusable portable folder in diagnostics and the CLI [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:06:49 UTC.
+- **Files changed:** backend/datadir/cache_rigor_test.go (29 additions); cmd/tdrive/cache.go (3 additions); internal/app/cache_maintenance.go (3 additions).
+- **Code changes:** Adds TestPortableFolderMustBeWritable, which accepts a writable real directory, verifies the probe file is removed, rejects a regular file used as a directory and (where POSIX permissions are enforced) rejects a read-only folder. The cache CLI path output now prints a warning when PortableIssue is set. Storage diagnostics append the portable-mode issue so the Settings panel can explain why the executable-adjacent portable folder was not activated.
+- **Root cause / motivation:** #933 added portable writability checks and an internal issue string, but the user needed that failure surfaced through both CLI and app diagnostics rather than silently observing that profile folders were still in use.
+- **Status:** **Portable-mode test and user-facing diagnostic integration.**
+- **Classification:** Portable storage validation; CLI warning; Storage diagnostics.
+- **Pros:** Provides an explicit reason when portable mode falls back and tests the write-probe behavior.
+- **Cons / risks:** The read-only directory assertion is skipped where permissions are not enforced (Windows and root execution); those platforms need their own permission/fallback behavior checks.
+- **Tests / validation:** [skip ci]. The test was added but not run locally in this documentation task.
+- **Follow-up:** #935 strengthens the E2E assertion that blocked URL rows prevent queuing until removed.
+
+## Commit #935 — ensure blocked or oversized URL rows hold the Queue action until removed
+
+- **SHA:** [103d66d4bd043e843d5af8275feb3dbb39bbd92b](https://github.com/silicon-valley-mafia/TDrive/commit/103d66d4bd043e843d5af8275feb3dbb39bbd92b)
+- **Parent:** 665b2657ea6ff40635d5c7890efac8beec0cb242 (#932); parallel URL-import E2E branch.
+- **Message:** e2e: blocked rows hold the queue until removed [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:07:35 UTC.
+- **Files changed:** frontend/e2e/url-import.spec.ts (4 additions).
+- **Code changes:** Extends the mixed URL review browser journey to assert that Queue is disabled while unsafe or no-space rows remain. It then replaces the URL input with just the valid direct file and cloud-share URL rows, checks the Queue count remains two, and verifies Queue becomes enabled before importing.
+- **Root cause / motivation:** The earlier journey proved blocked/no-space rows were not imported, but it did not assert the stronger modal contract: the entire confirmation action must remain unavailable while any blocked/ineligible row remains in the review.
+- **Status:** **Browser E2E assertion refinement only; no production code changed.**
+- **Classification:** URL review confirmation gate; blocked-row E2E regression.
+- **Pros:** Directly tests that ineligible rows hold the queue until removed, rather than merely being filtered out at upload time.
+- **Cons / risks:** The test uses mocked Wails responses and does not exercise actual backend unsafe/no-space detection or live destination capacity.
+- **Tests / validation:** [skip ci]. The updated browser journey was not run locally in this documentation task.
+- **Follow-up:** #936 documents Telegram, cloud-share, no-space, playlist paging, extras, CLI and URL hardening.
+
+## Commit #936 — document URL import sources, CLI, extras and hardening
+
+- **SHA:** [9d294813d714a18b796d55e19057a71bb374fafc](https://github.com/silicon-valley-mafia/TDrive/commit/9d294813d714a18b796d55e19057a71bb374fafc)
+- **Parent:** 103d66d4bd043e843d5af8275feb3dbb39bbd92b (#935).
+- **Message:** docs: URL import sources, CLI, extras and hardening [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:08:21 UTC.
+- **Files changed:** docs/architecture/transfers-and-mounts.md (54 additions).
+- **Code changes:** Adds architecture documentation for public Telegram post links and their source-copy path into My Drive; the fact that source copying does not re-upload content and does not support vault encryption; cloud-share rewrites for Google Drive/Docs, Dropbox, OneDrive and SharePoint; the no-space state based on known size and a 1 GiB reserve; bounded playlist paging of 50 videos to start position 2,000; all four import extras settings and their storage/privacy behavior; and the new CLI import command with its URL/format limits and app-only workflow exclusions. Adds a hardening/tests section documenting partial-response rejection, transport timeouts, non-canonical numeric host denial at preflight/download/proxy, filename sanitation, Windows filename/path coverage, misbehaving-server/SSRF tests, fuzz/stress tests and E2E URL-import journeys.
+- **Root cause / motivation:** Keep the transfer architecture guide synchronized with the accumulated URL import feature set and provide maintainers one place for its security and lifecycle constraints.
+- **Status:** **Architecture documentation only; no runtime behavior changed.**
+- **Classification:** Transfer architecture; URL source support; CLI and optional extras; security/test inventory.
+- **Pros:** Makes provider/Telegram distinctions, feature limits, opt-in behavior and hardening test locations visible in one reference.
+- **Cons / risks:** Documentation claims and constants can drift; the described tests should not be confused with passed CI results. It records some test inventory details that require actual platform workflow execution to establish coverage.
+- **Tests / validation:** [skip ci]. No tests apply to this documentation-only change.
+- **Follow-up:** #937 updates cache-storage architecture for live scratch protection, portable writability and CLI clear refusal.
+
+## Commit #937 — document live scratch protection, portable writability and cache-clear refusal
+
+- **SHA:** [4930f95873d9945c31353a7dd5d47b4c8e86421a](https://github.com/silicon-valley-mafia/TDrive/commit/4930f95873d9945c31353a7dd5d47b4c8e86421a)
+- **Parent:** d808f9e134585a539cb695bc0961927419b83915 (#934); parallel cache-storage documentation branch.
+- **Message:** docs: live scratch protection, portable writability, CLI clear refusal, rigor tests
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:08:56 UTC.
+- **Files changed:** docs/architecture/cache-storage.md (23 additions, 5 deletions).
+- **Code changes:** Expands cache documentation to explain process-local live scratch registration and why age-based cleaning skips a long-running transfer's scratch regardless of mtime. Notes that the temporary category now includes the large-temporary-files folder and that update clearing is refused while updater is downloading, ready or installing. Documents portable mode's real-directory and write/remove probe requirement plus PortableIssue fallback diagnostics. Clarifies that every CLI clear action refuses while a TDrive backend holds the process lock, since a separate CLI process cannot see live scratch or updater state. Adds cache_rigor_test.go to the test inventory and describes the race-oriented scenarios, including backdated live scratch, crashed workspace cleanup, no-follow checks, volume/link failures, multi-worker create/sweep/remove cycles, cache selection changes during writes, concurrent preference writes and unsafe staging/portable paths.
+- **Root cause / motivation:** Keep cache-storage docs consistent with #927–#934 and make the safety rationale for process-lock refusal and live scratch records explicit.
+- **Status:** **Architecture documentation only; no runtime code changed.**
+- **Classification:** Cache maintenance architecture; live scratch lifecycle; portable fallback; CLI safety.
+- **Pros:** Describes the distinction between in-process live scratch protection and cross-process CLI refusal, and points to a dedicated cache rigor test suite.
+- **Cons / risks:** The live registry's base-name identity and process-local nature remain implementation constraints; documentation does not itself validate race safety. The test inventory is not a claim of passing race CI.
+- **Tests / validation:** No tests apply to this documentation-only change. No local race test was run in this documentation task.
+- **Follow-up:** #938 notes that the Windows URL import hardening test is included in the Windows CI job.
+
+## Commit #938 — identify the Windows CI lane for URL-import filename/path tests
+
+- **SHA:** [a128febd8ca643305486b4079b53afee4ece3ce5](https://github.com/silicon-valley-mafia/TDrive/commit/a128febd8ca643305486b4079b53afee4ece3ce5)
+- **Parent:** 9d294813d714a18b796d55e19057a71bb374fafc (#936); URL-import architecture documentation branch.
+- **Message:** docs: note where the Windows URL import checks run
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:12:09 UTC.
+- **Files changed:** docs/architecture/transfers-and-mounts.md (2 additions, 1 deletion).
+- **Code changes:** Clarifies that url_download_windows_test.go, which covers long staging paths and Windows-specific reserved filename cases, runs in the Windows CI job rather than only existing as a platform-specific test source file.
+- **Root cause / motivation:** Make the documented Windows test coverage discoverable by naming the CI lane responsible for executing it.
+- **Status:** **Architecture documentation correction only; no runtime or test code changed.**
+- **Classification:** Windows CI test inventory; URL-import platform validation documentation.
+- **Pros:** Gives maintainers a clear place to confirm the Windows-specific URL-import checks are scheduled.
+- **Cons / risks:** Naming a workflow lane is not evidence that the lane passed for a given commit; exact workflow results still need inspection.
+- **Tests / validation:** No tests apply to this documentation-only change. No CI result was independently retrieved in this documentation task.
+- **Follow-up:** Continue at #939 and inspect the merge/integration sequence that combines the cache-location and URL-import pull requests on the integration branch.
