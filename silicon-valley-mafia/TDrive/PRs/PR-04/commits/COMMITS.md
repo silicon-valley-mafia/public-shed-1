@@ -4599,3 +4599,135 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Reserves before `io.ReadAll`; avoids making optional derivative snapshots a hard upload prerequisite when a single snapshot cannot fit; waits under temporary contention and respects cancellation; clears copied bytes and releases the reservation on every return. If snapshot admission is declined, native photo derivatives may be unavailable for that upload, while the actual file upload continues. The process budget remains an estimate of working-set bytes; this reservation covers the copied snapshot but not every derivative encoder/decoder buffer.
 - **Tests/validation:** The tests added in #349 exercise the helper contract; no tests or CI results are included in this implementation commit. Exact-SHA check-runs query returned zero runs.
 - **Follow-up:** Confirm a later CI run exercises budget waiting/cancellation, optional snapshot skip and derivative cleanup; audit other photo-derived buffers for matching reservations.
+
+
+## Commit #351 — reserve Telegram download buffers before allocating them
+
+- **SHA:** [f4bd3117a84c8126f5497ba2404372dd9ba884ac](https://github.com/silicon-valley-mafia/TDrive/commit/f4bd3117a84c8126f5497ba2404372dd9ba884ac)
+- **Message/date:** feat: reserve Telegram download buffers before allocation — Deepesh J, 2026-12-08 17:02:26 UTC.
+- **Files:** backend/tgclient/download.go and download_test.go; backend/services/file/upload_memory_budget_test.go; 80 additions and 4 deletions.
+- **Code changes:** Each worker in documentDownload.parallel now obtains a ProcessBudget reservation for one downloadBlockBytes buffer before make([]byte, downloadBlockBytes); the reservation is released when that worker exits. The sequential stream path reserves one block before allocating its buffer and releases it after the download completes. Tests assert the budget is already charged when the underlying read callback starts, that a too-small budget prevents the read altogether, and that usage returns to baseline after the stream. Also revises the photo snapshot budget tests to account for pre-existing process-budget usage rather than assuming Used()==0.
+- **Root cause/motivation:** Telegram document downloads allocate 1 MiB working buffers per parallel worker (or one for the sequential stream) outside the new process-wide admission system. Concurrent downloads could therefore allocate multiple large buffers without reserving them.
+- **Status:** **Download buffer admission added.**
+- **Classification:** Telegram transfer memory accounting; parallel worker admission; process budget.
+- **Pros/cons:** Reserves before allocation, charges each concurrent worker independently and releases on completion/error through defer. Under pressure a download worker waits context-cancellably rather than allocating without admission. This is an estimate of the explicit byte buffer only; transport/library-internal buffering and retained output buffers are not included by this patch.
+- **Tests/validation:** Adds TestDocumentDownloadReservesBufferBeforeReadAndReleasesAfterward and TestDocumentDownloadDoesNotAllocateWhenBufferCannotFit. Exact-SHA check-runs query returned zero runs; no CI pass claimed.
+- **Follow-up:** #352 corrects the stream test writer type; #353 adds missing imports; #354 extends reservation-before-decode to native and portable thumbnail paths.
+
+## Commit #352 — use an io.Writer in the Telegram stream budget test
+
+- **SHA:** [ebcfed8328af1e0b7da9cf0a813fad9ca99c59bc](https://github.com/silicon-valley-mafia/TDrive/commit/ebcfed8328af1e0b7da9cf0a813fad9ca99c59bc)
+- **Message/date:** test: use io.Writer for download stream budget test [skip ci] — Deepesh J, 2026-12-08 17:02:44 UTC.
+- **Files:** backend/tgclient/download_test.go; three additions and three deletions.
+- **Code changes:** Replaces the byte-slice `writerAtBuf` test helper, which implements WriteAt rather than the `io.Writer` expected by documentDownload.stream, with a bytes.Buffer. Compares out.Bytes() with the source after streaming.
+- **Root cause/motivation:** #351's test called the sequential stream method with a writer that did not satisfy its actual `io.Writer` contract.
+- **Status:** **Test compile/type correction only.** No production behavior change.
+- **Classification:** Go test fixture correction; writer interface.
+- **Pros/cons:** Aligns the fixture with the stream API and checks the written bytes through the correct buffer type. The source download behavior is unchanged.
+- **Tests/validation:** Modifies the test introduced in #351; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #353 adds missing package imports in this test and the upload implementation.
+
+## Commit #353 — add the missing memory-budget and io imports
+
+- **SHA:** [2e2bce10e50497464b910e950111d9e85519b40d](https://github.com/silicon-valley-mafia/TDrive/commit/2e2bce10e50497464b910e950111d9e85519b40d)
+- **Message/date:** fix: import memory budget in upload and download tests [skip ci] — Deepesh J, 2026-12-08 17:05:45 UTC.
+- **Files:** backend/services/file/upload_single.go and backend/tgclient/download_test.go; four import additions.
+- **Code changes:** Adds backend/memorylimit to upload_single.go for the new snapshot reservation API, and adds io plus backend/memorylimit to download_test.go for the buffer writer and ProcessBudget assertions.
+- **Root cause/motivation:** Earlier changes introduced references to those packages without adding imports.
+- **Status:** **Compile/import correction only.** No runtime behavior change.
+- **Classification:** Go import/build hygiene.
+- **Pros/cons:** Minimal build repair; also confirms the earlier snapshot/download test patches were not import-complete until this commit.
+- **Tests/validation:** No test logic changed. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #354 is the large native/portable thumbnail decode admission change.
+
+## Commit #354 — reserve memory before native and portable thumbnail decoding
+
+- **SHA:** [0d0b824c9f0fedbe3338f692518670d465c660e8](https://github.com/silicon-valley-mafia/TDrive/commit/0d0b824c9f0fedbe3338f692518670d465c660e8)
+- **Message/date:** feat: reserve memory before native and portable thumbnail decoding — Deepesh J, 2026-12-08 17:08:37 UTC.
+- **Files:** backend/thumbnail/generate.go, local.go, local_android.c/.go, local_apple.c/.go, local_portable.go, local_test.go and build/android/app/src/main/java/com/wails/app/GalleryImage.java; 362 additions and 38 deletions.
+- **Code changes:** Factors the already-reserved Go decode/render path into generateDecoded, with reservePixelSurface(width,height) validating dimensions/overflow and obtaining a four-byte-per-pixel ProcessBudget reservation before full decode. `GenerateLocal` now restores the original seek position, checks regular-file/size limits, and probes native metadata before allocating a bitmap. Apple uses ImageIO metadata properties; Android adds a Java BitmapFactory `inJustDecodeBounds` method exposed through JNI. When native metadata is available, the source pixel surface is reserved before invoking the sampled native decoder. Reader-backed sources reserve two compressed copies before ReadAll (Go snapshot plus possible JNI-owned copy), verify the read length has not changed, probe dimensions (native metadata first, Go DecodeConfig fallback), then reserve the pixel surface before native/portable decode. The portable decoder uses a caller-owned reservation helper to avoid double-reserving. Existing mobile pixel ceilings remain. Native JNI-not-ready/unsupported probes fall back to the Go path; malformed/oversized results remain errors.
+- **Root cause/motivation:** Thumbnail generation could allocate either a large native bitmap or a Go RGBA surface after only checking dimensions, without reserving process memory. Reader-backed encrypted sources also copied compressed bytes before admission.
+- **Status:** **Cross-platform thumbnail decode admission substantially expanded.**
+- **Classification:** Native/portable image decode; Android JNI and Apple ImageIO; compressed-source and pixel-surface memory accounting.
+- **Pros/cons:** Reserves pixel memory before native/Go decode and reserves compressed-copy capacity before ReadAll; preserves input seek position and ensures source length consistency; metadata probes avoid allocating full decoded images. Native named-file paths use metadata/decode APIs that receive `file.Name()` rather than the already-open file descriptor, so a pathname replacement between opening/statting the file and native decode could make the decoder inspect bytes other than the pinned source descriptor. This path-reopen consistency risk should be tested or eliminated by using a stable file handle/descriptor path where supported. Estimates cover two compressed copies and one source pixel surface, not every native decoder/transform/output buffer.
+- **Tests/validation:** Adds TestGenerateLocalRejectsDecodeWhenPixelBudgetIsUnavailable and TestGenerateReservesPixelSurfaceAndReleasesIt, adjusts the Apple native-memory test to set explicit budget headroom, and keeps platform-specific stubs for builds without native decoders. The agent log in #356 later reports run 48114686186 was created on this SHA and was in progress/queued at its 17:09 snapshot; current check-runs query for this exact SHA returned zero, so no pass is claimed.
+- **Follow-up:** Verify native path identity under replacement, JNI/Objective-C lifecycle and budget cleanup under cancellation; use a completed exact-head platform run rather than the #356 in-progress snapshot as CI evidence.
+
+## Commit #355 — record an interim CI 298 job snapshot for the IPv4/IPv6 policy fix
+
+- **SHA:** [9770f5447d08e5f6b0baad12ff87eee442701ee6](https://github.com/silicon-valley-mafia/TDrive/commit/9770f5447d08e5f6b0baad12ff87eee442701ee6)
+- **Message/date:** U1: record CI 298 progress [skip ci] — Deepesh J, 2026-12-08 17:08:41 UTC.
+- **Files:** .review/AGENT-LOG.md; 18 additions.
+- **Code changes:** Records the current job snapshot for run 48112722782, triggered by #348: Android, generated bindings, static/vulnerability, targeted race and tests/frontend were complete and successful; browser contracts, Linux and Windows remained in progress; macOS Wails, WebKit and iOS remained queued. U1 remained open until the full platform matrix, particularly macOS, completed.
+- **Root cause/motivation:** Keep CI state current while the SSRF policy correction is under validation.
+- **Status:** **Agent-log CI bookkeeping only.**
+- **Classification:** CI progress record; platform gate.
+- **Pros/cons:** Differentiates successful completed jobs from in-progress and queued jobs. It is a time-specific snapshot; it cannot be treated as final run status.
+- **Tests/validation:** No code/tests changed. Run 48112722782 results are reported by this log, not independently retrievable through the current exact-SHA check-runs API; no overall green is claimed.
+- **Follow-up:** #356 records the subsequent fMP4/thumbnail run and its separate compile failures/results.
+
+## Commit #356 — record fMP4 CI closeout and thumbnail budget integration
+
+- **SHA:** [1515d0b4e888a84946db59e0093fc94a8befeab7](https://github.com/silicon-valley-mafia/TDrive/commit/1515d0b4e888a84946db59e0093fc94a8befeab7)
+- **Message/date:** docs: record fMP4 CI closeout and thumbnail budget work [skip ci] — Deepesh J, 2026-12-08 17:10:12 UTC.
+- **Files:** .review/AGENT-LOG.md; 50 additions and one deletion.
+- **Code changes:** Adds an agent-log CI report for run 48111887705, whose tested head was the initial fMP4 implementation #344. The Tests/frontend, static/vulnerability, targeted race, Linux and Windows jobs failed on the same compile defects: `Plan.Bytes` was treated as an integer although it is a Range struct, and fmp4_test.go lacked an errors import. Android also reported a missing `android/log.h` header; the log explicitly separates that runner/NDK environment issue from the Go compile failures. Browser/WebKit/bindings/iOS/macOS/Store jobs were cancelled or not run after superseding pushes. The log attributes the code corrections to #345 (test import), #346 (checked segmentRangeBytes(Range)) and #347 (range test import). It also says run 48113402929, triggered by #351, was cancelled/superseded and is not a pass.
+- **Additional #354 snapshot:** Records run 48114686186 on #354 at 17:09: tests/frontend, Browser, static/vulnerability, Android, race, Linux, Windows and generated bindings were in progress; WebKit/macOS/iOS were queued. It gives a source review of compressed copies, pixel reservation, reader restoration and native metadata probes, but no completed results.
+- **Root cause/motivation:** Preserve actual compile failures, their follow-up corrections and the thumbnail admission work while distinguishing historical run states.
+- **Status:** **Agent-log CI and implementation checkpoint only.** No production source change.
+- **Classification:** CI diagnosis; cross-platform thumbnail memory review; build-failure handover.
+- **Pros/cons:** Prevents the fMP4 compile-failed head from being described as green and differentiates the unrelated Android NDK/header failure. The #354 report remains only an in-progress snapshot; no result for run 48114686186 was completed here.
+- **Tests/validation:** Agent-log-reported run 48111887705: Go compile failures on the original fMP4 head; Android additionally lacked android/log.h; other jobs cancelled. Run 48114686186 was in progress/queued at snapshot. Exact-SHA check-runs query returned zero for this documentation SHA.
+- **Follow-up:** Verify corrected fMP4 build and full Apple/WebKit native decode matrix on a completed exact head.
+
+## Commit #357 — isolate photo snapshot admission tests from the global process budget
+
+- **SHA:** [329c2cfc5a7989fcc683cd8cf2b197ebec96a909](https://github.com/silicon-valley-mafia/TDrive/commit/329c2cfc5a7989fcc683cd8cf2b197ebec96a909)
+- **Message/date:** fix: isolate upload budget tests from global process budget [skip ci] — Deepesh J, 2026-12-08 17:11:50 UTC.
+- **Files:** backend/services/file/upload_memory_budget_test.go and upload_single.go; 18 additions and 19 deletions.
+- **Code changes:** Adds reservePhotoSnapshotWithBudget(ctx,budget,size), with the production reservePhotoSnapshot wrapper passing ProcessBudget. The two photo snapshot tests now use independent `memorylimit.NewBudget` instances rather than mutate the process singleton's limit/usage. The helper rejects nil budget, keeps zero/over-cap snapshots optional skip, blocks on temporary contention and skips if the size cannot fit even in an empty budget.
+- **Root cause/motivation:** Tests that mutate ProcessBudget can interfere with other packages/tests running in parallel or under the same test process; they should use isolated budgets for deterministic admission behavior.
+- **Status:** **Test isolation and dependency-injection refactor.**
+- **Classification:** Unit-test isolation; memory-budget testability.
+- **Pros/cons:** Removes global budget mutation from upload unit tests and keeps production path routed to the singleton through a tiny wrapper. Nil budget is an explicit error. This does not remove the need for integration tests that intentionally verify ProcessBudget wiring.
+- **Tests/validation:** Updates the two tests from #349 to use standalone Budget instances. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #358 admits preview file working-set buffers; #360 changes Budget wait notifications for synctest.
+
+## Commit #358 — reserve overlapping working sets for encrypted file previews
+
+- **SHA:** [607831786c23cd1200c7d4af38ae93df51e69e0e](https://github.com/silicon-valley-mafia/TDrive/commit/607831786c23cd1200c7d4af38ae93df51e69e)
+- **Message/date:** feat: reserve preview download working sets [skip ci] — Deepesh J, 2026-12-08 17:12:36 UTC.
+- **Files:** backend/services/file/download.go and new preview_memory_budget_test.go; 129 additions and 2 deletions.
+- **Code changes:** Before downloading or decrypting a file for PreviewFile, estimates the working set as two stored/ciphertext copies + two plaintext copies + estimated base64 output + 1 MiB overhead, with integer overflow and existing per-payload size checks. Attempts a nonblocking ProcessBudget.TryReserve; an impossible/over-budget preview maps to the existing errPreviewTooLarge user feedback, while unexpected reservation errors propagate. The reservation is held through source download, decryption and payload construction, then released on return. Changes the download success path to use `attempt.Bytes()` directly rather than append-copying the buffer.
+- **Root cause/motivation:** Encrypted preview may retain the downloaded ciphertext, decrypted plaintext and base64-encoded output simultaneously; each preview had per-file size caps but no process-level admission across concurrent previews.
+- **Status:** **Preview working-set admission added.**
+- **Classification:** File preview memory accounting; encrypted payload; base64 output; nonblocking admission.
+- **Pros/cons:** Accounts for overlapping buffers and refuses optional preview work under pressure without waiting behind media-cache reservations indefinitely. Uses a conservative capacity multiplier for buffer growth; the exact actual backing capacity depends on buffer implementations. The reservation is released when PreviewFile returns although the returned base64 payload may still be retained/serialized by its caller, so the accounting lifetime may not span all downstream copies/retention; verify the handoff/serialization lifecycle before treating it as complete process memory accounting.
+- **Tests/validation:** Adds tests for the working-set equation, invalid/oversized inputs, reservation accounting/release and refusal when capacity is unavailable. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Trace the returned preview payload ownership after PreviewFile returns; ensure buffers retained during bridge/serialization remain accounted or are included in the estimate/lifetime.
+
+## Commit #359 — identify aggregate upload progress stopping during Telegram transmission
+
+- **SHA:** [0f0a75d1ab59e7e89e7d03754ca14e9d4676fb51](https://github.com/silicon-valley-mafia/TDrive/commit/0f0a75d1ab59e7e89e7d03754ca14e9d4676fb51)
+- **Message/date:** U2: record aggregate upload progress gap [skip ci] — Deepesh J, 2026-12-08 17:13:11 UTC.
+- **Files:** .review/AGENT-LOG.md; 11 additions.
+- **Code changes:** Records that transfers.ts subscribes to url_import_progress during uploadURLBatch and updates the aggregate transfer row for acquisition; after a URL's bytes are downloaded, upload_progress is handled for the current Activity file row while activeURLImportRun is set, then returns without updating aggregate progress. Thus the aggregate notification can stay near the end of its acquisition stage while Telegram upload is still transmitting, although the detailed Activity item continues to advance.
+- **Root cause/motivation:** The aggregate URL batch progress producer only accounts for the HTTP acquisition stage; Telegram upload progress is sent through a separate event path that currently updates only the active file Activity.
+- **Status:** **Bug-hunt finding only.** No frontend code or tests changed.
+- **Classification:** UX progress accounting; multi-stage transfer aggregation.
+- **Pros/cons:** Identifies a specific event-path discontinuity and proposes monotonic aggregation across acquisition and upload, preserving itemsDone/itemsTotal as separate counters and settlement on cancellation/failure. It remains an implementation request, not evidence that the user-visible progress model has been fixed.
+- **Tests/validation:** Agent-log-only [skip ci], no tests executed. Proposed regression: after final url_import_progress, emit partial and 100% upload_progress for active second URL and verify aggregate progress advances before bridge call resolves. Exact-SHA check-runs query returned zero.
+- **Follow-up:** U2 frontend correction should incorporate both acquisition and transmission phases without decreasing already-completed progress.
+
+## Commit #360 — replace ProcessBudget change channels with sync.Cond for synctest compatibility
+
+- **SHA:** [2f2f0f2f9788efa9bd707700408cf7769b87d02b](https://github.com/silicon-valley-mafia/TDrive/commit/2f2f0f2f9788efa9bd707700408cf7769b87d02b)
+- **Message/date:** fix: make process budget notifications synctest-safe [skip ci] — Deepesh J, 2026-12-08 17:13:55 UTC.
+- **Files:** backend/memorylimit/budget.go and budget_test.go; 48 additions and 22 deletions.
+- **Code changes:** Replaces the Budget.changed channel-generation pattern with a lazily initialized sync.Cond associated with the budget mutex. Reserve now uses context.AfterFunc to acquire the mutex and Broadcast on cancellation; under the main mutex it checks ctx.Err, tests whether the requested bytes fit, and otherwise waits on the condition. SetLimit and Reservation.Release continue waking waiters through notifyLocked/Broadcast. Adds TestProcessBudgetLimitChangeAcrossSynctestBoundary to modify ProcessBudget inside a testing/synctest bubble and restore it outside, protecting against notification-channel values being created in one bubble and closed from another.
+- **Root cause/motivation:** A test using testing/synctest exposed that the old channel-based notification object could be created inside a bubble then be closed by code outside that bubble, violating synctest's isolation requirements.
+- **Status:** **Process budget notification primitive refactored.**
+- **Classification:** Concurrency primitive; context cancellation; Go synctest compatibility.
+- **Pros/cons:** Centralizes wakeups under a mutex/condition variable and broadcasts on release/limit change/cancellation. Reserve holds the budget lock throughout its loop and waits atomically through Cond.Wait; context.AfterFunc must not leak a waiter goroutine and its stop callback is deferred. The process budget tests still need `-race`/synctest CI validation.
+- **Tests/validation:** Adds TestProcessBudgetLimitChangeAcrossSynctestBoundary and retains existing admission/cancellation stress tests. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Confirm Reserve cancellation and SetLimit wake semantics on the pinned Go toolchain under synctest and race CI; continue PR #4 at #361.
