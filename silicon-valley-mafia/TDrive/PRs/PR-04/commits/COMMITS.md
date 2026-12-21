@@ -11938,3 +11938,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Generated Wails bindings and the frontend media chooser are not included here and arrive later. The shared import path and stage-event consumers require exact CI and platform validation.
 - **Tests / validation:** [skip ci]. No local Go test or generated-binding check was run in this documentation task.
 - **Follow-up:** #850 adds tests for platform resolution, helper egress and resumable download; later commits add generated App bindings and frontend media/variant selection.
+
+## Commit #850 — add backend tests for platform resolution, helper egress and resumable downloads
+
+- **SHA:** [c6edb0fa00bc1a3e0668acab771f9a684bf29921](https://github.com/silicon-valley-mafia/TDrive/commit/c6edb0fa00bc1a3e0668acab771f9a684bf29921)
+- **Parent:** ea68a3ab009ae2154e0763696fe9f8c987061492 (#849).
+- **Message:** test(url-import): cover platform resolution, egress proxy and resume [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:22:31 UTC.
+- **Files changed:** backend/services/file/url_acquire_test.go (218 additions); backend/services/file/url_media_test.go (383 additions).
+- **Code changes:** Adds coverage for validator-backed interrupted downloads: Range/If-Range resumes remaining bytes, changed ETags cause a clean restart on the new representation, and a server without a strong validator is not resumed. Tests Content-Range parsing and resumability prerequisites. Media tests cover X/YouTube URL classification, syndication token generation/parsing, photo/video variant normalization, tombstone/unavailable results, yt-dlp playlist/multi-video normalization, live-stream rejection, media/variant selection, filename construction and optional FFmpeg requirements. Egress-proxy tests require the per-instance credential, block private destinations before dialing and exercise forwarding through the permitted public-destination path. Helper/acquisition tests cover partial-file filtering and unavailable merge/tool conditions.
+- **Root cause / motivation:** The platform resolver and acquisition implementation in #847–#849 needs regression coverage for its security boundary, media metadata normalization, helper selection and interrupted-transfer behavior.
+- **Status:** **Test-only backend coverage; no production behavior changed.**
+- **Classification:** URL resolver tests; SSRF/egress proxy; resume/restart; helper acquisition lifecycle.
+- **Pros:** Tests expected success paths and important negative conditions, including private-destination rejection, missing validators and missing FFmpeg.
+- **Cons / risks:** Uses local fake servers and injected-tool seams; it does not prove every real platform's current extractor output, external service behavior or all installed helper versions.
+- **Tests / validation:** [skip ci]. The commit adds tests but does not itself establish that they passed. No local Go test was run in this documentation task.
+- **Follow-up:** #852 preserves playlist positions when yt-dlp returns unavailable/null entries; #851 separately makes cache-workspace removal more resilient on Windows.
+
+## Commit #851 — retry transient Windows cache-workspace removal and bump the Go toolchain
+
+- **SHA:** [66c91ca8f6b818c8db3b89eb82525dc937c4b090](https://github.com/silicon-valley-mafia/TDrive/commit/66c91ca8f6b818c8db3b89eb82525dc937c4b090)
+- **Parent:** 2afd42036e4a58d9652a9c737299b95d2d466668 (#846).
+- **Message:** fix(datadir): retry transient Windows cache workspace removal; bump Go to 1.26.12 [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:24:18 UTC.
+- **Files changed:** backend/datadir/datadir.go (27 additions, 1 deletion); go.mod (Go 1.26.11 to 1.26.12).
+- **Code changes:** Routes cache-workspace removal through removeAllOnRootWithRetry instead of a single root.RemoveAll call. On Windows it retries failed removal up to six times with increasing delays of 25, 50, 100, 200, 400 and 800 milliseconds, then returns the final error. Non-Windows platforms retain the original single-attempt behavior. Removal remains relative to the pinned os.Root. The module Go version is raised to 1.26.12.
+- **Root cause / motivation:** Windows antivirus/indexer processes can briefly retain handles to just-closed cache files, causing transient sharing violations or access-denied errors on the first directory removal.
+- **Status:** **Production datadir cleanup change plus Go toolchain version bump.**
+- **Classification:** Windows filesystem cleanup resilience; retry policy; toolchain update.
+- **Pros:** Retries only on Windows, bounds the wait and retains root-relative removal rather than switching to an unpinned path operation.
+- **Cons / risks:** The retry loop sleeps synchronously for a cumulative delay of about 1.575 seconds and retries all non-not-found errors rather than filtering only specific Windows sharing-violation codes. The effect on cleanup latency needs CI validation.
+- **Tests / validation:** [skip ci]. No local Go test or toolchain build was run in this documentation task.
+- **Follow-up:** #853 is the CI trigger for this cleanup/toolchain change; #852 fixes playlist item indexing on the parallel URL-import branch.
+
+## Commit #852 — preserve yt-dlp playlist positions across unavailable entries
+
+- **SHA:** [99bf916174de3c72c1fe45c8ba7cb85b7de8ccb7](https://github.com/silicon-valley-mafia/TDrive/commit/99bf916174de3c72c1fe45c8ba7cb85b7de8ccb7)
+- **Parent:** c6edb0fa00bc1a3e0668acab771f9a684bf29921 (#850).
+- **Message:** fix(url-import): keep yt-dlp playlist positions across unavailable entries [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:25:00 UTC.
+- **Files changed:** backend/services/file/url_media.go (11 additions, 5 deletions).
+- **Code changes:** Tracks each non-null yt-dlp playlist entry's original one-based position before filtering unavailable/null entries. Media rows retain that original playlist position instead of being renumbered based on their place in the filtered result.
+- **Root cause / motivation:** Acquisition later asks yt-dlp for a selected playlist item by its original position. If unavailable entries are removed and remaining items are renumbered, the selected media ID can point to the wrong entry.
+- **Status:** **Production platform-media selection correction.**
+- **Classification:** Playlist normalization; stable media identity; yt-dlp item selection.
+- **Pros:** Keeps UI-visible media identifiers aligned with the extractor's original playlist positions even when entries are unavailable.
+- **Cons / risks:** Correctness still depends on yt-dlp interpreting playlist item positions consistently with the JSON metadata ordering.
+- **Tests / validation:** [skip ci]. The broader platform-media tests in #850 cover playlist normalization, but no local Go test was run in this documentation task.
+- **Follow-up:** #854 adds platform media and format selection to the review UI; #855 adds frontend API normalization/import tests.
+
+## Commit #853 — trigger CI for the Windows cache cleanup retry and Go version bump
+
+- **SHA:** [989c1e2d7046b6167d45fb43a49f8e41ef952178](https://github.com/silicon-valley-mafia/TDrive/commit/989c1e2d7046b6167d45fb43a49f8e41ef952178)
+- **Parent:** 66c91ca8f6b818c8db3b89eb82525dc937c4b090 (#851).
+- **Message:** ci: validate Windows cache cleanup retry and Go 1.26.12
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:26:02 UTC.
+- **Files changed:** None (empty commit).
+- **Code changes:** Creates an empty commit to trigger CI for #851's root-relative Windows cache-removal retry and Go 1.26.12 module version change. No source, test, configuration or documentation changes are included.
+- **Root cause / motivation:** Provide a distinct validation head for the Windows cleanup retry/toolchain change.
+- **Status:** **CI-trigger-only commit; no product behavior changed.**
+- **Classification:** Empty CI trigger.
+- **Pros:** Isolates the validation head to the preceding test correction and toolchain bump.
+- **Cons / risks:** An empty CI-trigger commit is not evidence of successful tests. Actual workflow conclusions must be read from the triggered run.
+- **Tests / validation:** No terminal CI result is established by the commit metadata inspected here.
+- **Follow-up:** #854 adds the platform media chooser to the URL review modal.
+
+## Commit #854 — add platform media and format selection to the URL review dialog
+
+- **SHA:** [deef2f43d3d9c764d610e085c5e4a7801b11b928](https://github.com/silicon-valley-mafia/TDrive/commit/deef2f43d3d9c764d610e085c5e4a7801b11b928)
+- **Parent:** 99bf916174de3c72c1fe45c8ba7cb85b7de8ccb7 (#852); F1 platform-media UI branch.
+- **Message:** feat(url-import): platform media and format selection in the review dialog [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:30:16 UTC.
+- **Files changed:** frontend/src/api/files.ts (147 additions, 2 deletions); frontend/src/api/runtime.ts (2 additions); frontend/src/modules/transfers.ts (32 additions, 3 deletions); frontend/src/modules/url-import-model.ts (86 additions, 1 deletion); frontend/src/ui/modals/UrlImportModal.svelte (116 additions, 9 deletions); frontend/src/ui/modals/url-import-modal.dom.test.ts (130 additions).
+- **Code changes:** Extends the frontend model with platform media items, media kinds, selectable variants and acquisition owners. The API adapter validates platform response state, caps media/variant/text lengths, drops malformed entries, checks owner/kind values, repairs an invalid default-variant reference and downgrades an empty platform result to unavailable. The modal renders media rows with a checkbox per item and a variant selector. It disables unavailable formats requiring FFmpeg, chooses an available default variant, calculates the expanded queue count and only allows confirmation when at least one usable media choice remains within the 20-item limit. Queue expansion creates one upload entry per selected media item and passes media/variant IDs to the platform import API. Runtime activity subscribes to URL-import stage events and reports Resolving, Downloading and Processing separately.
+- **Root cause / motivation:** Convert platform-page preflight results into explicit user choices rather than treating one X/YouTube page as one undifferentiated direct-file import. The user must select media items and a usable format before acquisition begins.
+- **Status:** **Production frontend API, transfer and modal integration plus DOM tests.**
+- **Classification:** Platform-media review UX; format selection; response normalization; queue gating; activity stages.
+- **Pros:** Bounds and validates backend metadata before rendering, filters invalid format records, excludes media rows with no available variant, and expands the queue only for selected items/variants.
+- **Cons / risks:** API normalization caps variants at 12, while the architecture note later documents up to 10; both are upper bounds, but their relationship should remain deliberate. A selected variant may become unavailable between preflight and acquisition, so backend re-resolution must handle the change safely.
+- **Tests / validation:** [skip ci]. DOM tests in this commit cover media listing, chosen variant, deselection, unavailable merged formats and missing-tool/unavailable reasons. No local Vitest or TypeScript run was performed in this documentation task.
+- **Follow-up:** #855 adds API normalization/import tests; #859 later adjusts yt-dlp format classification when codec fields are omitted.
