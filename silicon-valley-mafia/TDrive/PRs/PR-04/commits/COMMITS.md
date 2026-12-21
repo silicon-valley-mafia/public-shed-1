@@ -12816,3 +12816,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** None expected; error ordering remains security-sensitive.
 - **Tests / validation:** [skip ci]. No local Go test was run in this documentation task.
 - **Follow-up:** #904 applies numeric-host refusal in the shared egress policy dialer.
+
+## Commit #904 — reject inet_aton-style numeric hosts in the egress policy dialer
+
+- **SHA:** [50ab35bbf56effa6b1dcfbe6019ec77c76e22b3b](https://github.com/silicon-valley-mafia/TDrive/commit/50ab35bbf56effa6b1dcfbe6019ec77c76e22b3b)
+- **Parent:** a41c223f71503e9aa4b2dacbc8bd17aed88177c8 (#903).
+- **Message:** url import: egress dialer refuses inet_aton-style hosts [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:31:56 UTC.
+- **Files changed:** backend/services/file/url_egress_proxy.go (1 addition, 1 deletion).
+- **Code changes:** Extends host validation in policyDialer to call numericLookingHost after trimming brackets/trailing dot and rejecting forbidden host characters. Integer, abbreviated dotted and hexadecimal IPv4 forms are rejected before DNS lookup.
+- **Root cause / motivation:** #902 added canonical-host validation to direct URL parsing, but helper egress also resolves hosts through policyDialer; the same ambiguity must not remain in the external-tool path.
+- **Status:** **Production SSRF/egress validation correction.**
+- **Classification:** Policy dialer; non-canonical numeric host rejection.
+- **Pros:** Applies the same host policy to Go and helper-tool outbound paths.
+- **Cons / risks:** Host canonicalization must remain consistent between URL parsing and proxy/dialer code.
+- **Tests / validation:** [skip ci]. Numeric-host cases are included in #905 adversarial tests; no local Go test was run here.
+- **Follow-up:** #905 adds broad misbehaving-server, SSRF, filename, race, leak, fuzz and Windows tests.
+
+## Commit #905 — add adversarial URL-download, SSRF, filename and leak tests
+
+- **SHA:** [b44cd18275927bb35641339f46a67f7c847a8c97](https://github.com/silicon-valley-mafia/TDrive/commit/b44cd18275927bb35641339f46a67f7c847a8c97)
+- **Parent:** 50ab35bbf56effa6b1dcfbe6019ec77c76e22b3b (#904).
+- **Message:** url import: misbehaving-server, SSRF, filename, race, leak, fuzz and Windows tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:34:19 UTC.
+- **Files changed:** New backend/services/file/url_download_windows_test.go (57 additions); url_fuzz_test.go (113); url_hardening_test.go (523); url_stress_test.go (227).
+- **Code changes:** Adds a local misbehaving-server matrix for truncated bodies, malformed/partial 206 responses, oversized/endless bodies, slow response headers/body stalls, redirects to disallowed schemes/private metadata/non-canonical numeric hosts and redirect loops, with staging cleanup checks. Adds Windows-only coverage for long staging paths beyond MAX_PATH and reserved device names, trailing dot/space, colon and bidi cases; the sanitized staged name is renamed to prove Windows accepts it. Adds fuzz targets for filename sanitation, Content-Disposition/path composition, Content-Range, direct URL validity, public-IP classification and URL classifiers. Adds cancellation/resource-cleanup tests and a 200-URL stress test that checks output bytes, shared budget charge, empty staging, goroutine counts and (on Linux) file-descriptor counts after mixed success/failure/cancellation.
+- **Root cause / motivation:** The URL-import security boundary now handles unusual host spellings, HTTP framing, filenames and cancellation paths; deterministic regression, fuzz and stress targets are needed to protect those invariants.
+- **Status:** **Test-only hardening suite; no production code changed.**
+- **Classification:** Adversarial HTTP testing; SSRF/fuzz testing; Windows filesystem compatibility; cancellation/resource-leak stress.
+- **Pros:** Covers negative and successful response shapes, adds Windows-specific path/name coverage and checks resource cleanup over a mixed 200-item workload.
+- **Cons / risks:** Stress and fuzz runs can be resource-intensive; the 200-item stress test is skipped under testing.Short. Fuzz seed execution is not equivalent to sustained fuzzing, and OS-specific checks require matching CI runners.
+- **Tests / validation:** [skip ci]. Tests were added but not run in this documentation task.
+- **Follow-up:** #906 implements cloud-share direct-download URL rewriting for supported providers.
+
+## Commit #906 — rewrite supported cloud-share links into direct downloads
+
+- **SHA:** [df759b280f1c96266db225959a2f21084d3ecb9b](https://github.com/silicon-valley-mafia/TDrive/commit/df759b280f1c96266db225959a2f21084d3ecb9b)
+- **Parent:** b44cd18275927bb35641339f46a67f7c847a8c97 (#905).
+- **Message:** url import: rewrite Google Drive/Docs, Dropbox and OneDrive share links to direct downloads [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:35:17 UTC.
+- **Files changed:** backend/services/file/url_download.go (22 additions, 2 deletions).
+- **Code changes:** Extends URLImportPreflightResult with a Provider label. Before playlist/platform detection and direct preflight, recognized cloud-share links are rewritten and tagged as Google Drive, Google Docs, Dropbox or OneDrive. Rewritten links use the direct-file route rather than playlist/platform resolution. If a provider endpoint returns HTML instead of file bytes, preflight returns inaccessible with a provider-specific message; Download applies the same rewrite and provider-aware HTML rejection.
+- **Root cause / motivation:** Provider share/viewer pages are not direct files. A recognized rewrite allows the importer to use the established direct-file transport, preflight, staging and upload path.
+- **Status:** **Production URL preflight/download integration for provider share links.**
+- **Classification:** Cloud-share URL normalization; provider metadata; direct-download routing.
+- **Pros:** Reuses the common policy client and staging/upload pipeline instead of adding provider-specific download transports.
+- **Cons / risks:** Provider URL formats, redirects and anonymous access rules can change. All rewritten URLs and redirects must still pass shared URL validation.
+- **Tests / validation:** [skip ci]. Provider parsing/normalization tests are added in #907; no local Go test was run.
+- **Follow-up:** #907 adds the provider rewrite helper and accepted/rejected URL tests.
+
+## Commit #907 — implement and test cloud-share URL rewriting
+
+- **SHA:** [20bcb975af0e4832dc9c5463ef40dae153a6ed3f](https://github.com/silicon-valley-mafia/TDrive/commit/20bcb975af0e4832dc9c5463ef40dae153a6ed3f)
+- **Parent:** df759b280f1c96266db225959a2f21084d3ecb9b (#906).
+- **Message:** url import: cloud share link rewriter and tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:36:00 UTC.
+- **Files changed:** New backend/services/file/url_cloud_share.go (115 additions); url_cloud_share_test.go (54 additions).
+- **Code changes:** Adds strict recognition and direct URL construction for Google Drive file share/open links, Google Docs document/spreadsheet/presentation/drawing exports, Dropbox public shared-file paths, OneDrive short/legacy share URLs and SharePoint share links. Google Drive IDs/resource keys are length/character validated; Docs exports map to DOCX/XLSX/PPTX/PDF; Dropbox uses dl=1 while retaining its share token; OneDrive encodes the sharing URL into the Shares API's u!-prefixed unpadded base64url path; SharePoint appends download=1. Unknown or unsupported forms remain untouched. Tests cover accepted rewrites, provider labels, direct URL policy compatibility and negative examples such as folders, invalid IDs, Forms pages, Dropbox home, OneDrive info pages and lookalike SharePoint domains.
+- **Root cause / motivation:** Supply the provider-specific direct URL transformation referenced by #906 while restricting recognition to known public-share shapes.
+- **Status:** **Production cloud-share resolver helper plus focused tests.**
+- **Classification:** Google/Dropbox/OneDrive/SharePoint URL parser; provider direct-download endpoints.
+- **Pros:** Provider matching is host-specific, identifiers are bounded and generated URLs remain subject to the common direct URL/egress policy.
+- **Cons / risks:** Provider URL formats and anonymous access rules can change. No provider OAuth/login flow is introduced; live provider behavior and redirects require verification.
+- **Tests / validation:** [skip ci]. Adds table-driven accepted/rejected rewrite cases; no local Go test was run.
+- **Follow-up:** #908 adds provider labels, row messages and a no-cache-space preflight state; #909 adds the free-space check during review.
+
+## Commit #908 — expose provider labels/messages and a no-cache-space preflight state
+
+- **SHA:** [225d1106b93c240ece8f6b7a07ed48800f42caf2](https://github.com/silicon-valley-mafia/TDrive/commit/225d1106b93c240ece8f6b7a07ed48800f42caf2)
+- **Parent:** 20bcb975af0e4832dc9c5463ef40dae153a6ed3f (#907).
+- **Message:** url import: flag items that cannot fit in the cache folder; show cloud provider and row messages [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:37:45 UTC.
+- **Files changed:** backend/services/file/url_download.go; frontend/src/api/files.ts; frontend/src/modules/url-import-model.ts; frontend/src/ui/modals/UrlImportModal.svelte; internal/app/app.go.
+- **Code changes:** Adds URLImportPreflightNoSpace ("no-space") and an InsufficientSpace DTO field. The frontend recognizes the new state and displays "Not enough cache space". The API model carries a bounded provider label and row message; the URL modal shows the provider beside content type/size and renders the preflight message. App.ResolveURLImports calls AnnotateURLImportSpace with the active cache directory when CacheDir resolves; the actual free-space annotation helper is added in #909.
+- **Root cause / motivation:** Users need to see which provider was recognized and receive a row-level explanation when known content cannot fit the active cache, rather than only discovering the problem when download starts.
+- **Status:** **Production preflight DTO/frontend integration and App hook; free-space calculation follows in #909.**
+- **Classification:** Preflight state; cache-capacity annotation hook; provider display.
+- **Pros:** Carries provider/message metadata through typed UI normalization and reserves a distinct state for insufficient staging space.
+- **Cons / risks:** The state/UI hook precedes the actual free-space calculation. Free space can change between review and acquisition, so the download path must still enforce authoritative space and batch-budget checks.
+- **Tests / validation:** [skip ci]. No local Go, TypeScript or Vitest run was performed in this documentation task.
+- **Follow-up:** #909 computes free cache space during review; #910 begins the public Telegram post source-copy workflow.
