@@ -799,3 +799,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Allows cache reads to resume after the same selected volume returns, instead of losing index state on transient path errors. The checkDir call is not atomic with the subsequent mutex/index update, so a volume change in the narrow interval after validation and before forgetLocked may still race; later locking/validator design should be assessed before treating this as a fully atomic guard.
 - **Tests/validation:** Adds TestCachePreservesIndexWhenVolumeDisappearsDuringPathLookup with Has and GetLimited subtests. Exact-SHA check-runs query returned zero runs.
 - **Follow-up:** Continue at #61; review preference read bounds, cache-root validity and thumbnail-index state transitions against the later consolidated implementation.
+
+
+## Commit #61 — preserve concurrent thumbnail replacements during stale-index cleanup
+
+- **SHA:** [97d8a6be22890f094a965f69cf8a07fe10e0ab78](https://github.com/silicon-valley-mafia/TDrive/commit/97d8a6be22890f094a965f69cf8a07fe10e0ab78)
+- **Message/date:** fix: preserve concurrent thumbnail cache replacements — Deepesh J, 2026-12-01 06:37:01 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 85 additions and 7 deletions.
+- **Code changes:** GetLimited and Has now capture the current LRU list element pointer for the key before dropping the cache mutex and pass it to forgetIfAvailable. That helper revalidates the volume, takes the mutex and only removes the entry if the map still points to the exact same list element captured before the filesystem lookup. It does not forget an entry added by a concurrent Put while the earlier lookup was blocked/failing.
+- **Root cause/motivation:** #60 protected index records from transient volume errors, but a stale Has/Get lookup could race with a Put that publishes a replacement under the same key. After the lookup resumes, unconditional forgetLocked(name) could delete the new generation's index record.
+- **Status:** **Concurrent cache-index generation guard added.**
+- **Classification:** LRU index concurrency; stale lookup cleanup; generation identity.
+- **Pros/cons:** Uses list-element identity as a generation token without adding a separate version counter, and keeps all index mutation serialized by the existing mutex. A nil expected pointer cannot authorize a forget. This protects replacement entries but does not itself prove that the underlying file path still matches that generation; #65 adds per-entry file identity for eviction.
+- **Tests/validation:** Adds TestCacheDoesNotForgetConcurrentReplacementAfterLookupFailure for both Has and GetLimited. It pauses cleanup, publishes a new Put, resumes stale cleanup and checks replacement bytes remain readable. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #62 marks the LRU index dirty and rebuilds after a published write cannot be accounted for because the selected volume disappeared.
+
+## Commit #62 — rebuild the thumbnail index after a published write is interrupted
+
+- **SHA:** [89451e335dccc1f5bf4e877496b9bed58ab070cf](https://github.com/silicon-valley-mafia/TDrive/commit/89451e335dccc1f5bf4e877496b9bed58ab070cf)
+- **Message/date:** fix: rebuild thumbnail index after interrupted publication — Deepesh J, 2026-12-01 06:54:08 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 75 additions and 1 deletion.
+- **Code changes:** Adds indexDirty to Cache. Put marks the index dirty when the file has been renamed/published but later validation or stat/accounting fails, including volume loss after publication. ensureInitLocked now rebuilds the map/LRU/used/overflow totals from disk when indexDirty is true and active writer count reaches zero, preventing a scan from treating another writer's live temporary file as crash residue. Put's deferred cleanup triggers that rebuild when it releases the last active writer. Clear resets the dirty flag.
+- **Root cause/motivation:** A volume could disappear after the thumbnail was successfully renamed into place but before the new entry was inserted into the in-memory index. The file would remain on disk, while the in-memory LRU no longer knew about it and could not recover it after remount.
+- **Status:** **Recoverable index rebuild introduced.**
+- **Classification:** Thumbnail LRU rebuild; interrupted publication recovery; concurrent writer coordination.
+- **Pros/cons:** Reconstructs accounting and discoverability from the on-disk cache after writers finish. The dirty state is a single bool, so all failed-publication paths must set it whenever the physical tree may no longer match the index; missing one such path can still leave stale accounting.
+- **Tests/validation:** Adds TestCacheReindexesEntryPublishedBeforeVolumeDisappears. The test injects volume loss after the destination exists, requires Put to report failure while retaining the physical entry, restores the volume and checks Has/Get re-index it. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #63 pins the Has/read-hit path to the opened cache root instead of resolving the path before/after validation.
+
+## Commit #63 — pin thumbnail cache hits to the selected cache root
+
+- **SHA:** [14d8dfa7b9dd3d88622f3c68a99adea358dfda9e](https://github.com/silicon-valley-mafia/TDrive/commit/14d8dfa7b9dd3d88622f3c68a99adea358dfda9e)
+- **Message/date:** fix: pin roots for thumbnail cache hits — Deepesh J, 2026-12-01 07:01:53 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 83 additions and 23 deletions.
+- **Code changes:** Has now calls openPinnedRoot first, walks the relative entry's parent components with checkEntryParentOnRoot, and Lstats the entry relative to the pinned root. It no longer uses the absolute path-based checkEntryFile/os.Lstat path to determine a cache hit. The opened root is retained through timestamp update via touchFileOnRoot. ensureInitLocked also reorders its short-circuit checks so an already initialized, clean index can return without first checking the path-based cache root; dirty/active cases still validate before rebuilding.
+- **Root cause/motivation:** A path-based Lstat during Has could resolve to a coincidental file in the ordinary mount-point directory after the removable selected volume disappeared, incorrectly reporting a cache hit from a different filesystem.
+- **Status:** **Thumbnail cache-hit path now uses a pinned root.**
+- **Classification:** Cache read path; volume identity; root-relative lookup.
+- **Pros/cons:** Reports hits only against the opened cache root and keeps the same handle for recency timestamp updates. If the root cannot be opened/validated, Has returns false without automatically forgetting the entry. The change adds filesystem calls and root-handle lifetime to the hot lookup path.
+- **Tests/validation:** Adds TestCacheHasRejectsVolumeLossWhilePinningRoot; updates validation-call counts in the prior volume-loss and concurrent replacement tests. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #64 pins destructive LRU eviction to the selected root and adds cache packages to targeted CI coverage.
+
+## Commit #64 — pin LRU eviction to the selected cache volume
+
+- **SHA:** [a1a975726e6bfe20307e166092ae588619b88351](https://github.com/silicon-valley-mafia/TDrive/commit/a1a975726e6bfe20307e166092ae588619b88351)
+- **Message/date:** fix: pin cache eviction to selected volume — Deepesh J, 2026-12-01 07:13:28 UTC.
+- **Files:** .github/workflows/ci.yml; backend/thumbnail/cache.go and cache_test.go; 103 additions and 5 deletions.
+- **Code changes:** removeLocked now pins the selected root before classifying a missing entry, verifies parent components and the entry relative to that root, and forgets an entry only when the file is absent from the selected root. If root validation fails, it returns false and preserves the index. The removeFile test seam still performs the root/identity validation first; production deletion uses removeFileIfSameOnRoot. Parent and grandparent shard cleanup remains root-relative. The CI targeted Go test package list adds ./backend/datadir and ./backend/thumbnail.
+- **Root cause/motivation:** LRU eviction had the same mount-point ambiguity as Has/Get: an absolute-path ENOENT after unmount could be mistaken for a genuinely missing cache entry and purge the index; absolute cleanup could also resolve against the replacement mount point.
+- **Status:** **Eviction and targeted test coverage hardened.**
+- **Classification:** Thumbnail LRU deletion; mount identity; CI package coverage.
+- **Pros/cons:** Eviction stays bound to the selected root and preserves the LRU record when that root cannot be validated. The code still depends on `removeFile` remaining test-only; production should not inject an absolute-path deleter. Missing intermediate parent is distinguished as a genuine absent entry only after the root has been pinned.
+- **Tests/validation:** Adds TestCacheRemoveLockedPreservesIndexWhenVolumeDisappearsDuringLookup, which moves the selected directory during eviction and confirms the index can recover after remount. CI workflow change adds targeted datadir/thumbnail packages. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #65 stores file identity in LRU entries so eviction cannot delete a newer unindexed replacement using stale metadata.
+
+## Commit #65 — prevent LRU eviction from deleting a newer unindexed replacement
+
+- **SHA:** [89c1dacc74261c5625b19e8f217fafef1d449e46](https://github.com/silicon-valley-mafia/TDrive/commit/89c1dacc74261c5625b19e8f217fafef1d449e46)
+- **Message/date:** fix: guard thumbnail eviction against unindexed replacements — Deepesh J, 2026-12-01 08:15:58 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 79 additions and 7 deletions.
+- **Code changes:** Adds fileInfo os.FileInfo to each in-memory LRU entry. Put stores the identity of the published file when it adds the entry to the index; ensureInitLocked stores each scanned file's identity. removeLocked now captures the indexed entry and refuses eviction if fileInfo is nil or the opened-root file is not SameFile as the identity recorded in that LRU generation. A concurrent newer Put can therefore not be removed by an eviction request based on older file metadata.
+- **Root cause/motivation:** #61 protected the map/list element pointer from stale lookups; #64 rooted eviction, but a concurrent Put can replace the on-disk file before it updates the LRU metadata. Without recording the inode associated with the indexed generation, eviction might delete the replacement using stale size/identity data.
+- **Status:** **Per-entry file identity added to the LRU and checked before eviction.**
+- **Classification:** Thumbnail cache generation identity; concurrent Put/LRU eviction safety.
+- **Pros/cons:** Connects the in-memory entry to the physical file generation it represents and prevents an older index record from authorizing deletion of a later file. Entries created by older code or incomplete scans with nil fileInfo are conservatively non-evictable until the index is rebuilt; this can retain stale entries temporarily.
+- **Tests/validation:** Adds TestCacheEvictionDoesNotRemoveConcurrentUnindexedReplacement. It races a new Put's rename against a second Put that would need eviction, then verifies the second operation cannot evict the unindexed replacement. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #66 implements atomic cross-platform replacement of cache-location.json, fixing the earlier Windows delete-before-rename gap.
+
+## Commit #66 — atomically replace the cache-location preference on Windows
+
+- **SHA:** [e3a8c582b4531c3076f370a3bd8419470be17d0c](https://github.com/silicon-valley-mafia/TDrive/commit/e3a8c582b4531c3076f370a3bd8419470be17d0c)
+- **Message/date:** fix: atomically replace cache location preference on Windows — Deepesh J, 2026-12-01 08:19:01 UTC.
+- **Files:** internal/app/cache_location.go; new cache_location_replace_other.go and cache_location_replace_windows.go; cache_location_test.go; 89 additions and 11 deletions.
+- **Code changes:** Removes the Windows-specific `os.Remove(configPath)` before `os.Rename`. Introduces replaceCacheLocationFile: non-Windows builds use same-directory os.Rename; Windows uses windows.MoveFileEx with MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH, with UTF-16 path conversion. saveCacheLocation delegates to that helper and deletes only its temp file on failure. Adds TestReplaceCacheLocationFileReplacesExistingPreference and TestReplaceCacheLocationFileFailurePreservesExistingPreference.
+- **Root cause/motivation:** The original Windows path removed the old preference before rename; a failed move/crash could lose the selected cache location and cause the next launch to use the OS-default cache.
+- **Status:** **Atomic preference replacement implemented for Windows and other platforms.**
+- **Classification:** Cross-platform preference persistence; atomic file replacement.
+- **Pros/cons:** Preserves the previous valid preference if replacement fails and requests write-through semantics on Windows. `MOVEFILE_WRITE_THROUGH` asks the OS not to return until the move is flushed, but does not by itself prove the containing directory metadata is durably committed on every filesystem/controller.
+- **Tests/validation:** Adds two replacement tests covering overwrite and failed-source preservation. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #67 hardens preference reads with a 4 KiB bound and descriptor identity checks.
+
+## Commit #67 — bound and pin the persisted cache-location preference
+
+- **SHA:** [67f905150160293041f877fcb1fef00d58049fb6](https://github.com/silicon-valley-mafia/TDrive/commit/67f905150160293041f877fcb1fef00d58049fb6)
+- **Message/date:** fix: bound and pin persisted cache preferences — Deepesh J, 2026-12-01 08:20:47 UTC.
+- **Files:** backend/datadir/cache_location.go and datadir_test.go; 121 additions and 8 deletions.
+- **Code changes:** Defines maxCacheLocationPreferenceBytes = 4 KiB. LoadCustomCacheLocation first Lstats the preference and requires a regular file with size in 1..4096 bytes. It opens the file, stats the descriptor and verifies SameFile with the earlier Lstat, reads through io.LimitReader(limit+1), closes, then re-Lstats the path and verifies the same inode is still present before checking the length and parsing JSON. Every invalid/mismatched/symlinked/oversized preference path leaves a fail-closed cache override in place. Adds tests for oversized preference and a symlinked preference file.
+- **Root cause/motivation:** #57/#59 used os.ReadFile on persisted settings without a size bound or file identity check. The cache preference is small JSON and should not allow unbounded allocation or a replacement/symlink between inspection and read.
+- **Status:** **Preference input now bounded and descriptor-pinned.**
+- **Classification:** Bounded startup input; symlink/race prevention; persisted settings validation.
+- **Pros/cons:** Caps memory and checks regular-file/inode identity before/after the read; malformed input preserves fail-closed behavior. It uses Lstat+Open+post-Lstat rather than Root-relative traversal of the preference's parent directory, so a replacement of the containing directory itself is a distinct race not directly addressed in this patch.
+- **Tests/validation:** Adds TestLoadCustomCacheLocationRejectsOversizedPreference and TestLoadCustomCacheLocationRejectsSymlinkedPreference; Windows symlink test skip. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #68 changes updater Install to copy verified bytes from the pinned cache source into a private local staging file before invoking the platform installer.
+
+## Commit #68 — install updater from pinned, verified payload bytes
+
+- **SHA:** [052c31802e4ab1200173512c3af1af8601af0b57](https://github.com/silicon-valley-mafia/TDrive/commit/052c31802e4ab1200173512c3af1af8601af0b57)
+- **Message/date:** fix: install updater from pinned verified payload bytes — Deepesh J, 2026-12-01 08:28:13 UTC.
+- **Files:** backend/updater/download.go, service.go and service_test.go; 224 additions and 41 deletions.
+- **Code changes:** Adds stageVerifiedPayloadFromCache. It validates the basename, expected size and checksum; opens the updater cache via openValidatedCacheRoot; Lstats/opens the payload relative to that root and verifies SameFile; revalidates selected-volume identity; creates a private temporary file beside the install target; copies at most expected size+1 while hashing; validates the checksum and source identity again; Syncs/closes the staged file and checks the staged path is still the same regular file. The installer now receives this private staged path, not the cache payload path, and a defer removes it only if the pathname still points to the inode originally created. The previous multiple path-based re-verification steps are replaced with one pinned-copy handover.
+- **Root cause/motivation:** Even after root-relative updater payload verification (#48), the platform installer still received the original removable-cache pathname. If the cache volume disappeared after verification but before the installer opened that path, the installer could read an unrelated file at the old mount-point pathname.
+- **Status:** **Updater install now consumes a private copy of verified bytes from a pinned source descriptor.**
+- **Classification:** Update integrity; verified payload handoff; mount/unmount race defense.
+- **Pros/cons:** Hashes the exact bytes copied to the install-side staging file, validates source identity/volume during copy and ensures the installer does not reopen the cache path. Staging is on the install target's filesystem to avoid cross-volume rename issues. The cleanup helper uses Lstat/SameFile then os.Remove; the path could theoretically be replaced between these calls, so parent-root-relative deletion would be a stronger cleanup primitive. The platform installer still must correctly consume the local staging file.
+- **Tests/validation:** Adds TestInstallUsesPinnedVerifiedPayloadWhenCachePathIsReplaced. The fake installer replaces the cache mount path after bytes are staged, creates an unrelated file at the old cache pathname, and verifies the installer receives the original verified payload while the unrelated replacement remains untouched. Full lifecycle test now expects a private file beside the install target and checks it is removed. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #69 preserves the active verified staging file from Linux install's stale-staging cleanup, which otherwise would delete it before copying to final staging.
+
+## Commit #69 — preserve the active verified updater staging file during Linux installation
+
+- **SHA:** [a6b8fd0e3a6052de4c41e87c44caf2d3206cb109](https://github.com/silicon-valley-mafia/TDrive/commit/a6b8fd0e3a6052de4c41e87c44caf2d3206cb109)
+- **Message/date:** fix: preserve verified updater staging during Linux install — Deepesh J, 2026-12-01 08:29:42 UTC.
+- **Files:** backend/updater/download.go, install.go, install_linux.go and service_test.go; 16 additions and 7 deletions.
+- **Code changes:** Adds a distinct verifiedPayloadStagingPrefix `.tdrive-verified-update-`. stageVerifiedPayloadFromCache creates files under this prefix instead of using the generic `.tdrive-update-` staging prefix. Introduces removeStagingExcept(dir, preserve), which removes stale files beginning with either prefix but skips the named active file. removeStaging delegates with an empty preserve name. Linux Installer.Install calls removeStagingExcept(dir, filepath.Base(payload)) before creating its own install staging copy, so it no longer deletes the verified file passed by Service.Install. Updates the lifecycle test to check the new prefix.
+- **Root cause/motivation:** Linux installer previously calls removeStaging at the beginning of Install. After #68 moved the service's verified payload into a file beside the target, that new file matched the same generic staging prefix and was deleted by Linux cleanup before the installer could copy/use it.
+- **Status:** **Linux updater staging lifecycle correction.**
+- **Classification:** Updater install staging; cleanup ownership; cross-layer handoff.
+- **Pros/cons:** Gives the service-to-installer handoff a separate name class and lets Linux stale cleanup preserve the one active verified payload while removing old crash residue. Cleanup still enumerates/removes staging entries by absolute path using os.ReadDir/os.RemoveAll; it is separate from the verified cache-root source, but replacement races within the install directory should be considered if that directory is not fully trusted.
+- **Tests/validation:** Updates TestFullLifecycle's staging-prefix expectation. No new dedicated test for preserving the current file in removeStagingExcept; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #70 adds a missing fmt import for the updater mount-race regression test.
+
+## Commit #70 — import fmt for the updater mount-race regression test
+
+- **SHA:** [dfd1f537209530195db74eddc7890e0de4e64fa4](https://github.com/silicon-valley-mafia/TDrive/commit/dfd1f537209530195db74eddc7890e0de4e64fa4)
+- **Message/date:** test: import fmt for updater mount-race regression — Deepesh J, 2026-12-01 08:30:11 UTC.
+- **Files:** backend/updater/service_test.go; one import addition.
+- **Code changes:** Adds fmt to the service test imports for the path-replacement error messages in TestInstallUsesPinnedVerifiedPayloadWhenCachePathIsReplaced.
+- **Root cause/motivation:** The new regression test added in #68 uses fmt.Errorf but omitted fmt from its imports.
+- **Status:** **Test compile correction only.**
+- **Classification:** Go test import/build fix.
+- **Pros/cons:** Minimal repair restores test compilation; no production behavior changes.
+- **Tests/validation:** No tests changed in this commit beyond making the earlier test compile. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Continue at #71; keep the distinction between implementation changes, adversarial tests and build corrections in subsequent records.
