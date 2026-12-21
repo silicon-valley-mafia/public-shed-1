@@ -2372,3 +2372,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Waits for the actual DOM teardown rather than relying on synchronous rendering timing. It does not change application behavior.
 - **Tests/validation:** One test assertion updated. As code commit 4 after #172 and #175, this is the scheduled CI-trigger commit. Exact-SHA check-runs and workflow-run queries returned no results, so the actual run result/budget consumption is unknown.
 - **Follow-up:** Continue at #181; recheck current DIRECTIVE.md before any further work and do not assume Phase A or F2a is VERIFIED until the scheduled CI result and reviewer response are recorded.
+
+
+## Commit #181 — close the F2a round and record test-execution limits
+
+- **SHA:** [1f4b635c4348998f5a9546db105459454e2c8a8c](https://github.com/silicon-valley-mafia/TDrive/commit/1f4b635c4348998f5a9546db105459454e2c8a8c)
+- **Message/date:** docs: record F2a follow-ups [skip ci] — Deepesh J, 2026-12-08 08:19:45 UTC.
+- **Files:** `.review/AGENT-LOG.md`; 12 additions.
+- **Code changes:** Adds the Round 2 completion record: F2a-1 (Go cache-folder error contract test and stale fixture correction) and F2a-2 (wait for the DOM notice dismissal) are marked implemented, but Go/Vitest execution remains blocked in the GitHub API-only session. It states no external PR comments/formal review submissions were present and that `.review/DIRECTIVE.md` / `.review/REVIEW.md` are the active review record.
+- **Root cause/motivation:** Close the small F2a test follow-ups assigned in #178 and preserve the reason no local execution proof is available.
+- **Status:** **Round 2 agent-log record only; the test code exists but is not locally executed.**
+- **Classification:** Review evidence; test-execution status; round bookkeeping.
+- **Pros/cons:** Explicitly distinguishes implementation from test execution and avoids claiming a pass. The “Head after this round” field remains a placeholder pending the relevant commit response, so the entry is not a complete git-log-based handover by itself.
+- **Tests/validation:** Reports Go/Vitest blocked; exact-SHA check-runs and PR workflow-run queries returned zero results.
+- **Follow-up:** #182 records the F3 marker policy decision; #184 implements F4 and #186–#187 implement/test the F5 logout change.
+
+## Commit #182 — decide to retain marker validation for RAM-disk cache recovery
+
+- **SHA:** [916376e17a1dc07b185ed8e0f20e2d2ef0350b3e](https://github.com/silicon-valley-mafia/TDrive/commit/916376e17a1dc07b185ed8e0f20e2d2ef0350b3e)
+- **Message/date:** docs: record F3 fail-closed recovery decision [skip ci] — Deepesh J, 2026-12-08 08:20:16 UTC.
+- **Files:** `.review/AGENT-LOG.md`; 7 additions.
+- **Code changes:** Records F3 decision **(c)**: keep the selected-volume marker and fail-closed behavior. A missing marker cannot be automatically recreated simply because a directory is empty and writable: after an ordinary mount disappears, the underlying mount-point directory can itself be empty and writable. Recreating the marker could therefore authorize writes to the system disk instead of the re-mounted device. A recreated RAM disk must be selected again via Choose again, which writes a new marker on the active mounted filesystem.
+- **Root cause/motivation:** Address the reviewer’s RAM-disk-after-reboot concern without weakening the protection against unmounted mount-point writes.
+- **Status:** **Policy decision recorded; no product code change.**
+- **Classification:** Recovery policy; cache-volume identity; fail-closed behavior.
+- **Pros/cons:** Preserves the fail-closed safety guarantee and gives users an explicit recovery route. It means RAM-disk contents are disposable and the user must reselect after the RAM disk is recreated; the PR/architecture description must set that expectation clearly.
+- **Tests/validation:** Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #183 clarifies the decision in the log; #185 documents it in cache-storage architecture docs.
+
+## Commit #183 — clarify and correct the F3 marker recovery decision in the agent log
+
+- **SHA:** [df3152bd38a1a48752292cc89fb2a4039d00575a](https://github.com/silicon-valley-mafia/TDrive/commit/df3152bd38a1a48752292cc89fb2a4039d00575a)
+- **Message/date:** docs: record F3 marker recovery decision [skip ci] — Deepesh J, 2026-12-08 08:21:06 UTC.
+- **Files:** `.review/AGENT-LOG.md`; 9 additions.
+- **Code changes:** Adds a timestamped correction that repeats F3 decision (c), explaining the empty/writable mount-point ambiguity and requiring the user to select the mounted RAM disk again before cache writes resume. It also clarifies that the contents API did not provide local `git log` output for the earlier F2a commits; the agent-log text should point to the actual commit history instead of implying those contents writes produced a locally captured log.
+- **Root cause/motivation:** Correct an ambiguous/incomplete earlier log record and state the same F3 policy explicitly in a corrected section.
+- **Status:** **Review-log correction only.**
+- **Classification:** Audit-log correction; cache recovery policy.
+- **Pros/cons:** Makes the selected decision and rationale explicit. It repeats the decision already introduced in #182, so the log now contains duplicated statements rather than one concise canonical decision; the added correction also acknowledges the limits of the earlier SHA evidence.
+- **Tests/validation:** Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #185 moves the F3 decision and F4 storage behavior into the architecture documentation.
+
+## Commit #184 — route mounted-drive write staging through the selected cache directory
+
+- **SHA:** [70aa21981bbd6e18512f3850de722bbe18e4793b](https://github.com/silicon-valley-mafia/TDrive/commit/70aa21981bbd6e18512f3850de722bbe18e4793b)
+- **Message/date:** F4: stage mounted writes in configured cache — Deepesh J, 2026-12-08 08:21:09 UTC.
+- **Files:** `backend/mountcontroller/writer.go`; 3 additions and 3 deletions.
+- **Code changes:** Replaces `os.UserCacheDir()` as the mount writer's `StagingRoot` with `datadir.CacheDir()`. On failure, the returned configuration error now wraps both `ErrInvalidConfiguration` and the underlying cache-resolution error (`%w` for each), rather than returning only a generic “writable cache directory is unavailable”. Removes the `os` import and adds `backend/datadir`.
+- **Root cause/motivation:** Reviewer F4 identified that large writes through the mounted drive were still staged on the system disk using an independently resolved OS cache path, so selecting a second drive for TDrive's cache did not move this high-volume staging workload.
+- **Status:** **F4 source change implemented; execution/build evidence unavailable in the current audit.**
+- **Classification:** Mount write staging; selected cache routing; error propagation.
+- **Pros/cons:** Aligns mount write staging with the same configured cache policy used by uploads, thumbnails and updater data, and preserves the underlying error for diagnosis. If the selected volume is unavailable, mounting/writes now fail through the centralized cache path rather than silently staging elsewhere; this is consistent with the fail-closed policy but must be surfaced clearly to users.
+- **Tests/validation:** No test file changed in this commit. Exact-SHA check-runs query returned zero runs. The agent’s later #189 correction reports that this commit triggered a CI run described as run 255 and that it was cancelled; this is agent-reported evidence, not independently retrieved by the current GitHub workflow API query.
+- **Follow-up:** #185 documents the new mount staging path; #188 inventories the remaining disk-heavy paths and records F4 as implemented/test blocked.
+
+## Commit #185 — update cache-storage documentation for Settings, RAM disks and mount staging
+
+- **SHA:** [0176c44209d2b7575f9aad7e879b0b7f5137aede](https://github.com/silicon-valley-mafia/TDrive/commit/0176c44209d2b7575f9aad7e879b0b7f5137aede)
+- **Message/date:** docs: clarify RAM disk cache recovery and staging — Deepesh J, 2026-12-08 08:21:11 UTC.
+- **Files:** `docs/architecture/cache-storage.md`; 17 additions and 15 deletions.
+- **Code changes:** Moves the feature description from ProfileMenu to Settings → Storage; explains that GUI and standalone CLI use the same cache preference; states upload and mount-write staging follow the selected volume; notes that existing cache files are not migrated and remain at the old location; describes Use default and Open folder. Removes the now-deleted profile-menu SVG preview and accompanying text. Rewrites the RAM disk note to explain that TDrive deliberately does not recreate a missing marker: an empty, writable mount-point folder beneath the system volume can look the same as a newly recreated empty RAM disk, so the user must reselect the mounted RAM disk using Choose again.
+- **Root cause/motivation:** Bring the architecture guide and PR-facing feature description into alignment with F3 decision (c), the F4 mount writer change and F6's move to Settings.
+- **Status:** **Documentation only; aligns stated behavior with current implementation.**
+- **Classification:** Cache storage architecture; RAM-disk recovery; storage-path inventory; UI documentation.
+- **Pros/cons:** Makes the marker recovery trade-off explicit and removes obsolete account-menu placement details. It also explicitly says old cache data is not migrated/deleted, which leaves a privacy/cleanup concern for later F5 work.
+- **Tests/validation:** Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #188 records the full F4 disk-path inventory and clarifies F5's remaining prior-cache cleanup limitation.
+
+## Commit #186 — make full-logout cleanup of disposable cache data best-effort
+
+- **SHA:** [29c019b5b4430e3e7cb2aea108ed527c4e703338](https://github.com/silicon-valley-mafia/TDrive/commit/29c019b5b4430e3e7cb2aea108ed527c4e703338)
+- **Message/date:** F5: make full logout cache cleanup best-effort — Deepesh J, 2026-12-08 08:24:16 UTC.
+- **Files:** `backend/auth/logout.go`; 17 additions and 19 deletions.
+- **Code changes:** Adds a local `cleanup(label, err)` helper in LogoutFull that emits `slog.Warn` for cache cleanup errors instead of returning early. Thumbnail cache removal, temporary cache cleanup, photo-backup staging cleanup and desktop photo staging cleanup all become best-effort. On iOS, failure to resolve the native OS cache directory or remove `TDrivePhotoBackup` is also logged rather than aborting logout. The persistent account/session/config cleanup still runs first and remains required; user-selected source folders are not removed.
+- **Root cause/motivation:** Reviewer F5 identified that when the selected removable cache volume disappears, full logout could delete persistent account state and then return on the first cache-cleanup error, leaving the user half logged out. Cache data is disposable, so its cleanup must not block the security-sensitive logout completion.
+- **Status:** **Best-effort cache cleanup implemented; prior-location cache cleanup on switching is not implemented by this commit.**
+- **Classification:** Logout lifecycle; disposable cache cleanup; failure tolerance.
+- **Pros/cons:** Lets full logout complete even with an unavailable selected cache and continues attempting other independent cleanup operations after one failure. Cache residue can remain when the volume is missing; warning logs are the only indication. The logger records the underlying `error` object, which may include a path; this is a diagnostic privacy consideration under the project’s broader path-redaction policy, although this commit does not change the trace logger.
+- **Tests/validation:** No test file changed in this commit; #187 adds the missing-volume regression. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #187 verifies persistent state is removed while an unavailable custom cache preference remains active; #188 records that old cache data after a location switch remains unresolved.
+
+## Commit #187 — test full logout when the selected custom cache volume is missing
+
+- **SHA:** [266866d0bde1c992b36c24a88d3d9c14990707d9](https://github.com/silicon-valley-mafia/TDrive/commit/266866d0bde1c992b36c24a88d3d9c14990707d9)
+- **Message/date:** F5: cover full logout with missing cache volume — Deepesh J, 2026-12-08 08:24:18 UTC.
+- **Files:** `backend/auth/logout_test.go`; 30 additions.
+- **Code changes/tests:** Adds a test case that creates persistent session/config/db files, creates a selected custom cache with a valid marker and private thumbnail, sets it as the custom cache, removes the selected-volume directory entirely, then calls `ClearUserData(LogoutFull)`. It requires the call to succeed, all persistent account-state files to be gone, and `datadir.CustomCacheConfigured()` to remain true (logout must not silently reset the missing selected cache preference).
+- **Root cause/motivation:** Verify the #186 best-effort semantics and ensure logout does not turn an unavailable custom cache into a default-cache fallback/reset.
+- **Status:** **Regression test added; local execution/CI result not established.**
+- **Classification:** Logout missing-volume regression; fail-closed cache state.
+- **Pros/cons:** Protects against partial logout and unintended preference reset. The test checks persistent file removal and preference state; it does not assert warning-log content or inspect exactly which stale cache files remain on the removed volume/mount-point fallback.
+- **Tests/validation:** Adds one subtest to TestClearUserData. Exact-SHA check-runs query returned zero runs. The agent’s #189 log says its CI trigger was queued as run 257 at the time of that log; current workflow-run lookup returned none, so the queued status is not independently confirmed.
+- **Follow-up:** #188 documents F5 as only a partial fix and leaves safe deletion of the previous cache location as an open reviewer decision.
+
+## Commit #188 — record Phase A status, disk-path inventory and the unresolved old-cache cleanup decision
+
+- **SHA:** [81185dd913205d970b957f854d01053af6f5207b](https://github.com/silicon-valley-mafia/TDrive/commit/81185dd913205d970b957f854d01053af6f5207b)
+- **Message/date:** docs: record Phase A progress and F5 limitation [skip ci] — Deepesh J, 2026-12-08 08:24:51 UTC.
+- **Files:** `.review/AGENT-LOG.md`; 33 additions.
+- **Code changes:** Adds a Round 3 completion record. F3 decision (c) recorded; F4 marked implemented/test blocked; F5 marked partial fix/test blocked. Inventories storage paths: thumbnails, photo-backup stage, app-owned upload/encryption/rendition/WebDAV scratch, mount staging under configured cache, updater payloads, in-memory mount read/directory snapshots, destination-local downloads/folder staging, session-only video thumbnail workspaces in os.TempDir, and durable journals in persistent app data. Explains that Settings only persists the new cache preference: existing cache consumers and mounted sessions keep the startup cache root until process restart. It avoids deleting the previous TDrive cache tree immediately because open cache roots/mount writers may still own it; it asks reviewer whether to add a pending-old-location cleanup record consumed after services stop or accept old cache data until a safe later workflow. Records Go/Vitest/Wails generator not run and tests blocked in the GitHub API-only session.
+- **Root cause/motivation:** Provide implementation status and storage-routing transparency after F3/F4/F5 work without claiming unrun tests or performing unsafe old-cache deletion.
+- **Status:** **Phase A agent log; F4 implemented but unverified, F5 partial, old-cache cleanup remains open.**
+- **Classification:** Round handover; storage architecture inventory; unresolved lifecycle/privacy issue; test limitations.
+- **Pros/cons:** Clearly distinguishes cache, destination-local and session-only temporary paths, and explains why immediate deletion of the previous cache root is unsafe while the old process still owns it. The proposed pending-old-location cleanup record is not implemented; a safe post-shutdown/startup design remains to be decided.
+- **Tests/validation:** Explicitly says Go test, race, Vitest, Wails generator not run; gofmt not run. Do not treat added tests as passes.
+- **Follow-up:** #189 corrects CI details and documents the PR description change; #191 onward should capture the reviewer’s response and subsequent Phase A/CI outcomes.
+
+## Commit #189 — correct the Phase A log with CI and PR-description status
+
+- **SHA:** [ae9c703cb18990b297775748d9f105e30d4366df](https://github.com/silicon-valley-mafia/TDrive/commit/ae9c703cb18990b297775748d9f105e30d4366df)
+- **Message/date:** docs: record F4 F5 and CI status [skip ci] — Deepesh J, 2026-12-08 08:25:30 UTC.
+- **Files:** `.review/AGENT-LOG.md`; 8 additions.
+- **Code changes:** Adds a timestamped correction: the F4 mount-writer code change is in `backend/mountcontroller/writer.go`; the agent reports its CI trigger as run 255 and cancelled. The F5 test commit #187 is reported as triggering run 257, queued when checked. It reiterates no old-cache tree deletion occurs on a location switch because an active process/mount may still hold the startup root; it states the PR description was updated with Settings → Storage, marker-backed RAM disk recovery, mount write staging, destination-local downloads and session-only video temp workspaces. It says no manual dispatch/rerun was issued and `.review` remains append-only.
+- **Root cause/motivation:** Correct the prior round handover with the latest workflow/PR-body observations and explicitly disclose that F5 does not solve previous-cache cleanup on selection change.
+- **Status:** **Review-log correction only; F5 remains partial.**
+- **Classification:** CI reporting; PR description change log; old-cache cleanup limitation.
+- **Pros/cons:** Clearly says run 255 was cancelled and run 257 was queued according to the agent’s observation, with no manual reruns. The current GitHub workflow API returned no run objects for commits #184/#187, so those statuses remain agent-reported, not independently verifiable in this audit. The log is appended under a Correction heading, consistent with the append-only rule.
+- **Tests/validation:** No source tests; exact-SHA check-runs query returned zero.
+- **Follow-up:** #190 performs a gofmt-style import ordering correction in the mount writer; continue reviewing F5 old-cache cleanup design and the next workflow result.
+
+## Commit #190 — order the mount-writer imports
+
+- **SHA:** [f006007654670c13db4340ceed67e5e905338c6f](https://github.com/silicon-valley-mafia/TDrive/commit/f006007654670c13db4340ceed67e5e905338c6f)
+- **Message/date:** F4: order cache staging imports — Deepesh J, 2026-12-08 08:26:30 UTC.
+- **Files:** `backend/mountcontroller/writer.go`; one addition and one deletion.
+- **Code changes:** Moves the `TDrive/backend/datadir` import before `TDrive/backend/mountadapter`, preserving gofmt's standard lexical ordering after the new dependency was added in #184.
+- **Root cause/motivation:** Format the imports introduced by the F4 cache staging change.
+- **Status:** **Formatting only; no runtime behavior change.**
+- **Classification:** Go import ordering/build hygiene.
+- **Pros/cons:** Removes avoidable formatting drift; no functional trade-off.
+- **Tests/validation:** No test change. Exact-SHA check-runs query returned zero runs. The agent log attributes run 255 to #184 and run 257 to #187; neither is independently retrievable from the current workflow API connection.
+- **Follow-up:** Continue with #191; inspect reviewer response to Phase A and the queued/cancelled CI outcomes before marking F4/F5 verified.
