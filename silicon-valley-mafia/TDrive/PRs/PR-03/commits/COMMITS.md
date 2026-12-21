@@ -5219,3 +5219,155 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Documentation describes behavior with platform/dependency assumptions (X syndication, yt-dlp, deno, FFmpeg) that can change independently of TDrive. The new platform/tool/resume/FFmpeg scope directly conflicts with the earlier retained directive's “not in this PR” exclusions, and no approval/change to that directive exists because .review was deleted at #345.
 - **Tests / validation:** [skip ci]. Documentation only.
 - **Follow-up:** Validate documented claims against later test/CI evidence; confirm the scope expansion was accepted by the PR owner. Keep platform/API errors, media format support and helper installation behavior localized.
+
+
+## Commit #358 — treat yt-dlp formats with unknown codecs as muxed media when metadata supports it
+
+- **SHA:** [a54c5688e6ef46fa84ce48ea2daa8ade4cae8ca5](https://github.com/silicon-valley-mafia/TDrive/commit/a54c5688e6ef46fa84ce48ea2daa8ade4cae8ca5)
+- **Message:** fix(url-import): treat yt-dlp formats with unreported codecs as muxed media [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:42:21 UTC
+- **Files:** backend/services/file/url_media.go only.
+- **Code changes:** Adds codecsUnknown and looksLikeVideo helpers. When both vcodec/acodec fields are blank, a format with dimensions or a recognized video container is treated as video and audio-capable/muxed; explicit "none" remains the marker for an absent stream. This allows MP4/HLS formats whose extractor omits codec fields to remain selectable.
+- **Root cause / motivation:** Some yt-dlp extractors, notably X progressive MP4 and generic pages, omit codec fields; the previous strict non-empty codec check discarded usable media.
+- **Status:** **Production format-classification fix.**
+- **Classification:** Format normalization; extractor compatibility.
+- **Pros:** Recovers useful muxed formats where codec metadata is incomplete, without overriding explicit "none".
+- **Cons / risks:** Container/dimensions are heuristics, not proof of actual audio/video tracks; unusual MP4 or WebM files could be misclassified as muxed. Media probing could validate tracks more accurately where needed.
+- **Tests / validation:** [skip ci]. #359 adds a three-format regression with missing codecs and verifies bitrate ordering and no FFmpeg requirement.
+- **Follow-up:** #359 covers unknown-codec variants and specific unavailable messages.
+
+## Commit #359 — test unknown-codec format handling and specific unavailability reasons
+
+- **SHA:** [9b5d299fbed62692df75e0179b3dc3b6c35c51d9](https://github.com/silicon-valley-mafia/TDrive/commit/9b5d299fbed62692df75e0179b3dc3b6c35c51d9)
+- **Message:** test(url-import): unknown-codec formats and specific unavailable reasons [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:42:39 UTC
+- **Files:** backend/services/file/url_media_test.go only.
+- **Code changes:** Adds an unknown-codec regression for three MP4/HLS formats with dimensions but empty codec metadata; verifies they are offered as muxed/non-audio-only variants without FFmpeg and sorted by bitrate. Adds classifier assertions for bot check, private, members-only and no-media reasons, plus default fallback.
+- **Root cause / motivation:** Pin the heuristic introduced in #358 and protect the UI's reason-specific status copy from common yt-dlp message changes.
+- **Status:** **Regression tests added.**
+- **Classification:** Backend format tests; error mapping tests.
+- **Pros:** Covers both the previously discarded variant class and the user-facing error reasons.
+- **Cons / risks:** Message tests use representative strings rather than an actual yt-dlp binary/version corpus; classifier behavior may need ongoing fixture updates.
+- **Tests / validation:** [skip ci]. No passing test output claimed.
+- **Follow-up:** #366 later adds tests for false-positive phrase matching, site 403 versus policy block and UTF-8-safe diagnostic redaction.
+
+## Commit #360 — format Go files changed by URL-import work
+
+- **SHA:** [a4229078c6159b0db0184df0b2a9fa8bb12303a9](https://github.com/silicon-valley-mafia/TDrive/commit/a4229078c6159b0db0184df0b2a9fa8bb12303a9)
+- **Message:** style: gofmt files touched by the URL import work [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:45:39 UTC
+- **Files:** backend/datadir/datadir.go; backend/services/file/data_url_download.go and test; backend/services/file/upload.go; backend/services/file/upload_failures.go; backend/services/file/url_media_test.go; internal/app/browser_file_import_test.go; internal/app/url_import_budget.go.
+- **Code changes:** Formatting only: fixes Go alignment, braces/spacing and extra blank lines across URL-import and adjacent touched files. Some changed files are not specific to platform resolver behavior but were included because the URL-import work had touched surrounding code.
+- **Root cause / motivation:** Run gofmt over all affected Go files after the accumulated edits.
+- **Status:** **Formatting only.**
+- **Classification:** Code style; formatting sweep of touched files.
+- **Pros:** Restores consistent Go formatting after multiple feature commits.
+- **Cons / risks:** Includes incidental files and can obscure functional review; no logic change should be attributed to it.
+- **Tests / validation:** [skip ci]. Formatting diff only; no local gofmt command independently claimed.
+- **Follow-up:** #361 updates the Go toolchain baseline; #363 follows with substantive helper/proxy hardening.
+
+## Commit #361 — update the Go toolchain baseline to 1.26.12
+
+- **SHA:** [573835356114c5526d480488a2d48edf1a01e50b](https://github.com/silicon-valley-mafia/TDrive/commit/573835356114c5526d480488a2d48edf1a01e50b)
+- **Message:** build: Go 1.26.12 for net/http security fixes [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:45:50 UTC
+- **Files:** go.mod only.
+- **Code changes:** Changes the Go directive from 1.26.11 to 1.26.12.
+- **Root cause / motivation:** The commit message cites net/http security fixes; it updates the required Go toolchain baseline.
+- **Status:** **Build/toolchain change.**
+- **Classification:** Toolchain baseline; security maintenance.
+- **Pros:** Moves the repository to the patched Go release claimed by the commit message.
+- **Cons / risks:** CI, developer machines and supported build environments must have the matching Go release; no exact CVE/advisory is named in the diff.
+- **Tests / validation:** [skip ci]. One-line go.mod change; no CI result included here.
+- **Follow-up:** Verify supported CI images use Go 1.26.12 and the complete source build passes.
+
+## Commit #362 — regenerate Wails bindings for platform media import and tool status
+
+- **SHA:** [aeff46c45bd722fa7741e546f5ef2d47c5fe5153](https://github.com/silicon-valley-mafia/TDrive/commit/aeff46c45bd722fa7741e546f5ef2d47c5fe5153)
+- **Message:** chore(bindings): regenerate for platform media import
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:49:03 UTC
+- **Files:** frontend/bindings/TDrive/backend/services/file/index.ts and models.ts; frontend/bindings/TDrive/internal/app/app.ts.
+- **Code changes:** Adds generated URLImportMedia, URLImportVariant, URLToolStatus and related preflight DTO fields/states to backend file bindings. Adds generated App exports for ImportURLMediaToDriveFS and URLImportTools with generated call IDs and typed return signatures.
+- **Root cause / motivation:** Bring frontend TypeScript binding output into sync with the new backend App API and platform metadata DTO.
+- **Status:** **Generated-code update.**
+- **Classification:** Wails binding regeneration; frontend/backend contract synchronization.
+- **Pros:** Frontend can now call the media import API and retrieve installed helper status with generated types.
+- **Cons / risks:** Generated binding drift will recur whenever App DTOs or methods change; do not hand-edit these outputs.
+- **Tests / validation:** This commit has no [skip ci] marker and may trigger workflow under repository configuration; no test result is included in the commit.
+- **Follow-up:** Verify that generated output matches current backend structs/methods and that the full frontend build consumes it.
+
+## Commit #363 — harden helper-tool execution, process cleanup, proxy tunnels and staging budgets
+
+- **SHA:** [5b868f78ccab98c9571b331288cd9d32345d1425](https://github.com/silicon-valley-mafia/TDrive/commit/5b868f78ccab98c9571b331288cd9d32345d1425)
+- **Message:** fix(url-import): harden helper tools and egress proxy [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 17:24:09 UTC
+- **Files:** backend/services/file/url_acquire.go; url_download.go; url_egress_proxy.go; url_media.go; url_tools.go; url_tools_test.go; url_tools_unix.go and url_tools_windows.go.
+- **Code changes:** Forces yt-dlp's native downloader so network transfers remain behind the policy proxy; partial/fragment files stay under the watched staging root rather than an excluded tool work directory. Charges aria2c's validated size to the batch budget before process launch. Adds a 2-minute idle deadline on each egress tunnel direction, a server 30-second idle timeout and a 32 KiB header limit. Removes both fixed hop-by-hop headers and every header named by Connection. Connects forwarded request cancellation to client disconnect and proxy shutdown. Changes tool line streaming to io.Pipe so exec.WaitDelay bounds orphaned inherited stdout handles; kills leftover process groups/jobs after the parent exits. Windows helper uses a Job Object with KILL_ON_JOB_CLOSE and bounded taskkill fallback. Version probes bypass busy helper slots and cancelled probes are not cached as missing.
+- **Security/testing changes:** Filters protocols that could make FFmpeg/rtmpdump perform direct network connections (RTMP/RTSP/MMS/F4M/websocket/live fragments); permits only HTTP(S), HLS/native HLS and HTTP DASH for yt-dlp native download. Adds tests for protocol filtering, Connection-token header removal, orphaned stdout handles, process-group cancellation, success-vs-post-exit-cancel race, cancelled version probe caching and version probes not blocking behind full helper slots.
+- **Root cause / motivation:** Prevent helper processes/protocols from bypassing the proxy, stop orphan processes and hanging tunnels, and make temporary bytes subject to the same cache/batch caps as other staging data.
+- **Status:** **Substantive hardening implemented with focused tests.**
+- **Classification:** Security hardening; external process lifecycle; proxy robustness; resource accounting.
+- **Pros:** Reduces direct-connect bypass paths, bounds idle tunnel lifetime and proxy headers, closes leaked process trees, avoids false "tool missing" from cancellation/slot starvation, and counts yt-dlp fragments.
+- **Cons / risks:** Process-tree guarantees are platform-specific; Windows Job Object assignment can fail and then loses the extra kill-on-close guarantee. The protocol allowlist may drop legitimate formats, trading compatibility for policy enforcement. Helper/proxy tests do not cover all real installed tool combinations.
+- **Tests / validation:** [skip ci]. Adds url_tools_test.go (138 lines) and tests for protocol restrictions and proxy header semantics; no full CI pass claimed here.
+- **Follow-up:** #364 fixes a byte-budget accounting defect found in the aria2c/watchdog and resume-restart integration; confirm helper subprocess lifecycle on supported OSes in CI/manual smoke tests.
+
+## Commit #364 — charge the transfer batch budget exactly once across helper downloads and restarts
+
+- **SHA:** [ed53160a9f6c15e295b0d59b88cc2989f6584558](https://github.com/silicon-valley-mafia/TDrive/commit/ed53160a9f6c15e295b0d59b88cc2989f6584558)
+- **Message:** fix(url-import): charge the batch budget exactly once
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 17:38:33 UTC
+- **Files:** backend/services/file/url_acquire.go; url_acquire_test.go; url_download.go.
+- **Code changes:** Sets the aria2c staging watchdog's initial charged high-water mark to the validator's pre-charged size. On Go HTTP streaming, tracks chargedBytes separately from current written size and only charges the increase above the prior high-water mark. When a changed representation restarts from zero, bytes already counted are not charged again.
+- **Root cause / motivation:** aria2c had been charged only for what the 500ms watchdog happened to observe (under-counting a 10MiB test transfer to about 2MiB); Go HTTP restarts could charge bytes a second time because the write position resets.
+- **Status:** **Batch byte-budget accounting fix, with regression test.**
+- **Classification:** Quota correctness; resource accounting; resumable acquisition.
+- **Pros:** Makes aria2c charge deterministic rather than watchdog-sampling-dependent; ensures a restart does not double-consume cumulative byte budget; keeps watchdog enforcement for unexpected growth.
+- **Cons / risks:** Charging the full aria2c validated length before the helper starts is conservative if the helper later fails or transfers fewer bytes; confirm whether the batch budget intentionally counts attempted/reserved bytes or only actual bytes. The Go path uses a high-water mark, so a larger replacement charges only the incremental difference.
+- **Tests / validation:** [skip ci]. Adds TestURLDownloaderRestartDoesNotDoubleChargeBatchBudget and updates watchdog setup. No passing workflow result claimed.
+- **Follow-up:** #365 triggers the hardening workflow; inspect its terminal results and any later corrections.
+
+## Commit #365 — trigger checks for the URL-import hardening round
+
+- **SHA:** [bd8ae43d4fb9345b88d84235550f75d08fcb8b32](https://github.com/silicon-valley-mafia/TDrive/commit/bd8ae43d4fb9345b88d84235550f75d08fcb8b32)
+- **Message:** ci: run checks for URL-import hardening round
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 17:43:11 UTC
+- **Files:** No file changes; empty CI-trigger commit.
+- **Code changes:** Creates a branch commit solely to run checks for the current URL-import hardening state.
+- **Root cause / motivation:** Trigger validation after the platform resolver, helper execution, egress proxy, byte-budget and process-lifecycle fixes.
+- **Status:** **CI trigger only.** It does not alter product code.
+- **Classification:** CI orchestration; validation checkpoint.
+- **Pros:** Creates a discrete commit/ref to identify the validation head for the hardening round.
+- **Cons / risks:** The previous directive's workflow budget required one trigger per four code commits; this explicit empty trigger should be evaluated against current CI policy rather than treated as a product change. No run result can be inferred from the commit itself.
+- **Tests / validation:** Commit has no file changes. Exact run/result must come from subsequent workflow evidence.
+- **Follow-up:** #366 and #367 add further correctness fixes after this trigger; the run on #365 cannot validate those later changes.
+
+## Commit #366 — correct platform error reasons, presigned URL preflight and safe filenames
+
+- **SHA:** [722620c5ff9ecbc3180d978a9d3a36eaedf7aeed](https://github.com/silicon-valley-mafia/TDrive/commit/722620c5ff9ecbc3180d978a9d3a36eaedf7aeed)
+- **Message:** fix(url-import): accurate error reasons, presigned preflight, safer names
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 18:08:18 UTC
+- **Files:** backend/services/file/url_download.go and test; url_egress_proxy.go; url_media.go and test; url_tools.go.
+- **Code changes:** Preflight now retries HEAD responses 405, 501, 403 and 400 with a GET Range bytes=0-0 request, accommodating presigned object-store URLs signed for GET only. The egress proxy counts policy-based blocks separately so a website's own 403 is not automatically classified as TDrive's SSRF policy refusal. yt-dlp error matching is narrowed to avoid false positives such as "catalog in" or format-not-available being reported as private media; site-level 403 is an access failure unless the proxy records a policy block. Adds specific messages for common bot-check, private, members-only, age, sign-in and unavailable cases. Root-path downloads use the hostname as a fallback filename; truncation strips trailing dots/spaces; tool diagnostics are truncated on UTF-8 boundaries and redact URL userinfo as well as query strings.
+- **Root cause / motivation:** Fix inaccurate preflight/error classification for object stores and platform pages, prevent proxy refusals from being confused with site responses, and close filename/diagnostic edge cases.
+- **Status:** **Production correctness and diagnostic hardening.**
+- **Classification:** HTTP compatibility; security diagnostics; filename sanitation; error taxonomy.
+- **Pros:** Makes presigned GET-only object links usable; avoids misleading security-block messages for ordinary site 403s; reduces false unavailable classifications; prevents credential/query leakage in diagnostics; retains valid UTF-8.
+- **Cons / risks:** Range GET after 400/403 may still fail on servers requiring signed headers beyond URL query; proxy.blocked is a session-level counter, so an earlier refused request can influence classification of a later yt-dlp failure in the same session. Error parsing remains extractor-version-dependent.
+- **Tests / validation:** [skip ci]. Adds tests for presigned URL HEAD-403 fallback, safe root names/truncation, false-positive classifier phrases, policy-vs-site 403, UTF-8 and credential redaction.
+- **Follow-up:** #367 fixes another deterministic preflight failure: HTML landing pages must not be queueable direct files when no media is extracted.
+
+## Commit #367 — stop offering HTML landing pages as downloadable files
+
+- **SHA:** [875db9dcf948b7a0d14eb4d4825b38d2a4e2d2ba](https://github.com/silicon-valley-mafia/TDrive/commit/875db9dcf948b7a0d14eb4d4825b38d2a4e2d2ba)
+- **Message:** fix(url-import): web pages without media are not offered as files
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 18:22:07 UTC
+- **Files:** backend/services/file/url_download.go and url_download_test.go.
+- **Code changes:** When preflight sees text/html or XHTML, it treats the response as a web page, not a direct file. If yt-dlp is installed and platform resolution returns media or a specific unavailable reason, that platform result is retained. Otherwise preflight returns inaccessible with an explanation that the page is not a file and no downloadable media was found (or recommends installing yt-dlp when absent). Adds a regression test for an HTML landing page with yt-dlp unavailable.
+- **Root cause / motivation:** Before this change, an HTML landing page with unknown content length could be presented as an unknown-size downloadable file, but Download always rejects HTML, guaranteeing a failed queued import.
+- **Status:** **Preflight behavior corrected; regression test added.**
+- **Classification:** URL validation; preflight/UI correctness; HTML response rejection.
+- **Pros:** Prevents a predictable queue-then-fail path and explains what the user can do next.
+- **Cons / risks:** The special case handles parsed text/html and application/xhtml+xml content types; malformed/missing Content-Type HTML depends on body sniffing at download time. A landing page with yt-dlp installed but an unclassified extraction error receives a generic no-media message.
+- **Tests / validation:** [skip ci]. Adds an httptest asserting an HTML page with no yt-dlp tool is marked inaccessible with a web-page explanation.
+- **Follow-up:** Inspect the hardening-round CI and continue with later preflight edge cases; preserve the documented scope and network-policy caveats.
