@@ -4840,3 +4840,79 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** There is no explicit maximum active-session count; expired sessions are pruned on the next begin or context lookup rather than by a timer. Random ID generation errors are returned directly, with no fallback.
 - **Tests / validation:** This is code commit 4/4 after #328–#330 and is the CI-triggering commit. The test-first cases are in #330. No local Go test result claimed.
 - **Follow-up:** #333 records exact-head CI for the manager; next batch wires App APIs and frontend begin/end/preflight lifecycle without reusing the acquisition batch.
+
+
+## Commit #333 — record independent preflight manager CI and next App wiring
+
+- **SHA:** [6c39d76b0b581cbc103e99f1564459e0ac77932f](https://github.com/silicon-valley-mafia/TDrive/commit/6c39d76b0b581cbc103e99f1564459e0ac77932f)
+- **Message:** F1: record independent preflight manager CI state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:43:14 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records F1 cycle 1 as 4/4 code commits, ending with #332's independent cancellable preflight manager. Records exact-head run 48400760419 starting on #332, with Browser, frontend, targeted race, Linux, Windows, Android and static/vulnerability in progress, while generated bindings, Darwin, iOS and WebKit were queued. It also preserves the earlier generated-bindings diff failure on run 48395097962.
+- **Root cause / motivation:** Preserve the manager implementation's CI identity and begin the next App/frontend wiring cycle.
+- **Status:** **Documentation only.** Run 48400760419 was still in progress at the first poll.
+- **Classification:** CI handover; batch boundary; generated-bindings risk.
+- **Pros:** Tracks the four-code-commit cadence and separates expected Wails binding failure from the new session-manager verification.
+- **Cons / risks:** No terminal result for run 48400760419 is supplied by this entry; App methods still use the acquisition batch context until #334.
+- **Tests / validation:** [skip ci]. No code changes. Initial run status only.
+- **Follow-up:** #334 moves App preflight onto the independent manager; #337 records the frontend/API state and the resulting job failures.
+
+## Commit #334 — bind App preflight APIs to independent review sessions
+
+- **SHA:** [8c7a130008d242f250dea4b21b147607d7e1bed2](https://github.com/silicon-valley-mafia/TDrive/commit/8c7a130008d242f250dea4b21b147607d7e1bed2)
+- **Message:** F1: bind URL preflight to independent review sessions [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:43:57 UTC
+- **Files:** internal/app/app.go only.
+- **Code changes:** Adds an App-owned urlImportPreflightSessions manager field. Adds BeginURLImportPreflight() bound to appContext(), EndURLImportPreflight(preflightID) to cancel only that review, and changes ResolveURLImports to use the independent preflight session context rather than the acquisition-budget batch context. The existing item cap and expected active channel check remain.
+- **Root cause / motivation:** Resolves the lifecycle coupling introduced by #325: a metadata review must be cancellable independently of confirmed uploads and must not consume or cancel the transfer acquisition batch.
+- **Status:** **App bridge lifecycle corrected.** Frontend wrappers and transfer/modal session lifecycle follow in later commits.
+- **Classification:** Backend/App integration; independent session lifecycle; cancellation isolation.
+- **Pros:** Separates review-time metadata requests from acquisition budget/cancellation; retains active-destination validation and max-item cap.
+- **Cons / risks:** The commit changes the ResolveURLImports third argument from batchID to preflightID; frontend wrappers and generated bindings must be updated consistently.
+- **Tests / validation:** [skip ci]. Session-manager unit tests are in #330; no exact-head result for this App change yet.
+- **Follow-up:** #335 records App API progress; #336 updates frontend Begin/End/Resolve bindings and lazy binding access.
+
+## Commit #335 — record App preflight bridge and exact manager CI state
+
+- **SHA:** [3cca50686309200d822ec52776380e76bc85296f](https://github.com/silicon-valley-mafia/TDrive/commit/3cca50686309200d822ec52776380e76bc85296f)
+- **Message:** F1: record App preflight bridge state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:45:27 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #334 as cycle 2 code commit 1/4 and states that ResolveURLImports is now tied to a separately cancellable preflight session. It records that run 48400760419 was still running on the earlier manager-only #332 head; that workflow does not include App commit #334. The next intended change is frontend API wrappers and required modal session identifiers.
+- **Root cause / motivation:** Avoid attributing an existing CI run to code that was committed after its head.
+- **Status:** **Documentation only.**
+- **Classification:** CI handover; source-head provenance; integration sequence.
+- **Pros:** Explicitly says run 48400760419 does not cover #334.
+- **Cons / risks:** No test or CI evidence for #334 itself at this point.
+- **Tests / validation:** [skip ci]. Run 48400760419 initial statuses are preserved for the earlier #332 head only.
+- **Follow-up:** #336 implements frontend preflight session wrappers and lazy checked bindings; #337 records the new frontend state and the prior run's terminal failures.
+
+## Commit #336 — expose independent preflight-session API wrappers in the frontend
+
+- **SHA:** [c3a4db1a589e32d4b94b1b2b0757dd200bd7b6d7](https://github.com/silicon-valley-mafia/TDrive/commit/c3a4db1a589e32d4b94b1b2b0757dd200bd7b6d7)
+- **Message:** F1: expose independent preflight API session bindings [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:54:03 UTC
+- **Files:** frontend/src/api/files.ts only.
+- **Code changes:** Changes ResolveURLImportsBinding's last argument from batchID to preflightID. Adds lazy checked binding getters for ResolveURLImports, BeginURLImportPreflight and EndURLImportPreflight; each rejects with a clear error if the App export is unavailable in the current build. Adds beginURLImportPreflight and endURLImportPreflight wrappers, validates the returned session ID, and routes resolveURLImports through the preflight session ID.
+- **Root cause / motivation:** Connect the UI API to the independent backend preflight-session lifecycle without breaking tests that provide partial Wails binding mocks. Previous eager Reflect.get for the new export made import-time loading fail when a test mock did not contain ResolveURLImports.
+- **Status:** **Frontend API wrapper implemented.** The modal payload/session wiring and generated binding output are separate remaining work.
+- **Classification:** Frontend API integration; Wails binding compatibility; review-session lifecycle.
+- **Pros:** Lazy checked lookups avoid module import failures in partial mocks; Begin/End/Resolve operations are exposed through typed wrappers.
+- **Cons / risks:** Any flow that actually calls these wrappers requires the generated App binding and relevant test mocks; missing exports fail at call time by design.
+- **Tests / validation:** [skip ci]. No explicit new tests in this commit; #337 records the prior workflow failure that motivated lazy binding access.
+- **Follow-up:** #337 records API state; #338–#339 wire transfer session lifetime and tests.
+
+## Commit #337 — record frontend preflight API adapter state and CI failure analysis
+
+- **SHA:** [8b9583cbcc70632b0a21bc24a19f26d75e8925c8](https://github.com/silicon-valley-mafia/TDrive/commit/8b9583cbcc70632b0a21bc24a19f26d75e8925c8)
+- **Message:** F1: record preflight API adapter state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:54:29 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records cycle 2 progress through #336: App Begin/End/Resolve methods use independent preflight sessions, and frontend Begin/End/Resolve wrappers are now added with lazy checked Wails binding getters. It records run 48400760419 on #332 as Browser, race, Linux, Windows, Android and static/vulnerability passing; Tests/frontend failed on expected preflight modal tests and import-time missing ResolveURLImports in partial Wails mocks; generated bindings failed due to expected Wails API diff; Darwin/iOS/WebKit remained queued. It notes that the run does not include later App/API commits.
+- **Root cause / motivation:** Preserve the exact failing-run diagnosis and move on to transfer/session wiring without weakening test contracts.
+- **Status:** **Documentation only.** Cycle 2 code commit 2/4; transfer lifecycle and modal gate/UI are still missing.
+- **Classification:** CI failure handover; frontend integration state; generated-binding gate.
+- **Pros:** Attributes failures to the actual tested head and identifies why eager binding lookup broke partial mocks.
+- **Cons / risks:** The generated-binding failure is still expected until generation output is committed; Tests/frontend failures are not yet verified fixed on a later head.
+- **Tests / validation:** [skip ci]. The recorded run 48400760419 was on #332, not #336. Browser/race/Linux/Windows/Android/static passed; frontend and generated bindings failed; Darwin/iOS/WebKit queued.
+- **Follow-up:** #338 wires independent session start/end around the modal and transfer review lifecycle; #340 implements the modal preflight display/gating.
