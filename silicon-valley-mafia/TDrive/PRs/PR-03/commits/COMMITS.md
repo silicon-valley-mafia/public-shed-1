@@ -3536,3 +3536,124 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Synthetic ClipboardEvent does not demonstrate every OS/WebView exposes these formats; native paste behavior on supported platforms remains a manual check. These tests assert the shared staging/capture path but not the persisted review-vs-immediate setting by themselves.
 - **Tests / validation:** [skip ci] marker is absent in the commit subject, making this the fourth code commit in the batch since #240 and the intended CI trigger. No exact-head workflow result is recorded in this commit.
 - **Follow-up:** Inspect the CI run triggered by #246 and continue with #247. Do not mark C-U3-7 complete until test, CI, source-ownership and manual platform requirements are satisfied.
+
+
+## Commit #247 — record editable-target CI handover
+
+- **SHA:** [eafa8e79da50dcdd015d049cdba2e83aee8e9f63](https://github.com/silicon-valley-mafia/TDrive/commit/eafa8e79da50dcdd015d049cdba2e83aee8e9f63)
+- **Message:** U3: record editable target CI handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:42:24 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Replaces the earlier “next step” note with a concrete checkpoint for code head #246. Records that run 48349029697 is terminal with frontend, Browser, race, bindings, Android, static/vulnerability and Windows Wails successful, while Linux Wails, Darwin, iOS, WebKit and optional Windows Store were cancelled before completion. Records run 48351341134 triggered on exact #246 SHA e69bbd2; at this poll Android, generated bindings and static/vulnerability were successful, while frontend, Browser, targeted race, Linux and Windows were active and Darwin/iOS/WebKit queued.
+- **Root cause / motivation:** Preserve the exact CI handover after the clipboard FileList/items-only tests became code commit 4/4, without changing application code.
+- **Status:** **Documentation only.** The log's later #252 entry advances run 48351341134 to frontend and Browser success; race/Linux/Windows remain pending there. Apple/WebKit were still queued at that later poll.
+- **Classification:** CI handover; process documentation.
+- **Pros:** Clearly ties run 48351341134 to #246 and distinguishes active/queued from completed jobs.
+- **Cons / risks:** The entry does not itself prove the eventual terminal result for all jobs; a direct Actions lookup for the historical run is unavailable in this audit, so later state is attributed to repository logs.
+- **Tests / validation:** [skip ci]. No product tests changed. CI evidence is the source AGENT-LOG, not an independently retrieved workflow run.
+- **Follow-up:** #248–#249 refine invalid contenteditable value inheritance; #254 triggers run 48353346344 on the case-insensitive keyword test head.
+
+## Commit #248 — add invalid contenteditable inheritance regression
+
+- **SHA:** [acc16905d4def200040076eefde60ac8e342f3a2](https://github.com/silicon-valley-mafia/TDrive/commit/acc16905d4def200040076eefde60ac8e342f3a2)
+- **Message:** U3: test inherited contenteditable values [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:43:15 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds a DOM regression with an invalid contenteditable value nested below a false ancestor, where File import must be allowed, and another invalid value nested below a true editing host, where File import must remain blocked. The test verifies that only the allowed File is captured/imported.
+- **Root cause / motivation:** The #244 implementation treated any explicit value other than false as editable. HTML's enumerated contenteditable attribute instead makes invalid values inherit the nearest ancestor's valid state; invalid values are not automatically editing hosts.
+- **Status:** **Test-first regression.** The editable-host case exposes the broad “anything except false” predicate and is intended to fail before #249.
+- **Classification:** Regression test; HTML attribute inheritance semantics; stale drag-state File-drop boundary.
+- **Pros:** Pins both sides of inheritance: invalid under false is non-editable, invalid under true remains editable. Also tests actual File-import capture rather than only event cancellation.
+- **Cons / risks:** This commit covers true/false ancestors only; root default and plaintext-only inheritance follow in #251. No case-insensitive keyword coverage yet.
+- **Tests / validation:** [skip ci], code commit 1/4 in the next editable-state batch after run 48351341134. No local Vitest result claimed.
+- **Follow-up:** #249 changes production lookup to walk ancestors until the nearest valid enumerated keyword; #250 records the batch and current CI state.
+
+## Commit #249 — resolve invalid contenteditable values through nearest valid ancestor
+
+- **SHA:** [c75224545b0183a370e824fc094168244dfaef63](https://github.com/silicon-valley-mafia/TDrive/commit/c75224545b0183a370e824fc094168244dfaef63)
+- **Message:** U3: inherit invalid contenteditable values [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:43:47 UTC
+- **Files:** frontend/src/modules/drop-overlay.ts only.
+- **Code changes:** Rewrites isEditableSurface to walk from the target element up through parentElement ancestors. It skips elements without the attribute and ignores invalid values; the first valid enumerated value determines state: false returns non-editable, while empty, true and plaintext-only return editable. If no valid ancestor is found, the default is non-editable. Input, textarea and select exclusion remains.
+- **Root cause / motivation:** Implements the HTML inheritance contract exposed by #248. The prior nearest-[contenteditable] test incorrectly treated an invalid keyword as editable and stopped instead of inheriting.
+- **Status:** **Production fix implemented; batch-level validation pending.** The code change is directly covered by #248, with broader inheritance cases added in #251.
+- **Classification:** Bug fix; DOM semantic correctness; external File drop/paste filtering.
+- **Pros:** Correctly handles nested false islands, invalid values, editable true/plaintext-only ancestors and the non-editable default; avoids relying on CSS selector equality.
+- **Cons / risks:** The loop is specific to Element ancestry; Shadow DOM composed ancestry is not covered. Existing tests are synthetic DOM and do not replace actual browser/WebView validation.
+- **Tests / validation:** [skip ci], code commit 2/4. No exact-head CI triggered for this commit; #254 is the fourth code commit and triggers the batch run.
+- **Follow-up:** #251 covers invalid root and inherited plaintext-only cases; #253 checks ASCII case-insensitive keywords; #254 records run 48353346344.
+
+## Commit #250 — record contenteditable inheritance fix and CI state
+
+- **SHA:** [b5d69969f3100be07fb81ee3f83bab4808d68a1a](https://github.com/silicon-valley-mafia/TDrive/commit/b5d69969f3100be07fb81ee3f83bab4808d68a1a)
+- **Message:** U3: record contenteditable inheritance fix [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:44:34 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the #248 test-first regression and #249 ancestor-walk implementation. States code batch 2/4 after CI run 48351341134. It also records run 48349029697 terminal state and the latest poll of 48351341134.
+- **Root cause / motivation:** Keep validation claims tied to the SHA actually tested and update the rolling CI cadence before adding more code/tests.
+- **Status:** **Documentation only.** At the recorded poll, run 48351341134 had no reported failures; frontend, Go tests/vet, Browser, Android, bindings and static/vulnerability were successful, while targeted race and Linux/Windows Wails remained active and Darwin/iOS/WebKit queued.
+- **Classification:** CI evidence; batch process state.
+- **Pros:** Explicitly records code commit count and separates completed checks from active/queued checks. It does not mislabel the earlier cancelled Linux/Apple lanes in 48349029697 as passes.
+- **Cons / risks:** The evidence is a point-in-time poll, not final status for the batch. Apple/WebKit were not yet verified.
+- **Tests / validation:** [skip ci], log-only. No product tests changed.
+- **Follow-up:** #251 adds the invalid-root/plaintext-only inheritance matrix; #253 supplies the final case-insensitive keyword test; #254 triggers CI on that exact head.
+
+## Commit #251 — test invalid-value default and plaintext-only inheritance
+
+- **SHA:** [f51bfc6036ef9193941da7377d2192428441c673](https://github.com/silicon-valley-mafia/TDrive/commit/f51bfc6036ef9193941da7377d2192428441c673)
+- **Message:** U3: cover default and plaintext contenteditable inheritance [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:45:09 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds a File-drop regression for an invalid contenteditable keyword at the root; since there is no valid editable ancestor, the default non-editable state permits import. Adds another invalid keyword below a plaintext-only editing host; inherited editable state must block import. The test checks the capture stage is called only for the allowed root case.
+- **Root cause / motivation:** Complete the valid/invalid ancestor matrix around the #249 nearest-valid-state walk, including the default state when no valid ancestor exists and inheritance from plaintext-only.
+- **Status:** **Regression coverage added; implementation already present in #249.**
+- **Classification:** DOM semantics regression test; File drop eligibility.
+- **Pros:** Tests both default and inherited editable semantics in one focused case.
+- **Cons / risks:** Only checks capture call count for the blocked case; browser-native event delivery and WebView implementations still require platform verification.
+- **Tests / validation:** [skip ci], code commit 3/4. No local test output claimed.
+- **Follow-up:** #252 records the batch status; #253 adds uppercase keyword cases as commit 4/4.
+
+## Commit #252 — record inheritance test coverage and CI progress
+
+- **SHA:** [91487eb6eb727540382956088ef1a5955e4e6c7a](https://github.com/silicon-valley-mafia/TDrive/commit/91487eb6eb727540382956088ef1a5955e4e6c7a)
+- **Message:** U3: record editable value inheritance coverage [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:45:57 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #248–#251 as code commits 1–3/4: invalid values inherit true/false, the production loop resolves nearest valid enumerated state, and tests cover root default and plaintext-only inheritance. It records run 48351341134 on #246 as having frontend typecheck/lint/coverage/build/Go tests/vet and Browser contracts successful, plus Android, bindings and static/vulnerability successful. Targeted race remained active, Linux Wails was in AppImage packaging/smoke test, Windows Wails was installing Wails, and Darwin/iOS/WebKit remained queued.
+- **Root cause / motivation:** Keep the F-CI cadence and validation state current before the final code commit.
+- **Status:** **Documentation only.** It gives a later, stronger poll for run 48351341134, but still not a fully terminal cross-platform result.
+- **Classification:** CI evidence; review handover.
+- **Pros:** Pins the run to the exact #246 SHA and lists the exact successful versus active/queued lanes.
+- **Cons / risks:** No final race/Linux/Windows/Apple/WebKit outcome is present in this entry; queued platforms are not passes.
+- **Tests / validation:** [skip ci]. No application code or test changes.
+- **Follow-up:** #253 is the intended fourth code commit and triggers run 48353346344; #254 records that trigger.
+
+## Commit #253 — cover case-insensitive contenteditable keywords
+
+- **SHA:** [8a8b565517bec062c1a0ba7d657b0b935c317da3](https://github.com/silicon-valley-mafia/TDrive/commit/8a8b565517bec062c1a0ba7d657b0b935c317da3)
+- **Message:** U3: test case-insensitive contenteditable keywords
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:46:36 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds a regression with uppercase contenteditable="TRUE" and contenteditable="PLAINTEXT-ONLY". With stale dragState present, File drops on both editor surfaces must not call the File capture stage or importer.
+- **Root cause / motivation:** HTML enumerated contenteditable keywords are ASCII case-insensitive. The test prevents the nearest-state parser from regressing to a case-sensitive comparison.
+- **Status:** **Test coverage added; implementation uses toLowerCase() in #249.**
+- **Classification:** DOM standards regression test; editor boundary.
+- **Pros:** Protects case-insensitive parsing for the two valid editable keywords and verifies import is blocked.
+- **Cons / risks:** The test covers uppercase forms but not every mixed-case permutation; ASCII keyword normalization is nevertheless exercised.
+- **Tests / validation:** This is code commit 4/4 in the batch and intentionally omits [skip ci] to trigger one workflow on the exact head. No local Vitest result claimed.
+- **Follow-up:** #254 records run 48353346344 on this SHA; inspect its jobs before treating the inheritance batch as validated.
+
+## Commit #254 — record exact-head CI trigger for contenteditable inheritance batch
+
+- **SHA:** [3c52ed2b55aa85ee0cee4bf2bbab878e8f5642a9](https://github.com/silicon-valley-mafia/TDrive/commit/3c52ed2b55aa85ee0cee4bf2bbab878e8f5642a9)
+- **Message:** U3: record editable inheritance CI handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:47:27 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records a clean branch head and passing git diff --check before #253, the code 4/4 counter, and CI run 48353346344 triggered on exact SHA 8a8b565. It also records that run 48351341134 on #246 had frontend and Browser success plus Android/bindings/static success, with targeted race, Linux and Windows still active and Darwin/iOS/WebKit queued.
+- **Root cause / motivation:** Hand over the new exact-head workflow and preserve the separation between the #246 CI evidence and the new #253 batch.
+- **Status:** **Documentation only.** Run 48353346344 was triggered on #253; this entry does not contain any job completion results. P6-12 remains C pending the latest exact-head validation.
+- **Classification:** CI handover; process log.
+- **Pros:** Names exact run ID and exact SHA, and does not claim the just-triggered run passed.
+- **Cons / risks:** No job results for 48353346344 are present here; U3 and P6-12 cannot be called complete on this evidence alone.
+- **Tests / validation:** [skip ci]. No product tests changed in this commit.
+- **Follow-up:** Inspect run 48353346344 and any subsequent source log updates; then continue U3 bug hunt before moving to F1. Apple/WebKit remain unverified until separately demonstrated.
