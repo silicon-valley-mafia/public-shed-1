@@ -862,3 +862,25 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 - Current PR #3 metadata: open, unmerged, mergeable, not draft; head e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a.
 - Remaining U3 caveats: blob: object URLs unsupported; browser DOM event delivery remains dependent on actual WebView/OS behavior. Linux GTK3 may intercept HTTPS text/uri-list before WebKit receives it. Native-vs-browser dedup relies on event coordinates/time; needs real cross-platform testing. Regex HTML fallback is bounded but not a complete parser.
 - Source repo remains read-only. PR #3 remains audit-in-progress.
+
+
+## PR #3 detailed-audit completion — 423/423 commits (2026-12-21)
+
+- **Source PR:** https://github.com/silicon-valley-mafia/TDrive/pull/3
+- **Source head:** `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a`; base/master merge-base `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`.
+- **Commit audit:** 423 of 423 source commits documented. The published ledger has exactly 423 sequential headings (1–423), no missing/duplicate numbers, and 423 unique SHA fields. One commit-number correction was made around #161–#170 after reconciliation against the full branch commit sequence; the duplicate entries were removed.
+- **PR metadata:** Open, unmerged, not draft, mergeable/clean; 423 commits, 133 changed files, +24,924/−93. The current-head check query returned `no_checks` / 0 runs. PR-body references to an older green workflow do not validate the final head.
+- **Important residual review risks:** scope expanded beyond original F1 to media tools/platform resolvers, archive imports, cloud shares, Telegram source-copy, CLI, playlists, prefetch and review utilities; the branch-local `.review/` directory was deleted before completion. Helper-tool per-process rates do not enforce a strict aggregate cap when concurrency changes; free-space preflight checks individual rows instead of reserving combined concurrent prefetch size; CLI JSON may expose raw signed URLs; retry/pending-queue recovery is in-memory/simplified; native browser/WebView behavior still needs actual platform verification. Full detail is in PR-03/commits/COMMITS.md.
+- **Disposition:** Audit complete only. No approval, merge, close, retarget or ready action performed; do not equate 423/423 commit review with PR acceptance.
+
+## Global audit status after PR #3
+
+| PR | Commit audit | Status |
+|---|---:|---|
+| #1 | 35/35 | Complete |
+| #2 | 522/522 | Complete |
+| #3 | 423/423 | Complete |
+| #4 | — | Pending; next target |
+| #5 | — | Pending |
+| #6 | 7/7 | Complete |
+| #7–#18 | — | Pending |
