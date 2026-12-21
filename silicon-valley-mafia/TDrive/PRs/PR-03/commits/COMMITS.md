@@ -5645,3 +5645,200 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros/cons:** Keeps generated TypeScript enum layout aligned with source order. The patch is limited to the generated enum and avoids unrelated churn.
 - **Tests/validation:** No tests changed; no workflow result supplied by the commit.
 - **Follow-up:** Continue with #389’s transport/SSRF and filename hardening; verify generated bindings from the official generator after further backend DTO/API changes.
+
+
+## Commit #389 — harden partial HTTP responses, timeout classification, numeric hosts and filenames
+
+- **SHA:** [da4adee151b908b30f96876bff899f6d97a3cf2d](https://github.com/silicon-valley-mafia/TDrive/commit/da4adee151b908b30f96876bff899f6d97a3cf2d)
+- **Message/date:** url import: harden partial responses, header timeouts, numeric hosts, invisible filename chars [skip ci] — 2026-12-11 22:31:37 UTC.
+- **Files/code:** backend/services/file/url_download.go. Adds ErrURLDownloadPartialResponse; rejects HTTP 206 from a normal GET unless Content-Range covers the whole representation and known Content-Length equals the total. Adds isURLTimeout for net.Error transport timeouts. Adds numericLookingHost to reject abbreviated, integer, octal and hexadecimal IPv4 spellings before resolution. Extends filename sanitation to Unicode line/paragraph separators and U+200B/U+2060/U+FEFF/U+00AD.
+- **Motivation/status:** Prevent partial files from being staged as complete, classify dial/TLS/header timeouts accurately, close alternate numeric-address SSRF paths and remove deceptive invisible filename characters. Production hardening; #390–#392 refine/test it.
+- **Classification:** HTTP validation; timeout taxonomy; SSRF hostname validation; filename security.
+- **Pros/cons:** Rejects known partial 206 responses and common legacy numeric host forms. numericLookingHost also treats any numeric final DNS label as unsafe (the test includes example.123), a conservative false-positive possibility for unusual hosts.
+- **Tests/validation:** No new tests here; #392 adds broad 206, timeout, numeric-host and filename coverage.
+- **Follow-up:** Ensure the external-tool proxy uses the same final host check and retain exact-head Linux/Windows evidence.
+
+## Commit #390 — remove a duplicate blocked-error check
+
+- **SHA:** [a41c223f71503e9aa4b2dacbc8bd17aed88177c8](https://github.com/silicon-valley-mafia/TDrive/commit/a41c223f71503e9aa4b2dacbc8bd17aed88177c8)
+- **Message/date:** url import: drop duplicate blocked check [skip ci] — 2026-12-11 22:31:47 UTC.
+- **Files/code:** backend/services/file/url_download.go; removes three lines from Download error handling because the blocked-error case was already returned immediately above.
+- **Motivation/status:** Dead-code cleanup only; no observable behavior change.
+- **Classification:** Redundant branch removal.
+- **Tests/validation:** No tests or CI result supplied.
+- **Follow-up:** #391 carries numeric-host rejection into the egress proxy.
+
+## Commit #391 — refuse inet_aton-style numeric hosts in the helper egress proxy
+
+- **SHA:** [50ab35bbf56effa6b1dcfbe6019ec77c76e22b3b](https://github.com/silicon-valley-mafia/TDrive/commit/50ab35bbf56effa6b1dcfbe6019ec77c76e22b3b)
+- **Message/date:** url import: egress dialer refuses inet_aton-style hosts [skip ci] — 2026-12-11 22:31:56 UTC.
+- **Files/code:** backend/services/file/url_egress_proxy.go; policyDialer now rejects numericLookingHost(host) alongside empty or malformed hosts.
+- **Motivation/status:** External helpers must not reach private destinations through numeric host aliases even if the ordinary URL preflight is bypassed. Production egress hardening.
+- **Classification:** SSRF policy; helper network boundary.
+- **Pros/cons:** Applies the shared numeric host predicate at the proxy's final outbound dial. Inherits its conservative numeric-final-label behavior.
+- **Tests/validation:** One-line change; no new test in this commit. #392 adds the adversarial suite.
+- **Follow-up:** Keep the direct downloader and helper proxy on the same host-validation policy.
+
+## Commit #392 — add adversarial server, SSRF, filename, race, leak, fuzz and Windows tests
+
+- **SHA:** [b44cd18275927bb35641339f46a67f7c847a8c97](https://github.com/silicon-valley-mafia/TDrive/commit/b44cd18275927bb35641339f46a67f7c847a8c97)
+- **Message/date:** url import: misbehaving-server, SSRF, filename, race, leak, fuzz and Windows tests [skip ci] — 2026-12-11 22:34:19 UTC.
+- **Files:** url_download_windows_test.go (57 lines), url_fuzz_test.go (113), url_hardening_test.go (523), url_stress_test.go (227); 920 additions.
+- **Tests:** Misbehaving-server matrix covers short bodies, partial 206, malformed/missing Content-Range, endless chunks, oversized lengths, header/body stalls, unsafe redirects, redirect loops, HTML disguised as binary, 204/500 and path traversal. Raw HTTP tests cover conflicting/negative Content-Length, invalid chunks, malformed status/header lines and truncated bodies. SSRF matrix covers private/link-local/metadata IPs, mixed public/private DNS, IPv6 mapped/NAT64/Teredo/unspecified/loopback/zone IDs, numeric aliases, credentials, ports and schemes, plus DNS rebinding from a public preflight answer to loopback at download time. Filename tests cover Windows reserved names, ADS colons, bidi/invisible characters, Unicode separators, traversal, truncation and UTF-8. Fuzz targets cover filename sanitation, Content-Disposition parsing, URL validation and numeric hosts. Stress tests cover 200-file descriptor leaks, ResolveMany race/order and cancellation before staging. Windows-only test covers a staging path over 300 characters and reserved Windows names.
+- **Motivation/status:** Extend security and reliability coverage beyond ordinary happy paths. Test suite added; this commit does not itself show that the new tests passed.
+- **Classification:** Security tests; fuzz targets; race/stress/resource-leak tests; platform-specific Windows tests.
+- **Pros/cons:** Broad coverage includes DNS rebinding and staging cleanup. Fuzz seeds are not sustained fuzz campaigns; descriptor accounting is Linux-specific; the Windows test must run on Windows CI.
+- **Tests/validation:** Adds test code only; no passing workflow result is attributed to this commit.
+- **Follow-up:** Confirm Linux, Windows, race and fuzz lanes execute and pass on a later exact head.
+
+## Commit #393 — hook cloud share-link rewrites into URL preflight/download
+
+- **SHA:** [df759b280f1c96266db225959a2f21084d3ecb9b](https://github.com/silicon-valley-mafia/TDrive/commit/df759b280f1c96266db225959a2f21084d3ecb9b)
+- **Message/date:** url import: rewrite Google Drive/Docs, Dropbox and OneDrive share links to direct downloads [skip ci] — 2026-12-11 22:35:17 UTC.
+- **Files/code:** backend/services/file/url_download.go. Adds Provider to URLImportPreflightResult and invokes cloudShareDirectURL before playlist/platform/direct-file resolution and before Download. If the rewritten cloud endpoint still returns HTML, preflight returns a provider-specific inaccessible message rather than treating it as a generic media page.
+- **Motivation/status:** Viewer links need to be normalized to direct file/export endpoints and continue through the ordinary URL policy. Hook only; #394 adds rewrite rules/tests.
+- **Classification:** Cloud share provider integration; URL normalization.
+- **Pros/cons:** Same transformation is applied at preflight and download, and the UI can show a provider label. Supported URL patterns are limited to those recognized by the rewriter.
+- **Tests/validation:** No test in this commit; #394 adds representative provider cases.
+- **Follow-up:** Keep strict host/path matching and validate provider-specific redirect behavior.
+
+## Commit #394 — implement and test cloud share-link rewrites
+
+- **SHA:** [20bcb975af0e4832dc9c5463ef40dae153a6ed3f](https://github.com/silicon-valley-mafia/TDrive/commit/20bcb975af0e4832dc9c5463ef40dae153a6ed3f)
+- **Message/date:** url import: cloud share link rewriter and tests [skip ci] — 2026-12-11 22:36:00 UTC.
+- **Files:** Adds url_cloud_share.go (115 lines) and url_cloud_share_test.go (54).
+- **Code changes:** Rewrites Google Drive file/open/uc/Workspace shares to drive.usercontent.google.com/download with export=download, confirm=t and optional validated resourcekey. Google Docs document/spreadsheet/presentation/drawing links become DOCX/XLSX/PPTX/PDF exports. Dropbox s/scl/sh links are normalized to dl=1. 1drv.ms/OneDrive shares are converted to the shares API's u! base64url URL; supported SharePoint paths gain download=1. All rewritten URLs pass through the ordinary public-IP/redirect policy.
+- **Motivation/status:** Support common public cloud shares without generic viewer-page extraction. Provider rewriter and unit tests added.
+- **Classification:** Provider integration; URL rewrite; direct-download routing.
+- **Pros/cons:** Exact recognized hosts/paths only; validates IDs and keeps unrelated links untouched. Provider endpoint behavior can change; tests do not cover live auth, quotas, password restrictions, large-file confirmation or every tenant-specific variant. Google Docs export is a format conversion, not a native online document.
+- **Tests/validation:** Table-driven test covers representative Google Drive, Docs, Dropbox, OneDrive/SharePoint and rejects unsupported/unrelated URLs. No CI result claimed.
+- **Follow-up:** Verify public/restricted live share behavior without weakening the URL security policy.
+
+## Commit #395 — add cache-space state and cloud-provider row details
+
+- **SHA:** [225d1106b93c240ece8f6b7a07ed48800f42caf2](https://github.com/silicon-valley-mafia/TDrive/commit/225d1106b93c240ece8f6b7a07ed48800f42caf2)
+- **Message/date:** url import: flag items that cannot fit in the cache folder; show cloud provider and row messages [skip ci] — 2026-12-11 22:37:45 UTC.
+- **Files/code:** Updates backend/services/file/url_download.go, frontend/src/api/files.ts, frontend/src/modules/url-import-model.ts, UrlImportModal.svelte and internal/app/app.go. Adds URLImportPreflightNoSpace and InsufficientSpace; normalizes provider/message fields and renders provider/type/size/row-specific information. ResolveURLImports calls AnnotateURLImportSpace after resolution when cache directory lookup succeeds.
+- **Motivation/status:** Detect known items that cannot be staged while retaining the 1 GiB reserve before user confirmation. State/UI plumbing; calculation follows in #396.
+- **Classification:** Storage preflight; provider UX; queue validation.
+- **Pros/cons:** Converts a predictable download-stage failure into a review-time explanation. The boolean InsufficientSpace duplicates the no-space state and needs to remain consistent.
+- **Tests/validation:** No new tests in this commit; #396 supplies helper coverage.
+- **Follow-up:** Check per-item calculation against simultaneous prefetch use.
+
+## Commit #396 — annotate preflight results that exceed available cache space
+
+- **SHA:** [8298c746f7d998cd022bb8a30b55492133c3e3ed](https://github.com/silicon-valley-mafia/TDrive/commit/8298c746f7d998cd022bb8a30b55492133c3e3ed)
+- **Message/date:** url import: free-space check during review [skip ci] — 2026-12-11 22:38:01 UTC.
+- **Files:** Adds backend/services/file/url_import_space.go (50 lines) and url_import_space_test.go (47).
+- **Code changes:** Reads free cache space once, subtracts the mandatory 1 GiB reserve, and marks each valid result with known positive size as no-space if that one item exceeds the remaining budget. Unknown-size/non-valid rows are unchanged; statfs errors leave rows unchanged. Adds human-readable byte formatting.
+- **Motivation/status:** Move insufficient-storage feedback to review time. Implementation and two focused tests added.
+- **Classification:** Disk budget preflight; storage validation.
+- **Pros/cons:** Preserves the reserve and clearly communicates required/available space. The same available budget is compared independently to every row; it does not aggregate bytes of multiple prefetches. #384 allows two pending prefetch downloads per batch, so two individually fitting items can jointly exceed available cache space and race their start-time free-space checks. There is no reservation of predicted bytes during preflight.
+- **Tests/validation:** Tests cover within-budget/no-space, unknown/invalid rows, statfs failure and formatting. No CI result claimed.
+- **Follow-up:** Reconcile the single-item staging assumption with concurrent download-ahead; add a cache reservation or aggregate budget at prefetch start.
+
+## Commit #397 — copy public Telegram post attachments into My Drive natively
+
+- **SHA:** [fb37a7ef3b71612be1b2e8232d30befecc570adf](https://github.com/silicon-valley-mafia/TDrive/commit/fb37a7ef3b71612be1b2e8232d30befecc570adf)
+- **Message/date:** url import: copy public Telegram posts into My Drive [skip ci] — 2026-12-11 22:41:06 UTC.
+- **Files:** Adds internal/app/url_telegram_post.go (237 lines) and url_telegram_post_test.go (51).
+- **Code changes:** Parses public t.me/telegram.me post URLs, including /s/ preview routes, rejecting private /c/, invites, malformed IDs, ports, credentials and other hosts. Preflight resolves the source without connecting it or causing side effects. On confirm it connects an unconnected public source through the existing permission gate, finds the message attachment and calls the existing journaled SaveSourceCopies path to copy within Telegram into My Drive. It refuses encryption before doing work and emits a copying stage. If My Drive is active it uses the reviewed parent folder; otherwise it targets the My Drive root.
+- **Motivation/status:** Avoid downloading and uploading bytes already hosted by Telegram. Backend source-copy flow and parser/refusal tests added.
+- **Classification:** Native provider/source-copy integration; permission checks; transfer routing.
+- **Pros/cons:** Uses existing permission gates and copy identity, avoids re-upload and keeps preflight side-effect-free. Only copyable attachments in supported public post formats work. Destination behavior is surprising when another drive is active: the reviewed target is ignored and the copy goes into My Drive root. Encryption is refused, which the review UI should explain before queueing.
+- **Tests/validation:** Tests cover URL parsing/rejections and encryption refusal before backend work. No CI pass claimed.
+- **Follow-up:** Test connected/unconnected sources, protected channels, text-only/deleted posts, copy failures and destination selection UX.
+
+## Commit #398 — route Telegram post URLs through native source copy
+
+- **SHA:** [cf68c6e8992d617824cb51143406519087ad691d](https://github.com/silicon-valley-mafia/TDrive/commit/cf68c6e8992d617824cb51143406519087ad691d)
+- **Message/date:** url import: route Telegram post links through source copy [skip ci] — 2026-12-11 22:41:12 UTC.
+- **Files/code:** Adds Telegram preflight state and frontend normalization/label; ResolveURLImports partitions Telegram links out from downloader ResolveMany while preserving result order. ImportURLWithOptions dispatches these rows to importTelegramPost; PrefetchURLImport is a no-op because there is no HTTP payload to fetch. Queue gate accepts Telegram state.
+- **Motivation/status:** Connect the source-copy path to the shared review and queue instead of trying to download a Telegram web page.
+- **Classification:** Provider preflight; queue routing; acquisition ownership.
+- **Pros/cons:** Mixed batches retain order and avoid unnecessary HTTP prefetch. No-op prefetch must not be mistaken for completed work; the actual copy is done in the import operation. Requires generated binding/state synchronization.
+- **Tests/validation:** No new test files in this commit; #397 supplies parser/refusal tests. No CI result claimed.
+- **Follow-up:** Verify generated bindings and test mixed batches, copy-stage progress and failure behavior.
+
+## Commit #399 — paginate long YouTube playlists and channels
+
+- **SHA:** [d3bd06abbbb3f901f74d475f5d7454772c2a28d3](https://github.com/silicon-valley-mafia/TDrive/commit/d3bd06abbbb3f901f74d475f5d7454772c2a28d3)
+- **Message/date:** url import: load more videos of long playlists and channels [skip ci] — 2026-12-11 22:42:37 UTC.
+- **Files:** backend/services/file/url_playlist.go, frontend/src/api/files.ts, frontend/src/modules/url-import-model.ts and internal/app/url_archive_import.go.
+- **Code changes:** Adds a 2,000-position ceiling and Start/NextStart metadata. ResolvePlaylistPage canonicalizes the YouTube list URL again, validates the 1-based page start, and asks yt-dlp for a 50-position window. Adds ListURLImportPlaylistPage bound to current destination and preflight session. Frontend normalizes NextStart and exposes a page-fetch API wrapper.
+- **Motivation/status:** Allow users to inspect larger lists beyond the initial 50 entries while keeping each page bounded. Backend and API added; UI appears in #400.
+- **Classification:** Playlist pagination; bounded metadata retrieval; preflight-session binding.
+- **Pros/cons:** Re-canonicalizes input, caps page size and total range, and ties calls to the review session/destination. No new pagination tests are present here; generated App bindings also need to include the new method.
+- **Tests/validation:** No test changes or CI result supplied.
+- **Follow-up:** Add tests for page bounds, repeated pages, duplicates, deleted entries, cancellation and the 2,000-position cap.
+
+## Commit #400 — add the playlist “Load 50 more videos” action
+
+- **SHA:** [eacc8134f478020f0739092e0adc41084f2c1665](https://github.com/silicon-valley-mafia/TDrive/commit/eacc8134f478020f0739092e0adc41084f2c1665)
+- **Message/date:** url import: Load more button for playlists [skip ci] — 2026-12-11 22:43:08 UTC.
+- **Files:** frontend/src/modules/url-import-model.ts and frontend/src/ui/modals/UrlImportModal.svelte.
+- **Code changes:** Makes nextStart optional for older payloads; adds per-playlist loading/error state and loadMorePlaylist. Captures preflight ID/channel/generation, ignores stale responses after close/reopen, appends unseen video URLs and updates total/truncated/nextStart. Renders a Load 50 more videos button and an error/retry message.
+- **Motivation/status:** Surface the bounded page API without letting old page results mutate a new review.
+- **Classification:** Playlist UX; async state/generation guard.
+- **Pros/cons:** Reuses the same review session and filters duplicate URLs. No focused DOM/API tests are added in this commit; behavior is unverified by test output.
+- **Tests/validation:** No tests or workflow result supplied.
+- **Follow-up:** Add tests for loading, error retry, repeated pages, selection preservation and modal closure while a page request is pending.
+
+## Commit #401 — register CLI import command and JSON dispatch
+
+- **SHA:** [27c34d5354073109d93d8933aeea6de929371be7](https://github.com/silicon-valley-mafia/TDrive/commit/27c34d5354073109d93d8933aeea6de929371be7)
+- **Message/date:** cli: wire tdrive import into dispatch, JSON mode and help [skip ci] — 2026-12-11 22:46:21 UTC.
+- **Files:** cmd/tdrive/help.go, machine.go and main.go.
+- **Code changes:** Registers import in command dispatch, explicit-drive support and machine command specs; adds help for direct/cloud/platform links, encryption, extraction, destination, format preset, keep-going and JSON output. Help says signed query strings are never printed and directs Telegram, Archive items and YouTube playlists to the app.
+- **Motivation/status:** Expose local URL downloading and daemon upload to CLI and automation. Routing/help only; #402 implements it.
+- **Classification:** CLI command registry; machine-readable command support.
+- **Pros/cons:** Integrates with standard command help and requires explicit drive in JSON mode. Its signed-URL promise is contradicted by #402's JSON result structure.
+- **Tests/validation:** No test changes or CI result in this commit.
+- **Follow-up:** Audit CLI data redaction and multi-file staging in #402.
+
+## Commit #402 — implement local CLI URL/platform download and daemon upload
+
+- **SHA:** [161ceb91f587ea080a12e3f110944434412ee9c6](https://github.com/silicon-valley-mafia/TDrive/commit/161ceb91f587ea080a12e3f110944434412ee9c6)
+- **Message/date:** cli: tdrive import <url...> [skip ci] — 2026-12-11 22:46:24 UTC.
+- **Files:** Adds cmd/tdrive/import.go (388 lines) and import_test.go (67).
+- **Code changes:** Adds parser for up to 100 URLs and options --encrypt, --extract, --dest, --preset (best/smallest/audio/height) and --keep-going. Each link is resolved locally with URLDownloader; valid/unknown-size files are downloaded into private cache staging, platform pages acquire one available variant per media item according to the chosen preset, and staged outputs are uploaded through daemon UploadInDrive. Archive/playlist multi-file states and Telegram posts direct users to app import. JSON mode outputs per-file records and totals; terminal errors redact credentials, query strings and fragments.
+- **Motivation/status:** Provide a CLI path for direct/cloud/platform URLs while reusing the existing daemon upload interface.
+- **Classification:** CLI feature; local URL acquisition; daemon upload; machine JSON.
+- **Pros/cons:** Reuses the same URLDownloader security rules; caps a command at 100 links; supports keep-going and media presets; staged directories are cleaned after upload. However, importResult.URL stores the raw URL and runMachineImport serializes it directly, leaking signed query values and userinfo in JSON despite the redaction helper and the #401 help claim. The unit test validates redactImportURL alone, not the actual JSON result path. For a platform page, all selected media are staged before uploading any, which increases peak cache use. CLI intentionally does not import Telegram/Archive/playlist listing items itself.
+- **Tests/validation:** Adds parser, preset selection and redaction helper tests. No test covers JSON URL redaction. No passing CI claimed.
+- **Follow-up:** Redact importResult.URL at serialization and add a signed-URL JSON regression. Consider streaming one platform media acquisition into upload at a time to reduce staging peak.
+
+## Commit #403 — fix playlist resolver error redeclaration
+
+- **SHA:** [d86513c29ef51bd3fc921829d273eaa06ee70f16](https://github.com/silicon-valley-mafia/TDrive/commit/d86513c29ef51bd3fc921829d273eaa06ee70f16)
+- **Message/date:** url import: fix playlist page err shadowing [skip ci] — 2026-12-11 22:46:38 UTC.
+- **Files/code:** backend/services/file/url_playlist.go; one-line change reuses the function's existing err variable instead of attempting a short declaration with no new variable.
+- **Motivation/status:** Fixes a Go compile error introduced by the earlier playlist page implementation. Build correction; no semantic behavior change.
+- **Classification:** Go compilation fix.
+- **Pros/cons:** Corrects variable redeclaration and retains normal error propagation. The immediate #399 code was not compile-validated before this fix.
+- **Tests/validation:** One-line fix; no test or CI result included.
+- **Follow-up:** Verify the corrected code compiles and run page-resolution tests.
+
+## Commit #404 — add opt-in archive extraction and media extras
+
+- **SHA:** [f19529be10b6771315e95a5b062d6678158c419c](https://github.com/silicon-valley-mafia/TDrive/commit/f19529be10b6771315e95a5b062d6678158c419c)
+- **Message/date:** url import: unpack downloaded archives and embed subtitles/cover art (opt-in) [skip ci] — 2026-12-11 22:50:42 UTC.
+- **Files:** backend/services/file/url_acquire.go, url_download.go, internal/app/app.go and url_import_prefetch.go.
+- **Code changes:** Adds EmbedMediaExtras on URLDownloader. When enabled with FFmpeg and a supported MP4/M4V/MOV/MKV/M4A/MKA/MP3 container, yt-dlp embeds thumbnails as JPG and, for non-audio-only media, downloads/embeds subtitles (all languages except live_chat). Adds Extract and MediaExtras to URLImportRequest. The prefetch key distinguishes media-extra requests so a stage without extras is not reused. Adds importURLSourceWithUpload; when Extract is enabled for a recognized archive, it renames the staged payload to a safe archive name and calls existing RunImport to unpack into a folder.
+- **Motivation/status:** Offer opt-in archive unpacking and caption/cover-art embedding without changing defaults. Backend path only; #405 adds frontend payload wiring.
+- **Classification:** Archive extraction integration; media post-processing; request identity.
+- **Pros/cons:** Reuses the existing archive import pipeline and makes extras opt-in. No tests are added. The yt-dlp staging output selector must distinguish the main media from subtitle/thumbnail sidecars; if it relies solely on largest file, tiny audio may be smaller than artwork. Extraction failure/cancellation must still remove staged private data. Generated request DTOs need synchronization.
+- **Tests/validation:** No tests or CI result supplied.
+- **Follow-up:** Test tiny audio vs artwork, subtitles, FFmpeg missing, allowed containers and cancellation cleanup; verify RunImport path safety and error cleanup.
+
+## Commit #405 — wire archive extraction, media extras, source provenance and unfinished-import offers
+
+- **SHA:** [c0b5f7785a4560828f3bca76a6b2a94e90569622](https://github.com/silicon-valley-mafia/TDrive/commit/c0b5f7785a4560828f3bca76a6b2a94e90569622)
+- **Message/date:** url import: frontend wiring for unpack, media extras, source links and resumable queue [skip ci] — 2026-12-11 22:51:36 UTC.
+- **Files:** frontend/src/api/files.ts and frontend/src/modules/transfers.ts; 61 additions and 7 deletions.
+- **Code changes:** Extends the frontend URLImportRequest payload with extract/mediaExtras and passes them through to the backend. Transfer rows query Settings for archive extraction and media extras, choose ImportURLWithOptions when options are needed, include mediaExtras in prefetch, remember source URL by uploaded drive/file ID and track pending non-data-URI URLs until the row settles. Adds offerPendingImports() to display a notification for pending URLs when persistence is enabled; its Review action clears pending links and reopens them in the current folder.
+- **Motivation/status:** Connect #404 options to the transfer queue and offer recovery of URL rows still running when TDrive last closed.
+- **Classification:** Frontend transfer integration; source provenance; unfinished queue recovery.
+- **Pros/cons:** Tracks pending URL work and removes the marker in finally; avoids persisting data URI/browser File bytes. The new import is incomplete at this exact head: transfers.ts imports ./import-extras, but the frontend/src/modules tree at this SHA contains no import-extras module or index, so this is a concrete TypeScript build blocker unless a later commit adds it. FeatureLayer.svelte at this SHA does not call offerPendingImports(); I found no other call site in the inspected source, so startup notification wiring remains unproven. Wails request DTO generation predates Extract/MediaExtras and the new ListURLImportPlaylistPage App method also needs binding synchronization. offerPendingImports clears the pending set before it knows importURLsForCurrentFolder can open a review, so missing active destination/virtual-view rejection could lose the recovery list. Pending recovery preserves URLs only; it does not prove preservation of playlist variant, rename, encryption, destination or other item options.
+- **Tests/validation:** No new tests or CI results. Exact-SHA tree listing confirmed no import-extras module under frontend/src/modules; FeatureLayer.svelte at the same SHA did not invoke offerPendingImports().
+- **Follow-up:** Add and test import-extras store/preferences, hook pending review recovery into startup activation, preserve the pending list if review open fails, regenerate Wails bindings and add tests for restart, duplicate pending URLs, source-link persistence and missing destination.
