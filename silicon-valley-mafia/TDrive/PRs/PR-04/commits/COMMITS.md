@@ -6685,3 +6685,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Converts cache and memory settings requirements into explicit testable rows and prioritizes potential data loss/orphaned recovery state above cosmetic work. It significantly expands expected verification and requires each row to be T or an owner decision D before ready. PR #4 source is carrying both PR #2 and PR #3 review artifacts, so these matrices/defects must remain branch/workstream-specific and not be confused with the PR #3 77+32 matrix from #506.
 - **Tests/validation:** Review-only [skip ci]; adds no production code or tests. Exact-SHA check-runs returned zero.
 - **Follow-up:** Fix D-R4-1..4 test-first in the order set by the directive, work V/X, and do not claim the 63-row matrix complete until every row is T or D with evidence. Separately continue PR #3 D-U3-4, D-U3-5, D-U3-6 and obtain the owner decision on C-U3-7.
+
+
+## Commit #511 — disable transparent gzip decompression in the URL downloader
+
+- **SHA:** [6b426e6e56f04ad53ccd2cd25489787add5153b8](https://github.com/silicon-valley-mafia/TDrive/commit/6b426e6e56f04ad53ccd2cd25489787add5153b8)
+- **Message/date:** U3: preserve gzip-encoded URL download bytes — Deepesh J, 2026-12-09 09:40:52 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go; `.review/SPEC-MATRIX.md`; 19 additions and one deletion.
+- **Code changes:** Adds `DisableCompression: true` to the URL downloader's own `http.Transport`. Go's default transport behavior can advertise gzip and automatically decode a response with `Content-Encoding: gzip`; for a direct file download this changes the bytes staged/uploaded compared with the server's representation. The test-first regression from #509 remains. Updates SPEC-MATRIX P1-12 evidence to reference `TestURLDownloaderPreservesEncodedGzipDownloadBytes` and run 48271435959, while keeping P1-12 partial because mid-body user cancellation, injected ENOSPC/EACCES and full upload-integration tests remain missing.
+- **Root cause/motivation:** Preserve exact downloaded archive bytes instead of silently transparently decompressing content based on HTTP headers. A `.tar.gz` object served with Content-Encoding gzip must remain byte-identical in the staged file.
+- **Status:** **D-U3-4 production fix implemented; reviewer later closes it in #515 with run 48273259649.**
+- **Classification:** HTTP transport; download byte integrity; gzip representation; test-first security/data-integrity fix.
+- **Pros/cons:** The one-line transport option prevents the client from advertising automatic gzip negotiation and disables the transport's implicit decompression. This means the downloader stages exactly the representation returned. A server can still send `Content-Encoding: gzip` even when it was not requested; policy for a gzip response whose filename is not compressed (e.g. `report.txt`) remains an adversarial X decision, not resolved by this change. The current policy keeps bytes as delivered.
+- **Tests/validation:** Retains `TestURLDownloaderPreservesEncodedGzipDownloadBytes`. Its parent failure was reported in #509 and is documented as confirmed in run 48271435959: staged bytes were 43 vs 67 and `Accept-Encoding` contained gzip on Linux, Windows and targeted race jobs. Reviewer #515 reports run 48273259649 on this fix head: Tests/frontend, targeted race, Static/vulnerability, Browser, Generated bindings, Linux, Windows and Android passed (eight non-Apple jobs); macOS was in progress, iOS and WebKit queued. Exact-SHA check-runs returned zero; CI evidence is source-review reported.
+- **Follow-up:** #515 closes D-U3-4. Keep the X decision on unsolicited `Content-Encoding: gzip` explicit in the adversarial bug-hunt results. Continue D-U3-5 batch-lock/renderer-reload and D-U3-6 Windows filename sanitation.
+
+## Commit #512 — reject cache selections that overlap the active custom cache and preserve nested active cache during cleanup
+
+- **SHA:** [f8bddb44b5edd082418d0f34738b937869961785](https://github.com/silicon-valley-mafia/TDrive/commit/f8bddb44b5edd082418d0f34738b937869961785)
+- **Message/date:** D-R4-1: prevent overlapping active cache cleanup — Deepesh J, 2026-12-09 09:43:53 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/datadir/cache_cleanup.go and tests; docs/architecture/cache-storage.md; internal/app/cache_location.go and tests; `.review/SPEC-MATRIX.md`; 158 additions and one deletion.
+- **Code changes:** During cache selection, if an explicit custom cache is active, resolves its cleanup target and rejects a candidate whose resulting TDrive cache overlaps the current active custom TDrive cache in either direction, using `datadir.PathsOverlap`. A selection equal to the current base remains permitted; Windows uses case-insensitive equality for that exact active base. Startup cleanup computes the previous and current cache directories and, before recursive deletion, checks `PathsOverlap`; if the previous journaled root is a parent or child of the currently active root, it logs a warning, retains the cleanup record and does not spend a retry attempt. Adds `TestValidateCacheBaseRejectsOverlapWithCurrentCustomCache` covering same-base allowed, nested candidate rejected and candidate containing active base rejected. Adds `TestCleanupPendingCacheLocationsPreservesActiveNestedCache` with an outer cache journal record and an active nested cache containing a staged mount-write file; expects both volume markers, staged file bytes and a zero-attempt cleanup record to remain. Updates cache-storage architecture docs and marks CL-10 T in the matrix pending CI.
+- **Root cause/motivation:** A selected cache base nested inside the current cache could pass the existing “not inside default cache” rule. Later startup cleanup of the previous outer TDrive tree could recursively delete the newly active nested cache, marker and recovery-critical mount staging. The inverse containment case also needed protection.
+- **Status:** **D-R4-1 logic and tests added, but this commit does not compile.** The source omitted the `strings` import needed for `strings.EqualFold`; reviewer #514 adds compile DEFECT D-R4-5. CL-10 must remain partial until the two regressions pass in a later exact-head run.
+- **Classification:** Cache path overlap; active cache lifecycle; data-loss prevention; journaled cache cleanup; nested directory safety.
+- **Pros/cons:** Prevents a prior cache cleanup journal from removing the active nested cache tree and allows a record to be retained until a later safe cache switch. Keeping the record without incrementing retry attempts is safer than treating an active overlap as a failed deletion. R-R4-6 is noted by the reviewer: the record may be retained indefinitely with a warning on every startup and no user-facing notice; reviewer accepts this as a known risk for the PR. Another subtlety: exact same active base is allowed by spelling/case rules; non-identical junction spellings may be rejected despite referring to the same physical directory and are recorded as an open question.
+- **Tests/validation:** Adds `TestValidateCacheBaseRejectsOverlapWithCurrentCustomCache` and `TestCleanupPendingCacheLocationsPreservesActiveNestedCache`. The agent log reports run 48270779018 on prior #507 for the unrelated memory/image change; it is not validation of #512. Run 48273784230 on this exact #512 head is recorded in #514 as failing compile (`undefined: strings`) in Tests/frontend, Static/vulnerability, Linux and Android; the two D-R4-1 tests did not run. Exact-SHA check-runs returned zero.
+- **Follow-up:** #514 records D-R4-5, missing import; #516 adds it. Reviewer #519 later closes D-R4-1 only after run 48275836171 on #516 reports both tests passing.
+
+## Commit #513 — record the D-R4-1 cache-overlap implementation and pending CI
+
+- **SHA:** [896b8d727c21f8bd4bf6a7e5940b9b2cacd4c066](https://github.com/silicon-valley-mafia/TDrive/commit/896b8d727c21f8bd4bf6a7e5940b9b2cacd4c066)
+- **Message/date:** D-R4-1: record CI handover [skip ci] — Deepesh J, 2026-12-09 09:44:37 UTC.
+- **Files:** .review/AGENT-LOG.md and `.review/SPEC-MATRIX.md`; 12 additions and one deletion.
+- **Code changes:** Appends the D-R4-1 rolling state for exact code head `f8bddb44...`: current-cache parent/child overlap guard, exact base still allowed, cleanup preserves overlapping journaled trees without consuming an attempt, app/datadir tests and architecture note. The matrix changes CL-10 from T to P because run 48273784230 for this exact code head was still pending and the tests had not yet been confirmed. Sets next action to audit unreachable-volume cleanup retry semantics (D-R4-2).
+- **Root cause/motivation:** Keep the cache-overlap work recoverable and avoid marking the spec row complete before exact-head CI runs.
+- **Status:** **Agent-log and evidence-state update only.** The following reviewer finding #514 supersedes its queued/pending state by recording an actual compile failure.
+- **Classification:** Session state; CI handover; spec matrix evidence bookkeeping.
+- **Pros/cons:** Correctly leaves CL-10 partial while validation is pending and lists the compile/static/test checks that must pass. It does not discover the missing import itself.
+- **Tests/validation:** Review-log only [skip ci]. Run 48273784230 is recorded as pending at the time of writing; exact-SHA check-runs returned zero. #514 later records its failed compilation outcome.
+- **Follow-up:** Fix the missing `strings` import before any new code work, then wait for both Static/vulnerability and Tests/frontend on the repaired exact head.
+
+## Commit #514 — reviewer identifies missing import and adds an exact-head compile gate
+
+- **SHA:** [3e91741d4b7c94869f15ffcc0e835e9fbac5a71e](https://github.com/silicon-valley-mafia/TDrive/commit/3e91741d4b7c94869f15ffcc0e835e9fbac5a71e)
+- **Message/date:** review: DEFECT D-R4-5 (f8bddb4 does not compile: missing strings import), compile gate, RISK R-R4-6 [skip ci] — silicon-valley-mafia, 2026-12-09 09:52:20 UTC.
+- **Files:** .review/DIRECTIVE.md and .review/REVIEW.md; 15 additions and 4 deletions.
+- **Code changes:** Adds D-R4-5: `internal/app/cache_location.go:318` calls `strings.EqualFold` but `strings` is not imported. Reviewer cites run 48273784230 on #512: Tests/frontend, Static/vulnerability (compile), Wails Linux and Android failed with `undefined: strings`; the two D-R4-1 regression tests did not execute. Also records risk R-R4-6: a cache-overlap cleanup record may be retained forever and `slog.Warn` logged on every startup with no user-visible notice; reviewer accepts it as a known limitation to disclose in the final PR body. Updates DIRECTIVE with a mandatory compile gate: after each code push, wait for Static/vulnerability and Tests/frontend on that exact commit; no claims from an earlier head; D-R4-5 must be fixed first and D-R4-1 is closed only if both new tests pass on the repaired head. Requires test-first commits for subsequent D-R4-2/3/4 as well.
+- **Root cause/motivation:** The D-R4-1 patch introduced a compile-time dependency but omitted the import; previous agent handover relied on a prior CI head and had not checked the current code commit before proceeding.
+- **Status:** **New reviewer compile DEFECT; D-R4-1 logic itself reviewed as correct but not compiled.**
+- **Classification:** Build/compile gate; CI evidence policy; accepted cache cleanup retention risk.
+- **Pros/cons:** Makes the compile check explicit and prevents further code commits from stacking on an uncompiled head. The added process gate costs CI time but is necessary because local Go execution/formatting is unavailable in the current agent workflow. R-R4-6 is not a blocker by reviewer decision, but can create indefinite stale journal entries and repeated warnings.
+- **Tests/validation:** Review-only [skip ci]. Run 48273784230 source-review report: Tests/frontend, Static, Linux, Android failed on missing import; Browser/generated binding jobs passed; other Apple jobs were cancelled. Exact-SHA check-runs returned zero.
+- **Follow-up:** #516 adds `strings`; #519 verifies the fixed code head and closes D-R4-5/D-R4-1. Keep R-R4-6 listed as a known limitation.
+
+## Commit #515 — reviewer closes the gzip byte-preservation defect
+
+- **SHA:** [30e0c2307081a73431eb2b9c3cbf99eec3c7c8d7](https://github.com/silicon-valley-mafia/TDrive/commit/30e0c2307081a73431eb2b9c3cbf99eec3c7c8d7)
+- **Message/date:** review: D-U3-4 closed (run 48273259649), X note on unrequested Content-Encoding [skip ci] — silicon-valley-mafia, 2026-12-09 09:53:04 UTC.
+- **Files:** .review/REVIEW.md; 7 additions.
+- **Code changes:** Records D-U3-4 closed. The reviewer compares the test-only parent #509 to fix #511: run 48271435959 showed the gzip regression with staged bytes 43 vs 67 and `Accept-Encoding: gzip`; run 48273259649 on #511 passed eight non-Apple jobs: Tests/frontend, targeted race, Static/vulnerability, Browser contracts, Generated bindings, Linux, Windows and Android. macOS was still in progress; iOS and WebKit queued. Adds an X bug-hunt question for servers that send `Content-Encoding: gzip` even when the client did not request it: current behavior deliberately keeps the encoded bytes as delivered, even if the filename is `report.txt`, rather than trying to decode or silently rename. The agent should decide whether to keep that exact-byte policy or flag/refuse a non-identity encoding whose filename does not look compressed, and document the rationale.
+- **Root cause/motivation:** Close the test-first gzip integrity defect only after the exact fix head has passing jobs, and separate the unsolicited-content-encoding question from the original transparent-decompression bug.
+- **Status:** **D-U3-4 closed by reviewer on #511.** The broader adversarial X question remains open.
+- **Classification:** Reviewer acceptance; HTTP representation policy; integrity bug closure.
+- **Pros/cons:** Uses a reproducible red parent and green fix run and does not overstate pending Apple/WebKit jobs. Keeping bytes exactly as delivered is consistent with a raw direct-download model, but a non-gzip filename carrying gzip bytes can surprise downstream consumers; the policy needs an explicit documented decision/test.
+- **Tests/validation:** Reviewer-reported run 48273259649 on `6b426e6`: eight non-Apple jobs passed, macOS in progress, iOS/WebKit queued. Exact-SHA check-runs for the review commit returned zero.
+- **Follow-up:** Record the X decision for unsolicited Content-Encoding; continue D-U3-5 and D-U3-6 test-first. Do not mark all of U3 complete from this one defect closure.
+
+## Commit #516 — add the missing strings import for cache overlap validation
+
+- **SHA:** [d5e00c0c656eb3cbd7bd0fa298f1fcb56f36ff11](https://github.com/silicon-valley-mafia/TDrive/commit/d5e00c0c656eb3cbd7bd0fa298f1fcb56f36ff11)
+- **Message/date:** D-R4-5: import strings for cache path comparison — Deepesh J, 2026-12-09 09:55:45 UTC.
+- **Files:** internal/app/cache_location.go; one import addition.
+- **Code changes:** Adds the standard library `strings` import needed by the D-R4-1 case-insensitive Windows active-base equality check using `strings.EqualFold`.
+- **Root cause/motivation:** Repair the compile failure identified by reviewer D-R4-5 in #514.
+- **Status:** **Minimal compile fix.** D-R4-5 and D-R4-1 are not considered closed until exact-head CI compiles and both regression tests pass.
+- **Classification:** Go import/build correction.
+- **Pros/cons:** Small, direct repair; no other product behavior changes. It demonstrates the earlier D-R4-1 change could not be validated until this import was present.
+- **Tests/validation:** No test changes. Reviewer #519 reports run 48275836171 on this exact code head: Static/vulnerability PASS; Tests/frontend PASS; `ok TDrive/internal/app` includes `TestValidateCacheBaseRejectsOverlapWithCurrentCustomCache`, and `ok TDrive/backend/datadir` includes `TestCleanupPendingCacheLocationsPreservesActiveNestedCache`. Exact-SHA check-runs returned zero; CI evidence comes from reviewer log.
+- **Follow-up:** #519 formally closes both D-R4-5 and D-R4-1. Continue with D-R4-2, ensuring the exact test-first/failing-run/fix/pass sequence is observed.
+
+## Commit #517 — add a test-first regression for URL-import batch budget mutex contention
+
+- **SHA:** [3262b4b180aed330cc561c9632a128814931bcd1](https://github.com/silicon-valley-mafia/TDrive/commit/3262b4b180aed330cc561c9632a128814931bcd1)
+- **Message/date:** U3: test URL import batch lock contention — Deepesh J, 2026-12-09 09:56:03 UTC.
+- **Files:** .review/AGENT-LOG.md; internal/app/url_import_budget_test.go; 56 additions.
+- **Code changes:** Adds `TestURLImportBatchAcquireDoesNotHoldMutexForWholeAttempt`. The test begins a URL import batch, calls `acquire` and retains the returned release callback (the parent behavior keeps `b.mu` held for the whole attempt), then starts a second goroutine calling `begin`. The competing begin must promptly return `errURLImportBatchActive` within 100 ms. If it times out, the test releases the held attempt lease, waits up to one second for the begin call to return, then fails with a specific message that begin blocked behind whole-download acquire for over 100ms. The test uses `sync.Once` and a deferred release to avoid leaking the held lease on failure. The agent log states the parent `30e0c230` should time out on the 100ms assertion because `begin` cannot acquire `b.mu` until the attempt release callback is invoked.
+- **Root cause/motivation:** Reviewer D-U3-5 found `urlImportBatchBudget.acquire` holds its mutex until the release callback is called after the full URL download/upload. All other batch operations—begin/end, browser File `reserveItem`, and charging—are serialized behind an operation that can involve long network and Telegram I/O.
+- **Status:** **Test-first regression only; D-U3-5 production fix not present.** The parent failure is asserted from source lock lifetime but awaits CI confirmation.
+- **Classification:** Batch concurrency; mutex critical-section duration; URL import renderer lifecycle.
+- **Pros/cons:** Encodes the exact liveness requirement that a concurrent begin can check state within 100ms instead of waiting for an entire upload. The timeout is intentionally strict and the test releases the lease to clean up the blocked goroutine. The parent test has not been run locally, and no failing CI result for #517 is included in this range yet.
+- **Tests/validation:** Adds one Go test. Agent log states no local Go execution and awaits CI proof. Exact-SHA check-runs for #517 returned zero. Reviewer #515 confirms D-U3-4 closure on an earlier head only.
+- **Follow-up:** Fix D-U3-5 by keeping budget mutex critical sections short (account/check/charge only), using per-attempt identity and correct release/charge behavior, and define renderer-start recovery for an abandoned batch. Add tests for `begin` during a held attempt and a new begin after renderer reset; stale batch callbacks must not charge/release a replacement batch.
+
+## Commit #518 — record the cache compile fix and test-first batch-lock handover
+
+- **SHA:** [bf83ea2304fa030fd9762d3c3c9635c2d4355a43](https://github.com/silicon-valley-mafia/TDrive/commit/bf83ea2304fa030fd9762d3c3c9635c2d4355a43)
+- **Message/date:** D-R4-5: record import fix and compile gate [skip ci] — Deepesh J, 2026-12-09 09:56:09 UTC.
+- **Files:** .review/AGENT-LOG.md; 10 additions.
+- **Code changes:** Adds a state entry for #516 and records the exact code SHA `d5e00c0...`, import correction and no generated-binding changes. It records prior run 48273784230 on #512 as failing due `undefined: strings`, and says the next action is to inspect the run for #516, requiring Static and Tests/frontend green on that exact head before proceeding. It also records #517 as D-U3-5 test-first and leaves the implementation pending a CI proof that the competing `begin` blocks behind the acquire lock on the parent.
+- **Root cause/motivation:** Preserve the two parallel workstreams and enforce the new reviewer compile gate rather than assuming the one-line import resolves everything without exact-head CI.
+- **Status:** **Agent-log-only handover.** It is a point-in-time state; reviewer #519 later closes the compile/cache-overlap issue.
+- **Classification:** Session state; CI compile handover; concurrency test-first note.
+- **Pros/cons:** Keeps the code head and exact required jobs visible and explicitly separates D-R4-5 from the independent U3 lock test. It does not itself provide verification.
+- **Tests/validation:** Review log only [skip ci]. Run 48273784230 is a prior-head failure; the new run on #516 is not recorded in this commit. Exact-SHA check-runs returned zero.
+- **Follow-up:** #519 provides the reviewer closeout for D-R4-5/D-R4-1; the D-U3-5 baseline still needs an exact test-first CI result.
+
+## Commit #519 — close cache-overlap compile defect and D-R4-1 after exact-head tests pass
+
+- **SHA:** [63984c558723fca9557bc20329c2a56fd3bccc9e](https://github.com/silicon-valley-mafia/TDrive/commit/63984c558723fca9557bc20329c2a56fd3bccc9e)
+- **Message/date:** review: D-R4-5 + D-R4-1 closed (run 48275836171) [skip ci] — silicon-valley-mafia, 2026-12-09 10:03:38 UTC.
+- **Files:** .review/REVIEW.md; five additions.
+- **Code changes:** Reviewer records that run 48275836171 on fixed code head `d5e00c0` passed Static/vulnerability analysis (which compiles every package) and Tests/frontend build. The Go test job reports `ok TDrive/internal/app` including `TestValidateCacheBaseRejectsOverlapWithCurrentCustomCache`, and `ok TDrive/backend/datadir` including `TestCleanupPendingCacheLocationsPreservesActiveNestedCache`. Reviewer explicitly closes D-R4-5 (missing import) and D-R4-1 (nested custom cache data-loss protection). It notes the 4-minute fix response and says to continue using exact-head compile gates and test-first runs for D-R4-2/3/4.
+- **Root cause/motivation:** Close the compile/build defect and active-cache overlap defect only after both required jobs demonstrate the changes compile and the new regressions pass on the repaired head.
+- **Status:** **D-R4-5 and D-R4-1 closed by reviewer on #516 exact head.**
+- **Classification:** Reviewer CI acceptance; compile gate; cache cleanup data-loss prevention.
+- **Pros/cons:** Provides the necessary exact-head evidence and proves both tests ran, rather than relying on source inspection. It does not close unrelated D-R4-2, D-R4-3 or D-R4-4. R-R4-6 (journal retention/warning on every startup) remains accepted as a disclosed known risk.
+- **Tests/validation:** Reviewer-reported run 48275836171 on #516: Static/vulnerability PASS; Tests/frontend PASS; `internal/app` and `backend/datadir` packages passed with both new regressions. Exact-SHA check-runs for review commit #519 returned zero; result is from reviewer log.
+- **Follow-up:** Move to D-R4-2 test-first (unreachable volume and cleanup retry record retention); preserve the one-code-commit/required compile gate discipline.
+
+## Commit #520 — record passing cache compile gates and the independent native image test fixture failure
+
+- **SHA:** [0c8cf548ff46e4fd38b1d923a4c31feb7a756b45](https://github.com/silicon-valley-mafia/TDrive/commit/0c8cf548ff46e4fd38b1d923a4c31feb7a756b45)
+- **Message/date:** D-R4-5: record passing compile gates [skip ci] — Deepesh J, 2026-12-09 10:03:48 UTC.
+- **Files:** .review/AGENT-LOG.md; 19 additions.
+- **Code changes:** Records D-R4-5/D-R4-1 closeout and exact code head `d5e00c0...`: run 48275836171 Tests/frontend build and Static/vulnerability analysis passed; Test/frontend includes Go tests/vet and verifies `backend/datadir` and `internal/app` packages with the new overlap regressions; generated bindings and Android passed. Also records an independent macOS Wails failure in `TestOpenExternalImageFallsBackToBoundedPreviewWhenOriginalExceedsPixelLimit`: the test lowered the shared budget to 8 MiB, below the native ImageIO sampled decoder's fixed 16 MiB encoded-buffer reservation; suggested fix is to raise only the test fixture to 32 MiB. The agent says race/browser/Linux/Windows/WebKit/iOS jobs were still running or queued at the capture time and macOS failed in that R2(b) fixture.
+- **Root cause/motivation:** Provide a durable closeout of the compile/cache-overlap defect while separating a new test-fixture assumption failure in the external-image preview test.
+- **Status:** **D-R4-5/D-R4-1 recorded closed.** The macOS external-image preview test is a separate CI defect requiring a test-budget adjustment; it does not invalidate the two required D-R4-1/5 gates.
+- **Classification:** CI handover; cache overlap closeout; native image sampling test fixture.
+- **Pros/cons:** Correctly isolates the new 8 MiB test fixture under-budgeting the native decoder's 16 MiB working buffer from the cache compile fix. The required Static and Tests gates passed but the full run-348 platform matrix was not yet complete. It calls for a test-only adjustment (32 MiB) rather than weakening product memory admission.
+- **Tests/validation:** Agent-log-reported run 48275836171 on #516: Tests/frontend PASS, Static/vulnerability PASS, generated bindings PASS, Android PASS; macOS Wails failed only the external-image preview test because its 8 MiB budget was less than the native sampled decoder reservation. Race, browser, Linux, Windows were still running and WebKit/iOS queued at the note timestamp. Exact-SHA check-runs returned zero.
+- **Follow-up:** Fix the macOS preview test fixture to 32 MiB in a separate test-only commit and collect the full run-348 matrix. Then move to D-R4-2 and its offline volume journal-retention regression.
