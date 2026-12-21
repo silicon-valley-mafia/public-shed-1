@@ -40,7 +40,7 @@ Do not transfer PR #13's #1070–#1074 SHAs into the PR #14 ledger. The numberin
 
 ### Cumulative ledger accounting
 
-The merge-base prefix contains 1,069 source commits. Existing detailed records cover 1,068 because the inherited PR #8 compare/ledger mismatch remains unresolved. The PR #14 suffix adds three detailed entries, giving 1,071 documented records against the full 1,072-commit master-to-head compare.
+The merge-base prefix contains 1,069 source commits, all of which have detailed SHA records including PR #8's supplemental source-position #698 entry. The PR #14 suffix adds three entries, giving complete compare-SHA coverage of 1,072/1,072 against the master-to-head comparison.
 
 ## Implementation analysis
 

@@ -30,9 +30,9 @@ PR #12's commit #1028 (the Mount encryption switch inset fix) is the merge base.
 
 ### Cumulative ledger accounting
 
-The common prefix at the PR #13 merge base is 1,028 source commits. Existing detailed ledgers account for 1,027: PR #8 contributes 955 records for 956 source commits; PR #9 adds the 27 shared commits #957–#983; PR #10 contributes #984–#985; PR #11 contributes #986–#1026; and PR #12 contributes its screenshot refresh #1027 and Mount inset fix #1028. PR #11's alternate workflow commit #1027 and PR #12's alternate workflow commit #1029 are excluded because they are not ancestors of PR #13.
+The common prefix at the PR #13 merge base is 1,028 source commits, and all 1,028 source SHAs are documented. PR #8 contributes all 956 source SHAs (955 numbered legacy records plus the supplemental source-position #698 entry); PR #9 adds the 27 shared commits #957–#983; PR #10 contributes #984–#985; PR #11 contributes #986–#1026; and PR #12 contributes its screenshot refresh #1027 and Mount inset fix #1028. PR #11's alternate workflow commit #1027 and PR #12's alternate workflow commit #1029 are excluded because they are not ancestors of PR #13.
 
-Adding PR #13's 46 commits gives 1,073 detailed records against the master-to-head comparison of 1,074. The one inherited compare SHA mismatch from PR #8 remains explicitly unresolved.
+Adding PR #13's 46 commits gives complete SHA coverage of 1,074/1,074 against the master-to-head comparison. The formerly unmatched PR #8 source SHA is represented by its supplemental source-position #698 entry.
 
 ## Incremental change themes
 
