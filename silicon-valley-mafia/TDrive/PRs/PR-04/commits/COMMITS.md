@@ -13376,3 +13376,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Naming a workflow lane is not evidence that the lane passed for a given commit; exact workflow results still need inspection.
 - **Tests / validation:** No tests apply to this documentation-only change. No CI result was independently retrieved in this documentation task.
 - **Follow-up:** Continue at #939 and inspect the merge/integration sequence that combines the cache-location and URL-import pull requests on the integration branch.
+
+## Commit #939 — merge PR #2 cache-location and storage-management work into the PR #4 integration branch
+
+- **SHA:** [e0b7137ec9877c77517966c4336b7fc033196400](https://github.com/silicon-valley-mafia/TDrive/commit/e0b7137ec9877c77517966c4336b7fc033196400)
+- **Parents:** first parent/base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24; second parent 4930f95873d9945c31353a7dd5d47b4c8e86421a (PR #2 cache/storage branch tip).
+- **Message:** Merge PR #2 (cache location) [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-12 00:20:07 UTC.
+- **Files changed:** 32,549-line merge diff (31,695 additions, 854 deletions), including CI/AppImage workflows, auth logout, datadir/cache/daemon, memory budgeting and cache-management implementation/tests.
+- **Code changes:** Integrates the cache-location PR into the original PR #4 integration branch. The merged diff includes the selected/custom cache and staging-location model, cache-volume identity and fail-closed handling, cache usage and cleanup, portable mode, CLI cache commands and associated tests. It also changes CI to cancel superseded runs for the same pull request, run native cache/datadir/thumbnail/auth tests on native runners, and expand the targeted race run to print the internal/app tests separately. The AppImage smoke build receives retry/error-mode settings and a short-lived BuildKit builder with host-network entitlement for package installation, while the built image is still run offline. Full logout changes cache cleanup to best-effort diagnostics so an unavailable removable cache volume does not leave account data half-removed; cache-temp cleanup failure at startup is tolerated with a warning when a custom cache is configured. Random-access decryption is also connected to the process memory budget, reserving memory before final-chunk authentication and chunk reads.
+- **Root cause / motivation:** Bring the separately developed cache-location/storage-management work onto the combined integration branch before layering URL import and its staging requirements on top.
+- **Status:** **Merge commit integrating PR #2's cache/storage feature branch into PR #4.** The merge brings a large pre-existing feature set and accompanying tests; the merge itself is not a separate feature patch authored line-by-line.
+- **Classification:** Integration merge; cache location and staging; CI/native test expansion; logout cleanup; memory-budget integration.
+- **Pros:** Establishes the cache/storage base needed for URL import to share one configured cache and large-temp strategy. It also makes native cache tests part of the platform CI matrix and avoids failing full logout solely because a removable cache volume is unavailable.
+- **Cons / risks:** The merge changes broad lifecycle surfaces including logout, startup and random-access decryption; correctness relies on the merged PR #2 tests and exact integration CI, not just a clean merge result. Best-effort cache cleanup must not weaken mandatory account-data deletion or ownership boundaries.
+- **Tests / validation:** The merge contains workflow changes that schedule native cache/auth/thumbnail tests and race tests, but no terminal workflow result for this merge head was independently retrieved in this documentation task. No local Go/build/test run was performed.
+- **Follow-up:** #940 merges PR #3 URL import on top of this cache-location base and explicitly reconciles overlapping cleanup/CLI/generated-binding files.
+
+## Commit #940 — merge PR #3 URL import on top of PR #2 cache location
+
+- **SHA:** [b02172d2a8d1fb8dd6904e2d88c788731acd1b8e](https://github.com/silicon-valley-mafia/TDrive/commit/b02172d2a8d1fb8dd6904e2d88c788731acd1b8e)
+- **Parents:** first parent e0b7137ec9877c77517966c4336b7fc033196400 (#939); second parent a128febd8ca643305486b4079b53afee4ece3ce5 (PR #3 URL-import branch tip).
+- **Message:** Merge PR #3 (URL import) on top of PR #2 (cache location)
+- **Author/date:** silicon-valley-mafia — 2026-12-12 00:22:50 UTC.
+- **Files changed:** 24,966-line merge diff (24,898 additions, 68 deletions), spanning URL download/acquisition, upload, datadir, CLI, App, frontend, bindings and tests.
+- **Code changes:** Integrates the URL-import feature branch over the newly merged custom-cache/storage branch. The commit message records three explicit conflict resolutions: keep PR #2's fail-closed CleanupCacheTemps while adding PR #3's tdrive-url-import workspace cleanup through the pinned cache root using removeAllOnRootWithRetry rather than path-based os.RemoveAll; keep both the cache and import commands in cmd/tdrive/machine.go; and keep both TestCacheLocation and URLImportTools in the generated App bindings. The merged code brings the direct/data URL downloader, platform resolver/acquisition, shared upload path, import batch budget and cancellation, frontend review UI, Archive support, cloud-share handling and related bindings/docs/tests onto the cache-location base.
+- **Root cause / motivation:** Combine cache-location and URL-import feature branches so imported files use the user's configured cache and large temporary storage without losing either PR's cleanup, CLI or generated API functionality.
+- **Status:** **Merge commit integrating PR #3's URL-import feature set on top of PR #2's cache/storage work.**
+- **Classification:** Integration merge; cache-aware URL staging; cleanup conflict resolution; CLI and binding reconciliation.
+- **Pros:** Makes the combined product tree support both configured storage and the full URL-import path. The stated conflict resolutions preserve pinned-root cleanup and both CLI/binding exports.
+- **Cons / risks:** The large merge joins multiple security-sensitive systems: URL staging cleanup, cache-volume identity, upload accounting, downloader network policy and generated Wails APIs. Merge resolution correctness needs integration tests beyond the parent PRs' isolated tests.
+- **Tests / validation:** No terminal exact-head workflow result for the merge was independently retrieved in this documentation task. No local Go/frontend/build/Wails-generation test was run.
+- **Follow-up:** #941 adjusts generated enum ordering for the combined tree; #942 makes URL/browser staging follow the configured large-temporary-files folder.
+
+## Commit #941 — align generated URL preflight enum order in the combined tree
+
+- **SHA:** [3d44c44ef64cc7d8f970af2a3326b612a9c5d25b](https://github.com/silicon-valley-mafia/TDrive/commit/3d44c44ef64cc7d8f970af2a3326b612a9c5d25b)
+- **Parent:** b02172d2a8d1fb8dd6904e2d88c788731acd1b8e (#940).
+- **Message:** bindings: regenerate for the combined tree (enum member order)
+- **Author/date:** silicon-valley-mafia — 2026-12-12 00:30:06 UTC.
+- **Files changed:** frontend/bindings/TDrive/backend/services/file/models.ts (2 additions, 2 deletions).
+- **Code changes:** Moves the generated URLImportPreflightArchive enum member from its earlier position to the location after URLImportPreflightTelegram, matching the state layout produced by the combined tree's then-current source declarations. No runtime TypeScript or Go application code is modified.
+- **Root cause / motivation:** After merging the two feature branches, the combined Wails generator saw URLImportPreflightState values declared in multiple source files and produced an enum order that differed from the previously committed generated model.
+- **Status:** **Generated-binding ordering adjustment only.**
+- **Classification:** Wails enum regeneration; combined-tree binding consistency.
+- **Pros:** Aligns the committed generated enum with the current merged source/generator output.
+- **Cons / risks:** This is a symptom-level generated-file correction; the source declaration remains split across files at this point, which #943 later consolidates to make generation deterministic.
+- **Tests / validation:** No local Wails generator or generated-bindings check was run in this documentation task.
+- **Follow-up:** #942 connects URL-import and browser-file staging to the configured large-temporary-files folder; #943 consolidates the enum's source declarations.
+
+## Commit #942 — make URL imports and browser drops use the configured large-temporary-files folder
+
+- **SHA:** [6b23217c8fb462adb3c4e561f6e2b006d69dbea8](https://github.com/silicon-valley-mafia/TDrive/commit/6b23217c8fb462adb3c4e561f6e2b006d69dbea8)
+- **Parent:** 3d44c44ef64cc7d8f970af2a3326b612a9c5d25b (#941).
+- **Message:** integration: URL imports follow the custom cache and temporary-files folders
+- **Author/date:** silicon-valley-mafia — 2026-12-12 00:31:45 UTC.
+- **Files changed:** New backend/datadir/integration_url_import_test.go (90 additions); backend/datadir/staging.go (19 additions, 1 deletion); cmd/tdrive/import.go (6 additions, 1 deletion); internal/app/app.go (3 additions, 3 deletions); internal/app/url_import_prefetch.go (1 addition, 1 deletion).
+- **Code changes:** Adds LargeTempDir, which returns the configured large-temporary-files root when it is active and still available, otherwise the selected cache directory. URL preflight's no-space calculation, direct/platform URL acquisition, prefetch acquisition and browser-file import now use LargeTempDir rather than CacheDir, so large payloads stage on the separate selected disk. The CLI import path first loads the saved cache location and then uses LargeTempDir, rather than defaulting to the system cache. Crash cleanup for the staging root now removes owned tdrive-url-import-* workspaces through the pinned root and root-relative retry removal, while preserving unrelated directories. Adds tests for staging preference/fallback when the selected folder disappears, removal of URL-import crash leftovers in both cache and staging roots, and refusal to clean an unconfirmed custom volume.
+- **Root cause / motivation:** The merged URL importer still staged large files directly under the cache directory, despite PR #2 introducing a separate large-temporary-files folder. The integration needs both app and CLI import paths to honor the same configured location.
+- **Status:** **Production integration change plus focused datadir tests.**
+- **Classification:** Cache/staging integration; URL/browser download placement; crash cleanup.
+- **Pros:** Unifies storage selection across direct URLs, media, prefetch, browser drop and CLI import; retains cache fallback if the staging folder disappears; cleanup remains rooted and volume-validated.
+- **Cons / risks:** The selected staging directory can disappear or change between resolution and file creation, so CreateCacheTemp/fallback and preflight must handle the race. Crash cleanup is extended to a specific URL-import workspace prefix; it must not recursively delete unrelated or lookalike folders.
+- **Tests / validation:** Adds three integration-focused datadir tests, but no local Go test or exact-head cross-platform result was independently verified in this documentation task.
+- **Follow-up:** #943 moves all URLImportPreflightState constants into a single declaration block to make the generated binding order stable.
+
+## Commit #943 — declare all URL preflight states in one source block for deterministic binding generation
+
+- **SHA:** [867dda090fa0fc9c3a10c1ca0f2284fc58f6bb8b](https://github.com/silicon-valley-mafia/TDrive/commit/867dda090fa0fc9c3a10c1ca0f2284fc58f6bb8b)
+- **Parent:** a128febd8ca643305486b4079b53afee4ece3ce5 (#938); parallel URL-import enum branch.
+- **Message:** URL import: declare every preflight state in one block so generated bindings are deterministic [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-12 00:37:39 UTC.
+- **Files changed:** backend/services/file/url_archive.go (2 deletions); url_download.go (7 additions); url_media.go (5 deletions).
+- **Code changes:** Moves URLImportPreflightPlatform, ToolMissing, Unavailable, Playlist and Archive state declarations out of separate files into the single URLImportPreflightState const block in url_download.go. Removes their former definitions from url_archive.go and url_media.go. The enum values themselves remain the same; only their source declaration location/order changes.
+- **Root cause / motivation:** The Wails bindings generator gathered enum members from multiple files in an unstable order, causing generated models to vary between runs and triggering noisy generated-binding diffs. One source declaration block gives the generator a single deterministic sequence.
+- **Status:** **Production source organization change to stabilize generated API output; no preflight state semantics changed.**
+- **Classification:** Wails generator determinism; URL preflight enum source consolidation.
+- **Pros:** Makes the enum source ordering explicit and removes the cross-file ordering ambiguity that caused generated-binding churn.
+- **Cons / risks:** The generated TypeScript model must still be regenerated after the source change, and its generator-produced comment/order must match; #944–#948 complete that correction through a later merge.
+- **Tests / validation:** [skip ci]. No local Go or Wails generation command was run in this documentation task.
+- **Follow-up:** #944 moves the ordering explanation out of the generated enum member documentation; #945 regenerates models in the consolidated source order.
