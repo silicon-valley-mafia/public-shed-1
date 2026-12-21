@@ -3547,3 +3547,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Tests the actual persistence path and confirms the daemon process applies the saved Go soft-limit target. The UI copy distinguishes active GUI from daemon next-start behavior. Locale additions are English fallback in the inspected diff, not localized translations. The Go soft limit remains only a runtime GC target; it does not enforce Phase R2 aggregate allocation reservations or cover native WebView/mpv decoder memory.
 - **Tests/validation:** Adds a daemon unit test and GUI startup test; updates preference-path tests and a Settings DOM test. Exact-SHA check-runs query returned zero runs.
 - **Follow-up:** Continue U2/E2E/localization and generated API integration. At #270, the duplicate strings import introduced in #259 remains in datadir.go; app.ts still lacks ImportURLToDriveFS; transfers.ts still has duplicate importURLForCurrentFolder definitions and the literal failure-summary message. These remain unresolved at this point in the history.
+
+
+## Commit #271 — remove the obsolete single-URL importer after U2
+
+- **SHA:** [19e9cb7232d65e80be59db0f59ccbb8c25c903eb](https://github.com/silicon-valley-mafia/TDrive/commit/19e9cb7232d65e80be59db0f59ccbb8c25c903eb)
+- **Message/date:** U2: remove the obsolete single-URL importer [skip ci] — Deepesh J, 2026-12-08 12:57:12 UTC.
+- **Files:** frontend/src/modules/transfers.ts and .review/AGENT-LOG.md; 7 additions and 33 deletions.
+- **Code changes:** Deletes the earlier single-URL importURLForCurrentFolder implementation and the now-unused safeURLDisplayName helper, leaving the multi-item importer from #269 as the only export. The appended log states that the duplicate implementation collided with the new declaration and retained stale modal/controller/upload signatures.
+- **Root cause/motivation:** #269 changed the modal result and uploadURLBatch contract to URLImportItem[], but left the old single-URL implementation below the new function.
+- **Status:** **Fixes the duplicate exported function compile blocker introduced in #269.**
+- **Classification:** Frontend compile correction; stale path removal; review log.
+- **Pros/cons:** Leaves one entry point and removes dead name handling. It does not fix the literal failure-summary interpolation or the unused MAX_URL_IMPORT_ITEMS import; those remain at this revision unless later addressed.
+- **Tests/validation:** No new tests; parser coverage is from #269. The source log says no local frontend test/typecheck was run and CI is still pending. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #272–#273 record Phase R CI outcomes; #275 is the next U1 code-triggered CI batch.
+
+## Commit #272 — record R1 CI failures and corrected startup-test coverage
+
+- **SHA:** [5f556cd5599cfe507516e3caed99f84d6384dea5](https://github.com/silicon-valley-mafia/TDrive/commit/5f556cd5599cfe507516e3caed99f84d6384dea5)
+- **Message/date:** docs: record R1 CI results and corrected startup coverage [skip ci] — Deepesh J, 2026-12-08 12:57:57 UTC.
+- **Files:** .review/AGENT-LOG.md; 73 additions.
+- **Code changes:** Adds a detailed record of commits #258–#270 and R1 run outcomes. It states run 48062138466 was triggered by #265 and the Generated bindings job printed the GetMemoryLimit/SetMemoryLimit diff; the tests/frontend, race and Windows Wails jobs failed on three internal/app fixture failures, while static/vulnerability, Android, Linux Wails and browser contracts passed. iOS, Darwin and WebKit were cancelled/not run; Windows Store was skipped. It explains that the three tests wrote/read memory-limit.json under datadir.Set's raw parent, whereas production resolves datadir.Dir() beneath the TDrive child. The test paths are corrected in #270, and GUI/daemon startup application tests are added there.
+- **Root cause/motivation:** Preserve exact-head test evidence and distinguish a production path issue from test fixtures that targeted the wrong data-directory level.
+- **Status:** **Review/evidence log only.** It records the post-#270 corrections but explicitly says those corrections have not yet been validated by CI.
+- **Classification:** CI evidence; test-fixture diagnosis; R1 handover.
+- **Pros/cons:** Provides actionable failure cause and distinguishes passed, failed, cancelled and skipped jobs. The run result is historical and applies to its tested head, not the corrected #270 tree.
+- **Tests/validation:** Review-only [skip ci]; no new product tests. Job states are attributed to AGENT-LOG, not an independent rerun in this audit.
+- **Follow-up:** #273 is the reviewer assessment of the same run; #274 turns to U1 and states the direct URL code batch has not yet been run through CI.
+
+## Commit #273 — reviewer records the red R1 run and blocks Phase A acceptance
+
+- **SHA:** [d0108fae8da6dc267d56f4ff69f886c767d678e6](https://github.com/silicon-valley-mafia/TDrive/commit/d0108fae8da6dc267d56f4ff69f886c767d678e6)
+- **Message/date:** review: CI run 48062138466 on 6e4210c0 — Deepesh J, 2026-12-08 12:58:26 UTC.
+- **Files:** .review/REVIEW.md; 19 additions.
+- **Code changes:** Reviewer records run 48062138466 on head 6e4210c0 as red. Generated bindings failed with the expected GetMemoryLimit/SetMemoryLimit diff; tests/frontend and Windows Wails failed in internal/app; targeted race also failed there. Static analysis, Android, Linux Wails and browser contracts passed; iOS, Darwin and WebKit were cancelled after failures. Reviewer labels the three internal/app failures blocking (not flaky), asks for exact failing test logs, and prohibits new feature work until the app tests are repaired and the generated binding diff is committed separately.
+- **Root cause/motivation:** Do not treat partial green jobs or a generated diff as proof that the memory implementation is sound when multiple platforms fail the app package.
+- **Status:** **Reviewer finding; R1 remains unverified at this head.**
+- **Classification:** CI disposition; blocking app tests; generated binding gate; scope stop.
+- **Pros/cons:** Correctly treats a red multi-platform app test as blocking. The reviewer notes its tools could not yet extract the exact failing test names, so the diagnosis is initially bounded to the common app package.
+- **Tests/validation:** Reviewer attributes the job states to run 48062138466; no tests changed.
+- **Follow-up:** #274 notes U1's code also had no CI run at that point; #276 preserves the required next-session workflow; later run 48065363282 exercises U1 and reports its own separate failures.
+
+## Commit #274 — reviewer notes that the initial U1 code batch has not run CI
+
+- **SHA:** [bb50423a6ddd1e00668e127830149cb272fd5197](https://github.com/silicon-valley-mafia/TDrive/commit/bb50423a6ddd1e00668e127830149cb272fd5197)
+- **Message/date:** review: U1 commits have not run CI yet — Deepesh J, 2026-12-08 12:58:41 UTC.
+- **Files:** .review/REVIEW.md; 10 additions.
+- **Code changes:** Lists U1 code commits #257–#262 and observes that each carries [skip ci]. Orders the next push to omit [skip ci], trigger CI, and allow the Generated bindings job to print the ImportURLToDriveFS binding diff. Reiterates that the binding output must be copied byte-for-byte in a separate generated-only commit naming the CI job ID; then fix and rerun under the owner's CI budget before expanding to U2.
+- **Root cause/motivation:** The direct URL feature had been implemented through multiple code commits without executing the required build/test matrix.
+- **Status:** **Reviewer process warning only.** No product code changed.
+- **Classification:** CI budget; missing verification; generated Wails bindings.
+- **Pros/cons:** Prevents the implementation agent from mistaking source inspection for compilation. The directive expects the generated method to be surfaced by CI, but the first frontend build may itself fail before Wails generation unless the missing symbol is resolved dynamically; #279 addresses that bootstrap.
+- **Tests/validation:** Review-only; no app tests or workflow trigger.
+- **Follow-up:** #275 is the U1 code commit that launches run 48065363282; #278 documents its failures; #279 prepares the next code fix/binding bootstrap.
+
+## Commit #275 — harden URL downloading, sniff HTML responses and expand staging/redirect tests
+
+- **SHA:** [89e2ae542cb9d7449a26a1ce4ce01bc766d7e54f](https://github.com/silicon-valley-mafia/TDrive/commit/89e2ae542cb9d7449a26a1ce4ce01bc766d7e54f)
+- **Message/date:** U1: harden direct URL acquisition and staging tests — Deepesh J, 2026-12-08 12:59:42 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go and tests; internal/app/app.go and url_import_test.go; +413/−94.
+- **Code changes:** Introduces a URLIPResolver interface for deterministic timeout/public-address tests. Maps redirect overflow to ErrURLDownloadTooManyRedirects, centralizes cross-authority stripping of Authorization/Cookie/Proxy-Authorization/Referer, bounds DNS lookup by ConnectTimeout and maps resolver/dial deadline to ErrURLDownloadTimeout. Reads a 512-byte response prefix under the idle timeout before creating staging; rejects empty responses and HTML/XHTML landing pages by MIME type or detected body signature unless the suggested filename is explicitly .html/.htm; then streams the prefix plus remaining body under the existing byte cap. Tightens Windows reserved-name stem sanitation by trimming trailing dots/spaces before reserved-device comparison. App URL failure names are normalized through filepath.Base and UTF-8-safe 160-byte truncation; progress events are throttled to at most one per 200 ms except final completion. If the staged-source ownership check errors, it now logs a warning and leaves the workspace rather than blindly deleting a possible resumable source.
+- **Root cause/motivation:** Close gaps found during the first U1 review/test run: test endpoints without filename paths failed before reaching intended size/timeout assertions; HTML viewer/error pages could be accepted as files; DNS lookups were not bounded by the connect timeout; Referer was not stripped on cross-authority redirects; and failure names needed Unicode-safe bounds.
+- **Status:** **Significant U1 hardening and regression tests added.** The exact commit triggered reviewer/owner workflow run 48065363282 according to the source AGENT-LOG, but that run was red (see #278).
+- **Classification:** SSRF/network policy; redirect privacy; HTML response sniffing; staging permissions and cleanup; progress throttling; Windows filename sanitation.
+- **Pros/cons:** Rejects common HTML viewer/landing responses before staging, bounds DNS resolution, strips Referer along with other credentials across authorities, and tests the 0700/0600 workspace. Keeping staged data when ownership cannot be checked is fail-safe against deleting a retained source, but it may leave orphaned data. The HTML exception allows a deliberately named .html/.htm download. The resolver interface and local test dial seam are necessary to test public-IP policy without permitting production loopback destinations.
+- **Tests/validation:** Adds tests for capped redirects, cross-authority credential stripping, HTML landing page rejection, streamed/header byte cap with cleanup, DNS timeout and Windows permission-bit skips; corrects timeout/size test URLs to carry filenames. Run 48065363282 did not pass: Generated bindings, frontend build/contracts, Android, race/static and Linux/macOS/Windows Wails jobs failed, with the missing ImportURLToDriveFS export and test fixture issues described in #278. iOS was still queued at the timestamp; Windows Store skipped.
+- **Follow-up:** #279 changes the frontend binding bootstrap and repairs several test assumptions; #280 reiterates that a generated-only binding diff and CI validation remain required.
+
+## Commit #276 — preserve a mandatory next-session workflow handover
+
+- **SHA:** [716001239deac30002fc9ed7f3c8b043f4174083](https://github.com/silicon-valley-mafia/TDrive/commit/716001239deac30002fc9ed7f3c8b043f4174083)
+- **Message/date:** docs: preserve next-session TDrive workflow instructions [skip ci] — Deepesh J, 2026-12-08 13:04:54 UTC.
+- **Files:** .review/AGENT-LOG.md; 34 additions.
+- **Code changes:** Adds durable instructions to re-read current DIRECTIVE/REVIEW/AGENT-LOG and repository AGENTS/CONTRIBUTING/TESTING before work; owner alone merges; reviewer communication only through Markdown commits; use live branch SHA and compare-and-swap; CI budget one run per four code commits; never hand-edit Wails bindings; 10-minute heartbeat; every code item requires source verification, regression tests and bug hunt. Records R1 run 48065158223 as Generated bindings/static/Android passed, Windows Wails failed in an unrelated mountfs cancellation timing test, and other jobs were in progress at the handover. Defines remaining Phase B translation, R2 memory reservation work and R3 stress tests/native-memory caveat.
+- **Root cause/motivation:** Preserve work conventions and project-specific handoff details across sessions as explicitly requested by the owner.
+- **Status:** **Process/handover documentation only.** No product code.
+- **Classification:** Session continuity; review protocol; CI budget; remaining resource-governance scope.
+- **Pros/cons:** Makes process constraints explicit and preserves exact next-session handover. The note says “Work on PR #2 only” while this history is the PR #4 integration branch and the AGENT-LOG itself refers to PR #3 URL import; that stale task label should not override the live repository/PR directive. Its CI status is a timestamped snapshot, not a final result for later heads.
+- **Tests/validation:** Review-only [skip ci]; no app changes. All workflow outcomes are attributed to the source log.
+- **Follow-up:** #277 fixes the Storage E2E mock for new memory API calls; #278 records the U1 run; #279 prepares a bootstrap/build correction.
+
+## Commit #277 — mock the new memory API in the Storage Settings E2E
+
+- **SHA:** [49bfefbc31695d7929c3db041d65061f9766494d](https://github.com/silicon-valley-mafia/TDrive/commit/49bfefbc31695d7929c3db041d65061f9766494d)
+- **Message/date:** test: mock memory limit in storage e2e [skip ci] — Deepesh J, 2026-12-08 13:08:06 UTC.
+- **Files:** frontend/e2e/settings.spec.ts; 12 additions.
+- **Code changes:** Adds GetMemoryLimit to the Wails boot mock with Auto preference, 8 GiB physical RAM, 819 MiB effective and 1,228 MiB Max, then asserts the memory profile selector appears in Settings → Storage and that GetMemoryLimit is called exactly once.
+- **Root cause/motivation:** The Storage Settings E2E began mounting the memory-limit controls but the Wails mock did not implement their new backend call.
+- **Status:** **E2E mock/test coverage correction.**
+- **Classification:** Playwright test harness; Settings runtime API mock.
+- **Pros/cons:** Allows the E2E to exercise the memory selector rather than fail from an unconfigured Wails method. It is only a mock and does not prove production generated bindings or runtime memory application. The commit has [skip ci], so this new test is not validated by itself.
+- **Tests/validation:** Adds visibility and call-count assertions; exact-SHA check-runs query returned zero.
+- **Follow-up:** #278 records the red U1 run; #280 says this commit still needs to be included in a CI-triggering push.
+
+## Commit #278 — record the red U1 workflow and its blocking failure matrix
+
+- **SHA:** [bb639d0f6f6a25c361e53f1977aecbe1dbc88288](https://github.com/silicon-valley-mafia/TDrive/commit/bb639d0f6f6a25c361e53f1977aecbe1dbc88288)
+- **Message/date:** U1: record CI run 48065363282 results [skip ci] — Deepesh J, 2026-12-08 13:14:11 UTC.
+- **Files:** .review/AGENT-LOG.md; 27 additions.
+- **Code changes:** Records run 48065363282 on #275 with outcomes: Generated bindings failed during frontend build because ImportURLToDriveFS was missing from committed app.ts; browser frontend contracts, Android, WebKit, targeted race and static/vulnerability jobs failed on that build error; Linux/Darwin/Windows Wails builds failed Go tests because streamed-size and timeout test URLs lacked filename paths; Windows also failed private file-mode expectations (reported mode 777 versus expected 0700). Tests/frontend failed typecheck due missing generated URL export and two boolean|null values where boolean was required at transfers.ts lines 738 and 741. iOS was queued/not started at the captured time; Windows Store skipped. The Wails generator step was skipped because the frontend build failed earlier, so no URL binding diff was produced.
+- **Root cause/motivation:** Preserve the exact failed test matrix and explain why the first U1 integration batch did not reach a reliable Go/Frontend validation stage.
+- **Status:** **CI evidence log only.** Run 48065363282 is red; it does not validate any later fixes.
+- **Classification:** CI diagnostics; generated binding bootstrap; test fixture portability; TypeScript nullability.
+- **Pros/cons:** Makes common failures and job-level states explicit, distinguishes queued iOS from completed jobs, and records that generated bindings were never emitted. It depends on the recorded timestamp and should not be generalized to a later head.
+- **Tests/validation:** Review log only [skip ci]; no product changes. The run summary is from AGENT-LOG, not an independently re-run test in this audit.
+- **Follow-up:** #279 addresses missing-export build bootstrap, boolean|null preferences, Windows mode assertion and URL test path assumptions; #280 insists on running CI again after generated bindings are supplied.
+
+## Commit #279 — bootstrap the missing Wails URL method and fix URL downloader test portability
+
+- **SHA:** [fc3262738479ca33ef821ae3cba5ee38f55c34bd](https://github.com/silicon-valley-mafia/TDrive/commit/fc3262738479ca33ef821ae3cba5ee38f55c34bd)
+- **Message/date:** U1: fix URL downloader tests and binding bootstrap — Deepesh J, 2026-12-08 13:16:03 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go and tests; frontend/src/api/files.ts; frontend/src/modules/transfers.ts; +53/−8.
+- **Code changes:** Replaces the static named ImportURLToDriveFS binding import with a namespace import and Reflect.get lookup so the first embedded frontend build can complete before the Wails generator adds the method; the helper uses a typed URLImportBinding signature. Defaults optional personal-drive encryption preference with false when it is null, fixing two boolean|null type errors. Makes 0700/0600 permission assertions conditional on non-Windows, adds /large.bin and /slow.bin to test URLs so the byte-cap/timeout test reaches body handling after filename validation, bounds DNS resolution with ConnectTimeout and maps context deadline errors to ErrURLDownloadTimeout, and adds TestURLDownloaderTimeoutsDNSResolution.
+- **Root cause/motivation:** Address the failures in run 48065363282: missing generated export prevented the Wails generator stage, optional encryption store could be null, and test URLs without names returned before the intended size/timeout code.
+- **Status:** **Build/test bootstrap and test corrections.** The generated URL App method is still not committed; Reflect.get only lets the initial frontend bundle proceed. The generator must still create and a following commit must include ImportURLToDriveFS.
+- **Classification:** Generated binding bootstrap; TypeScript nullability; DNS timeout behavior; test portability.
+- **Pros/cons:** Allows the pipeline to reach Wails binding generation and fixes test setup/Windows permission assumptions. The runtime binding lookup still resolves to undefined if a user reaches ImportURLToDriveFS before the official generated method is present. The change deliberately postpones failure from build time until generator/runtime unless that generated diff is added.
+- **Tests/validation:** Adds one DNS timeout test and updates size/timeout and mode assertions; no exact check-runs result returned for #279. The next CI run must verify that frontend build now reaches generator, and that Go tests pass on Windows/Linux/Darwin.
+- **Follow-up:** #280 requests a no-skip CI trigger with the byte-for-byte generated binding diff; continue to check the remaining datadir duplicate strings import from #259, which is outside these #279 paths.
+
+## Commit #280 — reviewer requires CI for the Storage E2E mock and the generated binding diff
+
+- **SHA:** [6f4991d2376e8630afbe88bb59a2067670db300a](https://github.com/silicon-valley-mafia/TDrive/commit/6f4991d2376e8630afbe88bb59a2067670db300a)
+- **Message/date:** review: 49bfefbc needs a CI run — Deepesh J, 2026-12-08 13:19:59 UTC.
+- **Files:** .review/REVIEW.md; 4 additions.
+- **Code changes:** Reviewer notes that #277 changes a Go/Wails Storage E2E mock but carries [skip ci], so its new test is not verified. Directs the next push to include the generated binding diff byte-for-byte from job 147462679673 and omit [skip ci], allowing CI to test both the mock and generated binding in the same run. Continues to require exact job/run evidence in the review log.
+- **Root cause/motivation:** Avoid declaring the Storage E2E or generated API complete without a test run on a head that contains both the mock and generated binding files.
+- **Status:** **Reviewer instruction only.** No product code/test change.
+- **Classification:** CI process; generated binding gate; evidence requirement.
+- **Pros/cons:** Makes the missing validation explicit and preserves the rule against hand-editing generated bindings. It still requires the implementation agent to apply the exact CI-generated diff, rather than guessing call IDs or DTO shapes.
+- **Tests/validation:** Review-only; no CI run triggered by this commit.
+- **Follow-up:** Next code push must add the binding diff and trigger CI; exact current head result is required before calling the R1/U1 foundation verified.
