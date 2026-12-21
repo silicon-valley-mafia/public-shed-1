@@ -2361,9 +2361,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Prevents accidental extra workflow consumption and clarifies the subtle rule that the CI-triggering commit must be the last commit in the pushed batch; reserves Phase Z independent runs to the reviewer.
 - **Cons / risks:** Requires tracking code commit count separately from documentation/reviewer-only commits. Pushing a [skip ci] documentation commit after the fourth code commit can suppress the intended workflow for the batch.
 - **Tests / validation:** Documentation-only and [skip ci]. Reviewer notes #167 inadvertently triggered run 48304064489 because its review commit lacked [skip ci]; it was cancelled after the budget was clarified.
-- **Follow-up:** New code and test commits must follow the four-code-commit cadence; continue from #169 and include a rolling handover entry on every push. No merging, approval, closing or ready action is permitted.
+- **Follow-up:** New code and test commits must follow the four-code-commit cadence; continue from #170 and include a rolling handover entry on every push. No merging, approval, closing or ready action is permitted.
 
-## Commit #169 — recover C-U3-7 implementation state and restate acceptance cases
+## Commit #170 — recover C-U3-7 implementation state and restate acceptance cases
 
 - **SHA:** [c3e8a5cbf425ab89be0c7c8b884859bd5b8fbe79](https://github.com/silicon-valley-mafia/TDrive/commit/c3e8a5cbf425ab89be0c7c8b884859bd5b8fbe79)
 - **Message:** U3: record recovered C-U3-7 session state [skip ci]
@@ -2376,9 +2376,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Keeps product policy, known baseline failure and six acceptance cases explicit; distinguishes C-U3-7 from the previously closed D-U3-7 sanitizer.
 - **Cons / risks:** A state record is not product implementation or validation. The review-first workflow must clean all source references if the modal closes or destination changes.
 - **Tests / validation:** No code/test change. It cites run 48299674446 on #164: race/Linux/Windows/static/bindings/browser/Android passed; frontend had one C-U3-7 failure; Apple/WebKit jobs incomplete.
-- **Follow-up:** #170–#178 build test-first coverage; then implement the settings preference and shared review session.
+- **Follow-up:** #171–#178 build test-first coverage; then implement the settings preference and shared review session.
 
-## Commit #170 — add test-first browser File review and Cancel cleanup
+## Commit #171 — add test-first browser File review and Cancel cleanup
 
 - **SHA:** [d177b1328a160451728c846a4fc864572125129d](https://github.com/silicon-valley-mafia/TDrive/commit/d177b1328a160451728c846a4fc864572125129d)
 - **Message:** C-U3-7: test staged browser file review cancellation [skip ci]
@@ -2391,9 +2391,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Tests the negative condition (no acquisition before confirm) and cleanup after Cancel, not just modal visibility.
 - **Cons / risks:** The bridge methods are mocked at this point; passing the test later will not alone prove backend staging lifecycle.
 - **Tests / validation:** [skip ci], code commit 1/4 of the test-first batch. No local Vitest run. Existing red baseline is source-log run 48299674446.
-- **Follow-up:** #171 tests data-URI review/cancel and immediate-mode compatibility.
+- **Follow-up:** #172 tests data-URI review/cancel and immediate-mode compatibility.
 
-## Commit #171 — add test-first data-URI review and immediate File mode
+## Commit #172 — add test-first data-URI review and immediate File mode
 
 - **SHA:** [d9c09ebb6bd4735ca31510fae1778ed45ea42381](https://github.com/silicon-valley-mafia/TDrive/commit/d9c09ebb6bd4735ca31510fae1778ed45ea42381)
 - **Message:** C-U3-7: test data URL review and immediate mode [skip ci]
@@ -2406,9 +2406,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Prevents a partial implementation that gates File drops but forgets data-URI paste, and protects immediate mode.
 - **Cons / risks:** Mocked staging/inspection functions do not yet verify real cleanup or bridge chunking. Immediate data-URI behavior is added in #176.
 - **Tests / validation:** [skip ci], code commit 2/4. No local suite run.
-- **Follow-up:** #172 adds remove-before-confirm and second-drop append behavior; #176 adds immediate data-URI coverage.
+- **Follow-up:** #173 adds remove-before-confirm and second-drop append behavior; #176 adds immediate data-URI coverage.
 
-## Commit #172 — test selection removal and appending a second File drop
+## Commit #173 — test selection removal and appending a second File drop
 
 - **SHA:** [7399730c1299703ef3be786cbd3ba981a077b157](https://github.com/silicon-valley-mafia/TDrive/commit/7399730c1299703ef3be786cbd3ba981a077b157)
 - **Message:** C-U3-7: test review selection and second-drop append [skip ci]
@@ -2460,7 +2460,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Author/date:** Deepesh J — 2026-12-09 13:07:24 UTC
 - **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts.
 - **Code changes:** Adds a test selecting immediate mode and invoking image data-URI intake; it asserts importBrowserDataURI is called, the review modal is not opened and no review-stage source is created.
-- **Root cause / motivation:** The #171 immediate-mode test protected File drops only; the Settings mode also applies to inline image/video data URI drops.
+- **Root cause / motivation:** The #172 immediate-mode test protected File drops only; the Settings mode also applies to inline image/video data URI drops.
 - **Status:** **Test-first immediate data-URI coverage added; production routing still absent.**
 - **Classification:** Test-first compatibility regression.
 - **Pros:** Prevents a mode-specific regression affecting pasted image/video data.
