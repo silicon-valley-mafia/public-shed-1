@@ -53,7 +53,7 @@ Document every commit in fork PRs #1–#19 with a deep analysis per PR and detai
 | #14 | `f89ace616c49c9fbc02d4aa95fcd1ea9971369d2` | 1072 | 3 incremental commits documented; 1,071/1,072 cumulative; CI failed Windows dependency verification; do not merge |
 | #15 | `08abcf76b1a582d35a4cc48b484856b5ab6d4a9d` | 1073 | 3 incremental commits documented; 1,072/1,073 cumulative; 24 desktop locales updated; CI cancelled after Linux AppImage smoke auth failure; do not merge |
 | #16 | `0242914400ed5a1b7fcefba01fdf6045995e5dc6` | 1073 | 2 incremental commits documented; 1,072/1,073 cumulative; CI failed Linux AppImage smoke BuildKit pull; do not merge |
-| #17 | `47ed560a8bf01ae2cfdd6ddc445c94b84bc83267` | 1077 | Not started; CI-only bug fixes round 2, do not merge |
+| #17 | `47ed560a8bf01ae2cfdd6ddc445c94b84bc83267` | 1077 | 5 incremental commits documented; 1,076/1,077 cumulative; workflow marked failure but all completed checks passed; do not merge |
 | #18 | `05b5435378ec766fadf4dbeae2aba6f14f27396f` | 1075 | Not started; CI-only bug fixes round 3, do not merge |
 
 ## Important integration guidance
@@ -1010,7 +1010,7 @@ These are integration-lineage snapshots with a single compare/list discrepancy p
 
 ### Next work
 
-Continue sequentially with **PR #17**. PR #19 is the requested additional PR beyond the original #1–#18 range and is now documented. Continue to preserve source `silicon-valley-mafia/TDrive` as read-only; write only to `silicon-valley-mafia/public-shed-1` on `main`. Use `README.md`, this tracker and `METHODOLOGY.md` as the active handoff set.
+Continue sequentially with **PR #18**. PR #19 is the requested additional PR beyond the original #1–#18 range and is now documented. Continue to preserve source `silicon-valley-mafia/TDrive` as read-only; write only to `silicon-valley-mafia/public-shed-1` on `main`. Use `README.md`, this tracker and `METHODOLOGY.md` as the active handoff set.
 
 ## Historical checkpoint — 2026-12-22 (after PR #11)
 
@@ -1066,7 +1066,7 @@ Continue sequentially with **PR #17**. PR #19 is the requested additional PR bey
 - Pending sequential audit: PRs #16–#18. **Next target: PR #16.**
 - Source silicon-valley-mafia/TDrive remains read-only. Write only to silicon-valley-mafia/public-shed-1 on main.
 
-## Current checkpoint — 2026-12-22 (after PR #16)
+## Historical checkpoint — 2026-12-22 (after PR #16)
 
 - PR #16 exact master-to-head compare: 1,073 commits, 588 changed files, +77,209/−2,210. It diverges from PR #15: 2 ahead / 2 behind, with merge base at PR #15 commit #1071 (`c730da5`, saved-report privacy/logout fix). PR #15's two locale commits #1072–#1073 are not ancestors; PR #16 has its own suffix #1071–#1072.
 - PR #16 incremental documentation is complete 2/2. The 1,071-commit common prefix has 1,070 detailed records; with the two PR #16 entries cumulative coverage is 1,072/1,073. Preserve the inherited unmatched SHA from PR #8.
@@ -1077,6 +1077,19 @@ Continue sequentially with **PR #17**. PR #19 is the requested additional PR bey
 - PRs #4, #7 and #8 each retain one unmatched compare SHA. PR #9 is documented 28/28 on its own compare; PR #10 3/3; PR #11 42/42; PR #12 3/3; PR #13 46/46; PR #14 3/3; PR #15 3/3; PR #19 2/2.
 - Pending sequential audit: PRs #17–#18. **Next target: PR #17.**
 - Source silicon-valley-mafia/TDrive remains read-only. Write only to silicon-valley-mafia/public-shed-1 on main.
+
+## Current checkpoint — 2026-12-22 (after PR #17)
+
+- PR #17 exact master-to-head compare: 1,077 commits, 642 changed files, +78,622/−2,390. It diverges from PR #16: 5 ahead / 1 behind, with merge base at PR #16 commit #1071 (`697ba6f`, desktop locale commit). PR #16 #1072 is not an ancestor; PR #17 has its own suffix #1073–#1077.
+- PR #17 incremental documentation is complete 5/5. The 1,072-commit common prefix contains 1,071 detailed records; with five PR #17 entries cumulative coverage is 1,076/1,077. Preserve the inherited unmatched SHA from PR #8.
+- PR #17 #1073 is an exact replay of PR #16 #1072: same 29 changed paths, resulting blob SHAs and patch content. #1074 adds auth/daemon shutdown, folder-path ambiguity, Matroska SeekHead and mount/WebDAV recovery fixes. #1075 adds projection-cycle termination, login-generation isolation, serialized encryption password creation, trashed-thumbnail caching, deletion reconciliation, MIME-aware initial-scan spool and Telegram media-connection scope fixes. #1076 adds Android lifecycle/backup/download-export, strict iOS bridge origin, Windows installer signing, drive-pinned trash deletion, safe Downloads-only sharing, and frontend move/auth/preview/prefetch/modal/viewer fixes. #1077 adds a thumbnail cache to the corresponding rendition-test fixture.
+- PR #17 is closed, draft, unmerged and explicitly DO NOT MERGE. Its body says CI-only changes are moved to integration after closure; this audit does not independently verify that transfer.
+- Exact-head Actions run #551 / ID 49917296849 is marked failure at workflow level, but its 12 check-runs show 8 success, 3 cancelled and 1 skipped, with no check-run explicitly failed. The source of this conclusion discrepancy is not shown in the retrieved job records. All completed jobs passed: browser contracts, static/vulnerability analysis, Linux Wails/AppImage smoke, Android, tests/frontend build, generated bindings, Windows Wails/installer and targeted race detector. Cancelled: macOS/arm64, iOS, separate WebKit media; Windows Store package skipped. AppImage smoke artifact 17054324620, Windows artifact 17053783107, Android artifact 17053238281 uploaded.
+- PR #17 review submissions = 0 and issue comments = 0. Review-thread retrieval returned no entries but failed its pagination check, so complete absence of review threads is not asserted.
+- PRs #4, #7 and #8 each retain one unmatched compare SHA. PR #9 is documented 28/28 on its own compare; PR #10 3/3; PR #11 42/42; PR #12 3/3; PR #13 46/46; PR #14 3/3; PR #15 3/3; PR #16 2/2; PR #19 2/2.
+- Pending sequential audit: **PR #18**.
+- Source silicon-valley-mafia/TDrive remains read-only. Write only to silicon-valley-mafia/public-shed-1 on main.
+
 
 
 
