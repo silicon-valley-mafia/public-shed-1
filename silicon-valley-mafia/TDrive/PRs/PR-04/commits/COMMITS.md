@@ -12896,3 +12896,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The state/UI hook precedes the actual free-space calculation. Free space can change between review and acquisition, so the download path must still enforce authoritative space and batch-budget checks.
 - **Tests / validation:** [skip ci]. No local Go, TypeScript or Vitest run was performed in this documentation task.
 - **Follow-up:** #909 computes free cache space during review; #910 begins the public Telegram post source-copy workflow.
+
+## Commit #909 — annotate URL preflight when a known file cannot fit in cache
+
+- **SHA:** [8298c746f7d998cd022bb8a30b55492133c3e3ed](https://github.com/silicon-valley-mafia/TDrive/commit/8298c746f7d998cd022bb8a30b55492133c3e3ed)
+- **Parent:** 225d1106b93c240ece8f6b7a07ed48800f42caf2 (#908).
+- **Message:** url import: free-space check during review [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:38:01 UTC.
+- **Files changed:** backend/services/file/url_import_space.go (new, 50 additions); url_import_space_test.go (new, 47 additions).
+- **Code changes:** Adds AnnotateURLImportSpace. It reads available space once for the selected staging/cache directory, subtracts the fixed 1 GiB free-space reserve, and marks only otherwise-valid items with a known positive size exceeding the resulting per-item budget as no-space. Unknown-size, invalid and non-valid items are left unchanged. The row message includes required size, usable cache space and the Settings remedy. A statfs/free-space probe failure leaves preflight unchanged; the download path remains authoritative. Tests cover within-budget, over-budget, unknown-size, invalid, below-reserve and failed-probe cases, plus byte formatting.
+- **Root cause / motivation:** The no-space state introduced in #908 needed a real cache-capacity calculation to explain the problem before queueing.
+- **Status:** **Production preflight capacity annotation plus unit tests.**
+- **Classification:** Cache free-space preflight; 1 GiB reserve; no-space row state.
+- **Pros:** Avoids false positives for unknown-size/invalid rows and does not block review if the free-space probe fails.
+- **Cons / risks:** Free space is only a snapshot and the calculation is per-item because items are staged one at a time. Concurrent activity can consume space before acquisition; downloader enforcement must remain in place.
+- **Tests / validation:** [skip ci]. Adds focused free-space annotation and byte-format tests; no local Go test was run.
+- **Follow-up:** #910 adds source-copy import for public Telegram post links.
+
+## Commit #910 — copy public Telegram post attachments directly into My Drive
+
+- **SHA:** [fb37a7ef3b71612be1b2e8232d30befecc570adf](https://github.com/silicon-valley-mafia/TDrive/commit/fb37a7ef3b71612be1b2e8232d30befecc570adf)
+- **Parent:** 8298c746f7d998cd022bb8a30b55492133c3e3ed (#909).
+- **Message:** url import: copy public Telegram posts into My Drive [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:41:06 UTC.
+- **Files changed:** New internal/app/url_telegram_post.go (237 additions); url_telegram_post_test.go (51 additions).
+- **Code changes:** Adds parsing for public t.me/telegram.me channel-post links, including the /s/ preview form, while rejecting private /c/ links, invites, non-post URLs, non-canonical IDs and URLs with credentials/ports. The App resolves the public channel, checks protection/connection state, and on actual import may connect the channel through the existing gated source workflow. It looks up the target post and its copy identity, then calls the existing journaled source-copy service to copy the file inside Telegram into My Drive; it does not download and re-upload the content. A reviewed folder is honored when the active destination is My Drive; otherwise the copy goes to My Drive root. Vault encryption is explicitly refused before other work. Preflight distinguishes connect-on-import review from already-connected post metadata and gives reasons for protected/unavailable posts. Tests cover accepted/rejected URL forms and encryption refusal.
+- **Root cause / motivation:** Public Telegram post attachments should use Telegram's internal source-copy mechanism and permission checks rather than a URL download/re-upload route.
+- **Status:** **Production App-level source-copy implementation plus URL parser tests; preflight and transfer routing are wired in #911.**
+- **Classification:** Telegram public-post parsing; source-copy authorization; My Drive copy; no-reupload path.
+- **Pros:** Reuses the existing journaled source-copy pathway and checks source permissions; avoids downloading and re-uploading the post attachment.
+- **Cons / risks:** Only eligible public channel posts with a copy identity can be saved; private/invite/postless content is unsupported. Vault encryption is unavailable for this internal Telegram copy path and is refused explicitly. Actual source/channel connection requires account authorization and backend availability.
+- **Tests / validation:** [skip ci]. Adds URL parser and early encryption-refusal tests; no local Go test was run.
+- **Follow-up:** #911 routes Telegram post URLs through preflight and the source-copy import path.
+
+## Commit #911 — route Telegram post URLs through source-copy preflight/import
+
+- **SHA:** [cf68c6e8992d617824cb51143406519087ad691d](https://github.com/silicon-valley-mafia/TDrive/commit/cf68c6e8992d617824cb51143406519087ad691d)
+- **Parent:** fb37a7ef3b71612be1b2e8232d30befecc570adf (#910).
+- **Message:** url import: route Telegram post links through source copy [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:41:12 UTC.
+- **Files changed:** backend/services/file/url_download.go; frontend/src/api/files.ts; frontend/src/modules/url-import-model.ts; frontend/src/ui/modals/UrlImportModal.svelte; internal/app/app.go; internal/app/url_import_prefetch.go.
+- **Code changes:** Adds the Telegram preflight state and frontend label. ResolveURLImports preserves input ordering while splitting recognized Telegram post URLs into App source-copy preflight and sending other links through the ordinary batched URL downloader. Telegram rows can be queued as eligible review items. ImportURLWithOptions dispatches a Telegram post with no selected media variant to importTelegramPost; PrefetchURLImport returns without starting a download because a Telegram source copy has nothing to prefetch.
+- **Root cause / motivation:** Integrate the new source-copy App method into the common URL review/transfer queue without attempting an HTTP download for Telegram posts.
+- **Status:** **Production URL review/transfer routing integration.**
+- **Classification:** Telegram preflight state; mixed-batch ordered routing; source-copy acquisition ownership.
+- **Pros:** Keeps result ordering stable for mixed Telegram/direct-URL batches and avoids redundant staged download work for source-copy rows.
+- **Cons / risks:** Telegram state must remain distinct from direct-file/media selection, and transfer consumers must not start regular URL prefetch for it. Encryption remains explicitly unsupported by #910.
+- **Tests / validation:** [skip ci]. No local Go, TypeScript or Vitest run was performed.
+- **Follow-up:** #912 extends playlist/channel review beyond the initial 50 entries.
+
+## Commit #912 — add bounded paging for long YouTube playlists and channels
+
+- **SHA:** [d3bd06abbbb3f901f74d475f5d7454772c2a28d3](https://github.com/silicon-valley-mafia/TDrive/commit/d3bd06abbbb3f901f74d475f5d7454772c2a28d3)
+- **Parent:** cf68c6e8992d617824cb51143406519087ad691d (#911).
+- **Message:** url import: load more videos of long playlists and channels [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:42:37 UTC.
+- **Files changed:** backend/services/file/url_playlist.go (37 additions, 4 deletions); frontend/src/api/files.ts (18 additions); frontend/src/modules/url-import-model.ts (2 additions); internal/app/url_archive_import.go (13 additions).
+- **Code changes:** Adds a 1-based playlist page start and next_start to the DTO. The backend continues listing in pages of 50, with the maximum start position bounded at 2,000, re-canonicalizes the playlist/channel URL before passing it to yt-dlp, and uses playlist-start/playlist-end to request the next window without downloading media. A new App method ListURLImportPlaylistPage checks the active destination and review preflight session before listing. The frontend normalizer bounds nextStart and adds a typed API wrapper.
+- **Root cause / motivation:** A fixed 50-video review cap was useful for bounded discovery but prevented users from selecting later entries in larger playlists/channels.
+- **Status:** **Production backend/API paging addition; UI button follows in #913.**
+- **Classification:** Playlist pagination; preflight-session authorization; bounded listing.
+- **Pros:** Keeps each page bounded to 50 and the aggregate listing start capped at 2,000, while preserving session and destination checks.
+- **Cons / risks:** Deep playlist positions depend on yt-dlp flat-playlist ordering and availability; deleted/private entries may be omitted or shift depending on extractor behavior. The page result needs URL deduplication when appended to the current modal.
+- **Tests / validation:** [skip ci]. No local Go or TypeScript test was run.
+- **Follow-up:** #913 adds the user-facing Load 50 more videos control.
+
+## Commit #913 — add a Load more button to playlist review
+
+- **SHA:** [eacc8134f478020f0739092e0adc41084f2c1665](https://github.com/silicon-valley-mafia/TDrive/commit/eacc8134f478020f0739092e0adc41084f2c1665)
+- **Parent:** d3bd06abbbb3f901f74d475f5d7454772c2a28d3 (#912).
+- **Message:** url import: Load more button for playlists [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:43:08 UTC.
+- **Files changed:** frontend/src/modules/url-import-model.ts (1 addition, 1 deletion); frontend/src/ui/modals/UrlImportModal.svelte (56 additions, 2 deletions).
+- **Code changes:** Makes nextStart optional in the playlist model and adds per-URL loading/error state. loadMorePlaylist captures the active preflight ID, destination and generation, invokes ListURLImportPlaylistPage, ignores stale responses if the review changes, filters duplicate video URLs against current entries, appends the new page and updates nextStart/total/truncated. The modal displays a Load 50 more videos button and progress/error feedback while a page is fetched.
+- **Root cause / motivation:** Expose backend paging while keeping modal state safe across close/reopen and concurrent requests.
+- **Status:** **Production frontend playlist-review enhancement.**
+- **Classification:** Playlist paging UX; stale-result protection; deduplication.
+- **Pros:** Adds loading/error feedback, ignores stale responses and appends only new video URLs.
+- **Cons / risks:** The UI remains bounded by the backend's 2,000-position cap and yt-dlp ordering; a page may contain fewer than 50 usable entries when unavailable videos are omitted.
+- **Tests / validation:** [skip ci]. No local Vitest or typecheck was run.
+- **Follow-up:** #914 wires CLI import into command dispatch and machine-readable JSON/help.
