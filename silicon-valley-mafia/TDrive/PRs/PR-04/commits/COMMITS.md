@@ -13616,3 +13616,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Settings controls are now more discoverable but the default immediate-import choice must be clearly explained. UI polish spans several independent Settings areas, so visual regressions require desktop/browser and right-to-left/localized validation.
 - **Tests / validation:** Updates Settings DOM coverage and locale catalogues; no local Svelte, Vitest or browser run was performed in this documentation task.
 - **Follow-up:** #954 fixes sign-out switch sizing, RTL storage layout and lint; #955 adds the Settings Imports-section browser journey.
+
+## Commit #954 — fix Storage switch sizing, locale direction and Svelte lint
+
+- **SHA:** [a867aa458c0847ebb71cb2f1f853c94204cf369a](https://github.com/silicon-valley-mafia/TDrive/commit/a867aa458c0847ebb71cb2f1f853c94204cf369a)
+- **Parent:** fb7d2e8bb23402812e6128bf9fa7a9aebe09ea47 (#953).
+- **Message:** Settings polish: fix sign-out switch sizing, storage follows locale direction, lint
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-13 01:05:22 UTC.
+- **Files changed:** frontend/src/ui/settings/CacheStoragePanel.svelte (11 additions, 4 deletions); frontend/src/ui/settings/SettingsWindow.svelte (3 additions, 1 deletion).
+- **Code changes:** Fixes the clear-on-sign-out switch dimensions by overriding global input sizing with explicit width/height/min-size/box sizing/padding/border values. Removes the forced English body language for the Storage Settings section so its translated copy follows the current locale direction. Replaces Svelte conditional separator mustaches with template-literal expressions to satisfy svelte/no-useless-mustaches. Adds explicit sizing and margin rules to the memory-limit numeric input so it does not inherit unsuitable global input styling.
+- **Root cause / motivation:** The Settings polish in #953 exposed a switch being stretched by the global text-input rule, forced English LTR rendering of Storage copy, and Svelte lint violations in conditional separators.
+- **Status:** **Frontend Settings visual/locale/lint correction; no backend behavior changed.**
+- **Classification:** Storage UI sizing; locale direction; Svelte lint.
+- **Pros:** Restores the intended compact switch, lets Storage follow the selected locale and removes the reported template lint issue.
+- **Cons / risks:** This fixes the Storage section's direction/layout, but any untranslated embedded component copy and paths still need RTL visual validation; #955 adds plaintext bidi handling.
+- **Tests / validation:** No local ESLint, Svelte or browser test was run in this documentation task.
+- **Follow-up:** #955 makes row text direction-safe and adds an E2E Settings-navigation journey through Imports.
+
+## Commit #955 — make Settings rows readable in RTL and test the Imports section journey
+
+- **SHA:** [9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f](https://github.com/silicon-valley-mafia/TDrive/commit/9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f)
+- **Parent:** a867aa458c0847ebb71cb2f1f853c94204cf369a (#954).
+- **Message:** Settings: RTL-safe row copy; e2e walks through the new Imports section
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-13 01:13:52 UTC.
+- **Files changed:** frontend/e2e/settings.spec.ts (6 additions); frontend/src/ui/settings/CacheStoragePanel.svelte (3 additions); frontend/src/ui/settings/SettingsWindow.svelte (3 additions).
+- **Code changes:** Adds unicode-bidi: plaintext to Storage/settings row titles and descriptions so each line follows the direction of its own text. This is intended to keep untranslated English copy and filesystem paths readable in Arabic/Hebrew/Persian/Urdu layouts. Extends the Settings E2E journey: after Account, ArrowDown must focus Imports and show the Imports heading and dropped/pasted/typed-links setting in immediate mode; a subsequent ArrowDown moves to Appearance.
+- **Root cause / motivation:** The new Imports section changes keyboard section order, and mixed-direction untranslated copy/paths inside RTL locales can render in confusing order.
+- **Status:** **Frontend RTL styling and browser E2E coverage.**
+- **Classification:** RTL/bidi presentation; Settings navigation; Imports-section E2E.
+- **Pros:** Tests keyboard navigation order as well as the new section's default intake preference, and uses plaintext bidi isolation for individual row copy.
+- **Cons / risks:** The browser assertion covers navigation and one setting state, not a complete RTL screenshot review of every Settings section or locale.
+- **Tests / validation:** Adds an E2E journey but no local browser/RTL test was run in this documentation task.
+- **Follow-up:** #956 retains URL-import and browser-drop workspaces when their staged payloads are still referenced by waiting, uploading or paused resumable jobs.
+
+## Commit #956 — retain URL-import workspaces while payloads are waiting, uploading or paused
+
+- **SHA:** [c53651d0a0e3cce34b6a6dc9a42192f1a620a752](https://github.com/silicon-valley-mafia/TDrive/commit/c53651d0a0e3cce34b6a6dc9a42192f1a620a752)
+- **Parent:** 9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f (#955).
+- **Message:** URL import: keep workspaces that are still waiting to upload, uploading or paused
+- **Author/date:** silicon-valley-mafia — 2026-12-14 13:48:15 UTC.
+- **Files changed:** backend/datadir/cache_maintenance.go; datadir.go; live_temps.go; new retained_workspaces.go and retained_workspaces_test.go; staging.go; URL/data-URI acquisition tracking; new url_workspace_track.go; internal/app/app.go, browser_file_import.go and new url_import_workspaces.go (389 changed lines: 385 additions, 4 deletions).
+- **Code changes:** Adds TrackCacheWorkspace/ReleaseCacheWorkspace to record URL-import and browser-drop scratch directories in the in-process liveness registry while this process may use them. Adds a persistent .tdrive-retained marker for workspaces whose payload is still referenced by a resumable upload. Age-based cleaning and startup/sign-out CleanupCacheTemps skip marked workspaces, while unretained crash leftovers remain eligible for cleanup. URL downloads, data-URI staging and browser-file staging register their workspaces; normal cleanup releases the record. When an upload result is retained for later retry/resume, the App writes the retained marker rather than deleting the workspace. At ServiceStartup, sweepRetainedImportWorkspaces enumerates retained workspaces in both cache and selected large-temporary-files roots, lists their staged payload files and asks the FileService journal whether each payload is still referenced. If a payload is referenced, or the lookup errors, the workspace is kept and re-tracked; if no pending job references it, the workspace is removed. The sweep is bounded by a ten-second context.
+- **Root cause / motivation:** URL-import and browser-drop workspaces were created with os.MkdirTemp outside the package's CreateCacheTemp registry. A downloaded file could sit in the queue for more than the 24-hour stale threshold, be uploading slowly or remain paused for resumable retry, while its mtime stayed old. Scheduled cleanup or startup/sign-out orphan cleanup could delete the staged payload before the upload consumed it.
+- **Status:** **Major production cache/import lifecycle change plus tests.** Adds explicit live tracking and durable retention for staged workspaces referenced by unfinished jobs.
+- **Classification:** Resumable upload staging; cache scratch ownership; retained workspace marker; startup journal reconciliation.
+- **Pros:** Separates active-process liveness from cross-restart retention; preserves payloads needed by queued/paused/resumable jobs; removes retained workspaces only after the upload journal confirms they are no longer referenced; keeps unretained crash leftovers cleanable.
+- **Cons / risks:** The retained-workspace API uses absolute-path Lstat/OpenFile/ReadDir/RemoveAll operations for marker creation, discovery and final removal rather than using a pinned os.Root for every operation. That deserves path-replacement/TOCTOU review, especially because cleanup of other cache data is root-pinned. The live registry remains keyed by basename, so identically named workspaces under cache and staging can collide. If journal reference lookup errors, the workspace is intentionally kept for a later startup rather than removed, which can retain disk usage until a future successful sweep.
+- **Tests / validation:** Adds retained_workspaces_test.go for age-clean survival, restart cleanup, retained-marker listing/payload enumeration, safe removal and rejection of unrelated directories. No local Go/race/filesystem test was run in this documentation task.
+- **Follow-up:** #957 corrects physical RAM detection on macOS/iOS; #958 scopes workspace-liveness assertions to only the workspace owned by each test.
+
+## Commit #957 — read macOS/iOS physical RAM as a 64-bit hw.memsize value
+
+- **SHA:** [015c7a56fbadde1488c12e6d7f5891b5a28d93f9](https://github.com/silicon-valley-mafia/TDrive/commit/015c7a56fbadde1488c12e6d7f5891b5a28d93f9)
+- **Parent:** c53651d0a0e3cce34b6a6dc9a42192f1a620a752 (#956).
+- **Message:** Memory limit: read hw.memsize as a 64-bit integer on macOS and iOS
+- **Author/date:** silicon-valley-mafia — 2026-12-14 13:48:26 UTC.
+- **Files changed:** backend/memorylimit/detect_darwin.go (8 additions, 5 deletions); new detect_darwin_test.go (17 additions).
+- **Code changes:** Replaces unix.Sysctl("hw.memsize") plus manual eight-byte parsing with unix.SysctlUint64("hw.memsize"). The prior Sysctl string path dropped a trailing NUL byte; because a realistic little-endian physical-memory value has a zero most-significant byte, the result was seven bytes and failed the exact-length check. That caused RAM detection to fail and the memory guard to fall back to its 128 MiB safe default while refusing Custom mode. The new implementation rejects a zero value and returns the 64-bit byte count directly. Adds a darwin/ios build-tagged test requiring at least 1 GiB.
+- **Root cause / motivation:** Fix physical-memory detection on macOS and iOS so the managed-memory limit is based on the actual device RAM rather than the fallback.
+- **Status:** **Production platform memory-detection correction plus Darwin/iOS test.**
+- **Classification:** macOS/iOS memory detection; sysctl API; memory-limit configuration.
+- **Pros:** Uses a typed 64-bit sysctl read and removes fragile byte-length/endian parsing.
+- **Cons / risks:** The added test only asserts a broad lower bound and needs execution on macOS/iOS CI; no local platform-specific run was performed in this documentation task.
+- **Tests / validation:** Adds TestDetectPhysicalRAMReadsMemsize under darwin/ios build tags; no local Go test was run here.
+- **Follow-up:** #958 narrows the new retained-workspace tests so they do not require the entire package-wide live registry to be empty.
+
+## Commit #958 — scope live-workspace test assertions to the workspace owned by each test
+
+- **SHA:** [3e1bcb9f7da3d2ca1b94edcf18cff77977e28994](https://github.com/silicon-valley-mafia/TDrive/commit/3e1bcb9f7da3d2ca1b94edcf18cff77977e28994)
+- **Parent:** 015c7a56fbadde1488c12e6d7f5891b5a28d93f9 (#957).
+- **Message:** datadir: check only this test's workspace in the live record
+- **Author/date:** silicon-valley-mafia — 2026-12-14 14:04:33 UTC.
+- **Files changed:** backend/datadir/retained_workspaces_test.go (8 additions, 2 deletions).
+- **Code changes:** Replaces package-wide requireNoLiveEntries assertions in two retained-workspace tests with targeted checks using liveCacheEntry(filepath.Base(workspace)). The comments explain that the package-level live registry may contain entries belonging to other tests; each test should assert only that its own released/removed workspace is no longer recorded.
+- **Root cause / motivation:** Avoid false failures when tests execute in the same package while unrelated tests legitimately hold other live entries in the process-wide registry.
+- **Status:** **Test-only isolation correction; no production workspace lifecycle changed.**
+- **Classification:** Test isolation; shared live-record assertion scope.
+- **Pros:** Makes the assertions reflect ownership by the test under examination instead of assuming global registry emptiness.
+- **Cons / risks:** The registry is keyed by basename, so targeted basename assertions still inherit that identity model; tests using identical workspace basenames across distinct roots should avoid running concurrently or should exercise the collision case explicitly.
+- **Tests / validation:** No local Go or race test was run in this documentation task.
+- **Follow-up:** Continue at #959 and inspect the subsequent integration branch changes against the recorded PR #4 head.
