@@ -12018,3 +12018,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** API normalization caps variants at 12, while the architecture note later documents up to 10; both are upper bounds, but their relationship should remain deliberate. A selected variant may become unavailable between preflight and acquisition, so backend re-resolution must handle the change safely.
 - **Tests / validation:** [skip ci]. DOM tests in this commit cover media listing, chosen variant, deselection, unavailable merged formats and missing-tool/unavailable reasons. No local Vitest or TypeScript run was performed in this documentation task.
 - **Follow-up:** #855 adds API normalization/import tests; #859 later adjusts yt-dlp format classification when codec fields are omitted.
+
+## Commit #855 — test platform preflight normalization and media-import API calls
+
+- **SHA:** [e33aed06b79f826189c35c0d9bdef8cf2991984b](https://github.com/silicon-valley-mafia/TDrive/commit/e33aed06b79f826189c35c0d9bdef8cf2991984b)
+- **Parent:** deef2f43d3d9c764d610e085c5e4a7801b11b928 (#854).
+- **Message:** test(url-import): cover platform preflight normalization and media import API [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:30:36 UTC.
+- **Files changed:** frontend/src/api.media.test.ts (55 additions).
+- **Code changes:** Adds API tests for platform media DTO normalization. The test supplies one valid video item, a malformed owner and an unsupported media kind, and verifies only the valid item/variant is retained and an invalid default variant falls back to the first usable variant. It checks that an empty platform media list becomes unavailable with a no-downloadable-media message, and that tool-missing results preserve their reason. A second test verifies ImportURLMediaToDriveFS forwards page URL, media ID, variant ID, parent folder, encryption flag, expected channel and acquisition batch, and that URLImportTools filters invalid helper entries.
+- **Root cause / motivation:** The modal DOM tests do not fully validate the untrusted backend DTO boundary or exact arguments passed to the native media-import API.
+- **Status:** **Frontend API regression tests only; no production code changed.**
+- **Classification:** DTO normalization; malformed media filtering; platform App API arguments.
+- **Pros:** Verifies that malformed media/owner records are dropped and the media-import wrapper forwards the full selection/destination/batch contract.
+- **Cons / risks:** Uses mocked backend responses, so it tests normalization and argument wiring rather than native Wails binding generation or actual media acquisition.
+- **Tests / validation:** [skip ci]. No local Vitest or typecheck was run in this documentation task.
+- **Follow-up:** #856 applies gofmt to the backend implementation and related tests; #857 improves reason-specific unavailable messages.
+
+## Commit #856 — run gofmt across the URL acquisition implementation and tests
+
+- **SHA:** [e129c9a0304de2e8b798ea9e78f69ff043a0a523](https://github.com/silicon-valley-mafia/TDrive/commit/e129c9a0304de2e8b798ea9e78f69ff043a0a523)
+- **Parent:** e33aed06b79f826189c35c0d9bdef8cf2991984b (#855).
+- **Message:** style(url-import): gofmt [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:33:23 UTC.
+- **Files changed:** backend/services/file/url_acquire.go; url_download.go; url_download_test.go; url_media.go; internal/app/app.go (270 changed lines, primarily formatting).
+- **Code changes:** Applies Go formatting to URL acquisition constants, result structs, preflight enums, downloader fields, resolver/parser types and App fields. It also removes stray blank lines and corrects spacing in existing URL-download test expressions and struct fields. The diff is formatting-oriented and does not intentionally change the URL acquisition or media-selection logic.
+- **Root cause / motivation:** Normalize the newly expanded URL acquisition/platform resolver code and surrounding tests before further functional corrections and validation.
+- **Status:** **Formatting-only Go source/test change.**
+- **Classification:** gofmt; source hygiene.
+- **Pros:** Standardizes formatting across the edited backend implementation and tests.
+- **Cons / risks:** The commit touches both new code and existing neighboring URL-download code, so formatting-only intent still merits a semantic diff check.
+- **Tests / validation:** [skip ci]. No local gofmt or Go test was run in this documentation task.
+- **Follow-up:** #857 adds specific reasons for bot checks, private/member-only media and sign-in restrictions.
+
+## Commit #857 — report specific reasons when platform media is unavailable
+
+- **SHA:** [4800e4d660df28381e977ebb7feee2b53c04fed3](https://github.com/silicon-valley-mafia/TDrive/commit/4800e4d660df28381e977ebb7feee2b53c04fed3)
+- **Parent:** e129c9a0304de2e8b798ea9e78f69ff043a0a523 (#856).
+- **Message:** fix(url-import): report why platform media is unavailable (bot check, sign-in, private) [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:33:54 UTC.
+- **Files changed:** backend/services/file/url_media.go (51 additions, 2 deletions).
+- **Code changes:** Introduces a reason-bearing wrapper around ErrURLMediaUnavailable so preflight can show a specific message while preserving errors.Is compatibility. Adds ordered yt-dlp stderr marker groups for bot challenge, private video, members-only, age restriction, sign-in/authentication requirement, no downloadable media and suspended-account cases. The resolver maps matched conditions to user-facing explanations; unknown unavailable conditions retain the generic private/deleted/unavailable message.
+- **Root cause / motivation:** A generic unavailable status did not tell the user whether media was private/deleted, required sign-in, hit an anti-bot challenge or lacked downloadable formats.
+- **Status:** **Production platform error-classification and UX-message change.**
+- **Classification:** yt-dlp stderr classification; reason-specific unavailable state.
+- **Pros:** Keeps a stable sentinel error for programmatic handling while carrying a separate displayable reason; specific patterns are checked before generic unavailable markers.
+- **Cons / risks:** Classification depends on external yt-dlp wording and may be affected by upstream message changes or localization. Marker matching must avoid treating transient/network failures as private/unavailable.
+- **Tests / validation:** [skip ci]. Tests for specific reasons are added in #860; no local Go test was run in this documentation task.
+- **Follow-up:** #858 documents platform resolver/tool/process/security design; #860 adds tests for unknown-codec formats and specific unavailable reasons.
+
+## Commit #858 — document platform resolution, helper tools, resume and processing architecture
+
+- **SHA:** [1b158dc02c2becc5bdac28ab5d2bceb68bb255dd](https://github.com/silicon-valley-mafia/TDrive/commit/1b158dc02c2becc5bdac28ab5d2bceb68bb255dd)
+- **Parent:** 4800e4d660df28381e977ebb7feee2b53c04fed3 (#857).
+- **Message:** docs(url-import): platform resolution, helper tools, resume and processing [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:40:40 UTC.
+- **Files changed:** docs/architecture/transfers-and-mounts.md (56 additions).
+- **Code changes:** Documents X/Twitter and YouTube URL classification, generic HTML page fallback to yt-dlp, media-item/variant selection, queue expansion, helper-tool discovery and optionality, process-tree cancellation, authenticated egress proxy policy, aria2c threshold/validator behavior, Go HTTP resume/restart, yt-dlp progress/size limits, FFmpeg processing stage and session-only staging cleanup. It notes that X syndication is unofficial/best-effort, only accepted HTTPS twimg media is used, and yt-dlp may require a JavaScript runtime such as Deno for full YouTube format lists. It also records that signed CDN URLs stay backend-side and acquisition re-resolves the page by stable media/variant ID so expiring signed URLs are not replayed.
+- **Root cause / motivation:** Explain the platform-media and external-tool path, its network-security constraints, acquisition-owner model and review-to-upload lifecycle.
+- **Status:** **Architecture documentation only; no runtime code changed.**
+- **Classification:** Transfers architecture; platform URL acquisition; SSRF/tool security documentation.
+- **Pros:** Captures boundaries between metadata preflight and acquisition, the one-owner rule, optional helper discovery, egress restrictions and crash-cleanup assumptions.
+- **Cons / risks:** The documentation states no durable acquisition journal is used, so interrupted platform imports must be re-queued by the user. This is a functional limitation rather than persistent resume across app restarts.
+- **Tests / validation:** [skip ci]. No tests are applicable to this documentation-only change.
+- **Follow-up:** #859 corrects yt-dlp format classification when codec fields are missing; #860 adds tests for that case and for specific unavailable reasons.
+
+## Commit #859 — treat yt-dlp formats with unreported codecs as muxed media when evidence supports it
+
+- **SHA:** [a54c5688e6ef46fa84ce48ea2daa8ade4cae8ca5](https://github.com/silicon-valley-mafia/TDrive/commit/a54c5688e6ef46fa84ce48ea2daa8ade4cae8ca5)
+- **Parent:** 1b158dc02c2becc5bdac28ab5d2bceb68bb255dd (#858).
+- **Message:** fix(url-import): treat yt-dlp formats with unreported codecs as muxed media [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:42:21 UTC.
+- **Files changed:** backend/services/file/url_media.go (26 additions, 2 deletions).
+- **Code changes:** Adds codecsUnknown, which detects when both vcodec and acodec are empty. Adds looksLikeVideo, using non-zero dimensions or a recognized video container extension (mp4, m4v, webm, mov, mkv, flv or ts). When codec fields are both absent, hasVideo treats a video-like file as video and hasAudio treats video-like files or known audio containers (m4a, mp3, opus, ogg) as audio-bearing. Explicit codec value none continues to mean that stream is absent. This preserves progressive/muxed formats from extractors that omit codec metadata instead of dropping them as neither audio nor video.
+- **Root cause / motivation:** Some platform extractors return useful progressive media formats without populating vcodec/acodec. The previous code treated empty strings as absence, dropping valid media variants or incorrectly marking them as non-muxed.
+- **Status:** **Production platform-format normalization correction.**
+- **Classification:** yt-dlp format parsing; codec metadata fallback; muxed media detection.
+- **Pros:** Preserves explicit none as the absence marker while using container/dimension evidence when both codec fields are unknown.
+- **Cons / risks:** The heuristic can classify an unfamiliar file with video-like dimensions/extension as audio/video even when the extractor omitted codec details. Unknown formats outside the recognized extensions remain unclassified; focused regression coverage follows in #860.
+- **Tests / validation:** [skip ci]. No local Go test was run in this documentation task.
+- **Follow-up:** #860 adds tests for unknown-codec format handling and reason-specific unavailable classifications.
