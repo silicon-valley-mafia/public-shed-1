@@ -2109,3 +2109,135 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / findings:** The diff contains Unicode replacement characters (`�`) in 12 translation values across 11 desktop locale files: fa, he, hi, ja (two values), ko, pt-PT, ru, th, uk, ur and zh-TW. Some are pre-existing unrelated strings altered in the same files while adding the new translations (e.g. the Thai “Selected items”, Ukrainian “Opening image…”, Urdu compatible-player message and Traditional Chinese “Joined the drive.”). These are visible translation corruption and should be restored before treating localization as complete. In addition, the reviewer asked that generated bindings be regenerated; the commit moves the binding declaration/comment in the checked-in generated file but provides no evidence of a generator invocation or generated-bindings check.
 - **Tests/validation:** Extends the mobile ProfileMenu DOM test; the backend reset tests originated in #157. Exact-SHA check-runs query returned zero runs. Source diff inspection found the replacement-character entries listed above.
 - **Follow-up:** Fix the 12 corrupted translation values in the 11 affected catalogs and verify generated bindings with the project generator/CI. F1a is not considered fully verified until reviewer evidence confirms these changes; do not mark F1 or the wider PR ready based solely on this implementation commit.
+
+
+## Commit #161 — verify F1a and reopen F1 for translation corruption (F1b)
+
+- **SHA:** [d8b7c9dc39677b3226926ae5bf28fdcbe1823777](https://github.com/silicon-valley-mafia/TDrive/commit/d8b7c9dc39677b3226926ae5bf28fdcbe1823777)
+- **Message/date:** review: F1a check at d2abe4d9, 3 defects fixed, new regression F1b (U+FFFD corruption) [skip ci] — Deepesh J, 2026-12-08 04:50:05 UTC.
+- **Files:** `.review/REVIEW.md`; 34 additions.
+- **Code changes/findings:** Reviewer marks all three F1a fixes in #160 verified: reset action is now inside the desktop-only guard and the mobile DOM test checks its absence; Go and TypeScript binding comments are attached to the correct functions; both UI strings exist in all 25 desktop catalogs. It then opens F1b: 12 U+FFFD occurrences across 11 locale files, including 11 pre-existing strings corrupted and one new Persian string. Lists the exact locale/key inventory and requires restoring the 11 existing values byte-for-byte from #157, re-writing the Persian string safely, and proving (a) no U+FFFD under frontend/src and (b) no removed lines in the i18n diff against #157.
+- **Root cause/motivation:** The F1a localization edit modified whole multilingual files using a method that damaged multi-byte UTF-8 content. The reviewer requires a UTF-8-safe line insertion workflow and a pre-push U+FFFD gate.
+- **Status:** **Review finding; F1/F1a accepted but F1 reopened until F1b is fixed.**
+- **Classification:** Reviewer verification; localization corruption; UTF-8 integrity gate.
+- **Pros/cons:** Identifies silent corruption beyond the newly added strings and specifies byte-preserving restoration and reproducible proof. It correctly treats this as a blocker even though the JSON files remain parseable.
+- **Tests/validation:** The commit records source-diff inspection, not an executed test run. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #162 makes F1b the only permitted next task; #163 restores the affected translation values and provides the requested command output.
+
+## Commit #162 — make translation restoration the only permitted next task
+
+- **SHA:** [5af6d310d8561bf6d538b74ac42caba9c3e68cf2](https://github.com/silicon-valley-mafia/TDrive/commit/5af6d310d8561bf6d538b74ac42caba9c3e68cf2)
+- **Message/date:** review: directive puts F1b (restore corrupted translations) before F2 [skip ci] — Deepesh J, 2026-12-08 04:50:09 UTC.
+- **Files:** `.review/DIRECTIVE.md`; 4 additions and 3 deletions.
+- **Code changes:** Supersedes the prior F1a-first directive with F1b as the sole immediate task: restore 11 existing translation values and the new Persian value, attach both proof-command outputs to AGENT-LOG.md, and do no other work until pushed. Marks F1/F1a verified pending F1b; leaves F2, F3, F7 proposal and T1/T3/T4 for the subsequent sequence. Requires `git grep -nP '\\x{FFFD}' -- frontend/src` to return no hits before every push touching non-ASCII files.
+- **Root cause/motivation:** Stop further feature work until the multi-byte translation corruption introduced in #160 is corrected and proven absent.
+- **Status:** **Reviewer directive only; State remains GO but scope is restricted to F1b.**
+- **Classification:** Work-order priority; localization safety gate.
+- **Pros/cons:** Establishes a clear quality gate for future locale changes and prevents F2 work from obscuring the regression. No product code changes.
+- **Tests/validation:** Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #163 restores the damaged strings and records both requested proofs.
+
+## Commit #163 — restore corrupted desktop translations with UTF-8-safe additions
+
+- **SHA:** [3f4dd9f9402c3ac975c42c17bbcfade6e0420d4c](https://github.com/silicon-valley-mafia/TDrive/commit/3f4dd9f9402c3ac975c42c17bbcfade6e0420d4c)
+- **Message/date:** F1b: restore corrupted desktop translations [skip ci] — Deepesh J, 2026-12-08 05:10:58 UTC.
+- **Files:** `.review/AGENT-LOG.md` and 11 desktop locale catalogs; 53 additions and 33 deletions.
+- **Code changes:** Restores the 11 pre-existing corrupted translation values from #157 and reinserts the two F1a additions in those restored catalogs. Rewrites the Persian default-cache sentence using JSON Unicode escapes so no existing multi-byte Persian file content needs to be rewritten. AGENT-LOG includes the command `git grep -nP '\\x{FFFD}' -- frontend/src` with no output/exit code 1 and a comparison filter against #157 with no removed i18n lines.
+- **Root cause/motivation:** Apply the reviewer-mandated F1b restoration without reserializing entire locale files and corrupting other multilingual strings.
+- **Status:** **Agent claims F1b fixed; reviewer later verifies it in #165.**
+- **Classification:** Translation restoration; UTF-8-safe source edit; evidence log.
+- **Pros/cons:** The restoration is limited to the exact corrupted values while preserving all original translations; the Persian new strings are encoded with JSON escapes to avoid byte damage. The agent log gives reproducible proof commands rather than a general assertion.
+- **Tests/validation:** Reported proof 1: no U+FFFD under frontend/src. Reported proof 2: zero removed lines in the i18n diff against #157. These are agent-recorded outputs; the reviewer confirms the result in #165. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #165 marks F1/F1a/F1b VERIFIED and accepts F2 with three follow-ups; #164 has already introduced F2 in the chronological branch history.
+
+## Commit #164 — add unavailable-cache startup notice, recovery actions and cache-folder upload errors
+
+- **SHA:** [9e66bf7117ebad8cd192de1263daf777603e947e](https://github.com/silicon-valley-mafia/TDrive/commit/9e66bf7117ebad8cd192de1263daf777603e947e)
+- **Message/date:** F2: report unavailable cache folders and provide recovery actions [skip ci] — Deepesh J, 2026-12-08 05:23:08 UTC.
+- **Files:** backend datadir and tests; Wails binding/API; AppRoot.svelte and DOM tests; 25 desktop locale catalogs; 368 additions and 8 deletions.
+- **Code changes:** Adds `cacheFolderDescription` and `withCacheFolderError`; `CreateCacheTemp` now wraps failures with the selected/default cache-folder description so upload/temp errors identify the unavailable folder. Exposes `GetCacheLocationStartupIssue` through a Wails binding and frontend API. AppRoot waits for lifecycle startup, then on desktop queries the captured startup cache issue and displays an accessible alert when a selected cache volume could not be loaded. The notice offers Choose again and Use default location. Choosing a new folder or deleting the custom preference replaces the notice with a restart-required status. Errors in either action route through the existing app notification system. On mobile the query/notice is skipped. Adds tests for unavailable-volume notice, both recovery buttons, mobile omission and error messages naming the selected folder; adds three localized strings to the desktop catalogs.
+- **Root cause/motivation:** F2 from the reviewer found that an unavailable cache volume caused encrypted uploads, file upload staging and WebDAV PUT buffers to fail without a visible explanation or in-app recovery path; startup only printed the load error.
+- **Status:** **F2 initial implementation; reviewer accepts core behavior but opens F2a follow-ups in #165.**
+- **Classification:** Startup error UX; cache recovery; API/bindings; upload error propagation; desktop localization.
+- **Pros/cons:** Surfaces the selected folder problem and gives the user two recovery paths without manually deleting cache-location.json. It keeps mobile out of unsupported desktop-cache controls. The initial notice cannot be dismissed, including after it transitions to the restart status; its body renders the raw untranslated Go error chain (including implementation details/path text); and its CSS uses `--fg`, `--border` and `--bg-panel` variables not present in the shared design token set. These are the three reviewer F2a findings. The folder error formatter uses `%q`, which later causes escaped backslashes in Windows paths as exposed by #170's F6a review.
+- **Tests/validation:** Adds TestCreateCacheTempErrorNamesUnavailableCustomCacheFolder plus AppRoot DOM cases for recovery actions and mobile behavior. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #165 records F2 as fixed with F2a a1–a3 (dismiss button, translated/sanitized message, actual design tokens); F6 placement is separately promoted to blocker and prioritized next.
+
+## Commit #165 — verify F1b/F2, assign F2a follow-ups and promote Settings placement to blocker
+
+- **SHA:** [54df6ce97c57e738dfc6533f0cf323114f23cd2b](https://github.com/silicon-valley-mafia/TDrive/commit/54df6ce97c57e738dfc6533f0cf323114f23cd2b)
+- **Message/date:** review: verify F1b + F2 at 9e66bf71; F6 promoted to blocker (move to Settings); merge master first [skip ci] — Deepesh J, 2026-12-08 05:26:25 UTC.
+- **Files:** `.review/REVIEW.md`; 53 additions.
+- **Code changes/findings:** Reviewer verifies F1b: whole-tree U+FFFD search has one hit in `backend/mountfs/names.go:175`, already present at the earlier head and intentional; frontend/src has none; compare #157...#163 shows zero removed locale lines. F1, F1a and F1b are marked VERIFIED. F2 is marked FIXED after checking the startup issue binding, locked startup error capture, cache-folder upload errors, mobile skip and both recovery buttons. F2a records three remaining issues: (a1) notice cannot be dismissed, including restart state; (a2) body shows raw untranslated Go error chain rather than a translated sentence with only the folder name; (a3) CSS uses nonexistent `--fg`, `--border`, `--bg-panel` rather than `--color-text`, `--color-border-soft`, `--color-surface-1`. The owner decision makes F6 a blocker: move the cache UI from ProfileMenu to a desktop-only Storage section in Settings, include current path/Change/Use default/Open folder, show restart status inline, show startup warning there, add Open Settings to the startup notice, remove profile-menu controls and stale SVG, add Settings DOM/E2E tests, and keep ProfileMenu byte-identical to master. The reviewer first requires merging current master commit d1f8b257 via a merge commit (no rebase/force-push).
+- **Root cause/motivation:** Close F1, identify UX/accessibility polish for F2, and incorporate the owner's decision that cache management belongs in the Storage section rather than the profile menu.
+- **Status:** **F1/F1a/F1b VERIFIED; F2 FIXED with F2a follow-ups; F6 promoted to blocker.**
+- **Classification:** Reviewer verification; UX follow-ups; owner-directed product architecture change; merge-master requirement.
+- **Pros/cons:** Provides explicit acceptance criteria and avoids expanding the startup notice's raw diagnostics into user-facing copy. It clearly separates the next blocker from lower-priority F2a and F3/F7/test tasks.
+- **Tests/validation:** Review-level source inspection and command-output verification; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #166 updates the directive to merge master first, then move all cache-location UI into Settings; #167 merges master, #168 verifies it, and #169 implements F6.
+
+## Commit #166 — issue the revised work order: merge master, then F6, F2a and remaining tasks
+
+- **SHA:** [7588e1b7df7a68d4135f0e250d169acebfba2530](https://github.com/silicon-valley-mafia/TDrive/commit/7588e1b7df7a68d4135f0e250d169acebfba2530)
+- **Message/date:** review: directive, merge master, then move cache location into Settings (F6) [skip ci] — Deepesh J, 2026-12-08 05:26:29 UTC.
+- **Files:** `.review/DIRECTIVE.md`; 18 additions and 11 deletions.
+- **Code changes:** Marks F1/F1a/F1b verified and F2 done pending F2a. Orders M (merge origin/master d1f8b257 with merge commit only), F6 (desktop Storage section and remove ProfileMenu controls), F2a, F3 decision/implementation, F7 proposal only, then T1/T3/T4. Defines one CI run after M+F6 on the fourth code commit or final F6 commit, whichever comes first, and one at the end of the round. Adds standing gates: empty U+FFFD grep, gofmt on changed Go files and vitest on changed frontend files. Explicitly leaves F4/F5 code/F8/F9/T2/T5/T6 out of scope.
+- **Root cause/motivation:** Align agent work to the owner's F6 placement decision and preserve remaining round CI budget.
+- **Status:** **Reviewer directive update only; State GO.**
+- **Classification:** Scope/priority control; merge policy; CI run schedule; quality gates.
+- **Pros/cons:** Gives a strict sequence and pre-push validation gates; disallows rebase/force-push and limits the round to two remaining CI runs. It intentionally defers F2a polish until after the Settings move, when the notice UI is being reshaped.
+- **Tests/validation:** Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #167 performs the required master merge; #168 records reviewer verification.
+
+## Commit #167 — merge master commit d1f8b257 into the feature branch
+
+- **SHA:** [e8e140e690b38ae321fe06a0409931757ed0a4af](https://github.com/silicon-valley-mafia/TDrive/commit/e8e140e690b38ae321fe06a0409931757ed0a4af)
+- **Message/date:** M: merge origin/master (d1f8b257) [skip ci] — Deepesh J, 2026-12-08 05:37:50 UTC.
+- **Files:** Merge commit; 5,598 additions and 99 deletions in the merge diff. Major incoming areas include v2.4.0 release notes/build metadata, release workflow and packaging, README usage-privacy documentation, backend analytics recorder/sender/state and tests, app analytics notice, transfer metrics for upload/download/resumable paths and related service tests.
+- **Code changes:** Merges the current master head `d1f8b257` into the work branch with a normal two-parent merge commit, bringing in the current 2.4.0 release line and its usage-statistics/analytics implementation plus packaging and build updates. This is upstream integration, not a standalone cache-location feature patch.
+- **Root cause/motivation:** The owner/reviewer required the latest master changes—especially the SettingsWindow Usage privacy changes and release/MPV fixes—to be present before relocating cache controls into Settings.
+- **Status:** **Master merge completed; reviewer verification follows in #168.**
+- **Classification:** Merge commit; upstream integration; release/analytics/transfer-metrics baseline.
+- **Pros/cons:** Avoids rebasing and keeps the feature branch based on the required current master ancestry. The merge brings substantial unrelated product surface (usage analytics, privacy notice, transfer metrics and v2.4.0 packaging) into the PR history; those changes should be attributed to master rather than credited to the cache-location implementation.
+- **Tests/validation:** Commit message carries `[skip ci]` per the directive. Exact-SHA check-runs query returned zero runs. Reviewer later confirms compare `d1f8b257...e8e140e6` is behind_by 0 / ahead_by 167, no master-only files were reverted, the Usage privacy Settings row remains, no conflict markers exist, and U+FFFD remains only in the pre-existing intentional mountfs source entry.
+- **Follow-up:** #168 records that verification; #169 then implements the F6 Settings move on top of this merge.
+
+## Commit #168 — verify the master merge and retain the Settings privacy row
+
+- **SHA:** [cad7bd4d0c5ec8fcd6aceebd49559195b994bca2](https://github.com/silicon-valley-mafia/TDrive/commit/cad7bd4d0c5ec8fcd6aceebd49559195b994bca2)
+- **Message/date:** review: M (merge master) verified at e8e140e6 [skip ci] — Deepesh J, 2026-12-08 05:55:21 UTC.
+- **Files:** `.review/REVIEW.md`; 9 additions.
+- **Code changes/findings:** Reviewer marks M VERIFIED after comparing `d1f8b257...e8e140e6`: behind_by 0 and ahead_by 167. The changed-file set contains this PR's files plus `.review/*`; no master-only file was unintentionally reverted. The Usage privacy row added by master remains in SettingsWindow. No conflict markers exist. The U+FFFD search finds only the pre-existing `backend/mountfs/names.go:175` entry.
+- **Root cause/motivation:** Record independent review of the required master merge before F6 code changes.
+- **Status:** **Merge verified by reviewer.**
+- **Classification:** Merge review; ancestry verification; conflict/revert check.
+- **Pros/cons:** Provides evidence that master is fully merged and its Settings changes were retained. It is review-only and consumes no agent CI budget.
+- **Tests/validation:** Reviewer-reported compare counts, file-set inspection, conflict-marker scan and U+FFFD scan; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #169 implements the Storage Settings UI against the verified SettingsWindow baseline.
+
+## Commit #169 — move cache-location controls from ProfileMenu to desktop Settings → Storage
+
+- **SHA:** [3b5a4dc6f3d26ab6f64200ecb901f20aa3f16961](https://github.com/silicon-valley-mafia/TDrive/commit/3b5a4dc6f3d26ab6f64200ecb901f20aa3f16961)
+- **Message/date:** F6: move cache location into Settings and cover Storage actions — Deepesh J, 2026-12-08 06:08:36 UTC.
+- **Files:** SettingsWindow/settings store/DOM tests; AppRoot; backend OpenCacheLocation API/tests/binding; i18n section-label catalogs; E2E settings spec/mocks; ProfileMenu and tests removed; outdated SVG preview deleted; review log. 391 additions and 242 deletions.
+- **Code changes:** Adds a desktop-only `storage` SettingsSection with FolderCog icon, label catalog entries and Settings navigation. The Storage panel shows the current `getCacheLocation().directory` with a `(default)` suffix when base is empty; supports Change, conditional Use default, Open folder and inline restart status; displays startup cache-location issue as a warning. `OpenCacheLocation` validates the directory, then invokes Explorer/open/xdg-open with the selected path as a single argument (no shell interpolation). AppRoot's startup notice gains an Open Settings button targeting `storage`. Removes both cache controls, handlers, imports, cacheBusy state and DOM/E2E assertions from ProfileMenu; deletes the obsolete profile-menu screenshot SVG. Adds Settings DOM/E2E coverage for Storage navigation, path/warning display, conditional reset row and Change/Use default/Open folder calls. Reviewer later confirms ProfileMenu.svelte and its DOM test blobs match master byte-for-byte.
+- **Root cause/motivation:** Owner decision in #165 required all cache-location configuration to live under Settings → Storage, not in the account/profile menu, and required a real folder-open action.
+- **Status:** **F6 initial implementation; reviewer records one red CI run and opens F6a/F6b in #170.**
+- **Classification:** Settings IA/UI; desktop-only controls; OS file-manager bridge; E2E and DOM tests; profile-menu cleanup.
+- **Pros:** Aligns the feature with the application's Settings architecture; keeps unsupported controls off mobile; exposes the actual selected/default path; adds Open folder; removes obsolete menu/screenshot surface; uses direct process arguments to avoid shell injection.
+- **Cons / risks:** `OpenCacheLocation` calls `command.Start()` followed by `command.Process.Release()`; this does not reap the child process and can leave a zombie on Linux. The command test compares `command.Path` to the bare executable name, but `exec.Command` resolves it through LookPath (e.g. `/usr/bin/xdg-open`), so the Linux/darwin subtests can fail on Linux. `withCacheFolderError` formats the folder with `%q`, escaping Windows backslashes in user-visible errors; `OpenCacheLocation` also uses `%q` for its non-directory message. The AppRoot Open Settings button is hard-coded English rather than using desktopText/catalogs. The Storage panel body is hard-coded English like other embedded Settings panels; reviewer allows that for now but explicitly requires Open Settings itself to be localized. The startup warning still cannot be dismissed, renders raw untranslated Go error text and uses nonexistent CSS tokens; these F2a defects remain to be fixed. The Settings copy also retains the generic status text where the F6 spec called for a dedicated inline message; the actual body is English, consistent with current embedded panels.
+- **Tests/validation:** Adds/updates Settings DOM and E2E cases; includes TestCacheLocationOpenCommandPassesSelectedPathAsSingleArgument. Reviewer records workflow run [47999804635](https://github.com/silicon-valley-mafia/TDrive/actions/runs/47999804635) as the first CI run of the round: Android and Static/vulnerability analysis passed; Generated bindings, Tests/frontend build, Wails Windows/amd64 and targeted race detector failed; Linux/macOS builds, iOS, WebKit and Browser contracts were still running at review time. The current audit connector's exact-SHA check-runs query returned zero and its direct run lookup returned 404, so the above matrix is specifically attributed to the branch's reviewer record, not independently retrieved run details. Local Go/Vitest execution was recorded as BLOCKED in the agent log due DNS/clone access.
+- **Follow-up:** #170 records four F6a blocker fixes: regenerate Wails bindings; stop `%q` path escaping; fix the command.Path test expectation; wait/reap the file-manager child. F6b asks to localize Open Settings. The same review corrects inaccurate agent-log references to two SHAs that are not on the branch and corrects the claim that an external reviewer made the master merge.
+
+## Commit #170 — reviewer records F6 CI failures and assigns F6a/F6b corrections
+
+- **SHA:** [f7c60b69f57f078940ecd1bbcf44c214a786fa56](https://github.com/silicon-valley-mafia/TDrive/commit/f7c60b69f57f078940ecd1bbcf44c214a786fa56)
+- **Message/date:** review: F6 at 3b5a4dc6, CI run 1 red (4 jobs), F6a defects + log corrections [skip ci] — Deepesh J, 2026-12-08 06:15:30 UTC.
+- **Files:** `.review/REVIEW.md`; 37 additions.
+- **Code changes/findings:** Reviewer records workflow run 47999804635 as run 1 of the round budget. Android and static/vulnerability analysis passed; Generated bindings, Tests/frontend build, Wails build (Windows/amd64), and targeted race detector failed; Linux/macOS builds, iOS, WebKit and Browser contracts were still in progress at review time. It confirms ProfileMenu.svelte/DOM test match master, SVG deleted, Storage hidden on mobile, OpenCacheLocation binding ID hash and direct-argument process call. It corrects two AGENT-LOG inaccuracies: SHAs `89e6560` and `768835b` do not exist on this branch (F6 was one commit, #169), and the master merge was not authored by an external reviewer—Deepesh authored #167. It requires all future SHAs in the agent log to be accompanied by `git log --oneline` evidence. F6a blocker list: (a1) regenerate bindings using `wails3 generate bindings -clean=true -ts -i`, do not hand-edit; (a2) replace `%q` when formatting user-visible Windows paths in `withCacheFolderError` and OpenCacheLocation; (a3) change the test to assert `filepath.Base(command.Args[0])` or the argument instead of `command.Path`, then capture actual Linux internal/app test output; (a4) reap the file-manager child with `command.Wait()` in a goroutine instead of Process.Release. F6b asks to localize the AppRoot Open Settings action; the other embedded Storage panel body may remain English for now, and the Open folder row may remain as designed. Local Go/Vitest tests are documented as BLOCKED because DNS prevented cloning/running the repository locally.
+- **Root cause/motivation:** Independent review of the new Settings implementation plus the scheduled CI run exposed a mix of generated-code drift, Windows path formatting, test portability and child-process lifecycle defects.
+- **Status:** **F6 remains a blocker until F6a/F6b are addressed and verified.**
+- **Classification:** Reviewer CI report; generated bindings; Windows path UX; portable Go tests; subprocess lifecycle; localization; audit-log accuracy.
+- **Pros/cons:** Turns the red CI jobs into actionable defects and records which parts of F6 were correctly implemented. The current GitHub connector did not return check-runs for the exact F6 SHA and a direct API lookup for run 47999804635 returned 404; therefore its detailed run matrix is retained as reviewer-recorded evidence, not independently re-fetched in this audit.
+- **Tests/validation:** Reviewer source inspection plus recorded run 47999804635; exact-SHA check-runs query returned zero and direct run endpoint was unavailable. Local Go/Vitest status was BLOCKED per the agent log, not PASS.
+- **Follow-up:** Continue at #171 with the current reviewer directive and resolve F6a/F6b plus F2a in the assigned order. The review specifies a single batch of up to four code commits, with only the fourth triggering the next CI run; do not re-run or trigger CI outside that budget.
