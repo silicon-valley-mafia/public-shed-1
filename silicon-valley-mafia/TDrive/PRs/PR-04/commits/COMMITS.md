@@ -4072,3 +4072,135 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Prevents a second shutdown path from returning before active transfer generations are finished, and avoids releasing a gate owned by the first caller. The sentinel still tells the second caller the other path owns the gate; ServiceShutdown's policy for continuing engine teardown after this sentinel should remain aligned with the intended logout cleanup sequence.
 - **Tests/validation:** Adds TestStopAndWaitJoinsAnExistingDrain and extends TestStopAndWaitCancelsAndDrainsEveryTransferGeneration to include resumable upload admission. The source log says local Go tests could not run because only Go 1.23.2 was available for a Go 1.26.11 project. [skip ci]; no CI run was triggered during the reviewer hold.
 - **Follow-up:** Continue with #311; keep the required post-hold CI run separate from the source-level claims and verify logout/service shutdown sequencing on the completed branch.
+
+
+## Commit #311 — record R1-CI-1 failures and lift the temporary CI hold
+
+- **SHA:** [afb897128598fc53745c4f33230ddbd4ebcbdb97](https://github.com/silicon-valley-mafia/TDrive/commit/afb897128598fc53745c4f33230ddbd4ebcbdb97)
+- **Message/date:** review: R1-CI-1 failure details from run 48097039728; CI pushes open again [skip ci] — silicon-valley-mafia, 2026-12-08 15:59:28 UTC.
+- **Files:** .review/REVIEW.md; 12 additions and 2 deletions.
+- **Code changes:** Removes the earlier 17:45 UTC CI hold and records the reported failures from run 48097039728 on head a1da1cfc. The reviewer describes three failing jobs but two underlying issues: Tests/frontend build stops at TypeScript TS7053 in desktop-copy.test.ts because a plain string indexes a locale catalog; targeted race and Windows Wails each end with a bare package FAIL after TestUploadResultTracksFailedSelectionIndexes completes, with no Go test failure or panic printed. The review hypothesizes a process exit or kill from code called by internal/app tests and requests the last test names/JSON test output to identify the path. It then lifts the shared macOS-runner hold at 16:05 UTC because the github-mcp release has landed, restoring normal CI policy: code commits trigger CI, review-only commits skip.
+- **Root cause/motivation:** Replace the temporary shared-runner hold with an explicit diagnosis and allow the next deliberate CI run to validate the accumulated fixes.
+- **Status:** **Reviewer evidence and hold-lift instruction.** The recorded run is red; the two package failures are not yet explained by a named failing test.
+- **Classification:** CI failure diagnosis; memory preference regression; shared-runner scheduling.
+- **Pros/cons:** Distinguishes the TS type error from the unexplained bare Go test process exits, rather than mislabelling either as a test assertion. The suggested diagnosis is a hypothesis, not proof of which call causes process exit. Removing the hold restores normal validation capacity but does not make the previous run pass.
+- **Tests/validation:** Review-only [skip ci]. Run 48097039728 outcomes are taken from REVIEW.md; a direct Actions lookup was unavailable during this audit, so the matrix is not independently reproduced here.
+- **Follow-up:** #312 records the formal F7 hold-lift status; #313/#314 adjust memory preference writing and when the global Go heap target is applied.
+
+## Commit #312 — formally mark the F7 shared-runner hold as lifted
+
+- **SHA:** [72b07a033a94930a451d8166da0b3d63c25aeaed](https://github.com/silicon-valley-mafia/TDrive/commit/72b07a033a94930a451d8166da0b3d63c25aeaed)
+- **Message/date:** review: F7 hold lifted [skip ci] — silicon-valley-mafia, 2026-12-08 16:00:16 UTC.
+- **Files:** .review/REVIEW.md; one line added and one removed.
+- **Code changes:** Replaces the historical “hold until 17:45 UTC” directive with “hold lifted 16:10 UTC”; says the github-mcp release has merged and the next held batch (U1 cache headroom and transfer drain) may be pushed as one unsuppressed CI-triggering commit. Thereafter code commits follow the normal CI cadence and review-only commits carry [skip ci].
+- **Root cause/motivation:** Make the F7 scheduling state unambiguous after the reviewer’s release condition was met.
+- **Status:** **Process state only.** No code or tests changed.
+- **Classification:** CI scheduling; reviewer directive lifecycle.
+- **Pros/cons:** Avoids contributors continuing to skip CI after the hold expired. The timestamp differs slightly from #311's note that the hold was lifted at 16:05 UTC; #312 sets 16:10 UTC as the formal directive state.
+- **Tests/validation:** Review-only [skip ci]; no workflow run triggered.
+- **Follow-up:** #313 reverts the intermediate memory preference writer approach; #314 changes the timing of runtime memory-limit application.
+
+## Commit #313 — restore os.CreateTemp for the memory preference writer
+
+- **SHA:** [39235814c6f3d3a8f3b9a2aab43e6bebf8888ecd](https://github.com/silicon-valley-mafia/TDrive/commit/39235814c6f3d3a8f3b9a2aab43e6bebf8888ecd)
+- **Message/date:** fix: restore standard atomic temp-file creation for preference — Deepesh J, 2026-12-08 16:04:08 UTC.
+- **Files:** internal/app/memory_limit.go; four additions and ten deletions.
+- **Code changes:** Reverts the #306/#308 pinned-root random suffix temp creation to the standard os.CreateTemp(dir, ".memory-limit-*.tmp") pattern, uses file.Name as the staged path, and restores absolute os.Remove cleanup. The existing writer still chmods 0600, writes, Syncs, closes, then calls replaceMemoryLimitPreferenceFile to atomically replace the target on supported platform paths.
+- **Root cause/motivation:** #306/#308 introduced an unnecessarily complex random-name helper and an intermediate syntax break. The standard library's CreateTemp already provides random exclusive names and handles collision retry; the reviewer/agent chooses to restore that simpler API.
+- **Status:** **Preference writer implementation simplification.** It removes the helper added in #306/#308 but also backs away from descriptor-relative temporary-file creation/cleanup.
+- **Classification:** Preference persistence; temp-file lifecycle; maintainability vs path-race trade-off.
+- **Pros/cons:** Removes custom crypto/rand/PID fallback and reduces writer complexity while retaining the private 0600 mode and sync/replace flow. It restores absolute path cleanup and temp creation, so the #304 read-side pinning is stronger than the write-side directory handling; whether this is acceptable depends on the data-directory replacement threat model. The final replace helper remains an absolute-path operation.
+- **Tests/validation:** No test changes. The previous root-pinned writer path from #306 had malformed source until #308; this commit deliberately restores the standard CreateTemp flow. No exact passing workflow is attributed to #313.
+- **Follow-up:** #314 adjusts runtime memory-limit timing; #317 removes the now-obsolete randomMemoryPreferenceSuffix helper imports/function.
+
+## Commit #314 — apply the Go memory soft limit after core initialization
+
+- **SHA:** [0eb76fa594fe5f7a663f4b0612d7152d827d5449](https://github.com/silicon-valley-mafia/TDrive/commit/0eb76fa594fe5f7a663f4b0612d7152d827d5449)
+- **Message/date:** fix: apply memory limits after backend initialization — Deepesh J, 2026-12-08 16:09:19 UTC.
+- **Files:** backend/daemon/server.go; frontend/src/ui/i18n/desktop-copy.test.ts; internal/app/app.go; internal/app/auth_startup_test.go; +36/−13.
+- **Code changes:** Moves daemon ApplyFromFile out of the pre-engine startup section and into the point after the core engine has been created and assigned. Moves GUI applyMemoryLimitPreference similarly from after processlock acquisition to after core engine construction and Client setup. The code comments explain that database/core service initialization needs normal bootstrap headroom and that the saved preference should govern the running backend after readiness. Adds preserveGoMemoryLimit(t) in auth_startup_test.go, saving the process's prior debug.SetMemoryLimit(-1) value and restoring it with t.Cleanup. Adds assertions that successful backend startup sets a positive Go soft limit and failed engine construction leaves the default unlimited limit unchanged. It also fixes the locale placeholder test's TS7053 indexing error by assigning the locale table to a Readonly<Record<string,string>> view before indexing by a string.
+- **Root cause/motivation:** Applying an aggressive heap limit before DB/core initialization can constrain bootstrap work and made it difficult to distinguish failed startup from a configured runtime. Tests also mutate a process-global Go runtime setting and must restore it between cases. The review run #311 additionally identified the locale test's strict-indexing type error.
+- **Status:** **Startup timing correction, test isolation and TypeScript compile correction.**
+- **Classification:** Go runtime policy; startup lifecycle; process-global test isolation; locale-test type safety.
+- **Pros/cons:** Applies the preference only once the active backend is ready, and ensures tests do not leak a modified memory limit into later package tests. There is a trade-off: startup allocations occur before the configured limit takes effect, so the preference does not govern engine/bootstrap allocations. The setting is a Go soft heap target, not a process RSS cap or the still-unimplemented shared transient reservation budget.
+- **Tests/validation:** Extends backend startup tests for positive limit after successful core initialization and unchanged limit after failed construction. The desktop-copy test's indexing is now explicitly typed. No result for this exact SHA is claimed from the commit; #316 records the batch CI state.
+- **Follow-up:** #315 adds detached URL-run fencing and typed HTTP error codes; #316 records CI correction; #320 strengthens the startup/locale DOM assertions.
+
+## Commit #315 — fence URL transfers detached by dashboard teardown and classify HTTP errors
+
+- **SHA:** [a7eab7ed8187833df182ce49b4576d6f1a6f8508](https://github.com/silicon-valley-mafia/TDrive/commit/a7eab7ed8187833df182ce49b4576d6f1a6f8508)
+- **Message/date:** U1: fence detached imports and classify download errors — Deepesh J, 2026-12-08 16:11:47 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go and tests; frontend/src/modules/transfers.ts and transfers DOM tests; internal/app/app.go; internal/app/operation.go and tests; +137/−7.
+- **Code changes:** Adds a stable ErrURLDownloadNotFound for HTTP 404/410 and maps HTTP 413 to ErrURLDownloadTooLarge. Maps URL timeout, blocked-address, not-found and too-large sentinels into stable operation codes deadline_exceeded, permission_denied, not_found and file_too_large. Filename sanitation now recognizes Windows superscript reserved device aliases COM¹/COM²/COM³ and LPT¹/LPT²/LPT³ in addition to ordinary numbered aliases. In transfers.ts, an active URL batch stores a transferId and cancelRequested state; dashboard teardown increments the generation, requests CancelUpload once for a detached active URL run, prevents recovery/new work from entering while that run is still unwinding, and on completion clears the stale aggregate direction/activity and wakes the newly created queue. Adds a DOM regression: teardown while an URL-import App promise is pending, confirm cancel, confirm recovery/direct work is fenced, then resolve the old call and verify a new URL item starts and its transfer state is released.
+- **Root cause/motivation:** Leaving the dashboard unsubscribes transfer surfaces, but an active URL import promise and its upload-ID-zero events could continue in the background. That detached run could leave aggregate Activity state stuck, race a new dashboard queue, or let recovery work start while the old transfer still owns the backend upload slot. Separately, HTTP 404/410 were being mapped to generic operation_failed rather than not_found; Windows' documented superscript COM/LPT aliases were not being rejected.
+- **Status:** **Transfer teardown fencing and typed URL error classification added.**
+- **Classification:** Frontend transfer lifecycle; stale-generation isolation; HTTP operation taxonomy; Windows filename policy.
+- **Pros/cons:** Cancels a detached URL run once and holds new recovery/queue admission until the old bridge promise settles, avoiding stale event attribution. Stable error codes improve UI handling and tests. The transfer gate depends on the old URL promise eventually settling; backend HTTP timeouts provide a bound, but a stalled App bridge could still hold new uploads until cancellation returns. The superscript alias table is based on Windows filename semantics and must remain aligned with any shared reserved-name helper.
+- **Tests/validation:** Adds TestURLDownloaderMapsMissingHTTPResourcesToNotFound for 404 and 410, TestURLDownloaderMapsHTTP413ToTooLarge, TestSafeURLDownloadFilenamePrefixesWindowsSuperscriptDeviceNames, operation-code tests and a transfers DOM test for teardown/reattachment. The source AGENT-LOG says Go/Vitest were not run locally because no TDrive checkout/deps and the available Go 1.23.2 was below required 1.26.11. The commit carried [skip ci] during the reviewer F7 hold, so no CI pass is claimed.
+- **Follow-up:** #316 records the CI state and corrected test failures; #317 removes unused custom temp-name helper; #319 refreshes all cache-notice labels when active locale changes.
+
+## Commit #316 — record CI correction progress for the memory and URL lifecycle batch
+
+- **SHA:** [20262c6e797db3c26d8e09bcb839faf7600cd193](https://github.com/silicon-valley-mafia/TDrive/commit/20262c6e797db3c26d8e09bcb839faf7600cd193)
+- **Message/date:** docs: record R1 CI correction progress [skip ci] — Deepesh J, 2026-12-08 16:13:00 UTC.
+- **Files:** .review/AGENT-LOG.md; 13 additions.
+- **Code changes:** Records the reported failures from run 48097039728 and correction in #314: TypeScript locale indexing is fixed; the previous bare FAIL on race and Windows Wails was investigated by moving the global memory limit application until after engine construction and restoring the runtime limit in tests. Also states #313 restored os.CreateTemp in memory preference writer after the #306/#308 helper and records that #315 adds U1 URL error classification / detached import fencing.
+- **Root cause/motivation:** Update the append-only agent log with what changed after a red CI run and avoid treating the first fixes as validated until the new workflow executes.
+- **Status:** **Evidence/progress log only.** It contains no product source change.
+- **Classification:** CI diagnosis; review checkpoint; implementation handover.
+- **Pros/cons:** Links a global runtime-state test issue to the unexplained package-exit symptoms and records the fix. It is still based on source/reviewer analysis rather than a completed green run for the post-fix head.
+- **Tests/validation:** Review log only [skip ci]. No passing job result is claimed for #313–#315 by this note.
+- **Follow-up:** #317 removes the obsolete custom temp helper imports; #318 adds the missing German/Dutch translations; #320 improves notice scoping/runtime restoration assertions.
+
+## Commit #317 — remove obsolete custom random temp-name helper
+
+- **SHA:** [fd2cbf8b70d3f97af09777c7a6d4cabaec40abe9](https://github.com/silicon-valley-mafia/TDrive/commit/fd2cbf8b70d3f97af09777c7a6d4cabaec40abe9)
+- **Message/date:** fix: remove obsolete memory preference temp helper [skip ci] — Deepesh J, 2026-12-08 16:15:15 UTC.
+- **Files:** internal/app/memory_limit.go; 10 deletions.
+- **Code changes:** Deletes randomMemoryPreferenceSuffix and removes crypto/rand/encoding/hex imports, now unused after #313 restored os.CreateTemp.
+- **Root cause/motivation:** Remove dead code left behind by the pinned-root temp creation implementation that was reverted.
+- **Status:** **Dead-code/import cleanup only.**
+- **Classification:** Go cleanup; unused helper.
+- **Pros/cons:** Removes the obsolete custom random suffix implementation and leaves standard library temp naming. No behavioral downside after the revert.
+- **Tests/validation:** No tests changed; [skip ci] and no exact CI result attached.
+- **Follow-up:** #318 translates the memory Max label into German and Dutch.
+
+## Commit #318 — translate the memory Max label into German and Dutch
+
+- **SHA:** [ec6214bbdc65f87e855b150acc1eefe6e8cc2c4f](https://github.com/silicon-valley-mafia/TDrive/commit/ec6214bbdc65f87e855b150acc1eefe6e8cc2c4f)
+- **Message/date:** i18n: translate memory limit maximum in German and Dutch [skip ci] — Deepesh J, 2026-12-08 16:15:33 UTC.
+- **Files:** frontend/src/ui/i18n/catalogs/desktop/de.json and nl.json; one replacement each.
+- **Code changes:** Replaces the untranslated English “Maximum” value with German “Obergrenze” and Dutch “Bovengrens” while retaining the {maximum} placeholder and MiB unit.
+- **Root cause/motivation:** The memory limit Settings labels were otherwise translated in those catalogs, but the Max label still used the English fallback.
+- **Status:** **Two catalog-string corrections only.**
+- **Classification:** Internationalization; translation completeness.
+- **Pros/cons:** Completes the specific German and Dutch label without changing placeholders or UI behavior. No translation-quality review is recorded beyond the string edit.
+- **Tests/validation:** No test change; [skip ci] and no workflow result claimed.
+- **Follow-up:** #319 refreshes all cache-notice action labels when the active locale changes.
+
+## Commit #319 — derive all cache-location notice labels from the active locale
+
+- **SHA:** [a885dac5acef2ef8503e65169097ceccfa07cab2](https://github.com/silicon-valley-mafia/TDrive/commit/a885dac5acef2ef8503e65169097ceccfa07cab2)
+- **Message/date:** fix: refresh cache notice labels with the active locale — Deepesh J, 2026-12-08 16:16:05 UTC.
+- **Files:** frontend/src/ui/app/AppRoot.svelte and AppRoot.dom.test.ts; +36/−10.
+- **Code changes:** Adds a derived cacheLocationNoticeLabels object keyed off $desktopLocale and routes notice title, dismiss aria-label, Details summary, Choose again, Use default location and Open Settings through those derived labels. Adds lang to the notice container using the active locale. Extends the existing Hindi locale-switch DOM test to verify each visible label and dismiss accessible name updates when the locale changes, rather than only checking the Open Settings button.
+- **Root cause/motivation:** #232 had already made the notice body react to a locale change, but the actions/accessibility labels were still translated once and stored as static component text; after changing locale, body and controls could display different languages.
+- **Status:** **Reactive locale consistency fix with expanded DOM test.**
+- **Classification:** Svelte reactive localization; accessibility labels; DOM regression coverage.
+- **Pros/cons:** Keeps all notice copy and action labels in the same active locale and adds the lang attribute for assistive technologies. Derived labels must be refreshed whenever new notice actions or accessible names are added.
+- **Tests/validation:** Extends the Hindi locale-switch DOM test to check title, details, choose-again, use-default, Open Settings and dismiss label. [skip ci]; no exact post-fix CI result claimed.
+- **Follow-up:** #320 scopes the notice-action selectors to the notice itself and corrects the runtime memory-limit restoration expectation in startup tests.
+
+## Commit #320 — scope cache-notice action assertions and correct the restored Go runtime limit expectation
+
+- **SHA:** [3f4be8b80689c6fee06f1c1bd0078d0eed1b2104](https://github.com/silicon-valley-mafia/TDrive/commit/3f4be8b80689c6fee06f1c1bd0078d0eed1b2104)
+- **Message/date:** test: assert restored runtime limit and scoped notice actions — Deepesh J, 2026-12-08 16:18:15 UTC.
+- **Files:** frontend/src/ui/app/AppRoot.dom.test.ts and internal/app/auth_startup_test.go; +5/−3.
+- **Code changes:** Changes the Hindi cache-notice DOM test to first locate .cache-location-notice, then find its dismiss button and Open Settings action within that notice, avoiding accidental matches against unrelated page buttons. Corrects TestBackendConstructionFailureReleasesReadinessAndLock to expect debug.SetMemoryLimit(-1) to return the previous configured/unlimited value math.MaxInt64, rather than -1. The call sets the runtime limit to -1 (unlimited) and returns the prior limit; the test now asserts the restored process-global setting had not been changed by a failed backend startup.
+- **Root cause/motivation:** The broader AppRoot component may contain other buttons with aria-label attributes; the previous selector was not scoped to the notice. The Go test misunderstood debug.SetMemoryLimit return semantics and expected the input argument rather than the old value.
+- **Status:** **Test expectation/scope correction only.** Production memory-limit and locale behavior unchanged.
+- **Classification:** DOM selector precision; Go runtime-global test assertion.
+- **Pros/cons:** Makes both regressions assert the intended element/state. The debug.SetMemoryLimit assertion explicitly documents the API's previous-value return behavior, and the DOM test no longer risks unrelated controls satisfying the locator.
+- **Tests/validation:** Updates one DOM test and one Go assertion. No run is associated with this commit; it was committed after the reviewer hold was lifted.
+- **Follow-up:** Continue at #321; verify later CI results include the #314 global-memory-limit test restoration and the #315 dashboard teardown/detached import regression.
+
