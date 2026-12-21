@@ -8812,3 +8812,99 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The run 48344887976 status in the agent log is only a first-poll snapshot, not the final result. Its run ID and related historical runs returned 404 through the available Actions API in this audit. Queued iOS/Darwin/WebKit lanes cannot be counted as passed.
 - **Tests / validation:** [skip ci]. No tests or production code changed. The source log reports 11 jobs created for run 48344887976 on 8ff9fa6; no failures were reported at first poll, but no exact final workflow result was independently retrievable here.
 - **Follow-up:** Reconcile run 48344887976 and continue auditing subsequent PR #4 commits. Separately investigate W-B3 Windows test portability rerun after #646 and W-B4 source-local staging behavior/fallback. Do not merge the U3 test batch or W-B3 status into a claim of full PR validation.
+
+## Commit #655 — measure small plaintext upload write paths under default and custom cache roots
+
+- **SHA:** [c979884174b3a68d5e9e4b645b430102ce0b112d](https://github.com/silicon-valley-mafia/TDrive/commit/c979884174b3a68d5e9e4b645b430102ce0b112d)
+- **Parent:** b5ea06bd58dcd4955733fda3c7bb3404ae3e19f1.
+- **Message:** W-01: measure small upload writes under default and custom cache
+- **Author/date:** Deepesh J — 2026-12-09 16:11:09 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (117 additions, 1 deletion overall).
+- **Code changes:** Adds a reusable test upload fixture in writepaths_test.go: an in-memory SQLite database migrated for a personal channel, a tgclient.Fake seeded with a channel peer, a PeerResolver, an EmitOp callback that projects upload metadata, deterministic actor/time callbacks and a Service instance. Adds TestWritePathHarnessMeasuresSmallUploadDefaultAndCustom. For each cache configuration it creates a small plaintext source before the write-path snapshot, invokes the real filesvc.Service.Upload, checks that exactly one uploaded file is recorded with the expected size, and then asserts that the harness observed no unknown paths, filesystem deltas, removals or staging/cache telemetry events. Updates the W-01 row of .review/SPEC-MATRIX.md to mark this scenario as implemented/pending exact-head CI and records the batch in the agent log.
+- **Root cause / motivation:** The W-00 write-path harness was in place; W-01 begins using it against a real upload service to prove that an ordinary small plaintext upload does not create extra cache or temporary staging files, under both default and custom cache configuration.
+- **Status:** **Test scenario implemented; no production upload code changed.** It provides source-level regression coverage for the absence of extra small-upload scratch writes. It does not validate larger multipart uploads or encryption paths.
+- **Classification:** Backend integration-style test; write-path measurement; regression coverage.
+- **Pros:** Exercises the actual Service.Upload path with a fake Telegram client and database projection rather than mocking the file service; checks default/custom configurations and unknown/untracked writes, not just expected file presence.
+- **Cons / risks:** The fixture uses in-memory SQLite and a fake Telegram transport, so it validates local staging/write-path behavior rather than real Telegram network semantics. The source file is intentionally created before harness snapshots so the fixture itself is not counted as an upload temp.
+- **Tests / validation:** No [skip ci] marker; the source agent log records this as the fourth code commit in a W-01 batch and the exact-head CI trigger. The previous run 385 (48341846881) was on #643, not this commit. A source log later reports run 388 (48345813216) started on this head; exact final results were not retrieved through the current Actions API. No local Go execution.
+- **Follow-up:** #656 adds multipart coverage; #658 covers encrypted versus plaintext staging; #660 adds the low-memory profile scenario. Reconcile run 388 and any later exact-head run before marking W-01 complete/validated.
+
+## Commit #656 — measure plaintext multipart upload writes under default and custom cache roots
+
+- **SHA:** [44c0630cdcf1663309f6f73eb8eff3a396e288e0](https://github.com/silicon-valley-mafia/TDrive/commit/44c0630cdcf1663309f6f73eb8eff3a396e288e0)
+- **Parent:** c979884174b3a68d5e9e4b645b430102ce0b112d.
+- **Message:** W-02: measure multipart upload writes under default and custom cache [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 16:13:24 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (79 additions, 1 deletion overall).
+- **Code changes:** Adds TestWritePathHarnessMeasuresMultipartUploadDefaultAndCustom. It creates a source file, runs the real Service.Upload path under default and custom cache roots, and sets MaxUploadBytes to 4 bytes to force multipart splitting. It reads the persisted multipart receipts with projection.MultipartParts, checks the number and sizes of parts and verifies their total equals the source length. The write-path harness must report no unclassified paths, cache/temp file deltas, removed pre-existing files or staging/cache telemetry events. The SPEC-MATRIX W-02 row is changed from missing to implemented/pending exact-head CI.
+- **Root cause / motivation:** W-01 covers a small one-document upload, which is not sufficient to exercise multipart receipt creation and per-part handling. W-02 forces the actual upload service through multiple parts under both cache configurations and checks that plaintext multipart upload does not unexpectedly spill to temporary/cache files.
+- **Status:** **Multipart test added, but its initial fixture/expected sizes were incorrect.** The first version used the payload string “multipart upload payload” while asserting part sizes {4,4,4,12}, which do not match its byte length or the configured chunk boundary. #657 corrects the fixture and expected last-part size. Do not treat the initial #656 test as a valid passing assertion.
+- **Classification:** Backend integration test; multipart upload write-path measurement; test-first coverage.
+- **Pros:** Runs through Service.Upload and checks durable part metadata rather than only verifying a helper; covers both default and custom cache roots and asserts no extra scratch files.
+- **Cons / risks:** The fixture mismatch made the initial expected part vector unsound and would fail or misrepresent the intended segmentation. The test depends on the fake service/database fixture added in #655.
+- **Tests / validation:** [skip ci]. No local Go test result or exact-SHA CI result for #656. The source log said run 388 was active on #655 at the last poll; that is not evidence for #656.
+- **Follow-up:** #657 corrects the fixture to an explicit 13-byte payload and expected part sizes {4,4,4,1}. Recheck run 388 and later batch CI for the corrected test.
+
+## Commit #657 — correct the multipart test payload and final-part boundary
+
+- **SHA:** [b09bce1fc58557e42bceab4523220259a52285cb](https://github.com/silicon-valley-mafia/TDrive/commit/b09bce1fc58557e42bceab4523220259a52285cb)
+- **Parent:** 44c0630cdcf1663309f6f73eb8eff3a396e288e0.
+- **Message:** W-02: correct multipart fixture and part boundaries [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 16:14:02 UTC.
+- **Files changed:** .review/AGENT-LOG.md; backend/datadir/writepaths_test.go (10 additions, 2 deletions overall).
+- **Code changes:** Changes the multipart test fixture payload to the explicit 13-byte string “abcdefghijklm” and updates wantSizes from {4,4,4,12} to {4,4,4,1}. The resulting expected receipts describe three full four-byte parts and a one-byte tail. The test still checks the total stored bytes against the payload length. The agent log records that this was a fixture correction, not a production-code change.
+- **Root cause / motivation:** The test added in #656 had a payload length inconsistent with its expected part boundaries. With a 13-byte input and a four-byte part limit, the correct segmentation is 4 + 4 + 4 + 1.
+- **Status:** **Test fixture and expected boundary corrected.** No product bug was fixed or introduced; the commit makes the regression test internally consistent.
+- **Classification:** Test correction; fixture/boundary fix; documentation handover.
+- **Pros:** Uses an explicit, easily audited payload length and a part vector whose sum exactly matches the input; makes the intended final short part unambiguous.
+- **Cons / risks:** This validates receipt sizes and total byte accounting, not the content bytes of each remote part or Telegram's real network behavior. The test still depends on MaxUploadBytes semantics and the fake transport.
+- **Tests / validation:** [skip ci]. No local Go test or exact-SHA CI result for #657. The source agent log says run 388 (48345813216) on #655 was still in progress at its last poll.
+- **Follow-up:** #658 adds encrypted/plain upload cache-location and byte-size coverage. W-02 remains awaiting exact-head validation.
+
+## Commit #658 — measure encrypted ciphertext staging location/size and plaintext no-staging behavior
+
+- **SHA:** [c389c08a7da9e1477d3bd92087e35e748fe8768c](https://github.com/silicon-valley-mafia/TDrive/commit/c389c08a7da9e1477d3bd92087e35e748fe8768c)
+- **Parent:** b09bce1fc58557e42bceab4523220259a52285cb.
+- **Message:** W-03: measure encrypted upload ciphertext placement and size [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 16:16:01 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (111 additions, 4 deletions overall).
+- **Code changes:** Extends writePathEvent with a cacheDir field and updates parseWritePathEvents to preserve the logged cache_dir value, including quoted paths with spaces (it attempts strconv.Unquote on the raw field). Adds TestWritePathHarnessMeasuresEncryptedAndPlainUploadDefaultAndCustom. The test covers four combinations: default/custom cache crossed with plaintext/encrypted upload. It invokes the actual file service. Plain uploads must create no staging events; encrypted uploads must produce exactly one upload-ciphertext event. For this sub-64-KiB source, it computes the stored encrypted size as plaintext bytes plus the 50-byte TDE1 header and one 16-byte AEAD tag, then checks metadata size, the component/category, tdrive_cache storage classification, exact selected cache directory and peak bytes. All scenarios must leave no temporary files or unknown writes. The SPEC-MATRIX W-03 row is updated.
+- **Root cause / motivation:** The write-path audit needs to distinguish plaintext upload behavior from encrypted staging behavior and prove that encrypted temporary ciphertext is placed in the selected cache root, with byte accounting consistent with the TDE1 envelope. A component label alone is insufficient evidence of the actual selected cache path, so the parsed telemetry is extended to retain cache_dir.
+- **Status:** **Encrypted/plain write-path test coverage added; no production upload behavior changed.** It asserts the existing encrypted staging behavior and expected envelope size. The commit does not modify the upload service.
+- **Classification:** Backend integration tests; telemetry parser enhancement for tests; encrypted staging/write-path validation.
+- **Pros:** Checks both default and custom cache choices; verifies encrypted-vs-plain differences and actual cache directory; tests stored ciphertext size and peak staged bytes; also ensures cleanup/no residue.
+- **Cons / risks:** The exact size formula applies to the small single-part case tested: a 50-byte TDE1 header plus plaintext payload plus one 16-byte AEAD tag. Larger/chunked encryption can have different per-chunk overhead and is not established by this case. Parsing cache_dir from a structured log line must handle quoting/escaping robustly.
+- **Tests / validation:** [skip ci]. The source log records no local Go test run. Run 388 (48345813216) was still active on #655 at its last recorded poll; no exact-head result for #658 was independently retrieved.
+- **Follow-up:** #660 adds low-memory upload no-spill coverage. Keep the TDE1 arithmetic scoped to the tested one-chunk source and add multi-chunk encryption evidence separately if needed.
+
+## Commit #659 — record the U3 exact-head frontend boundary failure and correction plan
+
+- **SHA:** [881f4b1a4c711b384b931073673fdf5e2f0138d3](https://github.com/silicon-valley-mafia/TDrive/commit/881f4b1a4c711b384b931073673fdf5e2f0138d3)
+- **Parent:** 605960d72ff8438b5418df372001d434e6595be5 (the U3 CI handover commit #654); it continues the U3 stream separately from the W-01/W-02/W-03 write-path commits.
+- **Message:** U3: update failing boundary test oracle and CI state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:17:29 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (9 additions, 1 deletion).
+- **Code changes:** Adds a 16:17 UTC CI follow-up entry. It reports that exact-head run 48344887976 on SHA 8ff9fa6 failed four frontend assertions, all expecting defaultPrevented === false in the newly added negative boundary tests (no-drive/virtual view, outside-list, editable textarea and Files+tdrive-move sentinel drop). It says the 2,545 pre-existing tests passed and the four failures occurred before the no-import/capture-count checks. It records typecheck/lint success; lists Android, Static, Generated bindings, Browser contracts and targeted race as successful; Linux was still doing AppImage packaging/smoke checks; Windows media bundle was running; Darwin/iOS/WebKit were queued. It states the planned repair is to remove brittle negative defaultPrevented assertions while retaining side-effect and positive dragover checks, with no production change planned.
+- **Root cause / motivation:** Preserve the exact failure pattern and prevent a mistaken product-code regression diagnosis. The source log distinguishes the test oracle (drop consumption/default prevention) from the intended behavior (no capture/import outside valid targets or for the internal move sentinel).
+- **Status:** **CI/test-triage documentation only; no code behavior changed.** The four assertions still need the separately recorded test correction. The run itself was only partially polled in the source log and could not be independently retrieved from the current Actions API.
+- **Classification:** Agent-log update; CI failure triage; test-oracle correction plan.
+- **Pros:** Identifies all four brittle assertions, states that the existing 2,545 tests passed, preserves the successful checks separately from queued/in-progress lanes, and explicitly avoids a production-code change for a test-only issue.
+- **Cons / risks:** The workflow matrix is a historical source-log snapshot, not an independently verified final outcome. Queued iOS/Darwin/WebKit jobs and an in-progress Linux package job cannot be reported as passing. The follow-up needs to preserve the positive dragover and no-import side-effect tests when removing only the brittle assertions.
+- **Tests / validation:** [skip ci]. No test or production file changed. The source log attributes the partial run state to 48344887976 on 8ff9fa6; Actions run lookup returned 404 in this audit.
+- **Follow-up:** A later commit should adjust only the erroneous defaultPrevented expectations, then run a new bounded CI batch. The U3 native WebView manual check remains outstanding.
+
+## Commit #660 — verify Low-memory upload does not spill extra data to disk
+
+- **SHA:** [c44a359e28a26d2d9b544238877f9d7e6d8b4f99](https://github.com/silicon-valley-mafia/TDrive/commit/c44a359e28a26d2d9b544238877f9d7e6d8b4f99)
+- **Parent:** c389c08a7da9e1477d3bd92087e35e748fe8768c (the W-03 encrypted/plain write-path test commit #658); this continues the W-harness workstream in parallel with the U3 triage.
+- **Message:** W-04: verify low-memory upload does not spill to disk
+- **Author/date:** Deepesh J — 2026-12-09 16:18:58 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (113 additions, 1 deletion overall).
+- **Code changes:** Adds memory/debug imports and TestWritePathHarnessLowMemoryUploadDoesNotSpill. The test creates a source of 1 MiB plus 23 bytes and runs default/custom cache variants. It saves and restores the process Go soft memory limit and shared transient ProcessBudget limit in a defer. It calls memorylimit.Calculate for desktop ModeLow at a fixed 8 GiB RAM assumption and checks an effective limit of 256 MiB; it applies the profile and verifies the Go memory limit equals 256 MiB and the transient budget is 70% of that amount. It sets MaxUploadBytes to 128 KiB, uploads the source through the actual Service.Upload path, verifies the metadata size and exact multipart part count/sizes, and requires no unknown paths, cache/temp deltas, removals or write events. Updates the SPEC-MATRIX W-04 row and the agent handover, recording this as code commit 4/4 and the intended CI trigger.
+- **Root cause / motivation:** A low-memory configuration is intended to constrain memory use, not cause the upload pipeline to spill additional plaintext parts or scratch content to disk. W-04 measures the actual multipart upload under the Low preset and checks that no extra cache/temp artifacts are created.
+- **Status:** **Low-memory write-path test added; no production memory-limit or upload behavior changed.** The test validates a specific desktop Low-profile calculation and one 1 MiB multipart input in default/custom cache configurations. It is not a broad proof of all upload sizes or process-memory usage.
+- **Classification:** Backend integration test; memory-profile/write-path regression; test matrix update.
+- **Pros:** Applies the actual memory-limit API and verifies both the Go soft limit and shared transient budget; exercises multipart upload and exact part accounting under default and custom roots; restores global limits after each scenario.
+- **Cons / risks:** The test hardcodes an 8 GiB memory input to model the desktop Low profile and checks a 256 MiB effective value; behavior under dynamic host-memory detection or mobile profiles is outside this case. It measures file-system spill/write events, not peak RSS or total heap usage, so “does not spill to disk” must not be interpreted as a complete memory-safety proof.
+- **Tests / validation:** No [skip ci] marker; the source agent log says this is the fourth W-02/W-03/W-04 code commit and triggers a new exact-head CI run. Run 388 (48345813216) was recorded as active on #655 at an earlier poll, not validation for #660. No local Go tests or exact-SHA workflow result was independently retrieved here.
+- **Follow-up:** Retrieve the workflow on #660's exact head and inspect Go/frontend, static, targeted race and platform lanes. W-05 cancellation cleanup and W-06 Telegram failure cleanup remain separate write-path scenarios; #661 onwards continues the matrix.
