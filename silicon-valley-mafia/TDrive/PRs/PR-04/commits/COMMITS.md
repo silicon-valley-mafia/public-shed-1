@@ -8632,3 +8632,183 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The test changes package-level datadir overrides and process environment and therefore should not run concurrently with other tests that mutate the same global state unless isolated/serialized. It checks the selected-volume marker replacement case, not every startup error or every possible mount-root replacement race.
 - **Tests / validation:** No [skip ci] marker; the source handover says this was the fourth W-B3 code commit and intended to trigger exact-head CI run 381. The current audit did not yet retrieve a run result for this SHA. No local Go tests/gofmt were run. The test's presence is confirmed from the diff; passing status remains unverified.
 - **Follow-up:** Retrieve run 381 by exact head SHA and inspect the Go/frontend, static/vulnerability, targeted race, Windows/Linux MountDAV and other platform jobs. Recheck whether the U3 stale-File tests (#636 and #640) pass on the same integration head. Then update PR #4's deep analysis and tracker checkpoint with the actual run result and continue with the next source commit after #643.
+
+## Commit #644 — test File-drop target boundaries under stale drag state
+
+- **SHA:** [79606a7a2b9e90ff464896f94d4e7a570b4589f7](https://github.com/silicon-valley-mafia/TDrive/commit/79606a7a2b9e90ff464896f94d4e7a570b4589f7)
+- **Parent:** 8444afa4649aae6349203aecec93eab6c246924e.
+- **Message:** U3: cover File drop target boundaries
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:54:26 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (41 additions).
+- **Code changes:** Adds a test named “keeps stale browser File drops bounded to the active real file list”. It creates a descendant element inside #file-list, leaves state.dragState populated, and verifies a Files dragover/drop targeted at that descendant is accepted and reaches the browser File import staging path. It then clears activeChannel and verifies a Files dragover/drop is not accepted for a user with no active drive. Finally it selects a Personal channel but switches virtualView to photos and verifies the virtual-view dragover is not accepted. The test asserts that the no-drive and virtual-view cases do not increase the File capture/import call counts.
+- **Root cause / motivation:** The new Files exemption in #638 should only solve stale-state rejection for genuine external file drags on the real file-list surface. It must not bypass the independent gates for an active drive, non-virtual view and file-list target. Descendant targets are important because users commonly drop onto a child element rather than the list container itself.
+- **Status:** **Boundary regression coverage added; no production change.** The new test defines the expected scope of the Files exception.
+- **Classification:** Frontend DOM tests; drag/drop target eligibility; negative authorization-boundary coverage.
+- **Pros:** Covers nested targets, no-active-drive and virtual-view cases in one scenario; checks that ineligible payloads do not trigger File capture/import even when a stale internal drag exists.
+- **Cons / risks:** This original test asserted that the synthetic drop event itself was not default-prevented for no-drive and virtual-view cases. Run 48342261078 later showed that list-level drop handling could prevent the synthetic event even where the import eligibility gate correctly rejected the payload. The assertion therefore coupled the test to a lower-level event-consumption detail rather than the product's dragover/import eligibility contract; #647 corrects that.
+- **Tests / validation:** The commit is the fourth code commit in the U3 batch after run 48334391111 and intentionally has no [skip ci], according to #645. The source log later attributes run 48342261078 to this SHA and reports one frontend assertion failure; that run is not independently retrievable through the current Actions API.
+- **Follow-up:** #647 corrects the boundary test to assert rejection at dragover and absence of import side effects after synthetic drops. Preserve this negative boundary in future drag-overlay refactors.
+
+## Commit #645 — record the completed U3 File-drag batch and exact-head CI handoff
+
+- **SHA:** [5a5c38eb8299702ca97fec3054785a8524ad9e8f](https://github.com/silicon-valley-mafia/TDrive/commit/5a5c38eb8299702ca97fec3054785a8524ad9e8f)
+- **Parent:** 79606a7a2b9e90ff464896f94d4e7a570b4589f7.
+- **Message:** U3: record File drag batch and CI handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:55:25 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (9 additions, 1 deletion).
+- **Code changes:** Adds a 15:54 UTC checkpoint. It records the four code commits in the U3 batch: #636 stale Files test, #638 shared EXTERNAL_DROP_TYPES production change, #640 native-path precedence regression, and #644 active-drive/virtual-view/nested-target boundary test. It records the intended behavior: Files drags can bypass stale internal drag state, but still require an active real drive, a non-virtual view and a file-list target; the internal text/plain tdrive-move sentinel remains separate. It says the fourth code commit omitted [skip ci] to trigger CI and directs the next session to identify the exact-head workflow before further code changes.
+- **Root cause / motivation:** Session continuity and CI attribution. The four-commit batch rule was used so failures could be tied to a bounded set of changes.
+- **Status:** **Review-log update only; no product code or tests changed.** It records a CI trigger but does not establish the run's final result.
+- **Classification:** Agent-log checkpoint; CI handover; test-matrix summary.
+- **Pros:** Lists the complete test/fix sequence and states the important payload/target restrictions. It prevents the later test work from treating Files as universally eligible.
+- **Cons / risks:** The entry says the previous run 48334391111 completed with eight core jobs successful, iOS/Darwin/WebKit cancelled before running and Windows Store sideload skipped. That is a historical handover statement; this audit did not independently retrieve that run. The exact-head run for #644 is reported later as 48342261078 and had a frontend test failure.
+- **Tests / validation:** [skip ci]. No application/test code changed. The commit itself has no test result.
+- **Follow-up:** #649 records the frontend failure triage for run 48342261078; #647 is the corresponding test correction. Native WKWebView/WebKitGTK non-file delivery remains an owner-manual validation item.
+
+## Commit #646 — make the POSIX 0700 mode assertion portable to Windows
+
+- **SHA:** [673607e62972f373348dd45229df829ee7a847e4](https://github.com/silicon-valley-mafia/TDrive/commit/673607e62972f373348dd45229df829ee7a847e4)
+- **Parent:** 3c4e710239779d4cc3a289539e408865cead9377 (the W-B3 writable-server-startup test commit #643); this continues the MountDAV/cache workstream in parallel with U3.
+- **Message:** W-B3: guard POSIX workspace mode assertion on Windows [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 15:59:59 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/mountdav/resume_test.go (14 additions, 3 deletions overall).
+- **Code changes:** Imports runtime into resume_test.go and wraps the workspace-mode assertion in TestResumeStoreInCacheUsesSelectedCacheRootAndCleansOnClose with runtime.GOOS != "windows". Non-Windows systems still assert that the selected-cache resume workspace reports permission bits 0700. Windows skips this POSIX permission-bit assertion because Windows does not report Unix mode bits the same way. The production workspace creation still requests the private directory mode; no production source file changes. The SPEC-MATRIX is updated to record the known Windows failure and the test-side portability guard. The agent log records run 48341846881 (run 385) as the W-B3 run on #643: Tests/frontend, Static, Linux, Android, Generated bindings and Browser contracts passed at the reported poll; Windows failed on this mode assertion; race was still in progress and Darwin/iOS/WebKit were queued.
+- **Root cause / motivation:** A cross-platform CI failure was caused by asserting a POSIX-specific file-mode representation on Windows, not by an identified production workspace-permission defect. The existing mountscratch tests already skip the analogous permission-bit assertion on Windows.
+- **Status:** **Test portability defect corrected.** This changes only the test's platform guard; it does not weaken the assertion on POSIX systems or change production directory creation. The source log says the failed run was attached to #643, not this commit.
+- **Classification:** Test-only portability fix; Windows CI failure correction; review matrix update.
+- **Pros:** Aligns the test with the platform semantics already used in the mountscratch package; preserves the Unix 0700 assertion on platforms where that assertion is meaningful.
+- **Cons / risks:** Windows does not get a direct POSIX permission-bit assertion. The security property still depends on Windows ACL behavior and the implementation's directory creation/handle checks; this test guard alone does not validate equivalent Windows ACL restrictions.
+- **Tests / validation:** [skip ci]. The source log reports run 48341846881 against parent #643: Tests/frontend, Static, Linux, Android, Bindings and Browser passed; Windows failed on the old assertion; other lanes were active/queued. That run is attributed to #643, not #646. This audit could not retrieve the run ID directly, and no exact-head result for #646 was returned.
+- **Follow-up:** Re-run the W-B3 focused and Windows tests on a later exact head. Keep platform-specific permission assertions explicit rather than interpreting Windows FileMode.Perm as POSIX mode bits.
+
+## Commit #647 — assert File-drop eligibility at dragover instead of coupling to synthetic drop consumption
+
+- **SHA:** [437cdad7e39f009e0b048d73679d1ecf717c288e](https://github.com/silicon-valley-mafia/TDrive/commit/437cdad7e39f009e0b048d73679d1ecf717c288e)
+- **Parent:** 5a5c38eb8299702ca97fec3054785a8524ad9e8f.
+- **Message:** U3: assert File dragover boundaries without coupling drop consumption
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:04:34 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (11 additions, 2 deletions).
+- **Code changes:** Revises the no-active-drive and virtual-view portions of #644's test. For each ineligible case, it now dispatches a Files dragover and asserts defaultPrevented is false. It then dispatches a synthetic drop but no longer asserts that the drop event's defaultPrevented flag must also be false; instead it asserts that browser File capture was called only once overall and that the current-folder importer was not invoked again. The valid nested file-list case remains unchanged.
+- **Root cause / motivation:** Exact-head run 48342261078 failed because a synthetic drop could be default-prevented by list-level drop handling even when no import destination exists. The product gate is expressed at dragover and by whether import work is enqueued; drop-event consumption is not the same thing as import eligibility.
+- **Status:** **Test assertion corrected; no production behavior changed.** The change removes a false-negative test expectation while retaining checks that no-drive and virtual-view drags are not accepted and do not import.
+- **Classification:** Test correction; frontend drag/drop eligibility; CI failure triage.
+- **Pros:** Tests the contract at the point where the drag is accepted and separately verifies no import side effects; avoids coupling product behavior to list-level event consumption.
+- **Cons / risks:** The revised assertion relies on import mock call counts as the side-effect guard; future code paths that enqueue work through a different API may need corresponding assertions. The original failure does not indicate that the production Files fix was broken.
+- **Tests / validation:** [skip ci]. The source log attributes the failure to run 48342261078 on #644: typecheck/lint passed, 2,545 frontend tests passed and one failed at drop-overlay.dom.test.ts:588. The run was not independently retrievable via Actions in this audit. No local Vitest run.
+- **Follow-up:** #650 adds an outside-file-list negative test; #652 adds editable-control protection; #653 ensures the internal row-move sentinel stays authoritative when Files is also offered. The next CI trigger is #653.
+
+## Commit #648 — document and test source-local staging for encrypted multipart upload parts
+
+- **SHA:** [6b60eafd3018e515b807471fb9948419b043a2d2](https://github.com/silicon-valley-mafia/TDrive/commit/6b60eafd3018e515b807471fb9948419b043a2d2)
+- **Parent:** 673607e62972f373348dd45229df829ee7a847e4 (the W-B3 Windows test-guard commit #646); this is the next parallel cache-write audit workstream.
+- **Message:** W-B4: document and test source-local upload staging [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 16:04:41 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/services/file/service_cache_location_test.go; docs/architecture/cache-storage.md (142 additions, 3 deletions overall).
+- **Code changes:**
+  - Adds TestStageUploadPartUsesSourceDirectoryByDefault. It is skipped on Android/iOS; on desktop it clears datadir overrides, creates a named local source file under a temporary external-volume directory, determines the expected staging directory through uploadSourceTempDir, stages a payload with stageUploadPart, and asserts the staged part is created beside the source, has the expected size and bytes, and is deleted by discardStagedTemp. It also verifies that the source directory contains only the original source after cleanup.
+  - Adds TestStageUploadPartUsesConfiguredCacheInsteadOfSourceDirectory. It configures an explicit cache override, stages a part from a named source file, and asserts the staging path is under the selected cache rather than beside the source; cleanup must remove the staged part and leave the source directory unchanged.
+  - Updates docs/architecture/cache-storage.md with the source-local exception: desktop only, encrypted multipart upload, named local source, and no custom cache override. Parts are staged one at a time beside the source to avoid filling the OS temporary volume when the source lives on another filesystem; custom cache takes precedence, while mobile/unnamed/unavailable-source cases use the selected TDrive cache. The documented maximum staged file is one stored part bounded by MaxPartBytes (default 1,900 MiB).
+  - Updates W-00/W-B3/W-B4 rows in .review/SPEC-MATRIX.md and adds an agent-log checkpoint summarizing the relevant staging contract and the last W-B3 CI report.
+- **Root cause / motivation:** The write-path audit identified that encrypted multipart staging should avoid the system temp volume when the named source is on another filesystem. The storage location needs an explicit, testable precedence rule: use the source parent only for the desktop encrypted-multipart case with a named source and no explicit custom cache; preserve an explicit selected cache override.
+- **Status:** **Test coverage and architecture documentation added; this commit does not modify the upload staging production implementation.** It records and tests the expected behavior of the existing uploadSourceTempDir/stageUploadPart path. A production behavior change should not be inferred from this test/docs-only commit.
+- **Classification:** Backend file-service tests; cache/write-path policy documentation; test matrix update.
+- **Pros:** Tests both default source-local placement and selected-cache precedence; checks payload integrity, one-part staging cleanup and preservation of the original source; documents trigger conditions and maximum per-part staging size.
+- **Cons / risks:** The tests do not cover every fallback case: an absent/unwritable source parent, mobile platforms, unnamed sources and read-only locations need separate validation. A privileged CI user can often write to a directory with read-only permission bits, so a read-only-source test may not be deterministic. The 1,900 MiB default is a per-part upper bound, not a guarantee that all upload configurations stage that amount.
+- **Tests / validation:** [skip ci]. The agent log attributes run 48341846881 (run 385) to #643 and says Tests/frontend/datadir passed there; that does not validate #648. No local Go tests or exact-SHA Actions run for #648 were established.
+- **Follow-up:** #651 adds the missing-source-directory fallback test and a later follow-up should audit W-B4 source-local fallback, size boundaries and cleanup on failure/cancellation. Continue treating this source-local location as an exception, not as the default for all uploads.
+
+## Commit #649 — record the U3 frontend test failure and correction plan
+
+- **SHA:** [c61576b7873ee24dc789b641d2f473ae4578e98a](https://github.com/silicon-valley-mafia/TDrive/commit/c61576b7873ee24dc789b641d2f473ae4578e98a)
+- **Parent:** 437cdad7e39f009e0b048d73679d1ecf717c288e.
+- **Message:** U3: record frontend test failure triage [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:05:08 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (9 additions, 1 deletion).
+- **Code changes:** Adds a 16:04 UTC failure-triage entry. It identifies run 48342261078 on #644, reporting frontend typecheck/lint passed, 2,545 tests passed and one failed at drop-overlay.dom.test.ts:588. The failed assertion expected synthetic no-drive drop.defaultPrevented to be false. It explains that a list-level drop handler can consume a synthetic drop even when the product's import eligibility gate rejects the payload. It points to #647 as the correction: assert no-drive and virtual-view Files dragover are not prevented and that the drop does not create another File capture/import. It records other run lanes as passed or still in progress/queued, and preserves the <=4-code-commit CI budget.
+- **Root cause / motivation:** Preserve accurate triage of the first exact-head U3 run and avoid misdiagnosing a test-harness assertion as a production drag/drop failure.
+- **Status:** **Documentation/triage only; no code behavior changed.** The assertion correction was made separately in #647.
+- **Classification:** Agent-log update; CI failure triage; test correction handover.
+- **Pros:** Records the exact failing assertion and the distinction between event default handling and business-level import eligibility; attributes the repair to the correct code commit.
+- **Cons / risks:** The run status and job matrix are source-log claims; the run ID could not be fetched through this session's Actions API. The job states were still partial at the last poll, so queued/in-progress lanes must not be counted as green.
+- **Tests / validation:** [skip ci]. No test or production code changed. Historical run 48342261078 is attributed in the source log; no independent Actions retrieval and no local frontend test result.
+- **Follow-up:** #653 triggers the next batch run after the U3 negative-boundary and sentinel tests; inspect exact-head CI before treating the frontend suite as green.
+
+## Commit #650 — verify browser File drops are ignored outside the file-list import surface
+
+- **SHA:** [beb72c8dfbe791143c6c5d922c7bf6e4e8f9833e](https://github.com/silicon-valley-mafia/TDrive/commit/beb72c8dfbe791143c6c5d922c7bf6e4e8f9833e)
+- **Parent:** c61576b7873ee24dc789b641d2f473ae4578e98a.
+- **Message:** U3: test File drops outside import surface [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:06:00 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (21 additions).
+- **Code changes:** Adds a DOM test that creates an element outside #file-list, appends it to document.body, and sets a stale internal state.dragState. It dispatches a Files dragover and drop on the outside element and asserts neither event is prevented. It also asserts that neither captureBrowserFileImport nor importBrowserFilesForCurrentFolder is called.
+- **Root cause / motivation:** The stale Files exception must not be a global browser File drop handler. It should remain scoped to the file-list import surface; an unrelated page element must not begin importing files merely because the dataTransfer advertises Files and stale internal drag state exists.
+- **Status:** **Negative regression test added; no production behavior changed.**
+- **Classification:** Frontend DOM regression test; drop-target boundary; unwanted-import prevention.
+- **Pros:** Explicitly tests both dragover/drop default behavior and absence of File staging/import side effects outside the import surface.
+- **Cons / risks:** One generic outside div is tested. Other app surfaces and nested interactive content depend on shared target classification and adjacent tests.
+- **Tests / validation:** [skip ci]. No local Vitest or exact-SHA CI result for this commit.
+- **Follow-up:** #652 adds an editable-control case inside the list, where File drops must be left to the editor rather than captured by the import overlay.
+
+## Commit #651 — test fallback to the selected cache when a source-local upload directory disappears
+
+- **SHA:** [b5ea06bd58dcd4955733fda3c7bb3404ae3e19f1](https://github.com/silicon-valley-mafia/TDrive/commit/b5ea06bd58dcd4955733fda3c7bb3404ae3e19f1)
+- **Parent:** 6b60eafd3018e515b807471fb9948419b043a2d2 (W-B4 source-local staging test/docs commit #648); this is a parallel continuation of the W-B4 workstream.
+- **Message:** W-B4: test fallback when source-local staging is unavailable [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 16:06:02 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/services/file/service_cache_location_test.go (72 additions, 1 deletion overall).
+- **Code changes:** Adds a namedUploadReadSeeker test fixture exposing Name() while providing an in-memory Reader. Adds TestStageUploadPartFallsBackToCacheWhenSourceDirectoryIsUnavailable. The test points the named source to a deliberately missing parent directory, stages the payload using uploadSourceTempDir and stageUploadPart, and asserts the resulting staging file is placed under the default TDrive cache directory. It checks the payload size and bytes, calls discardStagedTemp, verifies the staged file is gone, and verifies the missing source directory was not created as a side effect. The SPEC-MATRIX adds this missing-source fallback evidence and documents that a read-only-source-dir case is not deterministic on privileged runners. The agent log records source-local behavior and the next W-01 small-upload write-path task.
+- **Root cause / motivation:** Source-local staging is an optimization with a fallback requirement. If the source parent has disappeared, TDrive must not create the missing directory, revert to OS temp, or fail the upload solely because the preferred adjacent location is no longer available; it should use the configured/default TDrive cache.
+- **Status:** **Fallback regression coverage added; no production behavior changed.** This commit verifies the existing createTempWithFallback/stageUploadPart behavior under a missing source-parent condition.
+- **Classification:** Backend file-service test; fallback correctness; cache write-path regression.
+- **Pros:** Exercises the named-source fallback with a real missing directory; verifies destination path, exact data integrity, cleanup and no accidental recreation of the removed parent.
+- **Cons / risks:** A missing parent is not the same as every possible unwritable/read-only/security-denied parent condition. The source note explicitly avoids a deterministic read-only-directory test because privileged CI users may bypass ordinary permission restrictions. More failure modes still need review.
+- **Tests / validation:** [skip ci]. The source log says the tests were authored without local Go execution. No exact-SHA workflow result for #651 was independently obtained.
+- **Follow-up:** Continue W-B4 by reviewing source-local temp naming, permissions, cleanup on cancellation and the configured MaxPartBytes limit. This test alone does not prove all fallback errors are handled identically.
+
+## Commit #652 — keep browser File drops out of editable controls
+
+- **SHA:** [6aac666613cc6e4683ff54b0630bc3a6fddd6e1b](https://github.com/silicon-valley-mafia/TDrive/commit/6aac666613cc6e4683ff54b0630bc3a6fddd6e1b)
+- **Parent:** beb72c8dfbe791143c6c5d922c7bf6e4e8f9833e.
+- **Message:** U3: test File drops on editable controls [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:06:22 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (22 additions).
+- **Code changes:** Adds a test that creates a textarea as a descendant of #file-list, leaves state.dragState populated, and dispatches Files dragover and drop events on the textarea. It asserts the dragover and drop are not default-prevented and that neither browser File staging nor the folder File importer is invoked.
+- **Root cause / motivation:** The overlay's expanded Files allowlist must not steal drag/drop input from editable fields. Textareas and similar controls need to preserve normal browser editing/selection behavior even if the parent is the file-list and internal drag state is stale.
+- **Status:** **Regression test added; no production behavior changed.**
+- **Classification:** Frontend DOM test; editable-target exclusion; drag/drop interaction boundary.
+- **Pros:** Protects a high-risk nested-target case where the overlay might otherwise capture file drops intended for an editor/control; asserts no import side effects as well as default event behavior.
+- **Cons / risks:** This commit adds a textarea-specific case. Other editable controls (input, select, contenteditable) are not newly covered by this diff and should be checked against the shared isEditableTarget implementation or adjacent tests.
+- **Tests / validation:** [skip ci]. No local Vitest or exact-SHA CI result for this commit.
+- **Follow-up:** #653 adds the internal row-move sentinel case with Files simultaneously advertised, which is the other important negative boundary for the broadened external payload set.
+
+## Commit #653 — ensure the internal row-move sentinel remains authoritative when Files is also offered
+
+- **SHA:** [8ff9fa6f29ad5c744439b4f2de43d6f7c575aa25](https://github.com/silicon-valley-mafia/TDrive/commit/8ff9fa6f29ad5c744439b4f2de43d6f7c575aa25)
+- **Parent:** 6aac666613cc6e4683ff54b0630bc3a6fddd6e1b.
+- **Message:** U3: preserve internal row-move sentinel with Files payload
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:06:47 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (22 additions).
+- **Code changes:** Adds a test with stale state.dragState and a DataTransfer advertising both Files and text/plain. The text/plain value is the internal tdrive-move sentinel. It dispatches dragover and requires it to be prevented so the overlay can participate in drag feedback, then dispatches drop and requires the event not to be prevented by the browser File import handler. It asserts neither captureBrowserFileImport nor importBrowserFilesForCurrentFolder is called.
+- **Root cause / motivation:** #638 deliberately includes Files in EXTERNAL_DROP_TYPES, while the TDrive internal move protocol uses text/plain plus an explicit sentinel. A DataTransfer may advertise multiple types. The external Files allowance must not override or reinterpret the internal move payload.
+- **Status:** **Regression test added; no production behavior changed.** It verifies the internal sentinel remains the decisive drop discriminator even when a Files item is also present.
+- **Classification:** Frontend DOM regression test; internal/external drag protocol isolation; duplicate/unintended import prevention.
+- **Pros:** Covers a mixed DataTransfer that could otherwise route an internal row move into browser File import; explicitly checks no File capture/import calls.
+- **Cons / risks:** The test protects the exact tdrive-move sentinel combination. Other internal drag payload variants, if introduced, will need matching tests and clear precedence rules.
+- **Tests / validation:** No [skip ci] marker. The source agent log says this was the fourth code commit after failed run 48342261078 and triggered run 48344887976 on this exact SHA. The run was not independently retrievable with the current Actions API; the source log records only the first poll (jobs created/in progress/queued, no failures at that time). No local Vitest execution was claimed.
+- **Follow-up:** #654 records the CI handoff and run state. Inspect the eventual exact-head run outcome before marking the U3 File-drop batch validated. Native WKWebView/WebKitGTK non-file drop delivery remains a separate manual check.
+
+## Commit #654 — record the completed File-boundary test batch and exact-head CI run
+
+- **SHA:** [605960d72ff8438b5418df372001d434e6595be5](https://github.com/silicon-valley-mafia/TDrive/commit/605960d72ff8438b5418df372001d434e6595be5)
+- **Parent:** 8ff9fa6f29ad5c744439b4f2de43d6f7c575aa25.
+- **Message:** U3: record File boundary regression batch and CI run [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:08:20 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Adds a 16:10 UTC state entry and records the four-code-commit U3 test batch after run 48342261078: #647 corrected the synthetic no-drive/virtual-view assertion, #650 added outside-file-list exclusion, #652 added editable-textarea exclusion, and #653 asserted that the tdrive-move sentinel wins when Files is also advertised. It records a new exact-head CI run 48344887976 on SHA 8ff9fa6 and says 11 checks were created; at the first poll frontend/build, browser, race, bindings, static, Android, Linux and Windows were active, while iOS, Darwin and WebKit were queued. It records the prior #644 workflow's one failing frontend assertion and its correction, plus reviewer state/next steps.
+- **Root cause / motivation:** Preserve the full test-batch scope and the exact commit/run relationship, with explicit instruction to hold additional code until the run is reconciled.
+- **Status:** **Documentation/CI handover only; no product behavior changed.** The tests were added in #647/#650/#652/#653; this commit only records their batch and CI handoff.
+- **Classification:** Agent-log update; CI evidence ledger; test coverage handover.
+- **Pros:** Lists the four code commits and the exact head intended for validation; separates the previous known failure from the current run's initial no-failure poll.
+- **Cons / risks:** The run 48344887976 status in the agent log is only a first-poll snapshot, not the final result. Its run ID and related historical runs returned 404 through the available Actions API in this audit. Queued iOS/Darwin/WebKit lanes cannot be counted as passed.
+- **Tests / validation:** [skip ci]. No tests or production code changed. The source log reports 11 jobs created for run 48344887976 on 8ff9fa6; no failures were reported at first poll, but no exact final workflow result was independently retrievable here.
+- **Follow-up:** Reconcile run 48344887976 and continue auditing subsequent PR #4 commits. Separately investigate W-B3 Windows test portability rerun after #646 and W-B4 source-local staging behavior/fallback. Do not merge the U3 test batch or W-B3 status into a claim of full PR validation.
