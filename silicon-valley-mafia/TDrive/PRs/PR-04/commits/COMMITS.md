@@ -11475,3 +11475,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The run is historical and #819 does not show terminal all-job results. The HTTP status question remains open until checked against the intended API behavior. W-23 remains unvalidated on Windows at this point.
 - **Tests / validation:** [skip ci]. Reviewer attributes the failures to run 48400399597. The test corrections in #818 post-date that run and were not validated by it. No local Go test was run in this documentation task.
 - **Follow-up:** Continue at #820. Confirm the WebDAV error-status contract and inspect the exact-head Windows log for TestDefaultCacheDirUsesCentralCacheResolver and TestCreateTempWithFallbackUsesConfiguredCacheRoot after the datadir harness failures no longer stop the job.
+
+## Commit #820 — expose independent preflight-session bindings to the frontend
+
+- **SHA:** [c3a4db1a589e32d4b94b1b2b0757dd200bd7b6d7](https://github.com/silicon-valley-mafia/TDrive/commit/c3a4db1a589e32d4b94b1b2b0757dd200bd7b6d7)
+- **Parent:** 3cca50686309200d822ec52776380e76bc85296f (#817).
+- **Message:** F1: expose independent preflight API session bindings [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:54:03 UTC.
+- **Files changed:** frontend/src/api/files.ts (35 additions, 7 deletions).
+- **Code changes:** Changes ResolveURLImports to accept preflightID instead of the upload batch ID. Adds wrappers for BeginURLImportPreflight and EndURLImportPreflight. New Wails exports are looked up lazily through checked getters, so partial/older mocks do not fail when the API module is imported; invocation returns an explicit preflight-unavailable error when an export is absent. Existing typed result validation remains.
+- **Root cause / motivation:** Align the frontend adapter with #816's independent App-owned preflight manager and avoid import-time failure in partial Wails test mocks.
+- **Status:** **Production frontend API integration.**
+- **Classification:** Wails binding adapter; independent session lifecycle; lazy capability detection.
+- **Pros:** Exposes explicit begin/end calls and uses the preflight session ID.
+- **Cons / risks:** Lazy lookup defers rather than removes the requirement for the newer App methods.
+- **Tests / validation:** [skip ci]. Run 48400760419 on #814 had frontend failures partly caused by eager lookup of missing ResolveURLImports in partial mocks; it did not include #816/#820 and does not validate this change. No local frontend test was run here.
+- **Follow-up:** #821 records adapter state; #824 binds the wrappers to the transfer-review lifecycle.
+
+## Commit #821 — record frontend preflight API adapter and CI handover
+
+- **SHA:** [8b9583cbcc70632b0a21bc24a19f26d75e8925c8](https://github.com/silicon-valley-mafia/TDrive/commit/8b9583cbcc70632b0a21bc24a19f26d75e8925c8)
+- **Parent:** c3a4db1a589e32d4b94b1b2b0757dd200bd7b6d7 (#820).
+- **Message:** F1: record preflight API adapter state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:54:29 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (9 additions).
+- **Code changes:** Records #820's Begin/EndURLImportPreflight and ResolveURLImports wrappers, the switch from batchID to preflightID, and lazy Wails binding getters. The handover describes run 48400760419 on #814: several core jobs reported passing, frontend tests and generated bindings were failing/in progress, and Darwin/iOS/WebKit were queued. It lists transfer lifecycle and modal UI integration as remaining work.
+- **Root cause / motivation:** Distinguish the older manager-only CI head from subsequent App/API changes.
+- **Status:** **Agent-log/CI handover only; no runtime behavior changed.**
+- **Classification:** F1 API adapter checkpoint; historical CI diagnosis.
+- **Pros:** Records the lazy-binding fix and remaining frontend work.
+- **Cons / risks:** Run 48400760419 did not include #816/#820; its results cannot validate them. This was a first-poll/source-log snapshot, not independent terminal verification.
+- **Tests / validation:** [skip ci]. No local frontend or Go tests were run.
+- **Follow-up:** #824 adds transfer-review lifecycle; #832 completes status display and confirmation gating.
+
+## Commit #822 — measure encrypted archive extraction and ciphertext upload staging
+
+- **SHA:** [a59dbb587b77440793365ef6cd6c4364fd8b8720](https://github.com/silicon-valley-mafia/TDrive/commit/a59dbb587b77440793365ef6cd6c4364fd8b8720)
+- **Parent:** 58b810645084f89a6c25b2a3cf7dfa04c4f220aa (#819); parallel W-12 branch.
+- **Message:** W-12: measure encrypted archive extraction and upload staging [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:56:11 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (96 additions, 24 deletions).
+- **Code changes:** Extends archive import measurement to plain and encrypted imports under default and custom cache roots. It checks extracted plaintext byte counts and paths, associates Telegram uploads with fixture entries by basename rather than enumeration order, and validates encrypted stored sizes using tdcrypto.CiphertextSize. It adds selected-cache ciphertext-temp event and peak assertions. The encrypted fixture still needs a WriteCiphertextTemp callback, completed in #823.
+- **Root cause / motivation:** Extend the original plaintext-only archive test to cover ciphertext staging and distinguish plaintext extraction size from encrypted upload size.
+- **Status:** **Test/telemetry expansion; no production archive-import or encryption code changed.**
+- **Classification:** Archive extraction; encrypted upload staging; selected-cache byte accounting.
+- **Pros:** Adds default/custom and plain/encrypted coverage without relying on ZIP order or plaintext/ciphertext size equivalence.
+- **Cons / risks:** Without the ciphertext-temp test hook the encrypted import path stops before the intended staging assertions; #823 supplies it. Peak sampling is later made deterministic in #826.
+- **Tests / validation:** [skip ci]. No local Go test was run. Run 48400399597 is the failing parent run recorded in #819, not validation of this commit.
+- **Follow-up:** #823 injects TDE1 ciphertext staging and adds photo-backup cancellation cleanup.
+
+## Commit #823 — complete encrypted archive fixture and test photo-backup cancellation cleanup
+
+- **SHA:** [df52b82ab3ca0017f5d1e2dd42dec5e75f8c05da](https://github.com/silicon-valley-mafia/TDrive/commit/df52b82ab3ca0017f5d1e2dd42dec5e75f8c05da)
+- **Parent:** a59dbb587b77440793365ef6cd6c4364fd8b8720 (#822).
+- **Message:** W-12/W-13: complete encrypted archive fixture and photo staging cancellation [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:01:31 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (17 additions); internal/app/photo_backup_test.go (103 additions).
+- **Code changes:** Completes the encrypted RunImport fixture with a WriteCiphertextTemp callback using datadir.CreateCacheTemp, tdcrypto.EncryptStream, selected-cache telemetry, a cloned key cleared after encryption, and RemoveTempFile on failure. Adds TestStagePhotoBackupFileCanceledDuringCopyRemovesPartialStage for default/custom caches. Cancellation is triggered after staging begins; the test verifies one 1 MiB buffer is written, the next context-aware read cancels, partial resource staging is removed, the partial-byte event is attributed to the selected cache, no OS-temp/unselected-cache writes occur, and original source bytes remain unchanged.
+- **Root cause / motivation:** Encrypted archive import needs a ciphertext-temp writer in test setup. W-13 also lacked a cancellation-during-copy case to prove partial photo staging is cleaned.
+- **Status:** **Test and telemetry coverage only; no production encryption, archive-import or photo-backup behavior changed.**
+- **Classification:** Encrypted archive staging; photo-backup cancellation; partial-write cleanup.
+- **Pros:** Uses the real cache-temp API and checks key-copy clearing, failure cleanup and source integrity.
+- **Cons / risks:** Cancellation is injected through a deterministic validator/context boundary, not abrupt process termination during a real photo-backup operation. Archive peak measurement is made deterministic later in #826.
+- **Tests / validation:** [skip ci]. No exact-head result for #823 is established here. No local Go test was run.
+- **Follow-up:** #826 makes archive ciphertext peak sampling deterministic and adds malformed daemon-preference fail-closed coverage.
+
+## Commit #824 — bind URL review opening and closing to its independent preflight session
+
+- **SHA:** [4b54830365cc3ecfda3e93873b7e269ff859a858](https://github.com/silicon-valley-mafia/TDrive/commit/4b54830365cc3ecfda3e93873b7e269ff859a858)
+- **Parent:** 8b9583cbcc70632b0a21bc24a19f26d75e8925c8 (#821); F1 transfer-review branch.
+- **Message:** F1: bind URL review lifecycle to cancellable preflight sessions [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:04:16 UTC.
+- **Files changed:** frontend/src/modules/transfers.dom.test.ts; frontend/src/modules/transfers.ts; frontend/src/ui/modals/url-import-modal-store.ts.
+- **Code changes:** Transfer review now begins a preflight session before opening the browser URL modal, captures the destination channel ID, and passes required preflightID/expectedChannelID fields in the modal payload. A finally block ends the preflight session and reports a warning if closure fails while the destination remains current. The transfer DOM test mocks and asserts begin/end, payload IDs and no acquisition-batch start merely from opening the review. Modal payload fields become required.
+- **Root cause / motivation:** Connect the App-owned preflight session and frontend API to the actual browser import review, so dismissing/finishing it cancels metadata work without consuming acquisition quota.
+- **Status:** **Production frontend transfer lifecycle integration plus regression-test updates.**
+- **Classification:** Transfer-review session lifecycle; destination capture; cancellation cleanup.
+- **Pros:** Creates the dedicated session before opening the review and ends it through finally on return/error paths.
+- **Cons / risks:** Per-URL scheduling and Queue-state gating are implemented later; this commit does not complete the modal UI.
+- **Tests / validation:** [skip ci]. Run 48400760419 is the older manager-only run and does not include #824. No local Vitest or Go tests were run.
+- **Follow-up:** #825 records lifecycle state; #832 adds visible per-URL status and confirmation gating.
+
+## Commit #825 — record transfer review session lifecycle integration
+
+- **SHA:** [491e14654ea2763df66a3590d7091d02ee7f4e9c](https://github.com/silicon-valley-mafia/TDrive/commit/491e14654ea2763df66a3590d7091d02ee7f4e9c)
+- **Parent:** 4b54830365cc3ecfda3e93873b7e269ff859a858 (#824).
+- **Message:** F1: record transfer review session lifecycle state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:04:47 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions).
+- **Code changes:** Records that transfer review creates an independent preflight session before opening the modal, carries preflightID and expectedChannelID in required payload fields, and ends the session in finally. It states acquisition quota remains separate and modal status/scheduling is next.
+- **Root cause / motivation:** Preserve the frontend lifecycle state after the third code commit in the F1 integration cycle.
+- **Status:** **Agent-log checkpoint only; no runtime behavior changed.**
+- **Classification:** F1 lifecycle handover; frontend implementation state.
+- **Pros:** Records the session lifecycle contract and next implementation step.
+- **Cons / risks:** No validation is performed in this handover commit; no new CI run is attached.
+- **Tests / validation:** [skip ci]. Prior run 48400760419 was on #814, not #824. No local frontend test was run.
+- **Follow-up:** #832 is the planned fourth code commit of the integration cycle.
+
+## Commit #826 — sample encrypted archive peaks and reject malformed daemon cache preferences
+
+- **SHA:** [71712ada7890072136f92326d99d7aafc4e4aa3c](https://github.com/silicon-valley-mafia/TDrive/commit/71712ada7890072136f92326d99d7aafc4e4aa3c)
+- **Parent:** df52b82ab3ca0017f5d1e2dd42dec5e75f8c05da (#823); W-12/W-14 cache branch.
+- **Message:** W-14: reject malformed daemon cache preference without fallback
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:05:11 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/daemon/cache_location_test.go (70 additions); backend/datadir/writepaths_test.go (7 additions).
+- **Code changes:** Adds TestDaemonMalformedCacheLocationPreferenceFailsClosedWithoutWrites. Truncated cache-location.json must generate the startup warning, leave a fail-closed custom-cache override, make CacheDir fail, and leave OS-default cache, OS temp, persistent-data entries and malformed preference bytes unchanged. The archive fixture now sets MaxConcurrentUploads=1 and calls samplePeakBytes while the encrypted TDE1 ciphertext temp exists.
+- **Root cause / motivation:** Malformed persisted cache preferences must not silently fall back to default storage; short-lived archive ciphertext temps can evade periodic peak sampling.
+- **Status:** **Test/measurement coverage only; no production daemon fallback or archive-import code changed.**
+- **Classification:** Malformed preference fail-closed; deterministic encrypted staging peak.
+- **Pros:** Checks warning/no-fallback/no-write invariants and samples the ciphertext temp while live.
+- **Cons / risks:** Daemon startup is exercised through the extracted loader helper rather than a full daemon process. Archive uploads are serialized in this fixture, so it measures a deterministic one-file ciphertext peak rather than concurrent upload peak.
+- **Tests / validation:** [skip ci]. Source log still refers to run 48400399597 on the earlier #812 head; this does not validate the corrected write-path assertions or W-23 Windows tests. No local Go test was run.
+- **Follow-up:** #827 fixes unquoted cache_dir parsing in the write-path telemetry harness.
+
+## Commit #827 — parse unquoted cache_dir values without consuming following log attributes
+
+- **SHA:** [f03184f566cbe2b94b3e45456b09e9723226820c](https://github.com/silicon-valley-mafia/TDrive/commit/f03184f566cbe2b94b3e45456b09e9723226820c)
+- **Parent:** 71712ada7890072136f92326d99d7aafc4e4aa3c (#826).
+- **Message:** fix: parse unquoted cache paths in write-path event logs [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:09:15 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (8 additions, 1 deletion).
+- **Code changes:** Extends parseWritePathEvents so that if QuotedPrefix cannot parse cache_dir as quoted text, the parser takes the first whitespace-delimited token rather than the rest of the line. The quoted-path branch still uses QuotedPrefix plus Unquote. The matrix records support for quoted and unquoted paths followed by error_class/error_type fields.
+- **Root cause / motivation:** Run 48405066064 on #826 reportedly failed only W-09's failed-thumbnail path assertion on Linux/Windows. slog TextHandler quotes values containing spaces but emits simple paths without quotes; the old fallback retained trailing structured fields as part of the cache path.
+- **Status:** **Test-harness parser correction only; no production logging or thumbnail behavior changed.**
+- **Classification:** Structured log parsing; telemetry test portability.
+- **Pros:** Handles quoted paths with spaces and unquoted paths followed by additional log attributes.
+- **Cons / risks:** Assumes an unquoted path is a single whitespace-free token, relying on TextHandler quoting values containing spaces. Reviewer #828 asks for a direct trailing-attribute regression.
+- **Tests / validation:** [skip ci]. The source handover attributes W-09 failure to run 48405066064 on #826; W-23 updater/service checks were not reached in that Windows run. No local Go test was run.
+- **Follow-up:** #828 records the parser defect and requests a focused regression.
+
+## Commit #828 — review the unquoted cache_dir parser fallback
+
+- **SHA:** [5eae32f9ea272c913ff025f6eea0eaaec7e99db1](https://github.com/silicon-valley-mafia/TDrive/commit/5eae32f9ea272c913ff025f6eea0eaaec7e99db1)
+- **Parent:** f03184f566cbe2b94b3e45456b09e9723226820c (#827).
+- **Message:** review: thumbnail harness red = cache_dir parser takes rest of line [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 21:10:21 UTC.
+- **Files changed:** .review/REVIEW.md only (12 additions).
+- **Code changes:** Adds a review note attributing run 48405066064's remaining Linux/Windows W-09 failure to parseWritePathEvents taking the unquoted cache_dir remainder, including error_class/error_type. It notes that TextHandler quotes values containing spaces, so the unquoted form can stop at the first whitespace, and requests a direct parser regression. It also states the W-23 updater and file-service Windows tests were not reached because earlier datadir failures stopped the job.
+- **Root cause / motivation:** Protect the parser change with a minimal direct regression and prevent unexecuted downstream Windows tests from being described as passing.
+- **Status:** **Reviewer finding only; no code changed.** The first-token parsing behavior is already implemented in #827.
+- **Classification:** Test review; structured-log parser; Windows validation boundary.
+- **Pros:** Identifies the exact parser assumption and minimal test shape.
+- **Cons / risks:** No direct parser test is added here, and W-23 Windows remains unvalidated.
+- **Tests / validation:** [skip ci]. Reviewer attributes the failure to run 48405066064; no independent terminal workflow result was retrieved.
+- **Follow-up:** #829 corrects the timestamp; parser regression and W-23 Windows validation remain required.
+
+## Commit #829 — correct the timestamp in the cache_dir parser review note
+
+- **SHA:** [0fff7bbd832c43976a1355fc153a165a625f7102](https://github.com/silicon-valley-mafia/TDrive/commit/0fff7bbd832c43976a1355fc153a165a625f7102)
+- **Parent:** 5eae32f9ea272c913ff025f6eea0eaaec7e99db1 (#828).
+- **Message:** review: fix note timestamp [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:10:44 UTC.
+- **Files changed:** .review/REVIEW.md only (1 addition, 1 deletion).
+- **Code changes:** Corrects the timestamp in the preceding review heading from 21:15 UTC to 21:10 UTC. No technical finding or code behavior changes.
+- **Root cause / motivation:** Keep the source review chronology accurate.
+- **Status:** **Documentation-only timestamp correction.**
+- **Classification:** Review-note chronology.
+- **Pros:** Keeps the review timeline accurate.
+- **Cons / risks:** Adds no technical evidence or test coverage; W-09 parser regression and W-23 Windows validation remain open.
+- **Tests / validation:** [skip ci]. No tests are applicable.
+- **Follow-up:** Continue at #830 with the parser regression and W-23 Windows validation still tracked.
