@@ -6,7 +6,7 @@ PR #17 is a **closed, draft, unmerged CI-only staging PR**, titled “CI only: b
 
 The PR has five incremental commits (#1073–#1077). It branches from PR #16's locale commit, not PR #16's final head. The first commit replays PR #16's final bug-fix commit: all 29 changed-file paths, resulting blob SHAs and patches match exactly. The next three commits add new auth/daemon/media/mount, projection/services/sync/Telegram, and Android/iOS/Windows/frontend fixes. The final commit supplies a missing thumbnail-cache fixture in one test.
 
-**Incremental documentation is complete 5/5.** The common prefix contains 1,072 source commits and 1,071 detailed records; with five PR #17 entries cumulative coverage is **1,076/1,077**. One unmatched SHA inherited from PR #8 remains unresolved.
+**Incremental documentation is complete 5/5.** The common prefix contains complete SHA coverage, 1,072/1,072, including PR #8's supplemental source-position #698 entry; with five PR #17 entries cumulative coverage is **1,077/1,077**.
 
 **Actions run #551 is marked failure overall, but its 12 reported check-runs contain eight successes, three cancellations and one skip—no check-run is explicitly marked failed.** Every job that completed with a success conclusion passed, including Go tests/vet, frontend tests/build, targeted race tests, static/vulnerability analysis, generated bindings, Android, Linux Wails/AppImage smoke and Windows Wails/installer. The reason for the workflow-level failure conclusion is not visible in the retrieved job/check-run records, so the run is not called green.
 
@@ -32,7 +32,7 @@ PR #17's incremental suffix is #1073–#1077: #1073 replays the bug-fix patch; #
 
 ### Cumulative ledger accounting
 
-The exact master-to-merge-base comparison contains 1,072 commits. PR #16 documentation already covers 1,071 of those 1,072 commits: its locale commit is inherited, while its non-ancestor #1072 bug-fix commit is excluded. Adding PR #17's five branch-specific records produces 1,076 detailed records against the 1,077-commit master-to-head compare. Preserve the one inherited unmatched SHA from PR #8.
+The exact master-to-merge-base comparison contains 1,072 commits, all of which now have source SHA records, including PR #8's supplemental source-position #698 entry. PR #16's locale commit is inherited, while its non-ancestor #1072 bug-fix commit is excluded. Adding PR #17's five branch-specific records produces 1,077 detailed SHAs against the 1,077-commit master-to-head compare.
 
 ## Commit #1073 — exact replay of PR #16's bug-fix patch
 
@@ -107,6 +107,6 @@ The exact PR #17 head has Actions run [#551 / run ID 49917296849](https://github
 | Telegram deletion sync | Failed tombstones leave reconciliation state stale so an existence check can retry; correctness depends on the later reconciliation pass running. |
 | Mount resume/recovery | Seed I/O moves outside the resume mutex; race/Close paths must release the prepared scratch file and quota. Mount-write fallback is restricted to missing/unverifiable staging. |
 | Frontend partial operations | Bulk move retains only unfinished items for retry; trash purges pin and validate the original drive. |
-| Inherited inventory | One compare SHA remains unmatched in the common prefix inherited from PR #8. |
+| Inherited inventory | Complete SHA coverage in the common prefix, including PR #8's supplemental source-position #698 entry. |
 
-**Final disposition:** PR #17's five-commit incremental suffix is documented 5/5. Cumulative coverage is 1,076/1,077. The first commit exactly replays PR #16's last bug-fix commit; the remaining changes harden auth/daemon lifecycle, mount and sync recovery, Telegram media connection scope, Android/iOS/Windows bridges and frontend behavior. Exact-head Actions run #551 is marked failed at workflow level, despite eight successful check-runs, three cancelled jobs and one skipped job; Linux AppImage smoke succeeded. PR #17 remains closed, unmerged and explicitly DO NOT MERGE.
+**Final disposition:** PR #17's five-commit incremental suffix is documented 5/5. Cumulative compare-SHA coverage is 1,077/1,077. The first commit exactly replays PR #16's last bug-fix commit; the remaining changes harden auth/daemon lifecycle, mount and sync recovery, Telegram media connection scope, Android/iOS/Windows bridges and frontend behavior. Exact-head Actions run #551 is marked failed at workflow level, despite eight successful check-runs, three cancelled jobs and one skipped job; Linux AppImage smoke succeeded. PR #17 remains closed, unmerged and explicitly DO NOT MERGE.

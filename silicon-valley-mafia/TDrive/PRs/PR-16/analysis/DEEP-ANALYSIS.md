@@ -6,7 +6,7 @@ PR #16 is a **closed, draft, unmerged CI-only staging branch**, titled “CI onl
 
 The branch has two incremental commits after a merge base at PR #15's first commit: a consolidated translation commit for all desktop locales, followed by a broad bug-fix commit touching daemon cancellation, encryption password reset, source-copy recovery, Telegram message attribution, CLI URL import and cache settings. PR #15's two separate locale commits are not ancestors of PR #16.
 
-**Incremental documentation is complete 2/2.** The common prefix has 1,071 source commits and 1,070 detailed records; adding two branch-specific commits yields **1,072/1,073 cumulative coverage**. One unmatched SHA inherited from PR #8 remains unresolved.
+**Incremental documentation is complete 2/2.** The common prefix has complete SHA coverage, 1,071/1,071, including PR #8's supplemental source-position #698 entry; adding two branch-specific commits yields **1,073/1,073 cumulative coverage**.
 
 **CI failed overall, but the failure is in the Linux AppImage smoke environment:** the Linux Wails app and AppImage generation completed, then the smoke step failed while BuildKit tried to pull its image from Docker Hub and received a rate-limit/authentication response (“too many failed login attempts”). Seven checks passed, one failed, three were cancelled and one was skipped. Go tests/vet, frontend tests/build, targeted race tests, static/vulnerability checks, generated bindings, browser contracts, Android and Windows Wails/installer builds passed.
 
@@ -35,7 +35,7 @@ The numbering is branch-local: PR #15's #1071 is the privacy/logout commit, whil
 
 ### Cumulative ledger accounting
 
-The merge-base prefix contains 1,071 source commits. Detailed records cover 1,070; the one unmatched SHA inherited from the PR #8 compare remains unresolved. Adding PR #16's two records gives 1,072 detailed records against its full 1,073-commit master-to-head comparison.
+The merge-base prefix contains 1,071 source commits and all 1,071 now have SHA records, including PR #8's supplemental source-position #698 entry. Adding PR #16's two records gives 1,073 detailed SHAs against its full 1,073-commit master-to-head comparison.
 
 ## Commit #1071 — consolidated retry translations
 
@@ -121,6 +121,6 @@ The exact PR #16 head has one matching Actions run:
 | CLI import | Partial JSON failure now retains per-link results while returning non-zero status; explicit-drive destinations must be absolute and default to the drive root. |
 | Localization | Six retry strings are present across 24 desktop catalogs and placeholders are structurally preserved. Translation wording remains machine-translated and needs native-speaker review for quality. |
 | Logout | Full logout deletes WAL/SHM sidecars after the app closes both database connections; that close-before-delete ordering is essential. |
-| Inherited inventory | One compare SHA remains unmatched in the common prefix inherited from PR #8. PR #15's two later locale commits are not ancestors of PR #16. |
+| Inherited inventory | Complete SHA coverage in the common prefix, including PR #8's supplemental source-position #698 entry. PR #15's two later locale commits are not ancestors of PR #16. |
 
-**Final disposition:** PR #16's two-commit incremental suffix is documented 2/2. Cumulative coverage is 1,072/1,073. The locale commit adds six retry strings to all 24 desktop language catalogs; the bug-fix commit covers CLI import, daemon cancellation, source-copy safety, password-reset refresh, Telegram message attribution, logout WAL cleanup and cache settings. Exact-head CI passes the main tests and Windows/Android builds but fails the Linux AppImage smoke step due to Docker Hub BuildKit pull rate-limiting/authentication; three jobs were cancelled and one skipped. PR #16 remains a closed, unmerged CI-only branch; do not merge.
+**Final disposition:** PR #16's two-commit incremental suffix is documented 2/2. Cumulative compare-SHA coverage is 1,073/1,073. The locale commit adds six retry strings to all 24 desktop language catalogs; the bug-fix commit covers CLI import, daemon cancellation, source-copy safety, password-reset refresh, Telegram message attribution, logout WAL cleanup and cache settings. Exact-head CI passes the main tests and Windows/Android builds but fails the Linux AppImage smoke step due to Docker Hub BuildKit pull rate-limiting/authentication; three jobs were cancelled and one skipped. PR #16 remains a closed, unmerged CI-only branch; do not merge.

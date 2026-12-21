@@ -6,7 +6,7 @@ PR #13 is a **closed, draft, unmerged CI-only validation branch**, titled “CI 
 
 The branch adds 46 commits after its merge base with PR #12. Although the title emphasizes phone picks, Android folders and folder-import retry notices, the suffix also changes mount-write encryption, source-copy retry, upload/download recovery, URL-import sizing and timeouts, cache ownership, Telegram message reconciliation, naming conflicts, search, trash restoration and saved failed-upload reports.
 
-**Incremental documentation is complete 46/46.** The common inherited prefix has 1,027 detailed records for 1,028 source commits; adding 46 gives cumulative coverage of **1,073/1,074**. One unmatched SHA inherited from PR #8 remains unresolved. PR #12's final screenshot-only workflow commit is not an ancestor of PR #13; PR #13 has its own different commit #1029.
+**Incremental documentation is complete 46/46.** The common inherited prefix has complete SHA coverage, 1,028/1,028, including the supplemental PR #8 source-position #698 entry; adding 46 gives cumulative coverage of **1,074/1,074**. PR #12's final screenshot-only workflow commit is not an ancestor of PR #13; PR #13 has its own different commit #1029.
 
 **CI was mixed, not green:** the exact PR head ran the regular CI workflow. Six check jobs succeeded, one failed and five were cancelled. Go tests/vet, frontend typecheck/lint/coverage/build, targeted race tests, staticcheck/govulncheck, generated bindings, Android and Windows builds passed. Chromium browser contracts passed 218 tests. The WebKit gallery suite had seven passes and one timeout while clicking the Media navigation button. The overall run concluded `cancelled`, and the failed-job artifact was uploaded.
 
@@ -111,6 +111,6 @@ The exact PR #13 head has one matching Actions run:
 | Persisted reports | Bounded and per-account, but local source paths and failure metadata are persisted locally in app web storage; no file contents are saved. |
 | URL acquisition | 40 GiB per-file cap and larger batch budgets are intentional; sequential staging/upload and cache-headroom checks remain important constraints. |
 | Integration | PR body says changes are to be transferred to the integration branch; this audit does not verify that transfer. |
-| Inherited inventory | One compare SHA remains unmatched in the common prefix inherited from PR #8. |
+| Inherited inventory | Complete: all inherited source compare SHAs are documented, including PR #8's supplemental source-position #698 entry. |
 
-**Final disposition:** PR #13's 46-commit incremental suffix is documented 46/46. Cumulative ledger coverage is 1,073/1,074. The Mount screenshot is refreshed after the inset fix. CI provides substantial passing evidence but is not green: one WebKit gallery test failed and five check jobs were cancelled. PR #13 remains a closed, unmerged, CI-only branch; do not merge.
+**Final disposition:** PR #13's 46-commit incremental suffix is documented 46/46. Cumulative compare-SHA coverage is 1,074/1,074. The Mount screenshot is refreshed after the inset fix. CI provides substantial passing evidence but is not green: one WebKit gallery test failed and five check jobs were cancelled. PR #13 remains a closed, unmerged, CI-only branch; do not merge.

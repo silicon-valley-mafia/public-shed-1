@@ -6,7 +6,7 @@ PR #18 is a **closed, draft, unmerged CI-only staging PR**, titled “CI only: b
 
 The PR has two incremental commits (#1074–#1075). Commit #1074 is an exact repository-tree replay of PR #17's final head: its tree SHA is identical, and its 67 changed paths are exactly the union of PR #17 commits #1074–#1077. It consolidates those changes into one commit without adding tree content. Commit #1075 adds the actual PR #18 delta: WebDAV pending empty-file visibility and ordering, hard-delete post-commit continuation, Android folder-picker generation ownership and notification-action delivery, plus channel E2E mock corrections.
 
-**Incremental documentation is complete 2/2.** The common prefix contains 1,073 source commits and 1,072 detailed records; adding the two PR #18 entries yields **1,074/1,075 cumulative coverage**. One unmatched SHA inherited from PR #8 remains unresolved.
+**Incremental documentation is complete 2/2.** The common prefix contains complete SHA coverage, 1,073/1,073, including PR #8's supplemental source-position #698 entry; adding the two PR #18 entries yields **1,075/1,075 cumulative coverage**.
 
 **CI is not green at workflow level.** Exact-head run #553 is marked failure, although its 12 jobs contain nine successes, two cancellations and one skip, with zero failed jobs reported by the failed-job log query. A second run #554 on the same head SHA and `integration/pr2-pr3` branch was cancelled, with eight successful jobs and four cancellations. Neither run is an all-green complete matrix.
 
@@ -36,7 +36,7 @@ The new PR #18 behavior is in #1075 `05b5435`, which modifies 11 files (+644 / �
 
 ### Cumulative ledger accounting
 
-The master-to-merge-base compare contains 1,073 commits. The inherited documentation covers 1,072 of those, preserving the unmatched SHA from PR #8. Adding the two PR #18 branch-specific records gives **1,074 detailed records against 1,075 source compare commits**.
+The master-to-merge-base compare contains 1,073 commits, all of which have SHA records including PR #8's supplemental source-position #698 entry. Adding the two PR #18 branch-specific records gives **1,075 detailed SHAs against 1,075 source compare commits**.
 
 ## Commit #1074 — exact replay of PR #17's final head
 
@@ -146,6 +146,6 @@ This is evidence that the exact commit tree was staged and exercised on the name
 | Android picker | Generation-scoped IDs prevent an old manifest from resolving against a newly picked tree. Retired grants/caches stay alive only while staged copies remain. |
 | Android notification actions | Problem actions wait until the WebView is ready; notification dismissal occurs only after delivery. Android 12+ uses Activity PendingIntent rather than starting an Activity from a receiver. |
 | CI | Run #553 workflow reports failure but zero failed jobs are reported; two cancelled / one skipped. Run #554 on integration branch is cancelled (8 success / 4 cancelled). Neither is an all-green full matrix. |
-| Inherited inventory | One compare SHA remains unmatched in the common prefix inherited from PR #8. |
+| Inherited inventory | Complete SHA coverage in the common prefix, including PR #8's supplemental source-position #698 entry. |
 
-**Final disposition:** PR #18's two-commit incremental suffix is documented 2/2. Commit #1074 is an exact tree replay of PR #17's final head; commit #1075 adds WebDAV pending-create visibility/ordering, hard-delete post-commit execution, Android picker-generation identity and notification-action delivery, plus channel E2E mock updates. Cumulative documentation coverage is 1,074/1,075, preserving the inherited unmatched SHA. Exact-head run #553 is marked failure despite zero failed jobs being reported; run #554 on `integration/pr2-pr3` was cancelled. PR #18 remains closed, unmerged and explicitly DO NOT MERGE.
+**Final disposition:** PR #18's two-commit incremental suffix is documented 2/2. Commit #1074 is an exact tree replay of PR #17's final head; commit #1075 adds WebDAV pending-create visibility/ordering, hard-delete post-commit execution, Android picker-generation identity and notification-action delivery, plus channel E2E mock updates. Cumulative compare-SHA coverage is 1,075/1,075. Exact-head run #553 is marked failure despite zero failed jobs being reported; run #554 on `integration/pr2-pr3` was cancelled. PR #18 remains closed, unmerged and explicitly DO NOT MERGE.

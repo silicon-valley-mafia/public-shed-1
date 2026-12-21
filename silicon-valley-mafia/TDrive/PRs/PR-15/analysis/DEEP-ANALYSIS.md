@@ -6,7 +6,7 @@ PR #15 is a **closed, draft, unmerged CI-only staging branch** titled “CI only
 
 PR #15 has three incremental commits after a merge base at PR #14's first commit, `8cb9642`. The branch intentionally diverges from PR #14's last two commits: it replays the saved failed-upload report privacy/logout change (including its regression test) as one combined commit, then adds desktop translations in two locale batches. PR #14's own commits #1071 and #1072 are not ancestors of PR #15.
 
-**Incremental documentation is complete 3/3.** The 1,070-commit common prefix has 1,069 detailed records because the inherited PR #8 compare/ledger mismatch remains unresolved. Adding the three PR #15 records gives **1,072/1,073 cumulative coverage**.
+**Incremental documentation is complete 3/3.** The 1,070-commit common prefix now has all 1,070 source SHAs documented, including PR #8's supplemental source-position #698 entry. Adding the three PR #15 records gives **1,073/1,073 cumulative coverage**.
 
 The two translation commits modify **24 desktop locale catalogs**, six strings per catalog (144 translated entries total). Source inspection confirms all six keys are present in all 24 catalogs and that the `{drive}` and `{count}` interpolation placeholders are preserved. This is a structural/key-presence check, not a linguistic quality review.
 
@@ -42,7 +42,7 @@ Although PR #15 #1071 overlaps the content of PR #14 #1071 and #1072, it has a d
 
 ### Cumulative ledger accounting
 
-The merge-base prefix is 1,070 source commits. Existing detailed ledgers account for 1,069; one inherited source compare SHA from PR #8 remains unmatched. Adding three branch-specific records gives 1,072 detailed records for the full 1,073-commit master-to-head comparison.
+The merge-base prefix is 1,070 source commits and all 1,070 SHAs are documented. This includes PR #8's supplemental source-position #698 entry. Adding three branch-specific records gives 1,073 detailed SHAs for the full 1,073-commit master-to-head comparison.
 
 ## Implementation and localization analysis
 
@@ -105,6 +105,6 @@ The exact PR #15 head has one matching Actions run:
 | Other platforms | Windows Wails/installer and Android succeeded. macOS, iOS, WebKit media and Windows Store jobs were cancelled. |
 | Localization | All six keys and placeholders are present across the 24 changed desktop locale catalogs. Translation correctness beyond structural key/placeholder integrity was not independently reviewed. |
 | Privacy | Persisted report messages redact local paths/capability URLs, but exact source paths remain stored while the report is needed for retry; any logout removes persisted report keys. |
-| Inherited inventory | One source SHA remains unmatched in the common prefix inherited from PR #8. PR #14's own #1071/#1072 are not ancestors; PR #15 replays their combined content in its own #1071. |
+| Inherited inventory | Complete SHA coverage in the common prefix, including PR #8's supplemental source-position #698 entry. PR #14's own #1071/#1072 are not ancestors; PR #15 replays their combined content in its own #1071. |
 
-**Final disposition:** PR #15's three-commit incremental suffix is documented 3/3. Cumulative ledger coverage is 1,072/1,073. All 24 desktop locale catalogs contain the six new retry strings with interpolation placeholders intact. Exact-head CI passes the main test/build and Windows/Android checks but the overall run is cancelled after a Docker Hub authentication failure in Linux AppImage smoke and cancellation of four jobs. PR #15 remains a closed, unmerged CI-only branch; do not merge.
+**Final disposition:** PR #15's three-commit incremental suffix is documented 3/3. Cumulative compare-SHA coverage is 1,073/1,073. All 24 desktop locale catalogs contain the six new retry strings with interpolation placeholders intact. Exact-head CI passes the main test/build and Windows/Android checks but the overall run is cancelled after a Docker Hub authentication failure in Linux AppImage smoke and cancellation of four jobs. PR #15 remains a closed, unmerged CI-only branch; do not merge.
