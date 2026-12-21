@@ -2329,9 +2329,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Preserves exact fix-head evidence and the separate C-U3-7 failure; creates a clear next task.
 - **Cons / risks:** WebKit/macOS/iOS manual delivery remains unknown; R-U3-9 is still open and queued for adversarial review.
 - **Tests / validation:** Run 48299674446 on #164: race, Linux, Windows, Static, generated bindings, Browser and Android passed. Frontend coverage failure only at C-U3-7 modal baseline; 2,517 tests passed / 1 failed. Darwin/iOS/WebKit queued/cancelled; Store skipped.
-- **Follow-up:** #167 adds Phase F1–F10 and Phase Z final acceptance criteria; #169 corrects the CI workflow budget rule.
+- **Follow-up:** #168 adds Phase F1–F10 and Phase Z final acceptance criteria; #169 corrects the CI workflow budget rule.
 
-## Commit #167 — add Phase F feature build-out and Phase Z rigorous final testing
+## Commit #168 — add Phase F feature build-out and Phase Z rigorous final testing
 
 - **SHA:** [d10d5b1863c3492a19e7cd9828b5a8f3e21dc181](https://github.com/silicon-valley-mafia/TDrive/commit/d10d5b1863c3492a19e7cd9828b5a8f3e21dc181)
 - **Message:** review: Phase F (feature build-out F1-F10) + Phase Z (rigorous final testing) per owner 2026-12-09 18:05 IST
@@ -2360,7 +2360,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Reviewer workflow; CI budget clarification; process safety.
 - **Pros:** Prevents accidental extra workflow consumption and clarifies the subtle rule that the CI-triggering commit must be the last commit in the pushed batch; reserves Phase Z independent runs to the reviewer.
 - **Cons / risks:** Requires tracking code commit count separately from documentation/reviewer-only commits. Pushing a [skip ci] documentation commit after the fourth code commit can suppress the intended workflow for the batch.
-- **Tests / validation:** Documentation-only and [skip ci]. Reviewer notes #167 inadvertently triggered run 48304064489 because its review commit lacked [skip ci]; it was cancelled after the budget was clarified.
+- **Tests / validation:** Documentation-only and [skip ci]. Reviewer notes #168 inadvertently triggered run 48304064489 because its review commit lacked [skip ci]; it was cancelled after the budget was clarified.
 - **Follow-up:** New code and test commits must follow the four-code-commit cadence; continue from #170 and include a rolling handover entry on every push. No merging, approval, closing or ready action is permitted.
 
 ## Commit #170 — recover C-U3-7 implementation state and restate acceptance cases
@@ -2519,7 +2519,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Message:** U3: record C-U3-7 recovery and CI state [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:01:30 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Reconciles run 48307613860 on #174: Tests/frontend failed at typecheck, so Vitest never ran; Generated bindings, Static/vulnerability, Android, Browser, Linux, Windows and targeted race passed; WebKit/iOS/Darwin were cancelled; Windows Store skipped. Records run 48309172243 on #178: frontend typecheck/lint passed and Vitest ran 2,528 tests (2,519 passed, nine C-U3-7 failures); frontend build and Go tests/vet skipped after the test failure; race, Linux, Windows, Android, Static, bindings and Browser passed; WebKit/iOS/Darwin cancelled; Store skipped. Also records reviewer run 48304064489 on #167 cancelled after Generated bindings alone passed because the reviewer-only commit missed [skip ci].
+- **Code changes:** Reconciles run 48307613860 on #174: Tests/frontend failed at typecheck, so Vitest never ran; Generated bindings, Static/vulnerability, Android, Browser, Linux, Windows and targeted race passed; WebKit/iOS/Darwin were cancelled; Windows Store skipped. Records run 48309172243 on #178: frontend typecheck/lint passed and Vitest ran 2,528 tests (2,519 passed, nine C-U3-7 failures); frontend build and Go tests/vet skipped after the test failure; race, Linux, Windows, Android, Static, bindings and Browser passed; WebKit/iOS/Darwin cancelled; Store skipped. Also records reviewer run 48304064489 on #168 cancelled after Generated bindings alone passed because the reviewer-only commit missed [skip ci].
 - **Root cause / motivation:** Separate the first test-only batch compile failure from the corrected behavioral baseline. Owner requires test-first failures to be demonstrated before implementation.
 - **Status:** **CI evidence/recovery only; no product code changed.** The C-U3-7 baseline is demonstrated by nine expected frontend failures on #178; #174's run never reached Vitest.
 - **Classification:** CI evidence; session recovery; handover.
