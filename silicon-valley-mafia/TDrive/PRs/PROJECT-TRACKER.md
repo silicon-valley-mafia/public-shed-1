@@ -40,21 +40,21 @@ Document every commit in fork PRs #1–#19 with a deep analysis per PR and detai
 | #1 | `727859742a5fb217bc80ed8018e73d85521413ee` | 35 | Complete |
 | #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 522/522 diff-audited; complete |
 | #3 | `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` | 423 | 423/423 diff-audited; complete |
-| #4 | `aa116db5aac68eb72e04f0a2c99f4c89200811dd` | 1079 | 1078 uniquely numbered records; one compare-entry mismatch under reconciliation |
+| #4 | `aa116db5aac68eb72e04f0a2c99f4c89200811dd` | 1079 | 1,079/1,079 compare SHAs documented (1,078 numbered + 1 supplemental source-position #698 record) |
 | #5 | `44fd5662d66da797778df3a58a6f1a14f37856a1` | 423 | 423/423 documented; closed, unmerged scratch timing baseline for #3 |
 | #6 | `f326ed332eb84fd7de4fc7455a11306ffc729b96` | 7 | Complete |
-| #7 | `e996883b3bc883ed0d43fb16c09762ab19704d5b` | 953 | 952/953 documented; one compare SHA unmatched; CI-only mirror |
-| #8 | `9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f` | 956 | 955/956 documented; one compare SHA unmatched; CI-only settings polish |
-| #9 | `b9d4558c4c1b6d01638bd611456678748a78037b` | 984 | 28 incremental commits documented; 983/984 cumulative coverage via PR #8 ledger; CI/artifact unverified; do not merge |
-| #10 | `6aeea5a3209a571ff5cca5c38dae6ea8cab191cf` | 986 | 3 incremental commits documented; 985/986 cumulative via PR #8/#9 ancestry; CI/artifact unverified; do not merge |
-| #11 | `5ab2662eb4eb5c6da78c4ce83b9f194ea3777c06` | 1027 | 42 incremental commits documented; 1,026/1,027 cumulative via PR #8/#9/#10 ancestry; CI/artifact unverified; do not merge |
-| #12 | `91289dc9c28bfe187a4e9eb3853122d368eb6a2e` | 1029 | 3 incremental commits documented; 1,028/1,029 cumulative via PR #8–#11 ancestry; screenshot predates inset fix; CI/artifact unverified; do not merge |
-| #13 | `95d6ecf5357d470ea7dd9bf6fdabac5838447794` | 1074 | 46 incremental commits documented; 1,073/1,074 cumulative; CI mixed (WebKit failure; run cancelled); do not merge |
-| #14 | `f89ace616c49c9fbc02d4aa95fcd1ea9971369d2` | 1072 | 3 incremental commits documented; 1,071/1,072 cumulative; CI failed Windows dependency verification; do not merge |
-| #15 | `08abcf76b1a582d35a4cc48b484856b5ab6d4a9d` | 1073 | 3 incremental commits documented; 1,072/1,073 cumulative; 24 desktop locales updated; CI cancelled after Linux AppImage smoke auth failure; do not merge |
-| #16 | `0242914400ed5a1b7fcefba01fdf6045995e5dc6` | 1073 | 2 incremental commits documented; 1,072/1,073 cumulative; CI failed Linux AppImage smoke BuildKit pull; do not merge |
-| #17 | `47ed560a8bf01ae2cfdd6ddc445c94b84bc83267` | 1077 | 5 incremental commits documented; 1,076/1,077 cumulative; workflow marked failure but all completed checks passed; do not merge |
-| #18 | `05b5435378ec766fadf4dbeae2aba6f14f27396f` | 1075 | 2 incremental commits documented; 1,074/1,075 cumulative; #1074 exact PR17 tree replay; #1075 pending-create/hard-delete/Android fixes; run-level CI failure unexplained; do not merge |
+| #7 | `e996883b3bc883ed0d43fb16c09762ab19704d5b` | 953 | 953/953 compare SHAs documented (952 numbered + 1 supplemental source-position #698 record); CI-only mirror |
+| #8 | `9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f` | 956 | 956/956 compare SHAs documented (955 numbered + 1 supplemental source-position #698 record); CI-only settings polish |
+| #9 | `b9d4558c4c1b6d01638bd611456678748a78037b` | 984 | 28 incremental commits documented; 984/984 cumulative SHA coverage; CI/artifact unverified; do not merge |
+| #10 | `6aeea5a3209a571ff5cca5c38dae6ea8cab191cf` | 986 | 3 incremental commits documented; 986/986 cumulative SHA coverage; CI/artifact unverified; do not merge |
+| #11 | `5ab2662eb4eb5c6da78c4ce83b9f194ea3777c06` | 1027 | 42 incremental commits documented; 1,027/1,027 cumulative SHA coverage; CI/artifact unverified; do not merge |
+| #12 | `91289dc9c28bfe187a4e9eb3853122d368eb6a2e` | 1029 | 3 incremental commits documented; 1,029/1,029 cumulative SHA coverage; screenshot predates inset fix; CI/artifact unverified; do not merge |
+| #13 | `95d6ecf5357d470ea7dd9bf6fdabac5838447794` | 1074 | 46 incremental commits documented; 1,074/1,074 cumulative SHA coverage; CI mixed (WebKit failure; run cancelled); do not merge |
+| #14 | `f89ace616c49c9fbc02d4aa95fcd1ea9971369d2` | 1072 | 3 incremental commits documented; 1,072/1,072 cumulative SHA coverage; CI failed Windows dependency verification; do not merge |
+| #15 | `08abcf76b1a582d35a4cc48b484856b5ab6d4a9d` | 1073 | 3 incremental commits documented; 1,073/1,073 cumulative SHA coverage; 24 desktop locales updated; CI cancelled after Linux AppImage smoke auth failure; do not merge |
+| #16 | `0242914400ed5a1b7fcefba01fdf6045995e5dc6` | 1073 | 2 incremental commits documented; 1,073/1,073 cumulative SHA coverage; CI failed Linux AppImage smoke BuildKit pull; do not merge |
+| #17 | `47ed560a8bf01ae2cfdd6ddc445c94b84bc83267` | 1077 | 5 incremental commits documented; 1,077/1,077 cumulative SHA coverage; workflow marked failure but all completed checks passed; do not merge |
+| #18 | `05b5435378ec766fadf4dbeae2aba6f14f27396f` | 1075 | 2 incremental commits documented; 1,075/1,075 cumulative SHA coverage; #1074 exact PR17 tree replay; #1075 pending-create/hard-delete/Android fixes; run-level CI failure unexplained; do not merge |
 
 ## Important integration guidance
 
@@ -1129,4 +1129,15 @@ The sequential documentation pass for PRs #1–#19 is complete. Next, reconcile 
 - PR #9 remains documented at 28/28 for its own compare; its final workflow commit is not part of PR #10's history. PRs #4, #7 and #8 each retain one unmatched compare SHA. PR #19 remains complete at 2/2 with CI failed in `govulncheck`.
 - Pending sequential audit: PRs #11–#18. **Next target: PR #11.**
 - Source `silicon-valley-mafia/TDrive` remains read-only. Write only to `silicon-valley-mafia/public-shed-1` on `main`.
+
+## Current checkpoint — 2026-12-22 (commit SHA reconciliation)
+
+- Source Git compare was performed read-only against PR refs #4, #7 and #8, each from merge base `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`. The 1,079 / 953 / 956 source commit lists were compared by full SHA against their destination ledgers. Each originally had exactly one missing SHA and no extra/stale SHA.
+- The shared missing SHA is `df4030a98717dab2179ab53fd41edb91af18723b`, source compare position #698 in all three PRs. It is a child of `9fb06efb13ecc04cc1333b12f950057c33b4cf6b` (legacy ledger #697); the following source commit `d5dd6782de557e45185789ae9e938522fe29294d` (legacy ledger #698) names it as parent. Its subject is “U3: record folder drag marker CI handover [skip ci]”.
+- The missing change is limited to `.review/AGENT-LOG.md` (+8/−1): a CI handover snapshot for folder-row drag-marker work. It adds no application code or tests and is marked `[skip ci]`; the log references an earlier SHA, and this supplemental commit is not represented as CI-validated.
+- Supplemental, unnumbered records have been inserted at exact source-order position #698 in PR #4, #7 and #8 ledgers. Legacy numbering is retained so downstream links and cross-references remain valid. Compare SHA coverage is now complete: PR #4 1,079/1,079 (1,078 numbered + 1 supplemental); PR #7 953/953 (952 numbered + 1 supplemental); PR #8 956/956 (955 numbered + 1 supplemental).
+- Corrected cumulative compare-SHA coverage in commit ledgers and deep analyses: PR #9 984/984; #10 986/986; #11 1,027/1,027; #12 1,029/1,029; #13 1,074/1,074; #14 1,072/1,072; #15 1,073/1,073; #16 1,073/1,073; #17 1,077/1,077; #18 1,075/1,075. PR #19 remains 2/2.
+- Diff-analysis entries and CI conclusions were not re-audited or altered by this inventory reconciliation. Completeness of commit SHA coverage is separate from test/CI success; existing failed, cancelled, unverified and do-not-merge statuses remain unchanged.
+- Source `silicon-valley-mafia/TDrive` remained read-only. Only `silicon-valley-mafia/public-shed-1` branch `main` was modified.
+
 
