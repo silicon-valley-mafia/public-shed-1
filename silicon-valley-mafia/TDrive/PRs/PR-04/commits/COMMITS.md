@@ -5799,3 +5799,138 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Aligns the test with existing datadir Windows permission semantics and ensures early test failures still abort/close/remove the stage. This does not establish that the actual Windows directory ACL is correctly private; it relies on the selected per-user cache root ACL as the platform guarantee.
 - **Tests/validation:** Updates TestBrowserFileImportStoreStagesOrderedChunksAndCleans; no new separate test. Exact-SHA check-runs returned zero. A subsequent Windows Wails test job is still needed to verify the correction.
 - **Follow-up:** Run Windows Wails and targeted race tests on an exact head containing #440; retain the distinction between a POSIX mode check and Windows ACL assurance.
+
+## Commit #441 — record final CI results for browser staging portability and update U3 research gaps
+
+- **SHA:** [4873a21d9b27ec4a03bb85e6d352e66b73d983c4](https://github.com/silicon-valley-mafia/TDrive/commit/4873a21d9b27ec4a03bb85e6d352e66b73d983c4)
+- **Message/date:** U3: record final CI matrix and research delta [skip ci] — Deepesh J, 2026-12-08 21:49:59 UTC.
+- **Files:** .review/AGENT-LOG.md; 22 additions.
+- **Code changes:** Adds the final matrix for run 48166167090, tested on immutable code head f6d23f56abc091aa9fb077b148eaa96fe61bc8d1 (#437). Tests/frontend, Browser frontend contracts, Generated bindings, Targeted race, Static/vulnerability, Android and Linux Wails passed. Windows Wails failed because the browser staging test asserted POSIX 0700 permission bits on Windows, where FileMode.Perm returned 0777. macOS Wails, iOS and standalone WebKit were cancelled; Windows Store sideload was also cancelled/not run. The record also captures the updated U3 browser payload priority and outstanding platform research.
+- **Research delta:** The proposal names DataTransfer.items in addition to DataTransfer.files. At this code head, the classifier still used DataTransfer.files and the string formats from getData, but had no fallback to file-kind DataTransfer.items when files was empty. The log proposes a bounded fallback with a regression test. It also reiterates that Wails beta.22 source does not prove actual delivery of browser-originated URL/HTML payloads on every platform: Linux GTK3 may consume HTTPS URI-list drops, macOS WKWebView overlay handling is filename-specific, and Windows WebView2 DOM delivery needs manual confirmation.
+- **Root cause/motivation:** Preserve exact CI outcomes and update the implementation-versus-proposal gap inventory after browser File staging landed.
+- **Status:** **CI and research log only.** It reports that #440 was the next code correction; it does not claim #440 or the whole platform matrix passed.
+- **Classification:** CI evidence; browser payload coverage; platform/manual verification planning.
+- **Pros/cons:** Separates successful core jobs from a Windows test failure and cancelled platform jobs. It identifies the DataTransfer.items gap rather than assuming Files and items are interchangeable. Browser delivery claims remain source research until manually verified on each webview.
+- **Tests/validation:** Agent-log evidence for run 48166167090 on #437; exact-SHA check-runs query returned zero for #441.
+- **Follow-up:** #448 implements bounded DataTransfer.items fallback and multi-drop arbitration. Preserve a manual OS/browser validation matrix for Linux GTK3, macOS WKWebView and Windows WebView2.
+
+## Commit #442 — keep cache reset accessible when the selected cache volume is unavailable
+
+- **SHA:** [45307786f42f98cec31fb11804f6c26170d788cf](https://github.com/silicon-valley-mafia/TDrive/commit/45307786f42f98cec31fb11804f6c26170d788cf)
+- **Message/date:** fix: keep cache reset available when volume is missing [skip ci] — Deepesh J, 2026-12-08 21:54:07 UTC.
+- **Files:** frontend/src/ui/settings/SettingsWindow.svelte and settings-window.dom.test.ts; 10 additions and 9 deletions.
+- **Code changes:** The “Use default location” row previously rendered only when cacheLocation.base existed. When the configured removable volume was unavailable, getCacheLocation rejected and the base was absent, so the user could see an error but could not reset the unusable custom cache preference. The condition now also renders when cacheLocationIssue is present. The DOM test models a rejected cache-location request and a startup issue, checks Storage shows the unavailable path/warning, clicks the reset button, and waits for useDefaultCacheLocation plus the restart-required status.
+- **Root cause/motivation:** A fail-closed cache preference is the correct backend behavior when its removable volume disappears, but the UI must still expose a recovery action that lets the user choose the OS default again.
+- **Status:** **Settings recovery affordance and DOM regression added.**
+- **Classification:** Cache preference recovery; unavailable-volume UI; frontend regression test.
+- **Pros/cons:** Prevents the user becoming stuck in an unavailable-cache state. At this revision the condition keys off cacheLocationIssue; #445 extends it to runtime cacheLocationError so the action remains available even when a volume becomes unavailable after startup.
+- **Tests/validation:** Renames/updates the Settings DOM test to assert reset remains clickable and calls useDefaultCacheLocation. Exact-SHA check-runs returned zero.
+- **Follow-up:** #445 includes cacheLocationError in the render condition and adds the after-startup failure scenario.
+
+## Commit #443 — retain cache-cleanup journal until mount-write recovery completes, while removing a large set of existing datadir tests
+
+- **SHA:** [dc03ebeaceb96cc58ec8638e33ac4d48004cc4b3](https://github.com/silicon-valley-mafia/TDrive/commit/dc03ebeaceb96cc58ec8638e33ac4d48004cc4b3)
+- **Message/date:** fix: retain cache journal until mount recovery [skip ci] — Deepesh J, 2026-12-08 21:54:18 UTC.
+- **Files:** backend/datadir/datadir_test.go; 71 additions and 982 deletions.
+- **Code changes:** Adds TestPendingMountStagingKeepsCacheCleanupRecordUntilRecovery. It creates an active custom cache and a previous custom cache containing mount-staging/42/pending.stage, schedules cleanup of the previous root, and selects the active root. It calls CleanupPendingCacheLocations for more than the configured retry limit plus extra attempts, requiring errPendingMountStaging each time, the cleanup journal record to remain, Attempts to remain zero, PendingCacheStagingRoots to continue returning the old root, and the staged file to remain. It then simulates recovery by removing the staged file and empty drive/staging directories, runs cleanup again, and asserts the prior TDrive cache child and journal are removed.
+- **Root cause/motivation:** Previous cache cleanup is ordered after durable mount-write recovery. If the old cache contains paths referenced by the persistent mount-write journal, deleting the cache or exhausting retry attempts before recovery would orphan staged writes and make recovery impossible. This is a dependency deferral, not a failed cleanup attempt.
+- **Status:** **Adds the mount-recovery ordering regression, but also causes an apparent major regression in test coverage.** The cleanup behavior itself is further corrected in #444.
+- **Classification:** Deferred cache cleanup; mount-write recovery ordering; datadir regression coverage.
+- **Pros/cons:** The new test protects the important invariant that pending mount staging must keep its cleanup record and retry count unchanged until recovery consumes the files. However, the same diff deletes 982 lines from the existing datadir_test.go. A direct comparison of #442 (parent) and #443 found the file shrank from 2,596 lines/82 test functions to 1,684 lines/48 test functions: **35 existing test functions were removed and only one new test was added** (net 34 fewer). The removed tests were not moved to another file in this commit; backend/datadir still contains only datadir_test.go as its test file. Removed coverage includes OpenCacheFile outside-path classification; CreateCacheTemp absolute-name, cleanup and opened-root replacement cases; oversized/missing/matching/mismatching marker and symlink checks; cache override behavior; unavailable-cache fail-closed behavior; cleanup of owned scratch files; changed-volume and replaced-path preservation; malformed/oversized/symlinked/relative cache preference handling; source-local temp cleanup through symlinked directories; and OpenCacheDir path-replacement validation. This is a significant apparent reduction in regression protection for the custom-cache filesystem/security work. No rationale in the visible diff explains why those tests were deleted.
+- **Tests/validation:** Adds TestPendingMountStagingKeepsCacheCleanupRecordUntilRecovery. The test repeats cleanup attempts beyond the retry limit and ensures the journal remains while a staging file exists, then proves cleanup succeeds after simulated recovery. Exact-SHA check-runs returned zero.
+- **Follow-up:** Restore or deliberately relocate the 35 deleted tests, with all test functions accounted for; do not treat this as routine test-file compaction. #444 fixes retry accounting for mount-recovery deferrals, but it does not address the removed cache/path regression suite.
+
+## Commit #444 — do not spend cleanup retries while mount-write recovery still needs the old staging root
+
+- **SHA:** [e35dc556def5f8dc0de6b420c7732f4493c071ff](https://github.com/silicon-valley-mafia/TDrive/commit/e35dc556def5f8dc0de6b420c7732f4493c071ff)
+- **Message/date:** fix: preserve pending mount recovery cleanup roots [skip ci] — Deepesh J, 2026-12-08 21:54:30 UTC.
+- **Files:** backend/datadir/cache_cleanup.go; 8 additions.
+- **Code changes:** In cleanupPendingCacheLocations, when preserveMountStaging is true and removePendingCacheTree returns errPendingMountStaging, the code now appends the original journal record to remaining and continues without incrementing Attempts. The error is reported as “defer previous cache cleanup … until mount-write recovery” instead of consuming one of the five failure attempts. Other cleanup errors retain their prior retry-count behavior.
+- **Root cause/motivation:** A previous cleanup target containing durable mount-write staging is intentionally retained until the mount journal recovery consumes those files. Counting each startup as a failed cleanup could exhaust the five-attempt cap and discard the record even though the application was correctly waiting for a prerequisite.
+- **Status:** **Production cleanup-journal retry semantics correction.**
+- **Classification:** Cache cleanup state machine; mount recovery ordering; retry accounting.
+- **Pros/cons:** Distinguishes an expected recovery dependency from a failed filesystem cleanup and preserves the journal indefinitely while pending staged data exists. Other errors remain bounded by the retry cap. The #443 regression test exercises repeated deferral, but #443 also deleted 35 pre-existing datadir tests; this commit does not restore that coverage.
+- **Tests/validation:** No new test in this commit; relies on TestPendingMountStagingKeepsCacheCleanupRecordUntilRecovery from #443. Exact-SHA check-runs returned zero.
+- **Follow-up:** Keep journal retention and staging-root availability covered across startup and logout cleanup modes; restore the removed datadir regression tests independently.
+
+## Commit #445 — keep cache reset available after a runtime volume failure and repair corrupted translation strings
+
+- **SHA:** [f845e81bc37a04dbeddae46918d1f77336a6871d](https://github.com/silicon-valley-mafia/TDrive/commit/f845e81bc37a04dbeddae46918d1f77336a6871d)
+- **Message/date:** fix: expose cache reset for unavailable runtime volume — Deepesh J, 2026-12-08 21:56:57 UTC.
+- **Files:** desktop catalogs fa/he/ja/ko/pl/uk; frontend/src/ui/settings/SettingsWindow.svelte; settings-window.dom.test.ts; 29 additions and 12 deletions.
+- **Code changes:** Extends the Settings row condition from cacheLocation.base or cacheLocationIssue to also include cacheLocationError. This makes “Use default location” visible not only for a startup issue but also when the selected cache volume becomes unavailable after the application has already started. Adds a DOM regression where the startup issue is empty but getCacheLocation rejects at runtime; the Storage view still shows Unavailable, reset remains visible and clicking it calls useDefaultCacheLocation and reaches restart-required state.
+- **Localization changes:** Replaces 11 corrupted values containing U+FFFD replacement characters with their English source strings across six catalogs: fa (2), he (1), ja (2), ko (1), pl (2), uk (3). This removes mojibake and restores readable text, but leaves those 11 keys untranslated in their respective locales until proper translations are supplied.
+- **Root cause/motivation:** The previous condition did not expose reset for a failure delivered through cacheLocationError after startup. Separately, a small set of translations had invalid replacement characters and were unusable.
+- **Status:** **Settings runtime-recovery fix plus translation corruption cleanup.** Translation work is a fallback-to-English repair, not completed localization.
+- **Classification:** Cache preference UX; runtime error recovery; locale catalog data quality.
+- **Pros/cons:** Keeps users able to return to the OS default even when the selected volume fails later. Removing U+FFFD makes text readable but switches these strings to English for users of six locales; native translations should be restored.
+- **Tests/validation:** Adds Test/DOM scenario “keeps cache reset available when the selected volume becomes unavailable after startup”. Exact-SHA check-runs returned zero.
+- **Follow-up:** Restore translations for the 11 affected values; include both startup issue and runtime error cases in Settings validation.
+
+## Commit #446 — owner mandates a 10-minute commit and CI cadence
+
+- **SHA:** [4d9f6402367d74e0ba4f8bd07cb7936b4ba6dfc5](https://github.com/silicon-valley-mafia/TDrive/commit/4d9f6402367d74e0ba4f8bd07cb7936b4ba6dfc5)
+- **Message/date:** review: owner rule on commit and CI cadence [skip ci] — silicon-valley-mafia, 2026-12-08 21:57:14 UTC.
+- **Files:** .review/REVIEW.md; 9 additions.
+- **Code changes:** Appends the owner rule: commit at least once every ten minutes while working; allow [skip ci] for note/log-only commits; at most one CI-triggering code commit per ten minutes; batch code changes instead of back-to-back code pushes; every code-changing commit must run CI and must not be hidden under [skip ci].
+- **Root cause/motivation:** Rapid code pushes were creating repeated 11-job workflows, competing for scarce macOS runners and cancelling or superseding validation before useful platform jobs completed.
+- **Status:** **Owner process rule recorded.**
+- **Classification:** Repository workflow governance; CI resource/cadence control.
+- **Pros/cons:** Provides a clear limit on code-triggered workflows and requires every code commit to have CI. The rule’s ten-minute commit heartbeat and ten-minute CI trigger limit are separate constraints: a docs/log commit can satisfy the heartbeat without triggering CI. Its intent is to reduce redundant macOS runner consumption.
+- **Tests/validation:** Review-only [skip ci]; no product tests changed. Exact-SHA check-runs returned zero.
+- **Follow-up:** Follow the owner's rule on subsequent commits; do not mark code validated merely because a workflow was queued.
+
+## Commit #447 — duplicate owner cadence rule in the reviewer handover
+
+- **SHA:** [79be4667c105a61d6162e66089678eb1a6c0d049](https://github.com/silicon-valley-mafia/TDrive/commit/79be4667c105a61d6162e66089678eb1a6c0d049)
+- **Message/date:** review: owner rule on commit and CI cadence [skip ci] — silicon-valley-mafia, 2026-12-08 21:58:01 UTC.
+- **Files:** .review/REVIEW.md; 9 additions.
+- **Code changes:** Adds the same ten-minute heartbeat and at-most-one CI-triggering code commit per ten-minute window to a second place in REVIEW.md. It reiterates that every code commit must run CI and [skip ci] is reserved for .review/documentation-only work. This copy adds an operational clarification: each push queues the full 11-job workflow and a new push cancels the in-progress run, including Mac jobs that had waited a long time.
+- **Root cause/motivation:** Make the owner rule visible alongside the active reviewer checklist and emphasize that rapid pushes destroy scarce platform validation.
+- **Status:** **Reviewer policy duplication only.**
+- **Classification:** CI governance; review handover; process reminder.
+- **Pros/cons:** Repeats the rule in a location likely to be read during checks. However, the two adjacent policy notes conflict on cancellation semantics: #446 says the branch does not cancel older runs automatically, while #447 says a new push cancels an in-progress run. This inconsistency should be resolved against actual Actions concurrency configuration and behavior rather than relying on either text alone.
+- **Tests/validation:** Review-only [skip ci]. Exact-SHA check-runs returned zero.
+- **Follow-up:** Consolidate the duplicated rule into one canonical owner policy and clarify whether newer pushes cancel prior jobs or simply compete for runner slots.
+
+## Commit #448 — preserve independent browser drops during native arbitration and read DataTransfer.items when files is empty
+
+- **SHA:** [ae1dd3399e86efab55b7a51383de5ca22427207b](https://github.com/silicon-valley-mafia/TDrive/commit/ae1dd3399e86efab55b7a51383de5ca22427207b)
+- **Message/date:** U3: preserve browser drops across native arbitration — Deepesh J, 2026-12-08 22:00:13 UTC.
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts, drop-overlay.ts, drop-payload.test.ts, drop-payload.ts, native-file-drop-state.test.ts, native-file-drop-state.ts and transfers.dom.test.ts; 236 additions and 44 deletions.
+- **Code changes:** Extends the drop payload classifier to read file-kind DataTransfer.items when DataTransfer.files is empty. filesFromList and filesFromItems each retain at most 21 File objects (20 accepted plus one sentinel for the over-limit warning); file items are read with getAsFile, with null/throwing/unavailable entries ignored so URL text formats can still be processed. Files list remains the first priority, then file-kind items, then URI/Mozilla/HTML/plain-text candidates.
+- **Native/browser arbitration:** Replaces a single lastNativeFileDrop record with a bounded queue of up to 20 native drop notifications. Notifications expire after one second and match by coordinate tolerance 24 pixels; a matching record is removed independently, so close together/out-of-order callbacks do not overwrite one another. A failed coordinate match discards the oldest notification, maintaining the previous one-shot suppression behavior without letting a stale notice suppress an unrelated later browser drop. Drop overlay now holds one 250 ms fallback timeout per browser File drop in a Set, not a single timer that was cleared by the next drop; all pending timers are cleared on overlay teardown.
+- **Destination capture:** Introduces captureBrowserFileImport, which captures drive ID, folder ID, virtual-view state and upload destination immediately when the browser drop arrives. The delayed fallback closure validates these values when it fires. If the user navigates/changes drive/view during the native-event grace period, the file is rejected with a warning instead of being redirected to the new folder. Browser byte drops enqueue directly to the existing serialized upload queue rather than using the single-selection picker guard, so two rapid drops are not rejected by the modal/selection lock.
+- **Root cause/motivation:** #418 had a global timer, a single native notification record, no DataTransfer.items fallback, and captured the destination only after the delay. Multiple rapid browser drops could replace each other's timers or be lost, native callbacks arriving out of order could overwrite one another, and a delayed drop could end up in a newly selected folder.
+- **Status:** **Browser File drop arbitration and concurrency corrections implemented with regression tests.**
+- **Classification:** DOM drag/drop; DataTransfer interoperability; asynchronous event arbitration; destination fencing; multi-drop concurrency.
+- **Pros/cons:** Handles WebViews that expose items but not files, bounds item retention, keeps multiple browser fallbacks alive, matches multiple native events independently and prevents folder retargeting. The native/browser arbitration remains heuristic: it still depends on a 250 ms grace period, one-second native record age and 24-pixel coordinate proximity, so manual browser/OS testing remains necessary. Dropping unmatched native records after failed coordinate matching avoids stale suppression but could fail to correlate if webview event coordinates diverge.
+- **Tests/validation:** Adds DataTransfer.items-only and unavailable/throwing item cases; multiple native notifications matched out of order; two browser file drops with independent fallback timers; two captured drops queued sequentially; and delayed destination change rejected. Run 48171508574 is reported in #450 on this exact head: the Tests/frontend job failed at lint before Vitest/Go tests, because timer was declared with let then assigned once (prefer-const). Typecheck/Svelte diagnostics passed; other jobs were in progress/queued at the source snapshot. Exact-SHA check-runs returned zero.
+- **Follow-up:** #449 documents the race fix and localized string; #450 records/fixes lint. Validate rapid multi-drop and native/browser arbitration on Windows WebView2, macOS WKWebView and Linux GTK3/WebKitGTK.
+
+## Commit #449 — record browser-drop race corrections and the in-progress CI #319 snapshot
+
+- **SHA:** [8a6778fdd223c68c9e9ba5e9481780756584a909](https://github.com/silicon-valley-mafia/TDrive/commit/8a6778fdd223c68c9e9ba5e9481780756584a909)
+- **Message/date:** U3: log browser drop race fixes [skip ci] — Deepesh J, 2026-12-08 22:01:11 UTC.
+- **Files:** .review/AGENT-LOG.md; 16 additions.
+- **Code changes:** Appends the implementation/hunt summary for #448: DataTransfer.items fallback with max 21 File objects, up to 20 native file-drop correlation records, independent 250 ms browser fallback timers, exact drop-time destination capture and refusal to retarget a stale drop after folder/drive/view change. Adds the new warning string to the localization list. The record includes regression test inventory and a bug-hunt checklist for null/throwing items, more than 20 files, out-of-order native events, unmatched coordinates, rapid browser drops, overlay teardown and navigation before fallback.
+- **CI state:** Records the final matrix for run 48168568254 on #440: Tests/frontend, browser contracts, generated bindings, race, static/vulnerability, Android, Linux and Windows passed; macOS, iOS and WebKit cancelled; Windows Store skipped/cancelled. It records corrected-head run 48171508574 for #448 as in progress: Tests/frontend, browser, generated bindings, race, static, Android, Linux and Windows in progress; macOS/iOS/WebKit queued at the poll. This is not a completed result for #448.
+- **Root cause/motivation:** Preserve the browser File concurrency corrections, their test matrix and the actual workflow states without claiming unfinished jobs.
+- **Status:** **Agent-log and CI handover only.**
+- **Classification:** Browser drop concurrency; regression plan; CI status; localization follow-up.
+- **Pros/cons:** Captures the intended multi-drop invariants and distinguishes the earlier #440 green core jobs from cancelled Mac/iOS/WebKit. The pending #448 workflow had no completed matrix at this commit.
+- **Tests/validation:** Agent-log report for run 48168568254 on #440 and interim 48171508574 on #448; exact-SHA check-runs returned zero.
+- **Follow-up:** #450 documents the lint failure in #448's run. Localize the new destination-changed warning and complete manual browser/platform tests.
+
+## Commit #450 — record the frontend lint failure on browser-drop concurrency changes
+
+- **SHA:** [e5afbb58d4403a4b5450e9da779444440a107ed5](https://github.com/silicon-valley-mafia/TDrive/commit/e5afbb58d4403a4b5450e9da779444440a107ed5)
+- **Message/date:** U3: record frontend lint failure [skip ci] — Deepesh J, 2026-12-08 22:03:02 UTC.
+- **Files:** .review/AGENT-LOG.md; 7 additions.
+- **Code changes:** Records that run 48171508574, job 147850416061, failed in Tests and frontend build at npm run lint before Vitest and Go test/vet. TypeScript and Svelte diagnostics had passed with zero errors/warnings. The sole reported lint error is drop-overlay.ts line 72:13: timer is declared with let and assigned once, so ESLint prefer-const requires const timer = setTimeout(...), with browserFileDropTimers.add(timer) remaining afterward. The rest of that workflow was still active/queued: Browser contracts, generated bindings, race, static/vulnerability, Android, Linux and Windows in progress; macOS, iOS and WebKit queued.
+- **Root cause/motivation:** The per-drop timer-set rewrite in #448 uses a variable only once; the let declaration is unnecessary and blocks the full test stage under the lint gate.
+- **Status:** **CI failure report only.** No source correction in this commit.
+- **Classification:** Frontend lint failure; CI stage ordering; review handover.
+- **Pros/cons:** Pinpoints one mechanical lint correction and confirms no test assertion failure had yet been observed because lint stopped the stage. It is an incomplete run snapshot, not a final matrix.
+- **Tests/validation:** Source agent-log evidence for run 48171508574 on #448; exact-SHA check-runs returned zero.
+- **Follow-up:** Change timer to const in the next allowed code commit under the owner cadence rule, then rerun frontend lint/tests and review the remaining workflow matrix.
