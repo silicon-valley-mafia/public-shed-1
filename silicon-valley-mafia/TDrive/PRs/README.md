@@ -20,7 +20,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | #2 | [PR-02/](PR-02/) | 522 | 522 | Complete |
 | #3 | [PR-03/](PR-03/) | 423 | 423 | Complete |
 | #4 | [PR-04/](PR-04/) | 1,079* | 1,078 (1 unmatched) | In progress |
-| #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
+| #5 | [PR-05/](PR-05/) | 423 | 423 | Complete |
 | #6 | [PR-06/](PR-06/) | 7 | 7 | Complete |
 | #7 | [PR-07/](PR-07/) | Pending | Pending | Pending |
 | #8 | [PR-08/](PR-08/) | Pending | Pending | Pending |
