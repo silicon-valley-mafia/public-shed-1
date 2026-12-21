@@ -7211,3 +7211,135 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Logs exact Go runtime version and makes whitespace differences visible in quoted text, while retaining strict byte equality. It improves diagnostics but does not fix the remaining alignment mismatch in internal/app/cache_location.go; a later exact formatter output is still needed.
 - **Tests/validation:** No local Go run claimed; no exact-SHA check-run entries returned. The prior run 48291966039 was on #543 and failed only the formatter guard; the diagnostic changes from #546/#550 have not yet been demonstrated in a completed exact-head run.
 - **Follow-up:** The next formatter guard run should print Go version plus the exact source/gofmt mismatch; correct only that field alignment, rerun the five-file guard, then mark RV-31 T with exact-head evidence.
+
+
+## Commit #551 — record the byte-exact gofmt diagnostic handover
+
+- **SHA:** [732bacbb92aa90576931195f15adfcc42dd01c42](https://github.com/silicon-valley-mafia/TDrive/commit/732bacbb92aa90576931195f15adfcc42dd01c42)
+- **Message/date:** D-R4-3: record byte-exact formatter diagnostic handover — Deepesh J, 2026-12-09 11:55:00 UTC.
+- **Files:** .review/AGENT-LOG.md; 8 additions.
+- **Code changes:** Appends a rolling state for the formatter diagnostic update #550. It names the exact code head 762d71d and its parent a7c6630, records that the formatter guard now logs runtime.Version(), a quoted first mismatch and nearby source/gofmt lines, and states that only internal/app/cache_location.go remains unformatted after the prior run. It reiterates that RV-31 remains U and that the next task is a new code push which actually triggers CI on the diagnostic head before applying the remaining alignment fix.
+- **Root cause/motivation:** Preserve the exact formatter diagnostic head and prevent a skipped workflow or stale CI run from being treated as proof of a clean source tree.
+- **Status:** **Agent-log-only handover.** Formatter verification remains unresolved.
+- **Classification:** Session state; gofmt gate; evidence provenance.
+- **Pros/cons:** Clearly records that the previous run was on an older code head and that the diagnostic code needs a fresh exact-head workflow. It does not report a new test result.
+- **Tests/validation:** No test changes; exact-SHA check-runs returned zero.
+- **Follow-up:** #552 fixes the remaining single-line Go lint directive comment separator identified by the Go 1.26 formatter; #553 records the exact correction and remaining CI gate.
+
+## Commit #552 — insert the Go formatter-required comment separator before lint directive
+
+- **SHA:** [b229efa1740e36a5d9026b0017d0f4ff2fb1215c](https://github.com/silicon-valley-mafia/TDrive/commit/b229efa1740e36a5d9026b0017d0f4ff2fb1215c)
+- **Message/date:** D-R4-3: format lint directive comment separator — Deepesh J, 2026-12-09 12:05:23 UTC.
+- **Files:** internal/app/cache_location.go; one addition.
+- **Code changes:** Adds one standalone comment line between the function documentation for ensureCacheVolumeMarker and its //lint:ignore U1000 directive. The Go 1.26 formatter guard reported this exact difference: gofmt inserts a blank comment separator before the lint directive.
+- **Root cause/motivation:** Run 48296248578 on the prior formatter diagnostic head found this was the remaining formatting-only mismatch after the previous five-file corrections.
+- **Status:** **One-line formatting-only correction; exact-head verification is captured in #553.**
+- **Classification:** gofmt correction; lint directive comment layout.
+- **Pros/cons:** Fixes the precise formatter expectation without changing the lint directive, function behavior, imports or generated bindings. This is a small, targeted patch driven by formatter output rather than manual style preference.
+- **Tests/validation:** No test code changed. The preceding run 48296248578 is source-log reported as failing Tests/frontend and race only at the gofmt guard; Static, generated bindings, Android, Windows, Browser passed, while Linux/iOS/macOS/WebKit were in progress or queued. Exact-SHA check-runs returned zero.
+- **Follow-up:** #553 records the one-line fix and the required exact-head run. RV-31 should become T only when the formatter test and Static both pass on the corrected head.
+
+## Commit #553 — record the final formatter correction and its exact-head verification requirement
+
+- **SHA:** [9f9bfac4f96bc31b1bdd4894ac746aa4e6a80757](https://github.com/silicon-valley-mafia/TDrive/commit/9f9bfac4f96bc31b1bdd4894ac746aa4e6a80757)
+- **Message/date:** D-R4-3: record final formatter correction and CI gate — Deepesh J, 2026-12-09 12:05:31 UTC.
+- **Files:** .review/AGENT-LOG.md; 8 additions.
+- **Code changes:** Adds a state entry recording #552's one-line comment separator correction, exact parent and code SHA. It reports run 48296248578 on previous head 732bacb: Tests/frontend and targeted race failed only on the formatter guard; Static/vulnerability passed; Generated bindings, Android, Windows and Browser passed; Linux, iOS, macOS and WebKit were still in progress/queued at capture. It says the one-line correction changes no behavior and that RV-31 stays U pending both Tests/frontend and Static on the fixed exact head.
+- **Root cause/motivation:** Keep formatting status tied to the actual final code commit and prevent the previous run from being counted after the last formatting change.
+- **Status:** **Agent-log-only CI handover.** The formatter row remains unresolved in this state record.
+- **Classification:** CI bookkeeping; gofmt gate; session continuity.
+- **Pros/cons:** Correctly records that the prior head's formatter test was red and asks for a new exact-head result. It does not claim the one-line fix passed.
+- **Tests/validation:** Documentation-only [skip ci]. Run 48296248578 is reported on the parent diagnostic head; exact-SHA check-runs for #553 returned zero.
+- **Follow-up:** The next exact-head run must include TestReviewedGoFilesRemainGofmtClean in Tests/frontend and Static/vulnerability before RV-31 can be marked T.
+
+## Commit #554 — record recovery and test-first status for D-U3-7
+
+- **SHA:** [09c107757901749889736a524315509eac7a7ce0](https://github.com/silicon-valley-mafia/TDrive/commit/09c107757901749889736a524315509eac7a7ce0)
+- **Message/date:** U3: record D-U3-7 recovery state [skip ci] — Deepesh J, 2026-12-09 12:10:34 UTC.
+- **Files:** .review/AGENT-LOG.md; 9 additions.
+- **Code changes:** Records recovery on branch feature/url-import at test-only head b07e168. It says run 48294438513 failed D-U3-7 expectations in Linux, Windows and race tests while Static, bindings, Browser and Android passed; the frontend coverage suite separately failed the C-U3-7 review-modal test with openURLImportModal never called. It records the session checklist and next intended patch: strip Unicode control/bidi runes, reuse shared Windows device-name rules, fall back when sanitization empties the server filename and avoid a second percent-decoding of RFC 2231 filename*. C-U3-7 stays queued behind D-U3-7.
+- **Root cause/motivation:** Preserve the exact test-first failure and separate the D7 filename-security work from the independent C-U3-7 review-modal failure.
+- **Status:** **Agent-log-only recovery note.** No code changes here.
+- **Classification:** Session recovery; test-first evidence; parallel reviewer defects.
+- **Pros/cons:** Identifies the D7 red test baseline and prevents a frontend review-modal failure from being incorrectly attributed to filename changes. It does not add new verification.
+- **Tests/validation:** Log-only [skip ci]. Run 48294438513 is source-agent reported on b07e168; exact-SHA check-runs returned zero.
+- **Follow-up:** #555 implements D-U3-7 and R-U3-8; #558 reviews the fix but leaves D7 open pending exact fix-head CI.
+
+## Commit #555 — remove bidi/C1 controls from imported names, reuse shared Windows aliases and avoid double percent decoding
+
+- **SHA:** [8d59872037a5bd37a0d0c58ebe6fb3e2c84110e5](https://github.com/silicon-valley-mafia/TDrive/commit/8d59872037a5bd37a0d0c58ebe6fb3e2c84110e5)
+- **Message/date:** U3: sanitize bidi and C1 characters in imported names — Deepesh J, 2026-12-09 12:15:06 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/mountpath/path.go and tests; backend/services/file/url_download.go and tests; internal/app/browser_file_import_test.go; 52 additions and 14 deletions.
+- **Code changes:** Adds CONIN$ and CONOUT$ to the shared mountpath Windows reserved component helper. The URL filename sanitizer now drops runes classified by unicode.IsControl or unicode.Bidi_Control, while retaining underscore replacement for Windows-invalid punctuation < > double quote | ? *. It delegates device-name detection to mountpath.IsWindowsReservedComponent rather than maintaining a separate local list. If the Content-Disposition filename becomes empty after cleanup, the sanitizer retries the URL path basename. Removes the additional url.PathUnescape call: mime.ParseMediaType already applies RFC 2231 decoding to filename*, and url.URL.Path is already decoded when parsed. The shared SafeURLImportDisplayName path is tested for bidi/C1 input, and browser-file/data-URI staging tests confirm both routes use the same sanitizer.
+- **Root cause/motivation:** D-U3-7 showed that downloaded names retained Unicode bidi/C1 controls capable of misleading filename rendering. The URL downloader and mountpath package had divergent Windows device-name lists. R-U3-8 showed percent-encoded filename* was decoded twice.
+- **Status:** **Production sanitizer fix implemented; reviewer #558 says D-U3-7 is not closed until exact-head race, Linux and Windows Go jobs pass.**
+- **Classification:** Filename security; Unicode control/bidi sanitization; Windows device aliases; RFC 2231 decoding; browser/data URI staging names.
+- **Pros/cons:** Drops both Cc and bidi-control code points, uses one shared reserved-device policy, falls back after cleaning to empty and respects single-pass decoding. It also changes ordinary filename= and browser File names containing literal percent sequences to remain literal rather than decode them a second time; reviewer #558 explicitly accepts this as matching browser behavior and says document it. This does not yet drop all invisible Unicode format characters (Cf) or line/paragraph separators (Zl/Zp); reviewer opens R-U3-9 and explicitly preserves ZWNJ/ZWJ for legitimate Persian/Indic spellings and emoji joining.
+- **Tests/validation:** Test-first parent b07e168 failed bidi/C1, shared CLOCK$, empty-name fallback, browser/dataURI display-name and double-decode tests in run 48294438513 on race/Linux/Windows. #555 says no local Go or gofmt run. Reviewer #558 requires run 48299674446 on this exact fix head to show race, Linux and Windows Go jobs green; at the time of #558 it was queued. Exact-SHA check-runs for #555 returned zero.
+- **Follow-up:** Inspect exact run 48299674446 for race/Linux/Windows before closing D-U3-7. Add test-first R-U3-9 for Cf/Zl/Zp sanitation while preserving U+200C/U+200D; the same shared sanitizer should cover URL, browser File and data-URI names.
+
+## Commit #556 — record PR #2 formatter closeout and Windows mountwrite test recovery state
+
+- **SHA:** [4f4f4abb021ae813491b71b1acb92dc1c81bc43d](https://github.com/silicon-valley-mafia/TDrive/commit/4f4f4abb021ae813491b71b1acb92dc1c81bc43d)
+- **Message/date:** D-R4-3: record session recovery and CI ledger [skip ci] — svm-mcp-reserve bot, 2026-12-09 12:18:20 UTC.
+- **Files:** .review/AGENT-LOG.md; 9 additions.
+- **Code changes:** Records a session recovery on branch feature/configurable-cache-location at head 9f9bfac. Reports run 48298038952 (run 365) on that code head: Tests/frontend, Static/vulnerability, targeted race, generated bindings, Browser, Android passed; Windows Wails failed TestCoordinatorBoundsAdmittedAndConcurrentOperations; Linux Wails, Darwin, iOS and WebKit pending. It says the final Go formatter correction is #552 (the one-line comment separator) and that its required tests/compile gates passed only in the current/pending workflow context, while D-R4-3 closure needs the exact run on the #552 head. It identifies the Windows test timeout as a likely test setup issue and directs review before changing anything.
+- **Root cause/motivation:** Preserve branch-specific PR #2 state and distinguish a formatting pass from an unrelated Windows mountwrite test timeout.
+- **Status:** **Agent-log-only recovery/CI note.** It contains no new product change and the described run is on 9f9bfac, prior to #552.
+- **Classification:** Session recovery; CI closeout; formatter gate; Windows test flake investigation.
+- **Pros/cons:** Explicitly separates a passing Go formatter gate from the unrelated Windows concurrency test timeout. The Windows result remains unresolved here; a later test-only correction is required to prove it was setup overhead rather than a product regression.
+- **Tests/validation:** Source-log reports run 48298038952 on 9f9bfac: frontend/tests, Static, race, bindings, browser, Android PASS; Windows FAIL one mountwrite operation deadline; Linux/macOS/iOS/WebKit pending. Exact-SHA check-runs returned zero.
+- **Follow-up:** #557 investigates the Windows deadline and #559 moves the bounded timeout to after expensive fixture setup. Keep PR #2 workstream separate from PR #3 U3 issues.
+
+## Commit #557 — diagnose the Windows mountwrite test timeout as setup time consuming the operation deadline
+
+- **SHA:** [851cb853181da2ec9ec0d765af8924955601be0b](https://github.com/silicon-valley-mafia/TDrive/commit/851cb853181da2ec9ec0d765af8924955601be0b)
+- **Message/date:** CI: record Windows mountwrite timeout diagnosis [skip ci] — svm-mcp-reserve bot, 2026-12-09 12:21:42 UTC.
+- **Files:** .review/AGENT-LOG.md; 9 additions.
+- **Code changes:** Records that TestCoordinatorBoundsAdmittedAndConcurrentOperations created its 10-second context before opening the file-backed SQLite journal and initializing schema/staging. On a loaded Windows runner, that setup can take most of the deadline before the concurrency assertions begin. It notes the same Windows daemon/mount step passed in run 48280084965, while run 48298038952 failed at 10.26 seconds with context deadline exceeded. A prepared test-only correction uses t.Context() for setup and starts a separate 30-second bounded hang guard only after setup; admission, maximum concurrency, busy rejection, result-count and final idle assertions remain unchanged.
+- **Root cause/motivation:** Prevent platform-dependent disk/SQLite startup latency from consuming the time intended to bound the concurrency operation itself.
+- **Status:** **Agent-log diagnosis and planned test correction only.** No product behavior or test implementation changes in this commit.
+- **Classification:** Windows CI flake diagnosis; test timing/synchronization; mountwrite concurrency test.
+- **Pros/cons:** Distinguishes setup latency from the concurrency behavior under test and proposes a narrowly-scoped test-only change without weakening assertions. The claim that the test is a flake is not yet proven until the revised exact-head test passes.
+- **Tests/validation:** Review-log only [skip ci]. Run 48298038952 Windows failure and prior run 48280084965 pass are cited by the agent log; exact-SHA check-runs returned zero.
+- **Follow-up:** #559 applies the post-setup timeout and #560 records the exact new-head pending run.
+
+## Commit #558 — reviewer requires D-U3-7 exact-head CI and opens R-U3-9 for other Unicode format characters
+
+- **SHA:** [99378d805a0faea6d1d163b5a0f43c393db64abf](https://github.com/silicon-valley-mafia/TDrive/commit/99378d805a0faea6d1d163b5a0f43c393db64abf)
+- **Message/date:** review: D-U3-7 fix read (close on CI 48299674446), RISK R-U3-9 format characters [skip ci] — silicon-valley-mafia, 2026-12-09 12:23:48 UTC.
+- **Files:** .review/REVIEW.md; 14 additions.
+- **Code changes:** Reviews #555 and confirms the source follows the D-U3-7 requirements: drops unicode.IsControl and Bidi_Control runes; uses one shared mountpath reserved-name predicate plus CONIN$/CONOUT$; falls back when the sanitized name is empty; and removes second percent decoding for filename*. It says the behavior change for plain filename= or browser filenames with literal percent sequences is correct and should be documented: caf%C3%A9.mp4 and a%20b.txt remain literal rather than being decoded a second time. However, it does **not** close D-U3-7 until run 48299674446 on the exact #555 head reports race, Linux and Windows Go jobs green; at the time of this review the run was queued.
+  - Opens R-U3-9: Unicode format characters (category Cf) and line/paragraph separators (Zl, Zp) still pass. Examples: U+200B ZERO WIDTH SPACE, U+FEFF BOM/ZWNBSP, U+00AD SOFT HYPHEN, U+2060 WORD JOINER, U+2028 LINE SEPARATOR and U+2029 PARAGRAPH SEPARATOR. Proposed rule is drop Cf/Zl/Zp except U+200C ZWNJ and U+200D ZWJ, which must survive for Persian/Indic spelling and emoji ZWJ sequences. Requires tests for invisible format/separator removal, emoji family sequence preserved and Persian ZWNJ preserved. Shared sanitizer means browser File/data URI are covered by existing path tests.
+- **Root cause/motivation:** D-U3-7 covers Cc/C1 and Bidi_Control but not all Unicode format/separator categories. Some invisible characters can create visually identical distinct files; line/paragraph separators can break file lists/logs.
+- **Status:** **D-U3-7 implementation reviewed but remains open pending exact-head CI. R-U3-9 is a new non-blocking risk/test-first item.**
+- **Classification:** Reviewer code review; Unicode name safety; localization/filename integrity; exact-head CI gate.
+- **Pros/cons:** Accepts the core sanitation approach and RFC 2231 single-decode fix while clearly retaining a further risk for other format characters. The exception for ZWNJ/ZWJ is important to avoid damaging valid names; blanket rejection of all Cf would break legitimate joined spellings and emoji sequences.
+- **Tests/validation:** Review-only [skip ci]. Reviewer points to run 48299674446 as the required D-U3-7 exact-head evidence, queued at review time; current exact check-run query for #558 returned zero.
+- **Follow-up:** Wait for race/Linux/Windows Go jobs on #555; then test-first R-U3-9 for Cf/Zl/Zp while preserving ZWNJ/ZWJ. D-U3-7 stays open until CI evidence is available.
+
+## Commit #559 — move the Windows mountwrite test deadline until after fixture setup
+
+- **SHA:** [01b2aa1e2cd0a1ceb4ba69616a6a169bfe1ae1d0](https://github.com/silicon-valley-mafia/TDrive/commit/01b2aa1e2cd0a1ceb4ba69616a6a169bfe1ae1d0)
+- **Message/date:** D-R4-3: move Windows mountwrite deadline after setup — svm-mcp-reserve bot, 2026-12-09 12:23:50 UTC.
+- **Files:** backend/mountwrite/coordinator_test.go; 9 additions and 6 deletions.
+- **Code changes:** In TestCoordinatorBoundsAdmittedAndConcurrentOperations, replaces the 10-second context created before fixture setup with setupCtx := t.Context(). The test opens the file-backed journal and creates the SQLite schema/journal/coordinator using the test context. Only after fixture setup does it create the operation context with a 30-second bounded hang guard. The concurrency operations, admitted-operation maximum, busy rejection, result count and final idle checks remain unchanged.
+- **Root cause/motivation:** Run 48298038952 on Windows showed context deadline at 10.26 seconds because SQLite and staging fixture setup consumed the test's 10-second context before concurrency assertions began. The same test had passed in an earlier Windows CI run, supporting a platform/setup-time flake rather than a product behavior failure.
+- **Status:** **Test-only timeout-boundary correction.** Product code and generated bindings are unchanged.
+- **Classification:** Cross-platform test reliability; deadline placement; filesystem-backed setup.
+- **Pros/cons:** Preserves bounded detection of a hung coordinator but starts the clock only once the test reaches the behavior under assertion. Extends the guard from 10 to 30 seconds; this makes the test less sensitive to runner load but could allow a real hang to consume more CI time. The actual maximum-concurrency and admission assertions remain identical.
+- **Tests/validation:** Modifies TestCoordinatorBoundsAdmittedAndConcurrentOperations. No exact-head CI outcome included in this commit. Agent log records run 48301164070 was created on #559 head and pending at #560; exact-SHA check-runs returned zero.
+- **Follow-up:** #560 records the new head/run. Check that Windows Wails passes with the revised test; keep the test's 30-second guard as a hang detector, not a performance threshold.
+
+## Commit #560 — record the Windows mountwrite deadline fix head and pending run
+
+- **SHA:** [79fa792db9f16c5302e5de637a3ed2739b15195d](https://github.com/silicon-valley-mafia/TDrive/commit/79fa792db9f16c5302e5de637a3ed2739b15195d)
+- **Message/date:** CI: record Windows mountwrite deadline fix head [skip ci] — svm-mcp-reserve bot, 2026-12-09 12:24:49 UTC.
+- **Files:** .review/AGENT-LOG.md; 9 additions.
+- **Code changes:** Records exact current head 01b2aa1 and that it contains only the test-only timeout adjustment. Logs run 48301164070 created against that exact SHA and still pending at the time of this state. Prior run 48298038952 on #553's predecessor 9f9bfac passed Tests/frontend, Static, race, bindings, browser, Android and Linux but failed Windows Wails in the old 10-second setup deadline; Darwin, iOS and WebKit were pending. Sets the next action to wait for Tests/frontend, Static and Windows test results before making any additional code changes.
+- **Root cause/motivation:** Ensure the Windows deadline correction is not treated as complete until the exact new head finishes the mandatory gates.
+- **Status:** **Agent-log-only CI handover; exact-head Windows validation pending.**
+- **Classification:** CI state; test-only follow-up; session recovery.
+- **Pros/cons:** Captures the exact code SHA and workflow run association. It explicitly does not claim the new Windows test passes.
+- **Tests/validation:** Source-log reports run 48301164070 on #559 pending; exact-SHA check-runs for #560 returned zero. Direct workflow lookup was unavailable in this audit.
+- **Follow-up:** Inspect the final run 48301164070 outcomes on the exact #559 head, then resume D-R4-4 only after the required compile and test gates pass.
