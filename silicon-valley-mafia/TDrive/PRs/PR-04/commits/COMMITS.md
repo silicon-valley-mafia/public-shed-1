@@ -13136,3 +13136,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** RawPath must remain consistent with Path and valid escaping rules; the provider's actual redirect/download behavior still depends on public-share permissions and the policy-checked redirect chain.
 - **Tests / validation:** [skip ci]. Existing URL rewrite tests cover OneDrive output shape, but no local Go test or live provider request was run in this documentation task.
 - **Follow-up:** #924 adds browser journeys for URL preflight, Telegram source-copy review and playlist pagination.
+
+## Commit #924 — add browser journeys for URL review, Telegram source copy and playlist paging
+
+- **SHA:** [0d9485f2770e7d8b5665aa06f6b8218144a6b32b](https://github.com/silicon-valley-mafia/TDrive/commit/0d9485f2770e7d8b5665aa06f6b8218144a6b32b)
+- **Parent:** ba0334fefa96af76f87f40242529c2bd403af428 (#923).
+- **Message:** e2e: URL import review journeys [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:54:20 UTC.
+- **Files changed:** frontend/e2e/url-import.spec.ts (new, 114 additions).
+- **Code changes:** Adds browser journeys using a mocked Wails backend. The first submits a mix of a direct valid file, Google Drive share URL, unsafe metadata-IP URL and known no-space item; checks provider/status/message rendering and verifies only the two eligible rows are queued. The second reviews a public Telegram post and confirms it is presented as an internal Telegram copy, then queued. The third starts with 50 YouTube playlist entries, clicks Load 50 more videos, verifies 20 additional entries append, the button disappears and ListURLImportPlaylistPage receives the expected URL/start/channel/session arguments.
+- **Root cause / motivation:** Unit and DOM tests cover individual URL/import components, but an integrated browser journey is needed to ensure these features work together through the user-facing review dialog.
+- **Status:** **Browser E2E test coverage only; no production application code changed.**
+- **Classification:** URL preflight E2E; provider/no-space states; Telegram routing; playlist paging.
+- **Pros:** Exercises mixed row eligibility and confirms blocked/no-space links are not sent to import, while also covering Telegram and playlist-specific UI branches.
+- **Cons / risks:** The Wails calls are mocked. The journeys do not exercise real provider redirects, live Telegram source permissions, real yt-dlp paging or native upload/copy operations.
+- **Tests / validation:** [skip ci]. The browser journeys were added but not executed locally in this documentation task.
+- **Follow-up:** #925 corrects the transfer callback return type and adds the Wails clipboard/speed mock behavior required by browser tests.
+
+## Commit #925 — correct the transfer callback return type and mock clipboard reads in E2E
+
+- **SHA:** [42c9824719f63ed565a486ade42e91811dde421d](https://github.com/silicon-valley-mafia/TDrive/commit/42c9824719f63ed565a486ade42e91811dde421d)
+- **Parent:** 0d9485f2770e7d8b5665aa06f6b8218144a6b32b (#924).
+- **Message:** URL import: fix send() type and e2e mock for clipboard read [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:58:28 UTC.
+- **Files changed:** frontend/e2e/wails-mock.ts (7 additions); frontend/src/modules/transfers.ts (1 addition, 1 deletion).
+- **Code changes:** Adds a default SetURLImportSpeedLimit mock response because the transfer queue applies the saved speed limit before each queue run. Extends the browser Wails mock's Clipboard.Text method response to return an empty string so the URL import dialog starts with no clipboard link suggestion. Changes the send callback's return type annotation to ReturnType<typeof importURLToDriveFs> so the union returned by the ordinary and option-bearing native import wrappers remains correctly inferred.
+- **Root cause / motivation:** New browser journeys invoke startup speed-limit and clipboard paths, and the transfer helper's explicit Promise<UploadResult> annotation did not accurately describe both import wrapper return types.
+- **Status:** **Frontend type/test-mock correction; no intended product behavior change.**
+- **Classification:** TypeScript return inference; Wails browser mock completeness.
+- **Pros:** Keeps the return type tied to the native API wrapper and gives browser tests deterministic empty clipboard/speed-limit responses.
+- **Cons / risks:** The clipboard mock is intentionally empty and does not test a real clipboard suggestion or permission-denied path.
+- **Tests / validation:** [skip ci]. No local TypeScript, Vitest or browser test was run in this documentation task.
+- **Follow-up:** #926 regenerates the bindings for playlist paging, new preflight states and import options.
+
+## Commit #926 — regenerate Wails bindings for playlist paging and import options
+
+- **SHA:** [020b9ce4e3ea1b83f016ced91e159589496d2655](https://github.com/silicon-valley-mafia/TDrive/commit/020b9ce4e3ea1b83f016ced91e159589496d2655)
+- **Parent:** 42c9824719f63ed565a486ade42e91811dde421d (#925).
+- **Message:** URL import: regenerate bindings [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:58:53 UTC.
+- **Files changed:** frontend/bindings/TDrive/backend/services/file/models.ts (31 additions); frontend/bindings/TDrive/internal/app/app.ts (10 additions, 4 deletions); frontend/bindings/TDrive/internal/app/models.ts (12 additions).
+- **Code changes:** Generated file-service models gain playlist start/next_start fields, the provider and insufficient_space preflight fields, and enum states no-space and telegram. The generated App bridge adds ListURLImportPlaylistPage with its generator-assigned method ID and typed arguments/return. The generated URLImportRequest model adds extract and media_extras boolean options. The generated documentation comment for ResolveArchiveItem is adjusted as the new playlist method is placed in the same section.
+- **Root cause / motivation:** Synchronize TypeScript Wails bindings with the recent Go DTO and App API additions before the frontend calls the new page-listing and option-bearing import paths.
+- **Status:** **Generated binding update only; no standalone runtime behavior changed.**
+- **Classification:** Wails model/API generation; playlist preflight; import request options.
+- **Pros:** Exposes the current Go method and DTO shape with generated call IDs/types rather than hand-invented wrappers.
+- **Cons / risks:** Binding output must match the generator exactly and remain in sync with subsequent enum/API changes. This is a generated diff, not proof the generator check passes.
+- **Tests / validation:** [skip ci]. No local Wails generation or generated-bindings check was run in this documentation task.
+- **Follow-up:** #927 begins a separate cache-maintenance branch by recording live scratch files; #928 integrates the registry into age-based cleanup.
+
+## Commit #927 — track live scratch files so cache age cleanup can skip active workspaces
+
+- **SHA:** [ac4dd3b39e453e1fdb0f333925c2b933943f4caa](https://github.com/silicon-valley-mafia/TDrive/commit/ac4dd3b39e453e1fdb0f333925c2b933943f4caa)
+- **Parent:** 819f7364c588ec517f3dcbb474275dbd44f7e3b5 (#901); parallel cache-storage branch.
+- **Message:** cache: record live scratch files so age-based cleaning skips them [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:00:27 UTC.
+- **Files changed:** New backend/datadir/live_temps.go (91 additions).
+- **Code changes:** Adds a process-local mutex-protected registry of live scratch files/workspaces, capped at 4,096 entries. Each record maps a base name to the creation path. markLiveCacheEntry adds or updates an entry and, when at capacity, prunes records whose path no longer exists according to Lstat. releaseLiveCacheEntry removes a record; liveCacheEntry checks membership; liveCacheEntryCount supports leak tests. ReleaseCacheTemp lets a caller release the registry entry without deleting the file, for cases where a scratch file is moved elsewhere. The comments document that the registry is process-local and the CLI cannot see another running process's state.
+- **Root cause / motivation:** Long-running transfers can keep scratch files for longer than the age-cleanup threshold without updating modification time; a large upload or slow transfer could therefore look stale even while actively used.
+- **Status:** **New production registry primitive; creation/cleanup integration follows in #928.**
+- **Classification:** Cache scratch lifecycle; in-process liveness tracking; age-cleanup protection.
+- **Pros:** Provides a synchronized, bounded record and an explicit release operation for moved/finished scratch files.
+- **Cons / risks:** Registry keys are base names rather than full paths, so distinct files with the same name in cache and staging roots can collide or cause one path's liveness marker to affect another. The registry is process-local, so it cannot by itself coordinate with the CLI or another process; the existing process-lock refusal remains important.
+- **Tests / validation:** [skip ci]. No local Go test or race test was run in this documentation task.
+- **Follow-up:** #928 marks scratch creation/release points and makes age-based cleanup skip registered live files, including in the selected staging directory.
+
+## Commit #928 — protect registered live scratch files during age cleanup and include the staging folder
+
+- **SHA:** [e4788605bfcd9af473ef9926c25dc275f856ebc7](https://github.com/silicon-valley-mafia/TDrive/commit/e4788605bfcd9af473ef9926c25dc275f856ebc7)
+- **Parent:** ac4dd3b39e453e1fdb0f333925c2b933943f4caa (#927).
+- **Message:** cache: age-based cleaning skips live scratch files, also cleans the temporary-files folder [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:00:52 UTC.
+- **Files changed:** backend/datadir/cache_maintenance.go (19 additions, 2 deletions); datadir.go (10 additions, 1 deletion); live_temps.go (2 additions, 10 deletions); staging.go (2 additions, 1 deletion).
+- **Code changes:** Connects the liveness registry to cache/staging temp creation and removal: CreateCacheTemp, CreateCacheDir and staging temp creation register live entries; RemoveTempFile, RemoveCacheDir and RemoveCacheDirIfSame defer registry release. Stale temporary cleanup skips registered names and skips a marked directory tree rather than recursing into a live workspace. The temporary category also opens the selected staging root and applies the stale-file cleaner there, in addition to the cache root. CleanupCacheTemps and cleanupStagingTemps are also modified to skip registered live entries. The local path-basename helper in live_temps.go is replaced with filepath.Base.
+- **Root cause / motivation:** Apply the registry from #927 so age-based maintenance cannot delete scratch still being written/read, and ensure separately configured large-file staging is included in temporary cleanup.
+- **Status:** **Production cache cleanup integration; follow-up #929 narrows the registry check so crash/sign-out cleanup semantics remain unchanged.**
+- **Classification:** Cache age cleanup; staging-root maintenance; live temporary protection.
+- **Pros:** Protects registered scratch files from the scheduled/age cleanup path and extends temporary cleanup to the separate staging root.
+- **Cons / risks:** The patch also changes CleanupCacheTemps and cleanupStagingTemps, not only the age-based cleaner; #929 specifically corrects this scope so crash/sign-out cleanup is not weakened. The staging-root cleanup currently ignores per-root error details while aggregating counts. The base-name registry collision risk described in #927 remains relevant.
+- **Tests / validation:** [skip ci]. No local Go, race or filesystem test was run in this documentation task.
+- **Follow-up:** #929 restores crash/sign-out cleanup behavior and leaves live-entry checks exclusively in age-based cleanup.
