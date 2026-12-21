@@ -1,12 +1,50 @@
-# PR #18 — commit-by-commit documentation
+# PR #18 — incremental commit-by-commit record
 
 - **Source PR:** https://github.com/silicon-valley-mafia/TDrive/pull/18
-- **Audit status:** Not started.
-- **Commit inventory:** Pending retrieval from the GitHub compare endpoint; no count is assumed here.
-
-## Audit policy
-Every commit in the verified compare series will receive an individual record with its full SHA, subject, author/date when available, source link, files changed, behavior-level code changes, motivation/root cause (distinguishing stated from inferred), fixed/partially fixed/unfixed/unverified status, classification, pros/cons, test and CI evidence, and relationship to later commits. Missing or truncated evidence will be stated explicitly.
+- **Title:** CI only: bug fixes round 3 (do not merge).
+- **Head:** `05b5435378ec766fadf4dbeae2aba6f14f27396f` on `scratch/stage-bugfix-3`; base `master` `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`.
+- **Full compare:** 1,075 commits; 647 changed files; +79,266 / −2,458.
+- **Incremental ancestry:** PR #17 head `47ed560a8bf01ae2cfdd6ddc445c94b84bc83267` to PR #18 is diverged, ahead 2 / behind 4; merge base `433987b463e2fb440a965d819592cd9e5bacc101` (PR #17 #1073).
+- **Incremental suffix:** two commits, #1074–#1075.
+- **Critical replay distinction:** PR #18 #1074 has the same Git tree SHA as PR #17 HEAD (`c662da7fe3d857dc341a28a1c4dbfb62f5eb4f9e`). It consolidates PR #17 commits #1074–#1077; its 67-path set is exactly that four-commit union. It adds no new tree content.
+- **Inherited coverage:** The common prefix contains 1,073 source commits and 1,072 detailed records (one inherited PR #8 compare SHA remains unmatched). With two PR #18 records cumulative coverage = **1,074/1,075**.
+- **State:** Closed, draft, unmerged; explicit CI-only staging for `integration/pr2-pr3`; “Do not merge”.
+- **Dates:** UTC. Full SHA and direct source commit link are included for each incremental entry.
 
 ## Commit records
 
-No commit has been documented yet. The section will be populated only after the source commit inventory and actual diffs are retrieved.
+### #1074 — exact tree replay of PR #17's final head
+
+- **SHA:** [cbc8692236fdf06eaa2960df69e1280b84110673](https://github.com/silicon-valley-mafia/TDrive/commit/cbc8692236fdf06eaa2960df69e1280b84110673)
+- **Author/date:** silicon-valley-mafia — 2026-12-16 22:32:45 UTC.
+- **Subject:** fix: verified backend, mobile and frontend bugs.
+- **Stats:** 67 files; +1,414 / −181.
+- **Tree SHA:** `c662da7fe3d857dc341a28a1c4dbfb62f5eb4f9e`, identical to PR #17 HEAD `47ed560a8bf01ae2cfdd6ddc445c94b84bc83267`.
+- **Finding:** Its 67 changed paths are exactly the union of PR #17 commits #1074–#1077 (20 + 17 + 30 + 1 distinct paths). This consolidates that previous branch's changes into one commit. It is part of PR #18's history but adds no tree delta relative to PR #17's final head.
+- **Files:** `backend/auth/auth.go`; `backend/auth/config_test.go`; `backend/daemon/auth_drive.go`; `backend/daemon/client_context_test.go`; `backend/daemon/ensure_folder_path_test.go`; `backend/daemon/mount_lifecycle_test.go`; `backend/daemon/server_commands.go`; `backend/daemon/server_connection.go`; `backend/daemon/server_dispatch.go`; `backend/media/remux/matroska.go`; `backend/media/remux/matroska_seekhead_test.go`; `backend/mountadapter/resolver.go`; `backend/mountadapter/resolver_test.go`; `backend/mountdav/pending_create.go`; `backend/mountdav/pending_create_test.go`; `backend/mountdav/resume.go`; `backend/mountdav/resume_test.go`; `backend/mountwrite/coordinator.go`; `backend/mountwrite/recovery.go`; `backend/mountwrite/recovery_test.go`; `backend/projection/read.go`; `backend/projection/read_test.go`; `backend/services/auth/service.go`; `backend/services/auth/service_test.go`; `backend/services/encryption/service.go`; `backend/services/encryption/service_test.go`; `backend/services/file/rendition.go`; `backend/services/file/rendition_test.go`; `backend/sync/difference.go`; `backend/sync/difference_test.go`; `backend/sync/initial_scan_spool.go`; `backend/sync/initial_scan_spool_test.go`; `backend/sync/sync.go`; `backend/tgclient/gotd.go`; `backend/tgclient/gotd_media_scope_test.go`; `backend/tgclient/gotd_pool.go`; `backend/tgclient/gotd_range.go`; `build/android/app/src/main/AndroidManifest.xml`; `build/android/app/src/main/java/com/wails/app/DownloadExport.java`; `build/android/app/src/main/java/com/wails/app/MainActivity.java`; `build/android/app/src/main/java/com/wails/app/WailsBridge.java`; `build/android/app/src/main/java/com/wails/app/WailsForegroundService.java`; `build/android/app/src/main/res/xml/backup_rules.xml`; `build/android/app/src/main/res/xml/data_extraction_rules.xml`; `build/ios/TDrivePhotoBridge.inc`; `build/windows/Taskfile.yml`; `frontend/bindings/TDrive/internal/app/app.ts`; `frontend/e2e/trash.spec.ts`; `frontend/src/api/trash.ts`; `frontend/src/modules/auth-submission.dom.test.ts`; `frontend/src/modules/auth.ts`; `frontend/src/modules/modals/move.dom.test.ts`; `frontend/src/modules/modals/move.ts`; `frontend/src/modules/modals/preview-info-sheet.dom.test.ts`; `frontend/src/modules/modals/preview.ts`; `frontend/src/modules/trash/controller.ts`; `frontend/src/modules/video/video-prefetch.test.ts`; `frontend/src/modules/video/video-prefetch.ts`; `frontend/src/ui/modals/SourceCopyModal.svelte`; `frontend/src/ui/modals/modal-a11y.dom.test.ts`; `frontend/src/ui/modals/modal-a11y.ts`; `frontend/src/ui/viewers/text-viewer.dom.test.ts`; `frontend/src/ui/viewers/text-viewer.ts`; `internal/app/share.go`; `internal/app/share_test.go`; `internal/app/trash.go`; `internal/app/trash_test.go`.
+- **Classification/status:** Exact tree replay/consolidation. See [PR #17 commits #1074–#1077](../../PR-17/commits/COMMITS.md) and [PR #17 deep analysis](../../PR-17/analysis/DEEP-ANALYSIS.md) for the original implementation and test review.
+
+### #1075 — pending creates, hard delete, Android picker/notifications and channel E2E
+
+- **SHA:** [05b5435378ec766fadf4dbeae2aba6f14f27396f](https://github.com/silicon-valley-mafia/TDrive/commit/05b5435378ec766fadf4dbeae2aba6f14f27396f)
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-16 22:56:05 UTC.
+- **Subject:** fix: pending mount creates, hard delete after commit, Android pick ids and notification actions, strict channels e2e.
+- **Stats:** 11 files; +644 / −68.
+- **Files:** `backend/mountdav/pending_create.go` (+174/−17); `backend/mountdav/pending_create_test.go` (+129); `backend/mountdav/proppatch.go` (+3); `backend/mountdav/serving.go` (+21/−3); `backend/mountdav/writes.go` (+4); `backend/mountwrite/hard_delete_test.go` (+51); `backend/mountwrite/operations.go` (+8); `build/android/app/src/main/java/com/wails/app/MainActivity.java` (+207/−35); `build/android/app/src/main/java/com/wails/app/WailsForegroundService.java` (+21/−2); `build/android/app/src/main/java/com/wails/app/WailsNotificationReceiver.java` (+16/−8); `frontend/e2e/channels.spec.ts` (+10/−3).
+- **WebDAV:** In-flight placeholder commits are tracked with completion channels. `flush(ctx,path)` commits pending entries at/below a path and waits for commits already underway; MOVE flushes source and destination before calling the coordinator. Pending empty placeholders are represented in direct PROPFIND, Depth:1 listings and GET; PROPPATCH accepts them without early commit. Tests cover PUT-before-MOVE/no late old-path resurrection, pending PROPPATCH, and pending GET/PROPFIND visibility.
+- **Hard delete:** After the durable `StateRemoteCommitted` marker, post-commit plan/import/body-deletion/finalize runs with `context.WithoutCancel(ctx)`, not the maintenance-timeout context. A test uses 150 message IDs and deadline-rejecting remote fakes to assert two deletion batches, one finalize and journal StateDone.
+- **Android picker:** Per-pick `FolderPick` ownership and IDs `g<generation>:<index>` prevent an old manifest from resolving against a newer picked tree. Replaced picks retain their URI grant/cache while staged copies remain; release maps IDs to current/retired picks and retires an old pick only when it has no outstanding staged files. The frontend window uploader releases the whole ID list in its `finally` block.
+- **Android notifications:** Problem-action buttons open the app through an Activity PendingIntent with an action ID and dismiss ID. The Activity dispatches only after the WebView page loads, and dismisses the row only after successful delivery. Android 12+ does not attempt an Activity launch from the notification receiver; older versions retain fallback routing.
+- **Channel E2E:** Uses the Wails mock helper's `test`/`expect` and adds missing `Haptic`, `ListChannelMedia` and `GetMediaStats` responses to existing tests.
+- **Residual edge:** The deferred-create flush waits for callback completion, but the callback returns no error; a failed Put is logged and MOVE continues. The ordering test checks a successful commit path, not propagation of a failed deferred Put.
+- **Classification/status:** WebDAV consistency and ordering, long-running hard-delete reliability, Android picker identity/notification delivery, and strict E2E test mocks. Code and regression tests are present at the PR #18 head.
+
+## CI and validation evidence
+
+**Scratch branch, run #553:** [49926127898](https://github.com/silicon-valley-mafia/TDrive/actions/runs/49926127898), exact head `05b5435378ec766fadf4dbeae2aba6f14f27396f`, branch `scratch/stage-bugfix-3`. Workflow conclusion **failure**; 12 jobs = 9 success, 2 cancelled, 1 skipped. The failed-job log query returned zero failed jobs, so the workflow-level cause is unexplained. Successful jobs cover tests/frontend build, race, static/vulnerability, browser, bindings, Android, iOS, Linux AppImage and Windows Wails/installer. Cancelled: WebKit media and macOS/arm64; skipped: Windows Store. Artifacts: iOS `17059871307`, AppImage `17059407131`, Android `17059041538`, Windows `17058623266`.
+
+**Integration branch, run #554:** [49928170517](https://github.com/silicon-valley-mafia/TDrive/actions/runs/49928170517), same exact head SHA but branch `integration/pr2-pr3`. Conclusion **cancelled**; 8 success, 4 cancelled (macOS, iOS, Linux Wails, Windows Store). Android artifact `17060120302` and Windows artifact `17059409656` uploaded.
+
+PR review submissions = 0; issue comments = 0. Review-thread retrieval returned no entries but failed pagination; complete absence of review threads is not asserted. No local tests were run during this audit.
+
+**Incremental ledger result:** 2/2 documented; cumulative coverage 1,074/1,075; PR #18 remains closed, draft, unmerged and DO NOT MERGE.
