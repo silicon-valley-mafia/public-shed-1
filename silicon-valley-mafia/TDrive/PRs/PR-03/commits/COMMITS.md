@@ -4171,3 +4171,139 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Temporarily monkey-patches Event.prototype during the focused test; the finally restoration is essential and must remain reliable.
 - **Tests / validation:** [skip ci]. No local test command or stack output is available in this audit; subsequent commits document the investigation.
 - **Follow-up:** #289 adds explicit overlay listener teardown checks; inspect later trace evidence before considering the issue resolved.
+
+
+## Commit #289 — track drag listener registration and teardown across DOM tests
+
+- **SHA:** [fd62cc73a3fd8d2d3767c4565b193cb60e13defc](https://github.com/silicon-valley-mafia/TDrive/commit/fd62cc73a3fd8d2d3767c4565b193cb60e13defc)
+- **Message:** U3: assert drag listener teardown between DOM tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:32:27 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Wraps EventTarget.prototype.addEventListener and removeEventListener for dragover/drop registrations. Tracks target, type, callback and capture mode; after each test, asserts the tracked set is empty. Restores the spies after the suite. This is intended to identify leaked drag listeners that could explain the unexpected preventDefault call.
+- **Root cause / motivation:** Reviewer #287 said a TDrive listener or one leaked from an earlier test might explain why the private-marker test saw cancellation even though production handlers should return.
+- **Status:** **Diagnostic test instrumentation.** The initial teardown asserts before waiting for asynchronous Svelte unmount; #291 fixes the ordering and duplicate-listener tracking.
+- **Classification:** Test instrumentation; event-listener leak detection; lifecycle regression.
+- **Pros:** Audits listener ownership and removal across the test suite rather than guessing from event state.
+- **Cons / risks:** The first implementation can report an active listener if async unmount has not completed. Listener tracking must mirror EventTarget duplicate-registration semantics.
+- **Tests / validation:** [skip ci]. No product behavior changed; no local test result claimed.
+- **Follow-up:** #290 records the async teardown concern; #291 awaits unmount before asserting the registry.
+
+## Commit #290 — record preventDefault trace and listener-teardown handover
+
+- **SHA:** [262ae6ab388183a6bf3917731d3da1bcbfa1c457](https://github.com/silicon-valley-mafia/TDrive/commit/262ae6ab388183a6bf3917731d3da1bcbfa1c457)
+- **Message:** U3: record preventDefault trace and teardown handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:45:18 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the scoped Event.prototype.preventDefault trace from #288 and listener registry from #289. It explicitly notes that afterEach asserts the registry before awaiting Svelte unmount, so asynchronous listener disposal has not yet been proven. It also records run 48372808062 on #284 as a single frontend coverage failure (2,565 passed/1 failed) at the private-marker dragover cancellation assertion; other core lanes were green or pending/queued as detailed in the log.
+- **Root cause / motivation:** Maintain an evidence-based handover while the reviewer requested a causal trace instead of removing the assertion.
+- **Status:** **Documentation only.** No application or test behavior changed.
+- **Classification:** Investigation handover; CI evidence; teardown concern.
+- **Pros:** Keeps the failing assertion and listener leak hypothesis explicit.
+- **Cons / risks:** The listener registry was not yet trustworthy until unmount was awaited; the preventDefault caller was still unknown in this entry.
+- **Tests / validation:** [skip ci]. Run 48372808062 reported frontend coverage failure only; Browser, Android, bindings, race and static/security passed; Linux/Windows status was active at the referenced poll; Apple lanes queued.
+- **Follow-up:** #291 fixes the teardown ordering and duplicate registration model; #293 records the stack-trace result.
+
+## Commit #291 — await Svelte unmount before checking drag-listener leaks
+
+- **SHA:** [22eb32a01fff3046d5397a33e8c080343c7d4481](https://github.com/silicon-valley-mafia/TDrive/commit/22eb32a01fff3046d5397a33e8c080343c7d4481)
+- **Message:** U3: await drag listener teardown before checking leaks
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:46:32 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Changes afterEach to async and awaits unmount(overlayComponent, { outro: false }) before asserting the listener registry. The registry now avoids duplicate entries with the same target, event type, callback and capture flag, mirroring EventTarget's duplicate-registration rule.
+- **Root cause / motivation:** The previous registry could observe listeners that had not yet been removed because Svelte unmount was fire-and-forget; it could also overcount repeated registrations that the DOM ignores.
+- **Status:** **Test-infrastructure correction.** Keeps the preventDefault stack assertions intact while making listener leak checks meaningful.
+- **Classification:** Test harness lifecycle fix; DOM listener semantics.
+- **Pros:** Corrects teardown ordering and makes the registry's identity rules consistent with EventTarget.
+- **Cons / risks:** The monkey-patched listener registry is global to this test file; afterAll must continue restoring the spies even if a test fails.
+- **Tests / validation:** [skip ci]. No local Vitest result claimed.
+- **Follow-up:** #292 records the next CI run; #293 identifies the real cancellation caller.
+
+## Commit #292 — record exact-head preventDefault trace run
+
+- **SHA:** [526240156b97b54453cc0d27239d7def1630263c](https://github.com/silicon-valley-mafia/TDrive/commit/526240156b97b54453cc0d27239d7def1630263c)
+- **Message:** U3: record exact-head preventDefault trace run [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:47:44 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records run 48377927882 on exact SHA 22eb32a after the fourth code commit. At the first poll, Tests/frontend, Browser, Linux, Android and bindings were active; race, static/vulnerability, Windows, Darwin, iOS and WebKit were queued, with no failures reported at that snapshot.
+- **Root cause / motivation:** Pin the asynchronous teardown/stack-trace diagnostic to a specific head and workflow.
+- **Status:** **Documentation only.** The first poll is not terminal CI evidence.
+- **Classification:** CI handover; test investigation log.
+- **Pros:** Ties the run to the precise commit and does not overstate queued jobs as successful.
+- **Cons / risks:** The failing test's actual stack and final job state were not yet known.
+- **Tests / validation:** [skip ci]. Source log reports the initial workflow state only.
+- **Follow-up:** #293 records the preventDefault stack root cause and later run outcome.
+
+## Commit #293 — identify Wails runtime as the drag cancellation caller
+
+- **SHA:** [0e2c29adbf5b288073567194fe97da137ebdd4a9](https://github.com/silicon-valley-mafia/TDrive/commit/0e2c29adbf5b288073567194fe97da137ebdd4a9)
+- **Message:** U3: record Wails runtime preventDefault root cause [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:54:07 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records that the preventDefault stack from #288 points to HTMLHtmlElement in @wailsio/runtime/dist/window.js:642:15, during bubbling to document.documentElement. The repository pins @wailsio/runtime 3.0.0-beta.22. Its global dragenter/dragover/drop handlers recognize Files payloads and call preventDefault to prevent browser navigation before app-level handlers decide whether to import. The log concludes that cancellation is expected for Files plus the private row marker, even though TDrive's own overlay rejects it; it is not a leaked TDrive listener.
+- **Root cause / motivation:** Resolve the reviewer-required causal investigation; the test runtime itself installs the global Wails handlers even in the synthetic DOM environment.
+- **Status:** **Root cause documented.** The assertion should be updated to expect one Wails-originated cancellation per event while continuing to assert no overlay/import side effects.
+- **Classification:** Root-cause analysis; runtime integration; reviewer investigation.
+- **Pros:** Identifies the exact caller and dependency version, avoiding an incorrect test weakening.
+- **Cons / risks:** Wails global handling is separate from TDrive filtering; tests must distinguish cancellation for navigation safety from TDrive's own import/consumption behavior.
+- **Tests / validation:** [skip ci]. Run 48377927882 on #291 failed only the old cancellation expectation (2,565 passed/1 failed); other lanes were green, active or queued as documented in the log.
+- **Follow-up:** #294 makes the expected Wails cancellation explicit and verifies the stack origin.
+
+## Commit #294 — assert expected Wails global cancellation for Files payloads
+
+- **SHA:** [91b41d7801737aa732c85741f13adca26b4684f4](https://github.com/silicon-valley-mafia/TDrive/commit/91b41d7801737aa732c85741f13adca26b4684f4)
+- **Message:** U3: assert Wails global Files drag cancellation
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:55:04 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Updates the private-marker Files test to expect dragover and drop to be defaultPrevented by the Wails runtime. The captured stack is filtered per event; the test requires exactly one preventDefault call for dragover and one for drop, and checks each stack includes @wailsio/runtime/dist/window.js. It continues asserting the overlay remains hidden and File/URL/data-URI importer functions and notifications remain unused.
+- **Root cause / motivation:** Implements the #293 root cause and preserves meaningful cancellation checks instead of deleting them.
+- **Status:** **Test expectation corrected to actual runtime behavior.** No production code changed.
+- **Classification:** Regression test correction; Wails runtime contract.
+- **Pros:** Verifies the cancellation comes from the expected runtime handler and independently verifies TDrive does not surface or import the internal row drag.
+- **Cons / risks:** Depends on a pinned Wails runtime stack path; upgrades may move the callsite and require updating the assertion with equivalent evidence.
+- **Tests / validation:** [skip ci]. No local test result claimed.
+- **Follow-up:** #295 records the correction; #300 later adds a separate production fix for marker-bearing drops without the text sentinel.
+
+## Commit #295 — record Wails cancellation test correction
+
+- **SHA:** [19647c6d761c6cb5603c1ea03b48ea9ca2d25b39](https://github.com/silicon-valley-mafia/TDrive/commit/19647c6d761c6cb5603c1ea03b48ea9ca2d25b39)
+- **Message:** U3: record Wails runtime cancellation assertion fix [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:56:27 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #294 as code commit 1/4 after run 48377927882, identifies the Wails runtime 3.0.0-beta.22 as the global Files drag cancellation source, and records the earlier test failure as an incorrect expectation. It also states that async unmount is awaited and the listener registry remains as a separate leak check.
+- **Root cause / motivation:** Preserve diagnostic conclusions and open the next bounded test batch.
+- **Status:** **Documentation only.**
+- **Classification:** CI investigation handover; runtime behavior note.
+- **Pros:** Separates Wails navigation-prevention behavior from TDrive import behavior and keeps the next step explicit.
+- **Cons / risks:** The commit does not itself validate the changed test; the next exact-head workflow must do so.
+- **Tests / validation:** [skip ci]. No product code changed. The referenced 48377927882 run had a single frontend failure on the superseded expectation; some job states remained active/queued at the recorded poll.
+- **Follow-up:** #296 adds another inherited contenteditable regression; #300 closes the missing-text-sentinel drop path.
+
+## Commit #296 — test inherited contenteditable states in the browser drop overlay
+
+- **SHA:** [8eefcb7fe1a0f44709965fe4910961a18e28e400](https://github.com/silicon-valley-mafia/TDrive/commit/8eefcb7fe1a0f44709965fe4910961a18e28e400)
+- **Message:** U3: cover inherited contenteditable drop targets [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:58:00 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds a DOM test with stale dragState. A File target carrying an invalid contenteditable value below a true editing host must not be captured or imported. The corresponding invalid value below a contenteditable=false host must be accepted, captured and sent to the browser File importer.
+- **Root cause / motivation:** Extends the nearest-valid-ancestor semantics previously fixed in #249 into the actual drop-overlay intake path, not only the file-list predicate.
+- **Status:** **Regression coverage added; no production code changed.**
+- **Classification:** Browser DOM regression; editor boundary; stale drag-state behavior.
+- **Pros:** Verifies both blocked and allowed inheritance paths all the way through the shared File importer.
+- **Cons / risks:** Synthetic DOM cannot prove all native WebView event targets or editing boundaries; platform verification remains required.
+- **Tests / validation:** [skip ci]. No local test output claimed.
+- **Follow-up:** #297 records the batch state; native WebView testing remains separate from this test.
+
+## Commit #297 — record Wails cancellation and inherited editor boundary coverage
+
+- **SHA:** [ea798d6d6f09114ad02735f94e4230c018008eb3](https://github.com/silicon-valley-mafia/TDrive/commit/ea798d6d6f09114ad02735f94e4230c018008eb3)
+- **Message:** U3: record Wails cancellation and inherited editable boundary tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:58:59 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #294's runtime-origin cancellation checks and #296's inherited contenteditable File-drop test. It records run 48377927882 on #291 as failing only the prior cancellation expectation, with Browser/Android/static lanes successful and other lanes pending/queued at the referenced poll. It also records directive State GO and reviewer note 18:40 UTC as latest at that point.
+- **Root cause / motivation:** Maintain the four-commit cadence and track the U3 test hardening before the next exact-head run.
+- **Status:** **Documentation only.**
+- **Classification:** CI handover; regression inventory.
+- **Pros:** Carries forward the exact runtime root cause and added editor-boundary coverage.
+- **Cons / risks:** Does not give a fresh CI result for #294/#296; it reports the prior run on #291.
+- **Tests / validation:** [skip ci]. No product code changed.
+- **Follow-up:** #298 adds a test for private-marker File payloads missing the text/plain sentinel; #300 fixes the corresponding drop path.
