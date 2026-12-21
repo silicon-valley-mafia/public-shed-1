@@ -2636,3 +2636,68 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Runs cleanup before cache-backed service construction and warns rather than blocking startup when an old volume is absent/replaced. It deliberately skips cleanup when current preference loading fails, preserving the fail-closed current cache state. However, there is not yet a complete producer path for the journal, no retry-count/age limit, no full-logout integration, and no new tests proving the consumer order or deletion safety.
 - **Tests/validation:** No test file changed. Exact-SHA check-runs query returned zero runs. Agent/reviewer records from this period identify CI runs 255–259, including cancelled/superseded runs and run 259 pending at the time of #196; current API retrieval for exact SHAs #191–#200 returns no workflow run objects.
 - **Follow-up:** Continue at #201; first fix F4-1's doubled TDrive staging path and F5-T test global-state cleanup, then wire scheduling into cache location change/reset, add tests for journal persistence/marker identity/current-root skip/symlink rejection, and implement retry/attempt and full-logout behavior before calling F5 complete.
+
+
+## Commit #201 — schedule the active and previously saved cache roots before changing the preference
+
+- **SHA:** [0089442d1c1b9472e5b2357d70e84ae640572660](https://github.com/silicon-valley-mafia/TDrive/commit/0089442d1c1b9472e5b2357d70e84ae640572660)
+- **Message/date:** F5: journal old cache roots when changing preference — Deepesh J, 2026-12-08 08:42:04 UTC.
+- **Files:** internal/app/cache_location.go; 59 additions.
+- **Code changes:** Adds scheduleCacheCleanupBeforePreferenceChange. It first snapshots the current process cache through datadir.CurrentCacheCleanupTarget and schedules it unless the cache is explicitly unavailable; then it inspects cache-location.json, and if it is a regular bounded file containing a valid prior custom base/marker, schedules that prior target too. UseDefaultCacheLocation calls this helper before unlinking the preference; SelectCacheLocation calls it after the user chooses a new folder but before saving the new preference. This is the first producer-side connection to the cleanup journal.
+- **Root cause/motivation:** #199 added journal primitives and #200 added a startup consumer, but preference changes were not yet writing any pending cleanup records. Without scheduling before preference mutation, the old cache location could not be recovered for later deletion.
+- **Status:** **Scheduling wired into both desktop preference-change actions; verification and test coverage still needed.**
+- **Classification:** Cache preference lifecycle; deferred cleanup scheduling; settings API integration.
+- **Pros/cons:** Journals the process-start root before changing persistent selection, so an old live cache is not deleted while active. It also records a distinct previously persisted custom root to cover a preference already changed in a prior run. However, the helper does not compare/deduplicate the current target and saved target before scheduling; in the normal case they may be the same root and produce duplicate journal entries. It reads the saved preference with os.ReadFile after Lstat/size checks rather than reusing the descriptor-pinned loader, leaving a replacement race between inspection and read. No test is added for journaling before Use default/Change or rollback when saving the new preference fails.
+- **Tests/validation:** No tests changed; exact-SHA check-runs query returned zero. The reviewer’s journal integration tests follow in #203/#208.
+- **Follow-up:** #202 adds previous-root cleanup to full logout; #207 later changes the journal to a single timestamped retryable array and fixes the OS-default target model.
+
+## Commit #202 — remove mount staging and pending old-cache roots during full logout
+
+- **SHA:** [15995739cb0543086183f72b68ac6069d49bff9e](https://github.com/silicon-valley-mafia/TDrive/commit/15995739cb0543086183f72b68ac6069d49bff9e)
+- **Message/date:** F5: clean mount staging and previous caches on full logout — Deepesh J, 2026-12-08 08:42:29 UTC.
+- **Files:** backend/auth/logout.go; 4 additions.
+- **Code changes:** Extends LogoutFull's best-effort cleanup to remove the current cache's direct mount-staging child via datadir.RemoveCacheDir("mount-staging"), and calls datadir.CleanupPendingCacheLocations() after persistent account state and other current cache scratch have been removed. Cleanup errors remain diagnostic-only through the existing cleanup helper.
+- **Root cause/motivation:** Full logout should not leave mount-write staging files or previously scheduled cache roots after the account's persistent state has been deleted.
+- **Status:** **Logout cleanup expanded; the later #207 change refines pending-root cleanup so it does not preserve mount staging after the persistent write journal has been removed.**
+- **Classification:** Full logout; mount staging cleanup; deferred previous-cache cleanup.
+- **Pros/cons:** Covers another cache-owned subtree and starts consuming previous-root journal entries on logout without making cleanup failure block logout. At this point it calls the startup-mode CleanupPendingCacheLocations, which preserves roots with pending mount staging; #207 changes the call to CleanupPendingCacheLocationsAfterLogout after the database/journal has been removed.
+- **Tests/validation:** No test file changed in this commit; the missing-volume logout regression was added in #187. Exact-SHA check-runs query returned zero.
+
+## Commit #203 — add initial tests for deferred previous-cache cleanup safety
+
+- **SHA:** [c77e640ccdb2c75c30f19be009509d3467f06fd6](https://github.com/silicon-valley-mafia/TDrive/commit/c77e640ccdb2c75c30f19be009509d3467f06fd6)
+- **Message/date:** F5: test deferred previous-cache cleanup safety [skip ci] — Deepesh J, 2026-12-08 08:43:02 UTC.
+- **Files:** backend/datadir/datadir_test.go; 118 additions.
+- **Code changes/tests:** Adds coverage for removing a previous custom cache root while preserving the currently active root; retaining a cleanup record when the marker at the previous base no longer matches and cleaning it after the original marker is restored; and skipping deletion when the scheduled root is also the active root. Adds a helper to write marker files for tests.
+- **Root cause/motivation:** Exercise the journal primitives introduced in #199 and startup/logout consumption wired by #200.
+- **Status:** **Initial adversarial tests added; #208 later expands the suite and fixes the marker fixture's newline encoding.**
+- **Classification:** Deferred cleanup regression tests; marker validation; active-root protection.
+- **Pros/cons:** Covers the basic success path, stale/replaced volume marker and active-root no-op. This first version does not yet test symlinked TDrive children, unavailable-volume retention, pending mount staging, append semantics or five-attempt abandonment; those are added in #208. Its marker fixture writes a literal backslash-n rather than an actual newline, which #208 corrects. No tests were executed by this audit.
+- **Tests/validation:** Adds three cleanup tests and a marker helper. Exact-SHA check-runs query returned zero runs.
+
+## Commit #204 — record CI run 259 results and disclose the CI budget overrun
+
+- **SHA:** [204444d6e89ffd886765e1852d0947de9d49f54a](https://github.com/silicon-valley-mafia/TDrive/commit/204444d6e89ffd886765e1852d0947de9d49f54a)
+- **Message/date:** docs: record CI 259 job results and budget correction [skip ci] — Deepesh J, 2026-12-08 08:45:03 UTC.
+- **Files:** .review/AGENT-LOG.md; 34 additions.
+- **Code changes:** Records run 259 on head 3689da56 with overall conclusion cancelled. The log reports success for Android, Browser frontend contracts, Windows Wails, Generated bindings, Static/vulnerability analysis, Tests/frontend build, WebKit media contracts and Targeted race detector; iOS and macOS Wails were cancelled; Linux Wails was cancelled; Windows Store package was cancelled. The Linux Wails steps before cancellation included native cache/auth/media tests, biometric tests, daemon/mount/download tests, platform vet, CLI build and offline JSON smoke. Windows Wails reportedly completed native tests, daemon/mount/download, CLI package/smoke, Wails app build, package identity checks and installer. It then discloses four further workflow runs 260–263 after commits were pushed without the required skip markers: 260, 261 and 262 cancelled; 263 queued at time checked on head 15995739. No manual reruns/dispatches were issued.
+- **Root cause/motivation:** Provide job-level results for the run the reviewer required before further code, and disclose the earlier CI budget violations rather than hiding superseded runs.
+- **Status:** **CI evidence log only; run 259 overall cancelled, not green.**
+- **Classification:** CI job matrix; workflow budget disclosure; validation evidence.
+- **Pros/cons:** Differentiates successful jobs from the cancelled whole workflow and acknowledges wasted runs 260–263. All statuses here are taken from the checked-in agent log; the current GitHub API connection returns no check-runs/workflow-run objects for these SHAs and cannot independently retrieve the run URLs.
+- **Tests/validation:** Agent-reported run URL: https://github.com/silicon-valley-mafia/TDrive/actions/runs/48020788646. Exact-SHA check-runs query returned zero. The record says no manual dispatch/rerun occurred.
+- **Follow-up:** #205 fixes the real F4 path duplication and adds legacy mount-staging recovery; #209 later records CI run 263's compile failure and Android NDK issue.
+
+## Commit #205 — correct mount staging path and preserve recovery of pre-upgrade staged writes
+
+- **SHA:** [02757a731c47fd2b316b0d61f372a8ff047d9a6e](https://github.com/silicon-valley-mafia/TDrive/commit/02757a731c47fd2b316b0d61f372a8ff047d9a6e)
+- **Message/date:** F4-1: fix mount cache staging path [skip ci] — Deepesh J, 2026-12-08 08:56:25 UTC.
+- **Files:** backend/mountadapter/constructor.go; backend/mountcontroller/writer.go and writer_adapter_test.go; backend/mountwrite/staging.go and staging_test.go; 425 additions and 28 deletions.
+- **Code changes:** Fixes writerStagingRoot to return cacheRoot/mount-staging/<driveID>; datadir.CacheDir() already returns the final TDrive cache directory, so the earlier root duplicated the TDrive component. Adds LegacyStagingRoots to mountadapter.Config and passes those roots into DiskStagingConfig. The desktop writer supplies a compatibility root at the old os.UserCacheDir()/TDrive/mount-staging/<driveID> path; new writes always use the configured cache, while recovery/open/remove can still read or remove staged files recorded at the legacy path. Legacy files are scanned through an opened root, restricted to regular files, counted into staging UsedBytes and included in aggregate quota reservation. Open accepts an old persisted StagedObject.Path only when it exactly matches a known legacy-root/key path; the file is opened through os.Root, verified as a regular file with SameFile identity, and checked against stored size/hash. Remove and RemoveOperation use a pinned legacy root and root-relative Remove for those old entries. Legacy root support is disabled on Android/iOS. Adds tests for the corrected new path, expected old default path, recovering/removing a legacy staged object and rejecting a symlinked legacy stage file.
+- **Root cause/motivation:** Reviewer #197 found that #184 appended TDrive twice. Simply removing that path component would have broken upgrade recovery: the mount-write SQLite journal persists absolute StagedObject.Path values, so interrupted writes created before this change still point into the old system-cache staging tree.
+- **Status:** **F4-1 path fixed and backward recovery path added; exact CI verification pending.**
+- **Classification:** Mount-write staging; path correction; upgrade compatibility; descriptor-pinned recovery; disk quota.
+- **Pros:** New staging is placed under the selected TDrive cache; pending pre-upgrade writes remain discoverable and recoverable; legacy roots are read/remove-only; file identity and SHA checks prevent serving an unexpected legacy file; bytes in the legacy root count against aggregate staging quota.
+- **Cons / risks:** Legacy-root discovery uses the old OS cache location and path-string matching; it is intentionally limited to the historical layout but does not resolve symlink aliases. Legacy root inspection obtains directory entries through a pinned handle, then collects entry metadata after the root scan closes; the read path itself reopens by a pinned root and verifies inode. Only one legacy OS-default root is supplied per desktop process. New tests are added but not executed locally here.
+- **Tests/validation:** Adds TestWriterStagingRootUsesCacheDirectoryWithoutExtraTDrive, TestWriterLegacyStagingRootPreservesPreviousDefaultLocation, TestDiskStagingStoreRecoversAndRemovesLegacyStagedFiles and TestDiskStagingStoreRejectsSymlinkedLegacyStageFile (the latter skips Windows or unavailable symlink support). Exact-SHA check-runs query returned zero. Agent log later attributes CI run 263 failure to a compile error in the earlier cleanup implementation, not this corrected F4 path.
+
