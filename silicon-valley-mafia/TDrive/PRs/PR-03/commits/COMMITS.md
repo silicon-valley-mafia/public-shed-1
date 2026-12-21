@@ -2241,6 +2241,20 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests / validation:** Run 48288043876 on #159: Tests/frontend, race, static, generated bindings, browser, Android, Linux and Windows passed; Darwin in progress, iOS/WebKit queued; Store skipped.
 - **Follow-up:** #162 begins test-first coverage for the owner-ratified Settings review gate. V/X/T, integrated U1–U3 sweep and wrap-up remain outstanding.
 
+## Commit #161 — add test-first review gating for dropped URL lists
+
+- **SHA:** [a51c7015d3d8ab7961594650f097ca9c411cf3ce](https://github.com/silicon-valley-mafia/TDrive/commit/a51c7015d3d8ab7961594650f097ca9c411cf3ce)
+- **Message:** U3: test review gate for dropped URL lists
+- **Author/date:** Deepesh J — 2026-12-09 11:33:38 UTC.
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts; 34 additions.
+- **Code changes:** Adds a transfer DOM regression named “opens URL-list drops in the review modal before starting any acquisition.” It submits two parsed URL-list entries through importURLsForCurrentFolder, expects one call to the shared openURLImportModal with both URLs, and verifies Cancel/null resolution starts neither ImportURLToDriveFS nor BeginURLImportBatch. The commit adds the import function to the test module's import list but makes no production change.
+- **Root cause/motivation:** The current URL-list path called enqueueURLImportItems directly and bypassed openURLImportModal, violating the owner ruling that URL-list drops must remain reviewable in both the default Review and Immediate settings modes.
+- **Status:** **Test-first regression only; expected to fail on the parent.** The source log states the test is deliberately red until URL-list drops are routed into the shared review session.
+- **Classification:** Test-first behavior regression; URL-list import gating; no-premature-acquisition invariant.
+- **Pros/cons:** Tests the important negative invariant (no upload and no backend batch on Cancel) while proving both list entries are handed to a single modal. Does not yet cover browser File/data-URI append or Settings persistence; those follow in later commits.
+- **Tests/validation:** [skip ci], one frontend DOM test added. No local Vitest execution claimed. The commit message records that the parent `12a915e3171b0c454d9cdc48d78b7b35e4780b76` lacks the review gate, so the modal expectation should fail there.
+- **Follow-up:** #162 records the new D-U3-7 security finding; the subsequent C-U3-7 batch extends review gating to browser File/data-URI sources, Settings persistence, cancellation cleanup and appending later drops.
+
 ## Commit #162 — close D-U3-5/D-U3-6 and add D-U3-7 filename-control security defect
 
 - **SHA:** [fd5f34caab24307f2b3d9af4bebbd61e2cf4e043](https://github.com/silicon-valley-mafia/TDrive/commit/fd5f34caab24307f2b3d9af4bebbd61e2cf4e043)
