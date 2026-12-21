@@ -14976,3 +14976,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Adds up to approximately 280 ms of retry delay. Only ErrAlreadyRunning is retried; other filesystem/lock errors remain immediate failures.
 - **Tests / validation:** Adds tests for acquiring during a short status probe and for continued refusal when another owner is active. No local Go/race test was run in this documentation task.
 - **Follow-up:** Continue at #1039 and retain the exact source parent chain.
+
+## Commit #1039 — refuse to report files deleted when Telegram's message lookup is unconfirmed
+
+- **SHA:** [71eaf1937199e77d64f51a2482ea2f069f11f2a4](https://github.com/silicon-valley-mafia/TDrive/commit/71eaf1937199e77d64f51a2482ea2f069f11f2a4)
+- **Parent:** 8bb873a56870d8f824e677c0ef1e74c18d35ff69 (#1038).
+- **Message:** fix: never report files deleted from an unconfirmed message check
+- **Author/date:** silicon-valley-mafia — 2026-12-15 13:51:12 UTC.
+- **Files changed:** backend/tgclient/gotd.go (34 additions, 15 deletions); new backend/tgclient/missing_messages_test.go (36 additions).
+- **Code changes:** Extracts missing-ID classification into missingFromChannelMessages. It now requires Telegram to return the MessagesChannelMessages response class and rejects a response marked Inexact. Only after those conditions pass does it compare returned Message and MessageService IDs against the requested batch and report absent IDs. An unexpected response class or inexact response returns an error instead of treating every requested ID as missing.
+- **Root cause / motivation:** Callers interpret a missing message ID as a deleted file and may tombstone it during sync. The old implementation initialized an empty found set when Telegram returned another response type or an inexact result, incorrectly classifying every requested message as deleted.
+- **Status:** **Production Telegram sync correctness fix plus regression tests.**
+- **Classification:** Telegram message lookup; confirmed absence; tombstone safety.
+- **Pros:** Fails closed when Telegram cannot authoritatively confirm message presence/absence and preserves the distinction between a confirmed missing message and an ambiguous API answer.
+- **Cons / risks:** A lookup error now interrupts that sync check rather than making progress from uncertain data; callers must surface/retry transient lookup failures rather than interpret them as deletion.
+- **Tests / validation:** Adds tests for unexpected response type, inexact response, and reporting only genuinely absent IDs. No local Go or Telegram integration test was run in this documentation task.
+- **Follow-up:** #1040 prioritizes the exact random_id-to-message-ID mapping when reading send responses.
+
+## Commit #1040 — take the sent message ID from its exact random_id mapping first
+
+- **SHA:** [4ea3c6c6b42d656aba6df7c6d8b15eb76ffc18fa](https://github.com/silicon-valley-mafia/TDrive/commit/4ea3c6c6b42d656aba6df7c6d8b15eb76ffc18fa)
+- **Parent:** 71eaf1937199e77d64f51a2482ea2f069f11f2a4 (#1039).
+- **Message:** fix: take a sent message id from its random_id mapping first
+- **Author/date:** silicon-valley-mafia — 2026-12-15 13:51:25 UTC.
+- **Files changed:** backend/tgclient/gotd.go (7 additions, 4 deletions); new backend/tgclient/send_msg_id_test.go (27 additions).
+- **Code changes:** Changes extractMsgIDFromUpdates to make a first pass over updates and return a positive UpdateMessageID whose RandomID equals the current send's random ID. Only when no matching mapping exists does it inspect UpdateNewMessage and UpdateNewChannelMessage for a message ID. It no longer returns the first generic new-message update before checking whether a later mapping identifies the exact send.
+- **Root cause / motivation:** Telegram may list a new-message update before the UpdateMessageID mapping in one updates response. Returning the first message update could record another message's ID for this send.
+- **Status:** **Production Telegram send-result identity correction plus tests.**
+- **Classification:** Telegram send acknowledgement; random-ID correlation; message identity.
+- **Pros:** Uses the protocol's exact random-ID mapping when available and retains a fallback for responses without one.
+- **Cons / risks:** The fallback remains less specific than a matching mapping; callers should continue validating the message/peer context when later reading the result.
+- **Tests / validation:** Adds a test where an unrelated new-message update precedes the matching mapping and a fallback test with no matching mapping. No local Go or Telegram test was run in this documentation task.
+- **Follow-up:** #1041 prevents a caller's own timeout from putting the Telegram file-pool data center into backoff.
+
+## Commit #1041 — skip file-pool backoff when the caller alone timed out
+
+- **SHA:** [eb6e4537706ade25b3502b6b8348d15d5d0468be](https://github.com/silicon-valley-mafia/TDrive/commit/eb6e4537706ade25b3502b6b8348d15d5d0468be)
+- **Parent:** 4ea3c6c6b42d656aba6df7c6d8b15eb76ffc18fa (#1040).
+- **Message:** fix: skip the file pool backoff when only the caller timed out
+- **Author/date:** silicon-valley-mafia — 2026-12-15 13:51:37 UTC.
+- **Files changed:** backend/tgclient/gotd_pool.go (11 additions, 1 deletion); new backend/tgclient/pool_backoff_test.go (24 additions).
+- **Code changes:** Adds dialFailureEarnsBackoff. A canceled dial never earns backoff, and any caller whose context has ended (including deadline exceeded) is treated as having stopped waiting rather than proof that the data center refused the connection. Only a dial failure while the caller's context remains live sets the 30-second per-DC retry time and logs the pool as unavailable.
+- **Root cause / motivation:** A file-pool dial could fail because the individual caller's deadline expired. The old condition ignored context.Canceled but not context.DeadlineExceeded, so one timed-out caller could place that DC into a 30-second backoff and force subsequent file reads onto the slower primary connection.
+- **Status:** **Production file-pool backoff correction plus tests.**
+- **Classification:** Telegram file-pool connection policy; per-caller cancellation; DC retry window.
+- **Pros:** Distinguishes a caller-specific timeout from a refused/unavailable pool dial and retains backoff for actual dial failures.
+- **Cons / risks:** A genuine pool failure is still inferred from the dial error while the caller context is live; persistent failures continue to use the existing backoff duration and primary-connection fallback.
+- **Tests / validation:** Adds checks for expired caller deadline, cancellation and an actual dial refusal. No local Go or network test was run in this documentation task.
+- **Follow-up:** #1042 rejects ambiguous duplicate sibling folders when resolving a path.
+
+## Commit #1042 — refuse duplicate sibling folder names when resolving a path
+
+- **SHA:** [9bb0ff09fc1c14f1b8ebc164ecaf755011a35170](https://github.com/silicon-valley-mafia/TDrive/commit/9bb0ff09fc1c14f1b8ebc164ecaf755011a35170)
+- **Parent:** eb6e4537706ade25b3502b6b8348d15d5d0468be (#1041).
+- **Message:** fix: refuse duplicate sibling folder names when resolving a path
+- **Author/date:** silicon-valley-mafia — 2026-12-15 14:08:38 UTC.
+- **Files changed:** backend/core/paths.go (28 additions, 9 deletions); new backend/core/folder_ambiguity_test.go (59 additions).
+- **Code changes:** Adds childFolderID to select one matching child folder or return a specific error if multiple siblings have the same exact name. ResolveFolderPath now builds the path prefix as it walks each component and delegates each lookup to this helper. A missing name continues to wrap ErrPathNotFound; duplicate names return an explicit folder-path ambiguity error naming the ambiguous prefix. Matching remains case-sensitive, so Photos and photos are distinct path components if both exist.
+- **Root cause / motivation:** Folder siblings can have colliding display names in the projection. The old resolver returned the first match, making cd/ls and commands that resolve a path's parent potentially operate on an arbitrary folder.
+- **Status:** **Production CLI/core path-resolution safety correction plus tests.**
+- **Classification:** Folder path resolution; duplicate sibling ambiguity; CLI operation targeting.
+- **Pros:** Prevents commands from silently resolving an ambiguous path to whichever folder the projection happened to return first, while preserving normal unique and not-found behavior.
+- **Cons / risks:** The check is exact-case only; case-insensitive sibling collision prevention is added to user-facing create/rename/move in #1048. Existing duplicate names remain present and require unambiguous IDs or cleanup.
+- **Tests / validation:** Adds tests for unique match, duplicate exact-name siblings, missing paths and case-sensitive distinction. No local Go/CLI test was run in this documentation task.
+- **Follow-up:** #1043 corrects the file size displayed for encrypted entries in Trash.
+
+## Commit #1043 — show encrypted files' plaintext size in Trash
+
+- **SHA:** [2ec9d26da524f348f074c703a94657c87e1a0952](https://github.com/silicon-valley-mafia/TDrive/commit/2ec9d26da524f348f074c703a94657c87e1a0952)
+- **Parent:** 9bb0ff09fc1c14f1b8ebc164ecaf755011a35170 (#1042).
+- **Message:** fix: show the plaintext size of encrypted files in the trash
+- **Author/date:** silicon-valley-mafia — 2026-12-15 14:08:45 UTC.
+- **Files changed:** backend/projection/trash.go (6 additions, 4 deletions); new backend/projection/trash_size_test.go (62 additions).
+- **Code changes:** Changes the Trash projection size expression. If the file is encrypted and has a positive plaintext_size, Trash returns that plaintext size; otherwise it returns the stored file size. Folder rows continue to report zero. The old SQL used MAX(plaintext_size, size), which selected the larger ciphertext representation because encryption overhead makes the stored size larger.
+- **Root cause / motivation:** The Trash UI should show the size users recognize from the file listing, not the larger encrypted representation stored in Telegram.
+- **Status:** **Production Trash display-size correction plus tests.**
+- **Classification:** Trash projection; encrypted/plaintext size semantics.
+- **Pros:** Reports plaintext size for encrypted files while retaining stored size for plaintext or legacy rows without a positive plaintext_size.
+- **Cons / risks:** The display relies on plaintext_size being correctly persisted for encrypted file commits. Missing/zero legacy metadata falls back to stored size.
+- **Tests / validation:** Adds tests for encrypted file plaintext-size display in both single-entry and list queries and zero size for folder entries. No local Go/SQLite test was run in this documentation task.
+- **Follow-up:** #1044 makes folder restore restore only the objects recorded as removed by that folder-trash operation.
+
+## Commit #1044 — restore only the objects that a folder-trash operation actually took down
+
+- **SHA:** [1ac5024d582e386abf9856c0fec65e60b5de48c7](https://github.com/silicon-valley-mafia/TDrive/commit/1ac5024d582e386abf9856c0fec65e60b5de48c7)
+- **Parent:** 2ec9d26da524f348f074c703a94657c87e1a0952 (#1043).
+- **Message:** fix: restore only what a folder trash took down
+- **Author/date:** silicon-valley-mafia — 2026-12-15 14:24:36 UTC.
+- **Files changed:** backend/projection/channels.go; hard_delete.go; rebuild.go; restore_apply.go; new restore_members_test.go; schema.go; writable_apply.go; writable_revision_migration.go.
+- **Code changes:** Adds the trash_tree_members table, keyed by channel, trashed root object and descendant object. When a folder is trashed, recordTrashTreeMembers snapshots the root plus only currently live child folders and files before tombstoning the subtree. Restore now uses this recorded set so files/folders that were already tombstoned before the parent folder was trashed are not resurrected; this covers separately trashed objects, hard-deleted objects whose content was purged, and files tombstoned because their Telegram messages disappeared. Restoring a folder removes its recorded member rows. Rebuild, hard-delete and channel-delete paths clear the table too. Legacy trash entries without member rows retain the earlier fallback behavior, restoring descendants that do not have their own Trash entry.
+- **Root cause / motivation:** The prior inverse folder walk could restore descendants that happened to be under the folder but had already been deleted or lost before the folder itself was trashed. A folder restore must be limited to the exact objects that folder-trash operation took down.
+- **Status:** **Production Trash tree-membership tracking and restore-integrity change plus regression tests.**
+- **Classification:** Trash subtree snapshot; restore semantics; tombstone/hard-delete integrity; schema migration.
+- **Pros:** Records the exact live subtree at trash time, avoids restoring content that no longer exists, cleans member records on restore/hard-delete/rebuild/channel-delete, and preserves backward compatibility for pre-table trash operations.
+- **Cons / risks:** Adds persistent projection state that must remain transactionally consistent with trash, restore, hard-delete and rebuild operations. Legacy entries cannot distinguish descendants that were already tombstoned without their own Trash row, so the fallback intentionally preserves old behavior.
+- **Tests / validation:** Adds tests that a hard-deleted file and a message-vanished file remain deleted after restoring their former folder, legacy trash without member rows still restores its surviving descendants, and hard-deleting a trashed folder clears member rows. No local Go/SQLite test was run in this documentation task.
+- **Follow-up:** #1045 makes percent signs, underscores and backslashes literal in filename search.
+
+## Commit #1045 — treat percent signs and underscores literally in search
+
+- **SHA:** [56ef068ad670924211617e5ee0009d60624a6747](https://github.com/silicon-valley-mafia/TDrive/commit/56ef068ad670924211617e5ee0009d60624a6747)
+- **Parent:** 1ac5024d582e386abf9856c0fec65e60b5de48c7 (#1044).
+- **Message:** fix: match percent signs and underscores literally in search
+- **Author/date:** silicon-valley-mafia — 2026-12-15 15:00:59 UTC.
+- **Files changed:** backend/projection/read.go (10 additions, 3 deletions); new backend/projection/search_escape_test.go (70 additions).
+- **Code changes:** Adds escapeLikePattern, which escapes backslash, percent and underscore before putting user input inside a SQL LIKE pattern. Both managed-file and loose-message search clauses now declare ESCAPE '\\', so percent and underscore are treated as literal characters rather than SQL LIKE wildcards. The pattern remains case-insensitive and substring-based.
+- **Root cause / motivation:** Searching for a name fragment such as "100%" or "a_b" previously treated percent and underscore as SQL pattern operators, returning unrelated names.
+- **Status:** **Production search correctness correction plus tests.**
+- **Classification:** SQL LIKE escaping; filename search semantics.
+- **Pros:** Makes metacharacter searches literal across both search result sources and preserves normal case-insensitive matching.
+- **Cons / risks:** Backslash becomes the escape character in the query pattern; every LIKE clause using the escaped pattern must declare the matching ESCAPE clause.
+- **Tests / validation:** Adds wildcard-character and escaping tests, including percent, underscore, backslash and case-insensitive search. No local Go/SQLite test was run in this documentation task.
+- **Follow-up:** #1046 adjusts the test fixture because a backslash-containing filename is rejected by portable-name rules.
+
+## Commit #1046 — remove a backslash filename from the search fixture because portable names forbid it
+
+- **SHA:** [1e43825d045b4d7441ad683ecf8702645fb3cc2e](https://github.com/silicon-valley-mafia/TDrive/commit/1e43825d045b4d7441ad683ecf8702645fb3cc2e)
+- **Parent:** 56ef068ad670924211617e5ee0009d60624a6747 (#1045).
+- **Message:** test: drop the backslash file name portable names forbid
+- **Author/date:** silicon-valley-mafia — 2026-12-15 15:07:30 UTC.
+- **Files changed:** backend/projection/search_escape_test.go (3 additions, 2 deletions).
+- **Code changes:** Removes the backslash-containing test filename from the projected file fixture because portable-name validation prohibits backslashes. The search test now expects a query containing only backslash to return no filename matches. The standalone TestEscapeLikePattern still checks that backslashes are escaped correctly in a pattern, without requiring an invalid filename to be projected.
+- **Root cause / motivation:** #1045's first search test tried to create a filename that TDrive's portable-name policy correctly rejects, so that test was invalid as an end-to-end search fixture.
+- **Status:** **Test-fixture correction only; no production code changed.**
+- **Classification:** Search test validity; portable filename constraints.
+- **Pros:** Keeps coverage of SQL escape transformation while ensuring indexed test data complies with the repository's filename rules.
+- **Cons / risks:** The backslash test now verifies escaping independently rather than end-to-end search against a stored backslash filename, which is appropriate while such names are forbidden.
+- **Tests / validation:** Updates search test fixture/assertion; no local Go/SQLite test was run in this documentation task.
+- **Follow-up:** #1047 prevents a canceled timeline-cache leader from handing its failure to unrelated waiters.
+
+## Commit #1047 — do not propagate a canceled gallery-timeline load to other waiters
+
+- **SHA:** [0ecb7d4adfc7d65341164a326a92bd959dc903d5](https://github.com/silicon-valley-mafia/TDrive/commit/0ecb7d4adfc7d65341164a326a92bd959dc903d5)
+- **Parent:** 1e43825d045b4d7441ad683ecf8702645fb3cc2e (#1046).
+- **Message:** fix: do not hand a cancelled timeline load to other waiters
+- **Author/date:** silicon-valley-mafia — 2026-12-15 15:09:34 UTC.
+- **Files changed:** backend/projection/gallery_timeline_cache.go (43 additions, 31 deletions); new backend/projection/gallery_timeline_cancel_test.go (85 additions).
+- **Code changes:** Reworks galleryTimelineCache.load into a retry loop. A waiter still honors its own context and can return promptly when canceled. When a shared in-flight load finishes with context.Canceled or context.DeadlineExceeded, a waiter whose own context remains live loops back and attempts its own build rather than inheriting the leader's canceled result. Successful timelines continue to be cached and cloned for readers; non-context failures are still delivered to current waiters.
+- **Root cause / motivation:** The cache coalesces simultaneous cold loads. If the caller that happened to become leader was canceled, all otherwise-healthy waiters previously received that caller's cancellation even though they had live contexts and could complete the same read.
+- **Status:** **Production gallery timeline cache concurrency correction plus tests.**
+- **Classification:** Shared-load coalescing; cancellation isolation; gallery timeline cache.
+- **Pros:** Keeps independent caller cancellation semantics while allowing a healthy waiter to recover from another caller's canceled/deadline-expired load.
+- **Cons / risks:** A waiter may perform another full timeline build after a canceled leader; under repeated cancellation, multiple sequential builds are possible. The retry loop is bounded by successful completion or that waiter's own context.
+- **Tests / validation:** Adds tests for a live waiter surviving a canceled leader and for a waiter honoring its own canceled context. No local Go, race or SQLite test was run in this documentation task.
+- **Follow-up:** #1048 refuses case-insensitive sibling-name collisions in the user-facing folder create, rename and move operations.
+
+## Commit #1048 — refuse folder names already used by a sibling, ignoring case
+
+- **SHA:** [fa45bc120cb2677ede1eb884c97e342d78ea6ba6](https://github.com/silicon-valley-mafia/TDrive/commit/fa45bc120cb2677ede1eb884c97e342d78ea6ba6)
+- **Parent:** 0ecb7d4adfc7d65341164a326a92bd959dc903d5 (#1047).
+- **Message:** fix: refuse folder names a sibling already uses, ignoring case
+- **Author/date:** silicon-valley-mafia — 2026-12-15 15:52:01 UTC.
+- **Files changed:** backend/services/folder/service.go (75 additions, 3 deletions); new backend/services/folder/name_conflict_test.go (107 additions).
+- **Code changes:** Adds siblingNameOwner, which uses the projection's portable, case-folded name key to look for a live sibling file or folder. The user-facing Create path now rejects a new folder when a sibling folder or file already owns that name, ignoring case. RenameContext checks the existing folder's parent and refuses a target name owned by another sibling, while allowing a case-only rename of that same folder. MoveContext checks the destination parent for an existing live sibling with the same display name and refuses the move if another object owns it. CreateUniqueContext now probes candidate names from the requested base through suffixes (2) up to 10,000 rather than relying on the old case-sensitive NextFreeFolderName helper. Import/copy callers using CreateContext retain their previous behavior; import and copy collision naming are addressed by later commits.
+- **Root cause / motivation:** Projection portability rules case-fold sibling names. Creating or moving a second item whose name differs only by case could make the projection display it under a generated alias, so the name shown by the user would not match the requested path/name.
+- **Status:** **Production folder create/rename/move conflict enforcement and unique-name generation plus tests.**
+- **Classification:** Case-insensitive sibling name ownership; file/folder name collision; create/rename/move safety.
+- **Pros:** Prevents user-facing operations from silently creating alias names, checks both files and folders, and allows a folder to change only its own letter casing.
+- **Cons / risks:** Create/rename/move checks and corresponding write are not one transaction in this change, so concurrent sibling creation can still race unless the lower-level operation/projection rejects or resolves the collision. The 10,000-suffix search has a finite ceiling. Import/copy paths that call CreateContext are intentionally not covered yet.
+- **Tests / validation:** Adds tests for case-only duplicate creation, folder/file sibling collisions, rename collision, move collision, legal case-only rename and CreateUniqueContext choosing "Photos (2)". No local Go, race or filesystem test was run in this documentation task.
+- **Follow-up:** #1049 extends case-folded free-name selection to imported folder names and archive-root naming.
