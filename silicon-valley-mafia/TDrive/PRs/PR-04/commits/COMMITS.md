@@ -5667,3 +5667,135 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Verifies the intended fallback and prevents regression to globally recognizing a hard-coded /run/user/1000 path. It tests string/path classification with a controlled environment rather than a live GVFS mount.
 - **Tests/validation:** Adds a table with unset and relative XDG_RUNTIME_DIR. Exact-SHA check-runs returned zero; no CI pass is claimed.
 - **Follow-up:** Verify configured and legacy GVFS behavior in an executed Linux test/race run, alongside the browser import fixes from #426/#428.
+
+## Commit #431 — record browser-import CI repairs and the corrected-head queue state
+
+- **SHA:** [3dad38775954dbf803af32c86c1331c0a314b0fc](https://github.com/silicon-valley-mafia/TDrive/commit/3dad38775954dbf803af32c86c1331c0a314b0fc)
+- **Message/date:** U3: record browser import CI repairs [skip ci] — Deepesh J, 2026-12-08 21:21:02 UTC.
+- **Files:** .review/AGENT-LOG.md; 8 additions.
+- **Code changes:** Appends a summary of the three reviewer defects from run 48159580871 on #418: missing generated bindings/mocks for four browser-file methods, malformed Base64 error not matching ErrURLDataURIInvalid, and broken non-DOM HTML media extraction. It identifies #426 as the repair for bindings, mock exports, the sentinel error and bounded HTML fallback; it identifies #428 as the correction to the over-escaped regex. The log says the generated method IDs came from the CI generator diff and the updated mocks cover eight App-binding mock factories.
+- **CI state:** Reports run 48164098987 was created on corrected HTML-fallback head bb18e902. At the time of this note all 11 jobs were queued; no result existed yet. Also records the prior run 48159580871 had typecheck/lint success, frontend coverage failure due missing methods and HTML extraction, Linux/Windows failures on malformed_base64, Android/static success and other platform jobs cancelled or race cancelled.
+- **Root cause/motivation:** Preserve the reviewer’s triage and the state of the new exact-head validation after #426/#428.
+- **Status:** **Agent-log handover only.** No product source change.
+- **Classification:** CI status; generated binding repair; Go error contract; HTML parsing.
+- **Pros/cons:** Clearly attributes the earlier failures to the exact #418 head and records the follow-up fixes without claiming they passed. The corrected-head run was merely queued when this record was written.
+- **Tests/validation:** Agent-log report only; exact-SHA check-runs for #431 returned zero.
+- **Follow-up:** Record final outcomes for 48164098987 when known; validate the #426/#428 corrections in the completed workflow.
+
+## Commit #432 — record corrected HTML fallback and queued CI state
+
+- **SHA:** [dc87ea8d0ffc4baab66f1e9d146177e16aa31e21](https://github.com/silicon-valley-mafia/TDrive/commit/dc87ea8d0ffc4baab66f1e9d146177e16aa31e21)
+- **Message/date:** U3: record corrected drop fallback and CI state [skip ci] — Deepesh J, 2026-12-08 21:21:20 UTC.
+- **Files:** .review/AGENT-LOG.md; 6 additions.
+- **Code changes:** Records that the HTML fallback at branch head bb18e902 uses single-escaped JavaScript regex boundaries, 64 KiB HTML bound and 8 KiB source-value bound, and that extraction is restricted to image/video media elements. Updates the CI snapshot: run 48164098987 had generated-bindings job 147824155393 started, while all other jobs remained queued at this poll.
+- **Root cause/motivation:** Capture a refreshed status snapshot after #428's regex correction and while the CI queue was waiting for scarce runners.
+- **Status:** **Documentation-only status update.**
+- **Classification:** CI handover; HTML media parser verification.
+- **Pros/cons:** Makes explicit that source inspection confirmed the intended regex and limits. It does not establish that the tests passed or that the generated bindings job completed.
+- **Tests/validation:** No product tests changed. Agent-log snapshot for run 48164098987; exact-SHA check-runs returned zero.
+- **Follow-up:** Wait for a completed exact-head job matrix before calling the fixes verified.
+
+## Commit #433 — retain canonical system GVFS path recognition alongside configured XDG roots
+
+- **SHA:** [2cf1c4bdff0985c0196d7dbb720dd73416103010](https://github.com/silicon-valley-mafia/TDrive/commit/2cf1c4bdff0985c0196d7dbb720dd73416103010)
+- **Message/date:** fix: retain canonical GVFS path masking [skip ci] — Deepesh J, 2026-12-08 21:21:37 UTC.
+- **Files:** internal/app/mount.go and mount_test.go; 11 additions and 3 deletions.
+- **Code changes:** Keeps the custom XDG_RUNTIME_DIR/gvfs root added in #429 but restores recognition of canonical /run/user/<numeric uid>/gvfs paths even when XDG_RUNTIME_DIR is configured to another absolute location. It splits the cleaned path into components, requires run/user, a numeric UID parseable as uint32 and gvfs in the expected component, then falls back to configured XDG_RUNTIME_DIR and legacy HOME/.gvfs roots. Tests change the standard-looking /run/user/1000 path from rejected to accepted and add a negative /run/session/1000 path.
+- **Root cause/motivation:** The configured runtime root is authoritative for custom desktops, but some source/controller locations may still arrive in the standard canonical /run/user/<uid>/gvfs form and must not leak through MountView.
+- **Status:** **Additional GVFS path-compatibility correction.**
+- **Classification:** Linux runtime path matching; privacy filter; environment compatibility.
+- **Pros/cons:** Supports both canonical system layout and customized XDG_RUNTIME_DIR, with numeric UID and component-boundary checks. It introduces two runtime-root classes that must stay consistent with the Linux connector's path discovery; future connector changes should update this predicate too. It still recognizes by path shape rather than querying mount identity.
+- **Tests/validation:** Updates TestIsLinuxGVFSMountPathMatchesOnlyGVFSRoots to cover the standard canonical root and a false nonstandard path; exact-SHA check-runs returned zero.
+- **Follow-up:** #434 tests that mountView actually redacts a custom XDG runtime path while leaving a similar sibling directory visible.
+
+## Commit #434 — test that MountView redacts a custom GVFS path but preserves ordinary paths
+
+- **SHA:** [aa402c543a6061c5830b61733350d32ea04d576c](https://github.com/silicon-valley-mafia/TDrive/commit/aa402c543a6061c5830b61733350d32ea04d576c)
+- **Message/date:** test: verify mount view masks custom GVFS paths — Deepesh J, 2026-12-08 21:22:01 UTC.
+- **Files:** internal/app/mount_test.go; 29 additions.
+- **Code changes/tests:** Adds TestMountViewRedactsConfiguredGVFSMountPath. With an injected absolute XDG_RUNTIME_DIR, a mounted status whose Location is that runtime's gvfs/dav path must produce the friendly label TDrive in MountView. A sibling path under gvfs-other must remain the ordinary absolute path. This verifies the full presentation transformation rather than only the helper predicate.
+- **Root cause/motivation:** #429/#433 changed which paths are classified as internal GVFS paths; a direct MountView-level regression was needed to prove the raw implementation path is hidden while ordinary/similar paths remain visible.
+- **Status:** **Test-only UI/privacy coverage.**
+- **Classification:** Mount presentation; path privacy; regression test.
+- **Pros/cons:** Tests both redaction and non-redaction with a custom runtime root. It does not exercise a real GVFS FUSE mount or a concurrent mount-path change.
+- **Tests/validation:** Adds TestMountViewRedactsConfiguredGVFSMountPath; exact-SHA check-runs returned zero.
+- **Follow-up:** Validate the helper and MountView tests on Linux in a completed CI/race job; preserve existing ordinary absolute-path behavior.
+
+## Commit #435 — remove displaced Wails method comments from generated bindings
+
+- **SHA:** [fb10da75617504e3cc60e198d60a64748e13e0e4](https://github.com/silicon-valley-mafia/TDrive/commit/fb10da75617504e3cc60e198d60a64748e13e0e4)
+- **Message/date:** U3: restore generated binding comment placement — Deepesh J, 2026-12-08 21:24:44 UTC.
+- **Files:** frontend/bindings/TDrive/internal/app/app.ts; 9 deletions.
+- **Code changes:** Removes the BeginURLImportBatch documentation comment that had been left directly above BeginBrowserFileImport, and removes the ImportPaths documentation block that had been displaced above ImportBrowserFileToDriveFS. The new browser methods remain present; this change only removes the misleading comment blocks, with #437 restoring them immediately above their correct method declarations.
+- **Root cause/motivation:** The #426 generated binding insertions placed four new browser methods between existing methods without moving the existing comments. The generated binding check consequently saw a comment placement diff even though method signatures and call IDs themselves matched.
+- **Status:** **Generated-binding comment-layout correction, not yet fully synchronized.**
+- **Classification:** Wails generated artefact; method documentation alignment.
+- **Pros/cons:** Removes incorrect documentation from the new method declarations. As an intermediate state, it leaves BeginURLImportBatch and ImportPaths without their documentation until #437 re-adds the comments in the correct locations.
+- **Tests/validation:** The source log says run 48164098987's Generated bindings job failed on the two displaced comments; this commit removes those blocks. Exact-SHA check-runs returned zero.
+- **Follow-up:** #436 records the generator output and next run; #437 restores the comments in the correct positions and adds browser-upload tests.
+
+## Commit #436 — record generated-binding comment correction and in-progress CI state
+
+- **SHA:** [9565ed288029c50e64c1606d17f0afe6b8bf53d9](https://github.com/silicon-valley-mafia/TDrive/commit/9565ed288029c50e64c1606d17f0afe6b8bf53d9)
+- **Message/date:** U3: record generated binding correction [skip ci] — Deepesh J, 2026-12-08 21:26:12 UTC.
+- **Files:** .review/AGENT-LOG.md; 8 additions.
+- **Code changes:** Records that generated-bindings job in run 48164098987 failed only because the BeginURLImportBatch and ImportPaths method comments were displaced. It says the four browser method IDs/signatures matched the generator output and that #435 removed the misplaced blocks. A targeted Node regex smoke test against the HTML image+video sample returned the two expected URLs; the log explicitly says this is not a substitute for Vitest/CI. It also records run 48164919360 was created on #435 head fb10da75; at 21:26:02 the Linux Wails job was in progress and the other ten jobs were queued.
+- **Root cause/motivation:** Preserve the generated binding failure and correction, along with exact CI queue state, before the next code push.
+- **Status:** **Agent-log status update only.**
+- **Classification:** CI handover; generated binding artefact; parser smoke test.
+- **Pros/cons:** Distinguishes a targeted Node smoke test from the full frontend suite and accurately reports queued jobs. It does not show that either generated bindings or the rest of the build completed green.
+- **Tests/validation:** Agent-log report for run 48164919360, tested #435; exact-SHA check-runs returned zero for #436.
+- **Follow-up:** Restore the two method comments after the generated wrapper declarations and verify a completed run on the corrected head.
+
+## Commit #437 — restore generated method comments and test browser File/data-URI Activity behavior
+
+- **SHA:** [f6d23f56abc091aa9fb077b148eaa96fe61bc8d1](https://github.com/silicon-valley-mafia/TDrive/commit/f6d23f56abc091aa9fb077b148eaa96fe61bc8d1)
+- **Message/date:** U3: restore binding docs and test browser uploads — Deepesh J, 2026-12-08 21:31:19 UTC.
+- **Files:** frontend/bindings/TDrive/internal/app/app.ts; frontend/src/modules/transfers.dom.test.ts; 127 additions and 1 deletion.
+- **Code changes:** Restores the BeginURLImportBatch doc comment immediately before BeginURLImportBatch and the ImportPaths doc block immediately before ImportPaths in the generated Wails binding file. Adds transfer-level mocks and five DOM tests: successful File drop uses the shared upload queue and Activity row; valid pasted image data URI uses bounded browser staging; unsupported data URI is rejected before Activity creation; empty/over-20/oversized browser drops are skipped without beginning a batch; staging failure reports a failed browser import and still releases the batch token.
+- **Root cause/motivation:** #435 removed comments that the Wails generator expects, while #418's chunk staging lacked end-to-end transfer-level tests proving File/data-URI items reach the common queue and Activity pipeline.
+- **Status:** **Generated comment alignment restored and transfer integration tests added.**
+- **Classification:** Wails generated binding alignment; frontend transfer/activity; browser-file and data-URI integration tests.
+- **Pros/cons:** Restores the exact generated method-doc placement and exercises queue token begin/end and Activity outcome across success, rejection and stage failure. The added DOM tests mock the lower-level bridge functions; they do not themselves exercise real Wails method dispatch or actual chunk transfers end-to-end. Generated binding runtime correctness still requires the generated-bindings CI job.
+- **Tests/validation:** Adds five tests in transfers.dom.test.ts. Agent log records run 48164919360 on #435: Generated bindings failed on displaced comments; Tests/frontend failed only the global branch-coverage threshold (79.78%; 2,481 tests across 246 files passed, no assertion failures); Linux/Windows Wails, browser, race, Android and static jobs were in progress, with iOS/macOS/WebKit queued. A new run 48166167090 was created on #437 head and was queued at the source-log snapshot. Exact-SHA check-runs returned zero.
+- **Follow-up:** #438 records both run states; #439 identifies a Windows-only mode-bit assertion failure in the new Go stage test and #440 fixes it. Re-run the whole Go/frontend/bindings matrix on an exact head containing #437.
+
+## Commit #438 — record the combined binding/test repair and CI state
+
+- **SHA:** [b5b0e47fa4031b3719b48a2f06c5a79c862657f1](https://github.com/silicon-valley-mafia/TDrive/commit/b5b0e47fa4031b3719b48a2f06c5a79c862657f1)
+- **Message/date:** U3: record combined repair and CI state [skip ci] — Deepesh J, 2026-12-08 21:31:54 UTC.
+- **Files:** .review/AGENT-LOG.md; 7 additions.
+- **Code changes:** Records #437's restoration of generated binding comments and five new browser transfer/Activity tests. It closes the earlier binding comment mismatch as a source correction but notes the generated job outcome on the new head is pending.
+- **CI report:** Run 48164919360 on #435 head fb10da75 had Generated bindings fail because the two comments were displaced; Tests/frontend failed only global branch coverage at 79.78%, although 2,481 tests in 246 files passed with no assertion failures; Linux/Windows Wails, browser, race, Android and static jobs were still in progress; iOS/macOS/WebKit were queued. New run 48166167090 was created on #437 head and was queued at 21:31:43.
+- **Root cause/motivation:** Preserve the generated-binding and coverage-threshold failures, plus the corrected head used for the next run.
+- **Status:** **Agent-log CI handover only.**
+- **Classification:** CI evidence; generated artefact; branch coverage; browser transfer integration.
+- **Pros/cons:** Separates a branch coverage threshold failure from assertion failures and documents that all 2,481 tests passed in that checkout. It does not claim the binding check or platform matrix passed on #437.
+- **Tests/validation:** Source-log report for 48164919360/#435 and initial state of 48166167090/#437; exact-SHA check-runs returned zero.
+- **Follow-up:** #439 records Windows CI failure for #437; #440 changes the test's platform-specific directory-mode expectation and early cleanup.
+
+## Commit #439 — record Windows staging-test failure in CI 48166167090
+
+- **SHA:** [ce93d93c65f0ceb18c36e85667c3288a4600b2b0](https://github.com/silicon-valley-mafia/TDrive/commit/ce93d93c65f0ceb18c36e85667c3288a4600b2b0)
+- **Message/date:** U3: record Windows staging test failure [skip ci] — Deepesh J, 2026-12-08 21:43:59 UTC.
+- **Files:** .review/AGENT-LOG.md; 9 additions.
+- **Code changes:** Records run 48166167090 on head f6d23f56abc091aa9fb077b148eaa96fe61bc8d1. Tests/frontend, browser frontend contracts, generated bindings, targeted race, static/vulnerability, Android and Linux Wails passed. Wails Windows/amd64 failed in internal/app tests because TestBrowserFileImportStoreStagesOrderedChunksAndCleans compared FileMode.Perm with POSIX 0700, while Windows reports 0777. A later TempDir cleanup warning was collateral because the test aborted while its stage file remained open before takeComplete/cleanup. The log notes existing datadir tests already account for inherited Windows per-user ACLs instead of POSIX mode bits.
+- **Root cause/motivation:** The new browser staging test assumed POSIX permission-mode semantics on Windows and lacked a deferred cleanup guard before early fatal assertions.
+- **Status:** **Test portability finding only; no code changed.**
+- **Classification:** Windows-only test failure; filesystem permission abstraction; staging-test cleanup.
+- **Pros/cons:** Distinguishes a test expectation failure from an observed production-path defect and identifies the incomplete cleanup triggered by FailNow. The Windows staging root still relies on inherited per-user ACLs, so privacy is governed by parent-directory ACL and runtime platform security rather than os.FileMode.Perm.
+- **Tests/validation:** Agent-log report for run 48166167090 on #437: core executed jobs listed above passed; Windows failed the permission assertion; macOS, iOS and standalone WebKit were queued. This is not validation of #440. Exact-SHA check-runs returned zero.
+- **Follow-up:** #440 skips the POSIX mode assertion on Windows and defers store.abort immediately after stage creation; run the Windows test again.
+
+## Commit #440 — make browser staging test portable on Windows and guarantee early cleanup
+
+- **SHA:** [084eb7c4cfba9982130f23bb0e776454a469ca3f](https://github.com/silicon-valley-mafia/TDrive/commit/084eb7c4cfba9982130f23bb0e776454a469ca3f)
+- **Message/date:** U3: make staging test portable on Windows — Deepesh J, 2026-12-08 21:44:14 UTC.
+- **Files:** internal/app/browser_file_import_test.go; 5 additions and 1 deletion.
+- **Code changes:** Adds runtime to the test imports and immediately defers store.abort(token) after successful BeginBrowserFileImportStore creation. The test still checks the staging directory mode is 0700 on non-Windows platforms, but skips this os.FileMode.Perm assertion on Windows because Windows ACLs do not expose POSIX mode bits and privacy is inherited from the per-user cache directory ACL.
+- **Root cause/motivation:** Run 48166167090 showed the Windows test observed 0777 instead of 0700. Its fatal assertion occurred before the normal completion path, so the open temp file also caused a collateral cleanup warning.
+- **Status:** **Test-only cross-platform correction and failure-path cleanup.** No production staging behavior changed.
+- **Classification:** Windows test portability; staging cleanup.
+- **Pros/cons:** Aligns the test with existing datadir Windows permission semantics and ensures early test failures still abort/close/remove the stage. This does not establish that the actual Windows directory ACL is correctly private; it relies on the selected per-user cache root ACL as the platform guarantee.
+- **Tests/validation:** Updates TestBrowserFileImportStoreStagesOrderedChunksAndCleans; no new separate test. Exact-SHA check-runs returned zero. A subsequent Windows Wails test job is still needed to verify the correction.
+- **Follow-up:** Run Windows Wails and targeted race tests on an exact head containing #440; retain the distinction between a POSIX mode check and Windows ACL assurance.
