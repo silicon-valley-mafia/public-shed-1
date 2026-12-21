@@ -4336,3 +4336,136 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Supplies precise source locations and regression plan. Paused admission should hold a not-yet-started URL batch until resume, without restarting an already active acquisition; queue-full must be caught and shown without a ghost Activity. The missing aggregate 8 GiB backend quota remains a separate issue.
 - **Tests/validation:** Review log only [skip ci]. Specifies tests for paused enqueue, active-item behavior during pause, eleventh-batch failure, no unhandled rejection, no ghost Activity and a clear notice. No test run claimed.
 - **Follow-up:** U2 correction should cover aggregate progress, paused admission, queue-full behavior and cumulative byte budget before being considered robust.
+
+
+## Commit #331 — qualify the URL-import pause finding as a product-contract question
+
+- **SHA:** [629866da75eb6267d8a465ef5284be8e942277f8](https://github.com/silicon-valley-mafia/TDrive/commit/629866da75eb6267d8a465ef5284be8e942277f8)
+- **Message/date:** U2: qualify upload pause boundary finding [skip ci] — Deepesh J, 2026-12-08 16:34:08 UTC.
+- **Files:** .review/AGENT-LOG.md; five additions.
+- **Code changes:** Corrects the previous U2 audit statement that a URL import starting acquisition while uploads are paused is necessarily a defect. The backend pause contract explicitly waits before interactive Telegram upload starts through awaitUploadTurn; URL acquisition is a distinct pre-upload stage. The log therefore retains “download while paused, then wait to send” versus “hold the entire URL import” as a behavior question requiring product confirmation, not an automatic code change. Queue-overflow error handling and aggregate progress remain concrete findings.
+- **Root cause/motivation:** Avoid broadening Pause Uploads beyond its existing backend contract without confirming intended UX.
+- **Status:** **Review qualification only.** No source code changed.
+- **Classification:** Product-contract clarification; upload pause semantics; audit correction.
+- **Pros/cons:** Prevents an unconfirmed behavioral change and makes the test intent precise. The UI/product owner still needs to choose whether pause gates acquisition or only upload transmission.
+- **Tests/validation:** Agent-log-only [skip ci]. Proposes testing both the expected queued URL state and the pause/resume send boundary; no test execution claimed.
+- **Follow-up:** Keep the queue-full rejection/unhandled-promise defect separate from the pause contract; do not conflate them.
+
+## Commit #332 — record R1 baseline tests and the R2 aggregate-cache design
+
+- **SHA:** [65ca17168047a5b9f279b963c69d1b6d3110a6b4](https://github.com/silicon-valley-mafia/TDrive/commit/65ca17168047a5b9f279b963c69d1b6d3110a6b4)
+- **Message/date:** docs: record R1 baseline fixes and R2 cache design [skip ci] — Deepesh J, 2026-12-08 16:34:29 UTC.
+- **Files:** .review/AGENT-LOG.md; 31 additions.
+- **Code changes:** Adds a checkpoint documenting earlier R1-CI-2 changes: `preserveGoMemoryLimit(t)` now returns/restores the previous runtime limit, and the race workflow runs non-app internal packages normally plus `go test -race -v -count=1 ./internal/app` once. It records run 48104272784 on head 3f4be8b: tests/frontend, targeted race, Wails Windows, Android, static/vulnerability and generated bindings succeeded; macOS, iOS and WebKit were still queued at that snapshot, so no overall pass was claimed. It also records the R2 design: one Media Service-owned shared block LRU with a 64 MiB aggregate byte cap passed to all sessions (including thumbnail readers), with the process budget accounting for resident blocks. The individual Session.Close must not clear a Service-owned shared cache; Service shutdown owns that lifecycle.
+- **Root cause/motivation:** Preserve the R1 baseline and establish a reviewable design before implementing cross-session media cache accounting.
+- **Status:** **Documentation/design checkpoint only.**
+- **Classification:** Review handover; CI evidence snapshot; memory-budget architecture.
+- **Pros/cons:** Identifies the Media Service as the correct aggregate cache owner and explicitly calls for cross-session LRU, Service-only teardown, image no-read-ahead preservation, and budget accounting. The run snapshot is time-specific: three platform jobs were queued, not passed, when this note was authored.
+- **Tests/validation:** No product test code changed. Run 48104272784 results are reported by the agent log, not independently retrievable from the current check-runs API; it explicitly leaves macOS/iOS/WebKit unverified at that snapshot. Local race execution was not claimed.
+- **Follow-up:** #333 introduces the reservation primitive; #336 integrates the aggregate media cache and records the later CI-triggering batch.
+
+## Commit #333 — add the process-wide transient memory reservation budget
+
+- **SHA:** [2a0f03c14ca3e0cc349841f759d8bba32728033f](https://github.com/silicon-valley-mafia/TDrive/commit/2a0f03c14ca3e0cc349841f759d8bba32728033f)
+- **Message/date:** feat: add process-wide memory reservation budget [skip ci] — Deepesh J, 2026-12-08 16:36:10 UTC.
+- **Files:** backend/memorylimit/budget.go, budget_test.go and limit.go; 284 additions and 5 deletions.
+- **Code changes:** Adds a mutex-protected Budget with a current byte ceiling, used-byte count, change notification channel, TryReserve (nonblocking) and Reserve (context-cancellable wait). Successful reservations return idempotent Reservation handles whose Release decrements usage exactly once and wakes waiters. Requests larger than the current total limit fail with ErrReservationTooLarge. SetLimit wakes waiters; lowering a limit below current usage leaves existing reservations valid and blocks new reservations until enough bytes are released. ProcessBudget exposes a singleton initialized to 70% of the desktop fallback memory, and memorylimit.Apply now updates both Go's runtime soft memory limit and the singleton budget to 70% of the validated effective limit; the remaining 30% is intentionally unreserved headroom for runtime metadata and allocations outside the admission system. Comments state the singleton is process-local and rely on processlock to prevent GUI/CLI daemon owning the same account data directory simultaneously.
+- **Root cause/motivation:** A Go runtime soft memory target alone does not provide admission control to individual transient working sets. Concurrent consumers need to reserve their peak working-set estimate before allocating/decoding and release it when finished.
+- **Status:** **Core reservation primitive added; consumer integration follows in #336 and #340.**
+- **Classification:** Memory budgeting; concurrency; admission control; runtime-limit integration.
+- **Pros/cons:** Centralizes a process-wide byte counter; provides wait/cancel/impossible-request semantics; wakes waiters on releases and limit changes; keeps reservations valid when the limit is reduced below current usage. Every successful consumer reservation must be released on all success, error, cancellation and close paths. The API tracks caller-supplied estimates rather than measuring actual allocations, and it cannot cover unmanaged WebView/mpv/native decoder memory. Process-local coordination depends on the separate GUI/daemon processlock invariant.
+- **Tests/validation:** Adds tests for immediate admission/refusal, idempotent release, wait/cancellation, impossible requests, limit increase/decrease and a 96-worker stress loop proving recorded peak usage does not exceed the budget. Extends Apply tests to verify 70% mapping and no mutation for an invalid zero limit. Exact-SHA check-runs query returned zero runs; no test pass is claimed.
+- **Follow-up:** #336 charges shared media range-cache residency against ProcessBudget; #340 reserves decoded pixel working sets for direct image display and previews.
+
+## Commit #334 — record the interim iOS and macOS result for CI run 48102973808
+
+- **SHA:** [510b83f540f29a5e56caec51464626eec2dd0a14](https://github.com/silicon-valley-mafia/TDrive/commit/510b83f540f29a5e56caec51464626eec2dd0a14)
+- **Message/date:** U1: record iOS pass and macOS cancellation [skip ci] — Deepesh J, 2026-12-08 16:37:11 UTC.
+- **Files:** .review/AGENT-LOG.md; 18 additions.
+- **Code changes:** Records an interim run #292 snapshot: iOS simulator/device archive completed successfully; macOS Wails completed cancelled; Linux Wails remained in progress. Other completed jobs at that snapshot were successful.
+- **Root cause/motivation:** Separate a successful iOS result from the macOS cancellation rather than treating the platform matrix as uniformly green.
+- **Status:** **CI evidence note only.**
+- **Classification:** CI status bookkeeping; platform verification.
+- **Pros/cons:** Makes clear that iOS success does not establish macOS Wails success. The snapshot was incomplete and later superseded by #335.
+- **Tests/validation:** No product code/test changes. Run 48102973808 is agent-log-reported; this commit does not claim an overall pass.
+- **Follow-up:** #335 records the final outcomes for all jobs in run #292; #337 records a reviewer requeue of the cancelled macOS job.
+
+## Commit #335 — record final job outcomes for CI run 48102973808
+
+- **SHA:** [d3fc60224f4ff56225ec3981ce05f2bb1f988c22](https://github.com/silicon-valley-mafia/TDrive/commit/d3fc60224f4ff56225ec3981ce05f2bb1f988c22)
+- **Message/date:** U1: record CI run 292 final results [skip ci] — Deepesh J, 2026-12-08 16:39:42 UTC.
+- **Files:** .review/AGENT-LOG.md; 20 additions.
+- **Code changes:** Records the final job matrix for run 48102973808 on head a7eab7ed8187833df182ce49b4576d6f1a6f8508. Passed: targeted race, browser contracts, static/vulnerability, generated bindings, Wails Windows, WebKit media, tests/frontend build, Wails Linux, Android and iOS. The macOS Wails build was cancelled; Windows Store sideload was skipped by draft-PR conditions. Overall conclusion is failure because the macOS job was cancelled, with no other executed job failure reported.
+- **Root cause/motivation:** Close the earlier interim snapshot and accurately state the final per-job results.
+- **Status:** **Agent-log CI record only.** U1 is not declared complete because macOS is unverified.
+- **Classification:** CI bookkeeping; cross-platform verification.
+- **Pros/cons:** Correctly distinguishes passed jobs, cancelled macOS and conditionally skipped Store packaging. The workflow run is historical evidence on a7eab7ed, not validation of subsequent #333/#336/#340 changes.
+- **Tests/validation:** Run 48102973808 agent-log report: 10 listed jobs passed, macOS cancelled, Windows Store skipped. Current exact commit check-runs query returned zero runs; the result is not independently re-fetched here.
+- **Follow-up:** #337 says the reviewer re-queued only the cancelled macOS job; #338 records the separate R2 integration run 48108843535.
+
+## Commit #336 — share media range blocks across sessions and charge them to the process budget
+
+- **SHA:** [d682179c583f28a657a54661be5377cea55ba74f](https://github.com/silicon-valley-mafia/TDrive/commit/d682179c583f28a657a54661be5377cea55ba74f)
+- **Message/date:** feat: share and budget media range cache — Deepesh J, 2026-12-08 16:40:15 UTC.
+- **Files:** backend/media/cache.go, cache_test.go, raw_drive.go, service.go, session.go, session_cache_test.go; backend/memorylimit/budget.go, budget_test.go and limit_test.go; 245 additions and 33 deletions.
+- **Code changes:** Adds newBudgetedBlockCache(maxBytes, budget), stores a Reservation handle with each resident block, and releases that reservation on LRU eviction, replacement and clear. A cache with a budget attempts TryReserve before retaining a block; if admission fails, it evicts its own LRU and retries, and declines to retain the block if transient reservations still consume the budget. `clear()` closes the cache, evicts all residents/releases reservations and rejects later puts. Media Service now owns one shared 64 MiB range cache backed by ProcessBudget and passes it to both ordinary and raw-drive sessions; all sessions in that Service therefore share one LRU rather than each owning a separate 64/8 MiB instance. Session playback and thumbnail readers still receive the same RangeCache. Standalone sessions without a supplied cache keep their previous private cache limits; image sessions retain zero read-ahead. Service.Close closes the server/sessions and then clears the shared cache.
+- **Additional budget fix:** TryReserve and Reserve now explicitly guard `used > limit` before subtracting unsigned values, preventing underflow after a lowered limit leaves existing reservations temporarily above the new ceiling. Adds a test that new requests remain blocked until usage falls below the lowered limit.
+- **Root cause/motivation:** Per-session cache caps allowed aggregate resident media blocks to scale with the number of simultaneous sessions and were not accounted for by the process transient-memory budget.
+- **Status:** **Aggregate media-cache integration added.**
+- **Classification:** Shared media cache; process memory accounting; cross-session LRU; Service-owned lifetime.
+- **Pros/cons:** Applies one 64 MiB cap across sessions within a Media Service and charges retained blocks to the global budget. The cache yields residency to admitted transient work instead of exceeding the budget. Reservations depend on explicit release and the Service shutdown order; a forgotten release or a Session.Close clearing the shared cache would corrupt ownership, so the code keeps cache clear at Service level only. Cache `put` holds the cache mutex while attempting budget admission/eviction; the budget has no callbacks into the cache, so no reverse lock path was introduced. The estimate accounts resident byte slices, not Go map/list/object overhead or unmanaged decoders.
+- **Tests/validation:** Adds tests for aggregate LRU order across two logical sessions, cache eviction when transient work reserves the remaining budget, reservation release and rejection of puts after clear, and sessions reusing the same supplied cache. Extends budget tests for lowering the limit below current usage and image/runtime Apply tests. Run 48108843535 was recorded in #338 as created on this commit: at the 16:42 UTC snapshot Generated bindings, Android, race, static, Windows, Tests/frontend, Linux and Browser jobs were in progress; macOS, iOS and WebKit queued. The current API could not retrieve that run (404) and exact-SHA check-runs returned zero; no completed pass is claimed.
+- **Follow-up:** Verify the full run matrix on an exact later head; #338 documents the design/test review and CI snapshot, and #340 extends pixel reservations to image viewing.
+
+## Commit #337 — reviewer re-queues the cancelled macOS job for U1
+
+- **SHA:** [7e1647cceaf8e690447ee0bf08eec78896a53074](https://github.com/silicon-valley-mafia/TDrive/commit/7e1647cceaf8e690447ee0bf08eec78896a53074)
+- **Message/date:** review: F6 note, macOS job re-queued on run 48102973808 [skip ci] — silicon-valley-mafia, 2026-12-08 16:40:10 UTC.
+- **Files:** .review/REVIEW.md; one addition.
+- **Code changes:** Reviewer records that run 48102973808 passed race, tests, static, bindings, browser contracts, WebKit, Linux, Windows, Android and iOS; only Wails macOS was cancelled. The reviewer re-queued only that job on the same run and says no new commit/push is needed for F6; if the job passes, the platform gate can close.
+- **Root cause/motivation:** The macOS runner was queueing/cancelling repeatedly; a cancelled job is not evidence of successful platform support.
+- **Status:** **Reviewer action recorded; macOS result remained pending at this commit.**
+- **Classification:** Reviewer directive; CI retry/verification; platform gate.
+- **Pros/cons:** Avoids an unnecessary code change to settle a platform-only CI result and correctly preserves the distinction between cancellation and pass. The commit does not contain the eventual re-run conclusion.
+- **Tests/validation:** Review-only [skip ci]. The note says the reviewer re-queued the failed/cancelled job; no outcome is included here.
+- **Follow-up:** Later U1 status must show the actual macOS job conclusion before marking the platform gate complete.
+
+## Commit #338 — record R2 aggregate media-cache implementation and run 48108843535
+
+- **SHA:** [4266234d0372767501a1dcef5e3ccfa40198fbbe](https://github.com/silicon-valley-mafia/TDrive/commit/4266234d0372767501a1dcef5e3ccfa40198fbbe)
+- **Message/date:** docs: record R2 aggregate media cache implementation [skip ci] — Deepesh J, 2026-12-08 16:42:18 UTC.
+- **Files:** .review/AGENT-LOG.md; 39 additions and one deletion.
+- **Code changes:** Appends a detailed handover for #336: one 64 MiB Service-owned range cache across standard/raw-drive sessions; per-block ProcessBudget reservations; LRU release on replacement/eviction/service close; cache declining to retain blocks while transient allocations occupy budget; lower-limit underflow guard; tests for cross-session LRU, transient displacement, service-close release and session reuse. Records the review checklist for same-cache playback/thumbnails, image no-read-ahead, concurrent sessions/close, oversized entries, cross-account service boundaries and lock ordering.
+- **CI snapshot:** Reports run 48108843535 created on head d682179c. At the 16:42 UTC poll, Generated bindings, Android, targeted race, static/vulnerability, Windows, Tests/frontend, Linux and Browser contracts were in progress; WebKit, macOS and iOS were queued. No completed failure was reported at that poll, but no job was counted passed until completed. No manual dispatch/rerun was claimed.
+- **Root cause/motivation:** Preserve implementation details and the CI-triggering batch's state in the append-only source handover.
+- **Status:** **Review/CI log only.** No product source changes.
+- **Classification:** Implementation audit; memory accounting test inventory; CI state snapshot.
+- **Pros/cons:** Keeps detailed test and lifecycle reasoning available for the next reviewer. The snapshot is only a point-in-time state and cannot substitute for final job outcomes; direct Actions lookup for run 48108843535 returned 404 in this audit.
+- **Tests/validation:** No test changes. Current exact-SHA check-runs query for this documentation commit returned zero.
+- **Follow-up:** Preserve the final per-job result for run 48108843535 on the tested head; do not infer green from the 16:42 in-progress snapshot.
+
+## Commit #339 — identify Azure WireServer as an additional SSRF-blocked destination
+
+- **SHA:** [cb175db3cf943961001c8db6e179ae29c38bbac1](https://github.com/silicon-valley-mafia/TDrive/commit/cb175db3cf943961001c8db6e179ae29c38bbac1)
+- **Message/date:** U1: record Azure WireServer SSRF address [skip ci] — Deepesh J, 2026-12-08 16:45:09 UTC.
+- **Files:** .review/AGENT-LOG.md; 13 additions.
+- **Code changes:** Records a source-level bug-hunt finding: the URL import policy checks private, link-local, special-purpose and other blocked address ranges, but does not block 168.63.129.16. The log reports that Go's IsGlobalUnicast treats this literal as global unicast and the current prefix list does not contain it. It requires adding 168.63.129.16/32 to the blocked prefix policy, direct-IP tests, and a fake-resolver/dial-time test proving a hostname resolving to this address is rejected before connection. It states this can be reached by a TDrive instance running inside Azure, where the platform virtual IP provides WireServer services.
+- **Root cause/motivation:** Cloud platform endpoints may be classified as global-unicast even though they are internal infrastructure/metadata services from the perspective of an application running inside that cloud. A generic RFC/IP classification alone is not sufficient for SSRF policy.
+- **Status:** **Security defect finding only.** No product code changed in this commit; the required block/test is follow-up work.
+- **Classification:** SSRF policy gap; cloud-platform infrastructure endpoint; security bug-hunt.
+- **Pros/cons:** Adds a specific cloud destination missing from the deny policy and proposes both literal-address and DNS/dial-time tests. Blocking this address is appropriate for an SSRF download service running inside Azure, but the deny rule should be documented as an Azure platform-specific exception so it is not misrepresented as an IANA special-purpose range.
+- **Tests/validation:** Review log only [skip ci], no tests executed. Microsoft's current documentation identifies 168.63.129.16 as the Azure WireServer/platform virtual IP and lists WireServer alongside IMDS as an Azure VM infrastructure endpoint involved in metadata and credential bootstrapping: [Metadata Security Protocol](https://learn.microsoft.com/en-us/azure/virtual-machines/metadata-security-protocol/overview) and [Azure IP address 168.63.129.16 overview](https://learn.microsoft.com/azure/virtual-network/what-is-ip-address-168-63-129-16). Exact-SHA check-runs query returned zero.
+- **Follow-up:** Add the /32 deny, unit policy assertion, and resolver/dial-time regression; verify equivalent protection in every downloader/helper egress path.
+
+## Commit #340 — reserve decoded-pixel memory for direct images and resized previews
+
+- **SHA:** [220f142527467abc4227ed4c39d4f50c5741b14d](https://github.com/silicon-valley-mafia/TDrive/commit/220f142527467abc4227ed4c39d4f50c5741b14d)
+- **Message/date:** feat: reserve memory for direct image display — Deepesh J, 2026-12-08 16:47:44 UTC.
+- **Files:** backend/media/image_admission.go, image_preview.go, image_preview_test.go, session.go and types.go; 113 additions and 23 deletions.
+- **Code changes:** admitImage now returns the estimated decoded-pixel footprint as well as MIME type. `imagePixelReservationBytes` validates positive dimensions and checks uint64 overflow before estimating width×height×4 bytes. For direct display, admitViewerImage tries ProcessBudget.TryReserve for that footprint and stores the Reservation on the Session before publishing the session. If direct display is too large or cannot reserve memory and preview substitution is allowed, it obtains a bounded resized JPEG preview, validates its metadata and decoded footprint, then reserves the preview pixel bytes before publishing. If preview admission fails, the raw preview bytes are cleared. If the request context is cancelled before publication, the reservation is released and preview bytes cleared. Session.Close detaches and releases the image reservation and clears the preview bytes. Adds ErrImageMemoryBudget to distinguish memory pressure from dimension/format invalidity.
+- **Root cause/motivation:** The process memory budget and range-cache reservations do not account for the large decoded pixel array required when a direct image is displayed. A dimension-safe image can still exceed remaining transient memory even if it is below the configured maximum pixel count.
+- **Status:** **Image-viewer admission accounting added.**
+- **Classification:** Decoded image memory estimation; process budget; bounded fallback; session lifecycle.
+- **Pros/cons:** Reserves a conservative 4-byte-per-pixel estimate before allowing direct display, and permits a smaller preview to consume a smaller reservation when original display cannot fit. The reservation lifetime is tied to the viewing Session and released on Close. The estimate is an accounting model; it does not guarantee exact native/WebView/decoder memory usage. The raw preview's compressed bytes are bounded by the existing preview maximum but are acquired before the decoded-pixel reservation. All close/cancellation/error paths must preserve the reservation/byte-buffer release order.
+- **Tests/validation:** Adds TestDirectImageBudgetPressureFallsBackToReservedPreview. The test lowers the process budget, confirms a 100×100 image (40,000 estimated decoded bytes) falls back to an 8×8 JPEG preview (256 estimated bytes), verifies a session reservation exists, closes the session and service, and checks preview/cache reservations are released. Exact-SHA check-runs query returned zero runs; no CI pass is claimed.
+- **Follow-up:** Confirm CI/race behavior for concurrent image opens, preview cancellation and session close; ensure the Azure WireServer U1 finding from #339 is implemented and tested separately.
