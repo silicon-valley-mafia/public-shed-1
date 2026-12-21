@@ -12098,3 +12098,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The heuristic can classify an unfamiliar file with video-like dimensions/extension as audio/video even when the extractor omitted codec details. Unknown formats outside the recognized extensions remain unclassified; focused regression coverage follows in #860.
 - **Tests / validation:** [skip ci]. No local Go test was run in this documentation task.
 - **Follow-up:** #860 adds tests for unknown-codec format handling and reason-specific unavailable classifications.
+
+## Commit #860 — test unknown-codec formats and reason-specific unavailable messages
+
+- **SHA:** [9b5d299fbed62692df75e0179b3dc3b6c35c51d9](https://github.com/silicon-valley-mafia/TDrive/commit/9b5d299fbed62692df75e0179b3dc3b6c35c51d9)
+- **Parent:** a54c5688e6ef46fa84ce48ea2daa8ade4cae8ca5 (#859).
+- **Message:** test(url-import): unknown-codec formats and specific unavailable reasons [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:42:39 UTC.
+- **Files changed:** backend/services/file/url_media_test.go (37 additions).
+- **Code changes:** Adds TestNormalizeYTDLPInfoAcceptsFormatsWithUnreportedCodecs, with three progressive MP4 formats whose codec fields are omitted. It requires all three to remain selectable as muxed MP4 variants and orders the highest-bitrate 1080p format first. Adds TestClassifyYTDLPErrorGivesSpecificReasons for bot-check, private-video, members-only and no-video-found diagnostics. The tests require errors.Is to retain ErrURLMediaUnavailable and verify the user-facing message contains the specific reason, while the bare sentinel retains the generic fallback.
+- **Root cause / motivation:** Protect the codec-unknown fallback in #859 and the reason-bearing unavailable classification in #857 from regressions.
+- **Status:** **Test-only backend coverage; no production code changed.**
+- **Classification:** yt-dlp format normalization; reason classification; error compatibility.
+- **Pros:** Verifies the unknown-codec muxed-format case and that detailed messages do not break sentinel-based error handling.
+- **Cons / risks:** The fixtures cover selected extractor formats and diagnostic strings; external yt-dlp versions/locales may use different wording. A broader parser contract still depends on upstream extractor output.
+- **Tests / validation:** [skip ci]. No local Go test was run in this documentation task.
+- **Follow-up:** #861 formats the touched Go files; #862 updates the Go toolchain version.
+
+## Commit #861 — apply gofmt to files touched by the URL-import work
+
+- **SHA:** [a4229078c6159b0db0184df0b2a9fa8bb12303a9](https://github.com/silicon-valley-mafia/TDrive/commit/a4229078c6159b0db0184df0b2a9fa8bb12303a9)
+- **Parent:** 9b5d299fbed62692df75e0179b3dc3b6c35c51d9 (#860).
+- **Message:** style: gofmt files touched by the URL import work [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:45:39 UTC.
+- **Files changed:** backend/datadir/datadir.go; backend/services/file/data_url_download.go; data_url_download_test.go; upload.go; upload_failures.go; url_media_test.go; url_download_test.go; internal/app/browser_file_import_test.go; internal/app/url_import_budget.go.
+- **Code changes:** Applies Go formatting across cache-temp cleanup, data-URI reader/tests, upload structures, URL-media test literals, URL-download tests, browser-file import tests and URL acquisition budget declarations. It also removes redundant blank lines and expands a compressed continue statement into standard formatting. The changes are stylistic.
+- **Root cause / motivation:** Bring the broader touched-file set into consistent gofmt form after the URL-import implementation and test additions.
+- **Status:** **Formatting-only source/test cleanup.**
+- **Classification:** gofmt; repository source hygiene.
+- **Pros:** Standardizes the touched Go code and makes later diffs easier to review.
+- **Cons / risks:** The commit spans several existing packages beyond the new URL-import files; a formatting-only commit still merits a quick semantic-diff check to ensure no non-formatting edits were mixed in.
+- **Tests / validation:** [skip ci]. No local gofmt or Go test was run in this documentation task.
+- **Follow-up:** #862 raises the declared Go version; #863 is a parallel Windows cache-path test correction.
+
+## Commit #862 — raise the Go module version to 1.26.12 for net/http security fixes
+
+- **SHA:** [573835356114c5526d480488a2d48edf1a01e50b](https://github.com/silicon-valley-mafia/TDrive/commit/573835356114c5526d480488a2d48edf1a01e50b)
+- **Parent:** a4229078c6159b0db0184df0b2a9fa8bb12303a9 (#861).
+- **Message:** build: Go 1.26.12 for net/http security fixes [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:45:50 UTC.
+- **Files changed:** go.mod (one version-line replacement).
+- **Code changes:** Changes the module's Go directive from 1.26.11 to 1.26.12. The commit message attributes the update to net/http security fixes; the diff itself contains only the toolchain-version change.
+- **Root cause / motivation:** Move the project to the stated Go patch release containing relevant net/http security fixes.
+- **Status:** **Build/toolchain metadata change; no application source behavior changed in this commit.**
+- **Classification:** Go toolchain baseline; security maintenance.
+- **Pros:** Aligns the module baseline with the declared patched Go release.
+- **Cons / risks:** All CI/build environments must provide the required toolchain; this is also a repeated version-bump line from the separate Windows cache cleanup branch in #851, so branch integration must leave one consistent go.mod value.
+- **Tests / validation:** [skip ci]. No local Go 1.26.12 build was run in this documentation task.
+- **Follow-up:** #864 regenerates platform-media bindings; #863 continues the separate Windows canonical-path test branch.
+
+## Commit #863 — compare canonical long cache paths in Windows tests
+
+- **SHA:** [69f2145f3e6e88c1fa86dc82fa81fa4d04a0bd10](https://github.com/silicon-valley-mafia/TDrive/commit/69f2145f3e6e88c1fa86dc82fa81fa4d04a0bd10)
+- **Parent:** 989c1e2d7046b6167d45fb43a49f8e41ef952178 (#853); parallel W-23 Windows cache-test branch.
+- **Message:** test(cache-location): compare canonical long paths on Windows (8.3 temp dirs) [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:47:35 UTC.
+- **Files changed:** internal/app/cache_location_test.go (44 additions, 8 deletions).
+- **Code changes:** Adds canonicalMissingTestPath, which resolves the deepest existing ancestor using EvalSymlinks and then appends any missing path components. This mirrors the cache resolver's spelling for a selected base that may not yet exist, including expanded Windows 8.3 aliases and macOS private/real path aliases. Adds samePathSpelling, using case-insensitive comparison on Windows and cleaned exact spelling elsewhere. Updates expected cache-base values and selected-folder error-path assertions in the affected tests.
+- **Root cause / motivation:** Windows temp directories can be supplied with an 8.3 short name such as RUNNER~1 while the product canonicalizes the existing parent to its long spelling. Raw filepath.Abs expectations then compare different spellings of the same location.
+- **Status:** **Test-only cross-platform path expectation correction; no production cache behavior changed.**
+- **Classification:** Windows 8.3 path normalization; cache preference test portability.
+- **Pros:** Mirrors the product's deepest-existing-parent canonicalization policy and handles platform-specific case behavior.
+- **Cons / risks:** Expected values are derived using a helper that mirrors production path resolution; it should remain tested against real SetCache input retention and should not accidentally mask a setter ignoring its input.
+- **Tests / validation:** [skip ci]. No local Go test was run in this documentation task.
+- **Follow-up:** #865 triggers CI for this Windows path correction; #864 regenerates bindings on the separate platform-media branch.
+
+## Commit #864 — regenerate Wails bindings for platform media import
+
+- **SHA:** [aeff46c45bd722fa7741e546f5ef2d47c5fe5153](https://github.com/silicon-valley-mafia/TDrive/commit/aeff46c45bd722fa7741e546f5ef2d47c5fe5153)
+- **Parent:** 573835356114c5526d480488a2d48edf1a01e50b (#862); platform-media API branch.
+- **Message:** chore(bindings): regenerate for platform media import
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:49:03 UTC.
+- **Files changed:** frontend/bindings/TDrive/backend/services/file/index.ts; frontend/bindings/TDrive/backend/services/file/models.ts; frontend/bindings/TDrive/internal/app/app.ts.
+- **Code changes:** Adds the generated URLImportMedia, URLImportVariant and URLToolStatus exports to the file-service binding index and generated models. URLImportPreflightResult gains optional platform, media and message fields; the preflight-state enum adds platform, tool-missing and unavailable. The generated App binding adds ImportURLMediaToDriveFS and URLImportTools with their generator-assigned call IDs and typed return values.
+- **Root cause / motivation:** Reflect the newly exported Go App methods and platform media DTOs in the TypeScript Wails bindings so the frontend API adapter can call them with typed model definitions.
+- **Status:** **Generated-binding update only; no backend or frontend runtime logic changed.**
+- **Classification:** Wails generated API synchronization; platform media DTO.
+- **Pros:** Adds generated types and call wrappers corresponding to the new backend API rather than relying on untyped reflection-only calls.
+- **Cons / risks:** Generated files must stay aligned with the actual binding generator output; future App export or DTO changes require regeneration rather than hand-maintained IDs.
+- **Tests / validation:** No [skip ci] marker. The commit is a binding-generation update, but no terminal generated-bindings CI result was independently established in this documentation task.
+- **Follow-up:** #865 is a separate CI trigger for Windows cache tests; #867 hardens tool execution and the policy egress proxy.
+
+## Commit #865 — trigger CI for Windows canonical-path cache tests
+
+- **SHA:** [f456d7288915b0dc170fd199b80676ab76ef1c25](https://github.com/silicon-valley-mafia/TDrive/commit/f456d7288915b0dc170fd199b80676ab76ef1c25)
+- **Parent:** 69f2145f3e6e88c1fa86dc82fa81fa4d04a0bd10 (#863).
+- **Message:** ci: validate Windows canonical-path cache tests
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:49:15 UTC.
+- **Files changed:** None (empty commit).
+- **Code changes:** Creates an empty commit to trigger CI with #863's canonical missing-path and case-aware comparison changes in the Windows cache-location tests. No product or test source changes are present.
+- **Root cause / motivation:** Provide a distinct validation head for the cross-platform cache-path assertion correction.
+- **Status:** **CI-trigger-only commit; no application behavior changed.**
+- **Classification:** Empty CI trigger.
+- **Pros:** Isolates the test correction as the intended CI scope.
+- **Cons / risks:** The empty commit itself is not validation evidence; the actual run and job conclusions must be checked before closing W-23.
+- **Tests / validation:** No terminal workflow result is established by this commit's metadata.
+- **Follow-up:** #866 formats the cache-location files; #867 continues platform media hardening.
+
+## Commit #866 — apply gofmt to cache-location source and test files
+
+- **SHA:** [1c2633742eb7ed0c138fafb614845a2c552b5080](https://github.com/silicon-valley-mafia/TDrive/commit/1c2633742eb7ed0c138fafb614845a2c552b5080)
+- **Parent:** f456d7288915b0dc170fd199b80676ab76ef1c25 (#865).
+- **Message:** style: gofmt cache-location files
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:55:35 UTC.
+- **Files changed:** backend/datadir/datadir.go; internal/app/cache_location_test.go.
+- **Code changes:** Applies Go formatting to a function-boundary blank line in datadir.go, removes extra blank lines in cache-location tests and formats an existing test invocation. The remaining diff is whitespace/formatting cleanup; it does not intentionally change cache behavior or assertions.
+- **Root cause / motivation:** Keep the cache-path branch's touched Go files gofmt-clean following #863.
+- **Status:** **Formatting-only source/test change.**
+- **Classification:** gofmt; cache-location source hygiene.
+- **Pros:** Removes incidental formatting noise and normalizes the touched files.
+- **Cons / risks:** No functional cache-path change is introduced; CI still needs to establish the earlier canonical-path tests pass on Windows.
+- **Tests / validation:** [skip ci]. No local gofmt or Go test was run in this documentation task.
+- **Follow-up:** #867 hardens helper execution, process cleanup, proxy handling and safe yt-dlp protocols.
+
+## Commit #867 — harden helper-tool execution and authenticated egress proxy
+
+- **SHA:** [5b868f78ccab98c9571b331288cd9d32345d1425](https://github.com/silicon-valley-mafia/TDrive/commit/5b868f78ccab98c9571b331288cd9d32345d1425)
+- **Parent:** aeff46c45bd722fa7741e546f5ef2d47c5fe5153 (#864); URL-import hardening branch.
+- **Message:** fix(url-import): harden helper tools and egress proxy [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 17:24:09 UTC.
+- **Files changed:** backend/services/file/url_acquire.go; url_download.go; url_egress_proxy.go; url_media.go; url_tools.go; url_tools_test.go; url_tools_unix.go; url_tools_windows.go.
+- **Code changes:** Forces yt-dlp to use its native downloader and keeps partial/fragment files in the watched staging directory so their size counts toward per-file caps and batch accounting. Filters media formats that would require direct RTMP/RTSP/MMS/F4M/websocket connections from FFmpeg or rtmpdump, retaining only protocols that can use the authenticated policy proxy. Charges the validated direct-download length before starting aria2c. Tool execution now streams stdout through an io.Pipe so WaitDelay can bound orphaned descendants retaining stdout; after Wait it kills remaining process-group/job members. It avoids reporting a successful tool run as canceled merely because the context closes after process exit. Tool version probes no longer wait behind occupied download slots, and a canceled probe is not cached as a missing tool. The egress proxy gains header-size and idle limits, connection-context cancellation, hop-by-hop header filtering including names supplied through Connection, and deadline-aware CONNECT tunneling. Windows process-tree handling uses a kill-on-job-close job object and bounds taskkill with a timeout; Unix cleanup kills the tool's process group after exit. Adds tests for proxy-safe protocols, hop-by-hop header stripping, orphaned stdout, process-group cancellation and tool-probe behavior.
+- **Root cause / motivation:** Ensure external tools cannot evade the public-address/egress policy, leave orphaned helper processes or partial downloads outside watched staging, and hold proxy connections or tool slots indefinitely.
+- **Status:** **Production URL-import security, process-lifecycle and staging-accounting hardening, plus focused tests.**
+- **Classification:** SSRF/egress proxy; helper process-tree cleanup; yt-dlp downloader policy; staging budget; CONNECT lifecycle.
+- **Pros:** Forces all yt-dlp media fetching onto the proxy-capable native downloader, makes partial files visible to the watchdog, adds connection shutdown/deadlines and kills orphaned process trees on supported platforms.
+- **Cons / risks:** Windows Job Object setup is best-effort; if job creation/assignment fails, the extra orphan-kill guarantee is unavailable and the fallback behavior must be understood. The Unix process-group kill and Windows job-close behavior require platform CI. The watchdog remains periodic, so exact byte charging and caps still need independent correctness.
+- **Tests / validation:** [skip ci]. The commit adds url_tools_test.go and proxy/protocol test cases, but no local Go tests or platform checks were run during this documentation task.
+- **Follow-up:** #868 corrects batch-byte accounting for aria2c and Go HTTP restarts; #869 is the exact hardening-round CI trigger.
+
+## Commit #868 — charge URL-import batch bytes exactly once
+
+- **SHA:** [ed53160a9f6c15e295b0d59b88cc2989f6584558](https://github.com/silicon-valley-mafia/TDrive/commit/ed53160a9f6c15e295b0d59b88cc2989f6584558)
+- **Parent:** 5b868f78ccab98c9571b331288cd9d32345d1425 (#867).
+- **Message:** fix(url-import): charge the batch budget exactly once
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 17:38:33 UTC.
+- **Files changed:** backend/services/file/url_acquire.go (4 additions, 1 deletion); backend/services/file/url_acquire_test.go (24 additions); backend/services/file/url_download.go (6 additions, 3 deletions).
+- **Code changes:** For aria2c, sets the staging watchdog's already-charged baseline to the validated Content-Length because Download now charges that exact length before aria2c starts. The watchdog remains responsible for enforcing space/size caps and charging any unexpected growth beyond the validated length. For Go HTTP resume/restart, adds a chargedBytes high-water mark and charges only the newly reached byte count beyond that mark, rather than charging all bytes again after a restart from zero. Adds TestURLDownloaderRestartDoesNotDoubleChargeBatchBudget, which changes the representation during a resume, allows one clean restart and requires the cumulative charge to equal only the final representation length.
+- **Root cause / motivation:** The earlier aria2c path was charged only for the amount visible during a 500 ms watchdog sample (about 2 MiB of a 10 MiB file), while a Go HTTP restart could charge already-counted bytes a second time. Both paths must account for actual acquisition bytes once, not according to sampling luck or retry count.
+- **Status:** **Production batch-budget accounting correction plus a regression test.**
+- **Classification:** Acquisition byte accounting; aria2c staging watchdog; resumable/restart budget high-water mark.
+- **Pros:** Charges the validated aria2c length before process start and prevents Go HTTP restarts from double-counting bytes already consumed by the batch.
+- **Cons / risks:** For aria2c, early reservation assumes the validated length corresponds to the transfer actually written; response changes or missing/inaccurate metadata must still be rejected by the validator and final size checks. The watchdog charges growth beyond that reserved baseline.
+- **Tests / validation:** [skip ci]. Adds a focused regression test, but no local Go test was run in this documentation task.
+- **Follow-up:** #869 triggers the hardening-round workflow; inspect its terminal result before treating the proxy/tool and exact-once accounting changes as validated.
+
+## Commit #869 — trigger the URL-import hardening validation round
+
+- **SHA:** [bd8ae43d4fb9345b88d84235550f75d08fcb8b32](https://github.com/silicon-valley-mafia/TDrive/commit/bd8ae43d4fb9345b88d84235550f75d08fcb8b32)
+- **Parent:** ed53160a9f6c15e295b0d59b88cc2989f6584558 (#868).
+- **Message:** ci: run checks for URL-import hardening round
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 17:43:11 UTC.
+- **Files changed:** None (empty commit).
+- **Code changes:** Creates an empty CI-trigger commit after #868 so the hardening round can validate the helper process/proxy changes, safe yt-dlp protocol filtering and exact-once batch-byte accounting together.
+- **Root cause / motivation:** Establish a single explicit CI head containing the full #867–#868 hardening sequence.
+- **Status:** **CI-trigger-only commit; no product behavior changed.**
+- **Classification:** Empty CI trigger; validation checkpoint.
+- **Pros:** Names a clear validation target after the production hardening and budget fix.
+- **Cons / risks:** The empty commit does not establish a pass. The exact workflow's terminal results, especially Windows process-tree behavior and Linux/Unix process-group cleanup, must be checked before closure.
+- **Tests / validation:** No terminal workflow result is asserted in the inspected commit metadata.
+- **Follow-up:** Continue with #870 and retrieve run results for this hardening head before reporting the URL-import security workstream as validated.
