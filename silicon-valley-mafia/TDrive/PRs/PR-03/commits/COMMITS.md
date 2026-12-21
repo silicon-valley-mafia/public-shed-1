@@ -2316,6 +2316,20 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests / validation:** Reviewer cites run 48299674446: race/Linux/Windows and other code jobs passed; frontend coverage had one known C-U3-7 modal failure; Darwin/iOS/separate WebKit remained queued. No code changed.
 - **Follow-up:** #167 records D7 done and carries R-U3-9 into X; #161 owner decision for C-U3-7 review/immediate mode remains the next product task.
 
+## Commit #166 — reviewer confirms D-U3-7 sanitizer review and opens R-U3-9
+
+- **SHA:** [99378d805a0faea6d1d163b5a0f43c393db64abf](https://github.com/silicon-valley-mafia/TDrive/commit/99378d805a0faea6d1d163b5a0f43c393db64abf)
+- **Message:** review: D-U3-7 fix read (close on CI 48299674446), RISK R-U3-9 format characters [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 12:23:48 UTC.
+- **Files:** .review/REVIEW.md only; 14 lines added.
+- **Code changes:** The reviewer assesses D-U3-7 commit 8d59872: sanitizer drops Unicode controls and bidi-control runes, uses the shared Windows-reserved-component helper (including CONIN$/CONOUT$), falls back to the URL basename if cleaning empties the name, and removes the second percent decode (R-U3-8). Plain filename= stays literal while filename* is decoded once by MIME parsing. The reviewer identifies R-U3-9: Unicode format characters (Cf) and line/paragraph separators (Zl/Zp) survive. The proposed rule removes them except ZWNJ U+200C and ZWJ U+200D, which preserve Persian/Indic spellings and emoji join sequences.
+- **Root cause/motivation:** Confirm the sanitizer against the requested requirements, preserve the filename parsing decision, and record remaining visually deceptive or line-breaking characters for the adversarial X phase.
+- **Status:** Reviewer assessment is conditional on exact-head CI; the note says to close D-U3-7 only after run 48299674446 on 8d59872 shows race, Linux and Windows Go jobs green. R-U3-9 remains open and non-blocking here.
+- **Classification:** Reviewer feedback; Unicode filename security; sanitizer acceptance criteria.
+- **Pros/cons:** Documents the plain filename versus filename* distinction and defines a concrete policy for remaining invisible characters while preserving ZWNJ/ZWJ. It is a review note, not implementation or test evidence.
+- **Tests/validation:** Review-only [skip ci]; no product tests changed. It cites test-first run 48294438513 on b07e168 and requests exact-head closure through run 48299674446 on 8d59872; it does not claim the latter has completed.
+- **Follow-up:** #167 records D-U3-7 closure/C-U3-7 handover; later R-U3-9 work applies and tests the Cf/Zl/Zp policy while preserving ZWNJ/ZWJ.
+
 ## Commit #167 — record D-U3-7 closure and C-U3-7 implementation handover
 
 - **SHA:** [a86691599f71a72359daf14b1f06002fe6edd4a8](https://github.com/silicon-valley-mafia/TDrive/commit/a86691599f71a72359daf14b1f06002fe6edd4a8)
