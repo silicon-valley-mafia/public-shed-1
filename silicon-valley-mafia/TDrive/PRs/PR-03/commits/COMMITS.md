@@ -5547,3 +5547,37 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** In retryFailedImports(), the retry record is removed before checking isCurrentDestination(retry.target); a destination mismatch may therefore lose the retry opportunity. The duplicate check is shallow (immediate folder, name+size only), and listing failures proceed. switchReviewDrive() awaits the global drive switch before checking whether the review session is still active, so closing the modal during the await may still change the active drive. History paths can become stale; retry state is in-memory, not durable across restart.
 - **Tests / validation:** Adds tests for history validation, folder names, URL extraction, Archive glob/path filtering, drive switch, retry visibility and Archive folder-ID reuse. No workflow outcome attached; do not infer a green run from #379.
 - **Follow-up:** Verify retry preservation on destination mismatch and close-during-switch behavior; review duplicate normalization and history recovery. #381–#383 are follow-on corrections/docs, #384 expands the import pipeline substantially.
+
+## Commit #381 — replace Array.prototype.at in the archive transfer test
+
+- **SHA:** [9236faaed047493f0e689975d76a11574b25c04a](https://github.com/silicon-valley-mafia/TDrive/commit/9236faaed047493f0e689975d76a11574b25c04a)
+- **Message/author/date:** test: avoid Array.prototype.at for the ES2020 lib — svm-mcp-reserve[bot], 2026-12-11 20:23:17 UTC.
+- **Files/code:** frontend/src/modules/transfers.archive.dom.test.ts; replaces mock.calls.at(-1) with an explicit calls[calls.length - 1] lookup.
+- **Motivation/status:** Compatibility correction because the project compiles against ES2020 library declarations, where Array.prototype.at is not available. Test-only fix; no runtime behavior changes.
+- **Classification:** TypeScript target compatibility; test maintenance.
+- **Pros/cons:** Preserves the latest mock-call lookup without changing runtime requirements. Slightly more verbose; no semantic change.
+- **Tests/validation:** One-line test expression update; no new result attached.
+- **Follow-up:** #382 avoids adding links that are already present in the review; #383 updates workflow documentation.
+
+## Commit #382 — deduplicate file/clipboard links against items already in the review
+
+- **SHA:** [10fab70736eb59cd31311aa6770d68742137c654](https://github.com/silicon-valley-mafia/TDrive/commit/10fab70736eb59cd31311aa6770d68742137c654)
+- **Message/author/date:** fix(import): file/clipboard links skip ones already listed; test fixtures use drop ids — svm-mcp-reserve[bot], 2026-12-11 20:28:07 UTC.
+- **Files/code:** UrlImportModal.svelte and url-import-destination.dom.test.ts. appendURLs() now returns the number appended, filters out URLs already represented by review rows, and emits an “already in the list” note when none are new. The tests open the modal with an actual dropped URL row (drop-url-1) and confirm clipboard/file additions do not duplicate it; the CSV test also includes a duplicate link.
+- **Root cause/motivation:** File/clipboard link extraction could append a URL that had already arrived as a dropped/reviewed row, creating duplicate queue entries.
+- **Status:** **Production UI fix with DOM regression coverage.**
+- **Classification:** Import list deduplication; review UX.
+- **Pros/cons:** Avoids re-adding identical URL strings from these secondary intake sources and reports when everything was already present. Comparison is exact-string against current review rows; canonical URL equivalence (case/fragment/query normalization) is not established by this patch.
+- **Tests/validation:** Tests cover clipboard and CSV additions when the review already contains the same dropped URL; no workflow result attached.
+- **Follow-up:** #383 describes the expanded destination/retry/link intake; continue to inspect canonical duplicate handling separately from destination-folder duplicate detection.
+
+## Commit #383 — document cross-drive destinations, retry and additional link intake
+
+- **SHA:** [309dc262239ac4ecd8e08178fbca416571c05efe](https://github.com/silicon-valley-mafia/TDrive/commit/309dc262239ac4ecd8e08178fbca416571c05efe)
+- **Message/author/date:** docs: import destination picker, retry, duplicates, file/clipboard links, Archive filter [skip ci] — svm-mcp-reserve[bot], 2026-12-11 20:28:27 UTC.
+- **Files/code:** docs/architecture/transfers-and-mounts.md only. Expands the destination section to cover New folder, five recent destinations per drive, optional last-folder startup, cross-drive switching while retaining review selections/results, re-preflighting links after a drive change, duplicate warning behavior, failed/cancelled URL/Archive retries, local URL-list file import, desktop clipboard offers, and Archive glob/path filters.
+- **Motivation/status:** Documentation-only update to reflect #380 and the previous same-drive picker description.
+- **Classification:** Architecture documentation; workflow specification.
+- **Pros/cons:** Removes obsolete “cannot cross drives” description and explains the new workflows and limits. The duplicate section says known-size links and Archive files are checked before queueing, but implementation is a best-effort immediate-folder name+size comparison and fails open when listing fails; readers should not treat it as content-hash deduplication. Retry remains in-memory and excludes consumed browser File bytes.
+- **Tests/validation:** [skip ci]; no code/tests changed.
+- **Follow-up:** #384 introduces a broader import pipeline (playlist expansion, download-ahead, speed limit, checksums, rename, filters, history, presets, pause and shortcuts); audit each backend/UI subsystem and test contract separately.
