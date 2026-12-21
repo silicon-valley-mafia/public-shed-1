@@ -275,3 +275,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Applies the same opened-root/inode-pinning discipline to file deletion, shard cleanup and full Clear. The added root replacement tests are skipped on Windows because renaming an opened cache directory/parent is not supported by those tests; Windows CI therefore cannot establish those exact race cases.
 - **Tests / validation:** Adds TestCacheRemoveIfAvailablePinsRootAgainstPathReplacement and TestCacheClearPinsParentAgainstPathReplacement, both with Windows skips. No exact-head CI pass claimed.
 - **Follow-up:** Continue the chronological compare inventory at #21; distinguish implementation commits from later regression tests and platform fixes.
+
+
+## Commit #21 — add missing thumbnail cleanup imports
+
+- **SHA:** [a7bbad66ed0754b2e2a46e57afcf557fd687a6cc](https://github.com/silicon-valley-mafia/TDrive/commit/a7bbad66ed0754b2e2a46e57afcf557fd687a6cc)
+- **Message/date:** fix: add thumbnail cleanup imports [skip ci] — Deepesh J, 2026-12-01 03:05:53 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; two import additions.
+- **Code changes:** Adds fmt to cache.go for the new error-wrapping helpers from #20 and runtime to cache_test.go for the platform-specific Windows skips in root-replacement tests.
+- **Root cause/motivation:** The previous thumbnail root-pinning implementation referenced fmt and runtime without importing them.
+- **Status:** **Compile correction only.** No production behavior change.
+- **Classification:** Go import/build fix.
+- **Pros/cons:** Minimal correction; confirms the immediately preceding production patch had unresolved imports until this commit.
+- **Tests/validation:** No tests or runtime behavior changed. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #22 updates cache-storage architecture docs; #23 adds the missing LRU eviction race test.
+
+## Commit #22 — document opened-root thumbnail cleanup
+
+- **SHA:** [789a46f8dee0ee55b0850781c7b07a1b0d966599](https://github.com/silicon-valley-mafia/TDrive/commit/789a46f8dee0ee55b0850781c7b07a1b0d966599)
+- **Message/date:** docs: record rooted thumbnail cache cleanup [skip ci] — Deepesh J, 2026-12-01 03:06:48 UTC.
+- **Files:** docs/architecture/cache-storage.md; four additions and one deletion.
+- **Code changes:** Expands the thumbnail cache description to state that eviction, crash-temp cleanup and Clear remove entries relative to opened directory roots after path/file identity checks, avoiding late absolute-path resolution against an underlying mount point after unmount.
+- **Root cause/motivation:** Bring the architectural description in line with #20's new thumbnail removal and Clear implementation.
+- **Status:** **Documentation only.**
+- **Classification:** Architecture documentation; cache lifecycle.
+- **Pros/cons:** Makes the intended security property explicit. It is descriptive, not verification that every destructive operation is correct or passes CI.
+- **Tests/validation:** No code/test changes; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #23 adds a direct race regression for LRU eviction.
+
+## Commit #23 — test thumbnail LRU eviction against cache-root replacement
+
+- **SHA:** [bede60a20e511e0428647d1029ed88f3c78b57a7](https://github.com/silicon-valley-mafia/TDrive/commit/bede60a20e511e0428647d1029ed88f3c78b57a7)
+- **Message/date:** test: cover rooted thumbnail LRU eviction — Deepesh J, 2026-12-01 03:07:28 UTC.
+- **Files:** backend/thumbnail/cache_test.go; 48 additions.
+- **Code changes/tests:** Adds TestCacheEvictionPinsRootAgainstPathReplacement. It creates a thumbnail cache entry, then injects a validator that renames the original cache directory and creates a replacement directory/file at the old path during the eviction sequence. It calls removeLocked and verifies the entry is removed from the originally opened cache root while the replacement file in the new directory remains intact. The test skips Windows because renaming the opened cache directory is not supported by this test setup.
+- **Root cause/motivation:** #20 introduced descriptor-relative eviction, but a direct regression was needed to prove LRU eviction cannot delete a same-named file at a replaced cache path.
+- **Status:** **Test-only adversarial coverage.** Production implementation unchanged.
+- **Classification:** Thumbnail cache; LRU eviction; path-replacement race test.
+- **Pros/cons:** Exercises the replacement scenario rather than only checking a normal cache hit/miss. The key race test is skipped on Windows, so Windows-specific behavior is not demonstrated by this test.
+- **Tests/validation:** One Go test added; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #24 extends the opened-root approach to updater partial downloads.
+
+## Commit #24 — pin updater partial downloads, cleanup and publication to the cache root
+
+- **SHA:** [c718b5335d9c36b68f58ad2d8a781e90e220ed42](https://github.com/silicon-valley-mafia/TDrive/commit/c718b5335d9c36b68f58ad2d8a781e90e220ed42)
+- **Message/date:** fix: pin updater partial downloads to cache root [skip ci] — Deepesh J, 2026-12-01 03:09:45 UTC.
+- **Files:** backend/updater/download.go, download_test.go and docs/architecture/cache-storage.md; 154 additions and 31 deletions.
+- **Code changes:** Adds openDownloadPartRooted. It opens the updater cache directory via the existing validated-root helper, uses Root.OpenFile to create the `.part` file and verifies the opened file and root-relative path identify the same regular file. The opened os.Root remains alive for the transfer. Stale partials are inspected relative to that root, checked against the same inode and removed with Root.Remove. On download failure, cleanup rechecks volume validity and file identity before deleting. Checksum mismatch no longer unlinks by absolute path. Final publication uses Root.Rename from the partial basename to the destination basename, keeping the rename within the pinned cache root.
+- **Root cause/motivation:** Previous updater code still used absolute OpenFile/Remove/Rename on a cache path after validation. If a removable cache volume disappeared or its pathname was replaced during a transfer, creation, cleanup or publication could affect an unrelated path on the underlying filesystem.
+- **Status:** **Production updater download hardening.**
+- **Classification:** Updater partial-file lifecycle; opened-root I/O; atomic publication; mount replacement safety.
+- **Pros/cons:** Keeps partial creation, replacement, error cleanup and final publication relative to one opened cache root and verifies inode identity. The compatibility openDownloadPart wrapper closes the root before returning its descriptor, so callers that need pathname-safe lifecycle must use openDownloadPartRooted; the actual download path does so.
+- **Tests/validation:** Adds TestOpenDownloadPartPinsParentAgainstPathReplacement, with a Windows skip, simulating parent rename and replacement while preserving the written data in the originally opened directory. Existing updater tests cover symlinks and cache loss. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #25 fixes a missing filepath import; #26 adds an end-to-end transfer test for replacement after the download has begun.
+
+## Commit #25 — import filepath for rooted updater downloads
+
+- **SHA:** [798c3f8d2c4f7bb4b6af7e2d119e336f47ad5fd6](https://github.com/silicon-valley-mafia/TDrive/commit/798c3f8d2c4f7bb4b6af7e2d119e336f47ad5fd6)
+- **Message/date:** fix: import filepath for rooted updater downloads [skip ci] — Deepesh J, 2026-12-01 03:11:10 UTC.
+- **Files:** backend/updater/download.go; one import addition.
+- **Code changes:** Adds path/filepath for the new rooted partial-download logic, which derives parent and basename from the partial path.
+- **Root cause/motivation:** #24 introduced filepath references without adding the package import.
+- **Status:** **Compile correction only.** No runtime behavior change.
+- **Classification:** Go import/build fix.
+- **Pros/cons:** Minimal compile repair; highlights that the initial #24 patch was not compile-clean at this point.
+- **Tests/validation:** No test changes; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #26 tests the in-flight download unmount/replacement race.
+
+## Commit #26 — test that updater failure preserves a replacement partial after unmount
+
+- **SHA:** [e234da523ea615e346d0610e6bdca0e850f7398b](https://github.com/silicon-valley-mafia/TDrive/commit/e234da523ea615e346d0610e6bdca0e850f7398b)
+- **Message/date:** test: preserve replacement updater partial after unmount [skip ci] — Deepesh J, 2026-12-01 03:11:52 UTC.
+- **Files:** backend/updater/download_test.go; 81 additions.
+- **Code changes/tests:** Adds TestDownloadFileLeavesReplacementWhenVolumeDisappearsAfterOpen. An httptest server streams a response in chunks. The progress callback renames the opened updater directory, creates a replacement directory and writes an unrelated `.part` file at the original path, then marks the selected volume unavailable. The test requires the download to fail, checks the replacement `.part` remains unchanged, and checks the first chunk exists only in the originally opened directory.
+- **Root cause/motivation:** #24's unit test exercised opening a partial file under a replaced parent, but did not prove an active streaming download stops and does not remove the replacement file when the volume disappears mid-transfer.
+- **Status:** **Test-only adversarial regression.**
+- **Classification:** Updater download; unmount race; replacement-path preservation.
+- **Pros/cons:** Tests the real download path, chunked write and error cleanup in one scenario. It skips Windows because the test requires renaming an opened update directory; it does not establish platform parity for Windows.
+- **Tests/validation:** One Go test added; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #27 applies opened-root creation to the updater `updates` child directory.
+
+## Commit #27 — pin updater cache-directory creation to its opened parent
+
+- **SHA:** [bd149258cbcc3cc6943ce33eb7d6bd3e138b9a8d](https://github.com/silicon-valley-mafia/TDrive/commit/bd149258cbcc3cc6943ce33eb7d6bd3e138b9a8d)
+- **Message/date:** fix: pin updater cache directory creation to parent — Deepesh J, 2026-12-01 03:12:45 UTC.
+- **Files:** backend/updater/cache.go and cache_test.go; 51 additions and 15 deletions.
+- **Code changes:** ensureCacheDirWithValidator opens the already-created cache parent with openValidatedCacheRoot, creates the `updates` child with Root.Mkdir, validates it via Root.Lstat, compares the path's Lstat with the opened-root entry using SameFile, validates the cache volume and applies permissions with Root.Chmod. It no longer creates/chmods the child through an absolute path.
+- **Root cause/motivation:** The updater cache child itself could be redirected if the selected parent was replaced between validation and Mkdir/Chmod.
+- **Status:** **Production cache-directory creation hardening**, with the exact test contract refined in #28.
+- **Classification:** Updater cache setup; parent-directory pinning; path replacement safety.
+- **Pros/cons:** Performs creation and chmod relative to an opened parent. The first regression assertion added here mistakenly expected success after the callback changed the parent pathname; #28 corrects the expected result to fail closed while the original opened parent receives the child.
+- **Tests/validation:** Adds TestEnsureCacheDirWithValidatorPinsParentAgainstPathReplacement. Test change is refined in #28. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #28 fixes the test oracle; #29 applies opened-base creation to datadir.CacheDir itself.
+
+## Commit #28 — correct the updater cache replacement test to expect failure
+
+- **SHA:** [1626cd272948a349d087df25de1537a50ced4ea1](https://github.com/silicon-valley-mafia/TDrive/commit/1626cd272948a349d087df25de1537a50ced4ea1)
+- **Message/date:** test: expect cache path replacement to fail closed [skip ci] — Deepesh J, 2026-12-01 03:13:14 UTC.
+- **Files:** backend/updater/cache_test.go; two additions and two deletions.
+- **Code changes:** Changes the TestEnsureCacheDirWithValidatorPinsParentAgainstPathReplacement assertion from expecting nil to expecting a non-nil error when the validator replaces the parent path during creation. It retains the assertion that the `updates` child was created under the original opened parent, not in the new directory now occupying the original pathname.
+- **Root cause/motivation:** #27's implementation returns an error when the caller-visible path no longer identifies the opened parent. The test incorrectly expected the operation to report success simply because the relative Mkdir succeeded on the pinned root.
+- **Status:** **Test oracle correction only.**
+- **Classification:** Regression-test expectation fix; fail-closed semantics.
+- **Pros/cons:** Aligns the test with the function's security contract: the operation detects parent replacement and reports failure even though its relative operation remained confined to the original directory. No product code change.
+- **Tests/validation:** Updates one test; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #29 uses an opened selected-base root for datadir.CacheDir child creation.
+
+## Commit #29 — pin custom cache-directory creation to the selected base root
+
+- **SHA:** [030528c88b5167d3dd075b3d48b8c216d17eb167](https://github.com/silicon-valley-mafia/TDrive/commit/030528c88b5167d3dd075b3d48b8c216d17eb167)
+- **Message/date:** fix: pin custom cache directory creation to base — Deepesh J, 2026-12-01 03:14:19 UTC.
+- **Files:** backend/datadir/datadir.go and datadir_test.go; 88 additions and 15 deletions.
+- **Code changes:** CacheDir now opens the selected custom base with os.OpenRoot, captures its Stat identity and checks that the pathname still identifies the same directory. New validateCacheBaseHandle centralizes that SameFile test. ensureCacheDirOnOpenBase performs marker validation, creates the TDrive child with Root.Mkdir, verifies the child with Root.Lstat and pathname SameFile, applies permissions with Root.Chmod and rechecks both base and volume identity. Adds TestCacheDirRejectsReplacedBaseBeforeCreatingCacheChild, which relocates the opened base, installs a replacement at the former path and verifies no TDrive child is created in the replacement.
+- **Root cause/motivation:** Even after validation, CacheDir still created/chmodded its child by absolute path; a removable base could be replaced between the check and those operations.
+- **Status:** **Production datadir cache creation hardening.**
+- **Classification:** Cache root identity; opened-root child creation; filesystem race regression.
+- **Pros/cons:** Moves the cache child creation/security operations to the selected base handle. It deliberately returns an error when the pathname changes, even if the opened original directory was operated on safely. The test simulates directory replacement on the host filesystem; platform-specific mount/unmount behavior remains a separate validation question.
+- **Tests/validation:** Adds TestCacheDirRejectsReplacedBaseBeforeCreatingCacheChild. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #30 makes CreateCacheTemp create its scratch entry relative to the already-opened cache directory.
+
+## Commit #30 — create cache temp files relative to an opened cache root
+
+- **SHA:** [ab4471b23f594d4a6a402f97ede04fbe0902bd30](https://github.com/silicon-valley-mafia/TDrive/commit/ab4471b23f594d4a6a402f97ede04fbe0902bd30)
+- **Message/date:** fix: create cache temp files relative to opened root [skip ci] — Deepesh J, 2026-12-01 03:15:14 UTC.
+- **Files:** backend/datadir/datadir.go and datadir_test.go; 104 additions and 3 deletions.
+- **Code changes:** CreateCacheTemp validates the custom volume, opens the cache directory with os.OpenRoot, compares the opened directory with the pathname using SameFile, revalidates, then creates the temp entry using Root.OpenFile with O_CREATE|O_EXCL|O_RDWR and private mode 0600. It verifies the resulting descriptor and root-relative path refer to the same regular file, revalidates the selected volume and returns the descriptor. New createCacheTempOnRoot validates the pattern against path separators, splits prefix/suffix around the last `*`, generates random 128-bit hex names and tries up to 100 exclusive relative creates. Adds TestCreateCacheTempUsesOpenedCacheDirectoryAfterPathReplacement, which renames the opened cache directory, creates a replacement directory at the former path and proves the temp file appears only under the opened directory.
+- **Root cause/motivation:** After #29 secured creation of the TDrive child, CreateCacheTemp still called os.CreateTemp with an absolute path, leaving scratch-file creation vulnerable to a cache-directory pathname replacement between validation and creation.
+- **Status:** **Production scratch-file creation hardening with a path-replacement test.**
+- **Classification:** Temp-file lifecycle; opened-root file creation; entropy/unique-name generation.
+- **Pros/cons:** The temp is created by the opened directory handle, not a newly resolved absolute path; exclusive random names and 0600 mode constrain collision and privacy risks. The custom naming helper must preserve the expected semantics of all existing CreateCacheTemp patterns; it allows a path-free prefix/suffix and uses the last wildcard, so pattern compatibility should be kept covered as callers evolve. The path-replacement test skips Windows because it renames an opened directory.
+- **Tests/validation:** Adds TestCreateCacheTempUsesOpenedCacheDirectoryAfterPathReplacement; Windows skip for opened-directory rename. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Continue at commit #31; check later changes for any remaining cache-temp creation or cleanup path that still resolves absolute paths after validation.
