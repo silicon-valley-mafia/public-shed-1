@@ -8254,3 +8254,78 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Workflow statuses are transient agent-log snapshots and were not independently retrieved in this audit. The new dragover test has not yet been shown passing.
 - **Tests / validation:** [skip ci]. No source or test file changed. The stated CI run statuses are attributed to the log, not independently verified.
 - **Follow-up:** #621 is the next source commit in the verified sequence. Inspect the production dragover fix and any added MIME-type/internal-move tests; maintain manual WKWebView/WebKitGTK delivery as separately unverified.
+
+## Commit #621 — verify that internal TDrive row-move dragovers remain untouched
+
+- **SHA:** [7fa43ffad4dc977ed3772eeac1939e480ebd8d33](https://github.com/silicon-valley-mafia/TDrive/commit/7fa43ffad4dc977ed3772eeac1939e480ebd8d33)
+- **Message:** U3: preserve internal row-move dragover behavior [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:05:40 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts.
+- **Code changes:** Extends the internal row-move test so it dispatches a dragover with the explicit text/plain payload tdrive-move before dispatching the drop. It asserts that the dragover is not defaultPrevented and that the browser-file drop overlay remains hidden. It then dispatches the existing drop event and retains the assertion that the internal move is not prevented/captured by the external import overlay.
+- **Root cause / motivation:** R-U3-3 is intended to let browser-originated URL payloads through even when state.dragState is stale. Removing or narrowing the stale-drag guard must not make the external browser-import overlay intercept TDrive's own internal row-move sentinel.
+- **Status:** **Regression coverage added; no production change in this commit.** It defines the negative side of the intended behavior while #619 defines the positive external URI-list behavior.
+- **Classification:** Frontend DOM test; drag/drop regression coverage; internal/external payload boundary.
+- **Pros:** Asserts both dragover and drop behavior and checks that no external overlay is shown for the internal sentinel.
+- **Cons / risks:** Covers the exact text/plain tdrive-move sentinel only. If internal row-move MIME/payload contracts change, this test must be updated with the handler.
+- **Tests / validation:** [skip ci]. Adds test assertions only. No exact-SHA CI result or local Vitest run was available.
+- **Follow-up:** #623/#624 update the external dragover gate. Verify both this internal negative case and #619's URI positive case after the production change.
+
+## Commit #622 — record the two-sided stale-drag tests and an unrelated Windows CI flake
+
+- **SHA:** [2c766752d14cfe0b28a6eb097b78094086064fef](https://github.com/silicon-valley-mafia/TDrive/commit/2c766752d14cfe0b28a6eb097b78094086064fef)
+- **Message:** U3: record stale-drag preservation tests and Windows CI flake [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:07:22 UTC.
+- **Files changed:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a handover record describing the two R-U3-3 regression cases: stale state.dragState must not block an external text/uri-list dragover/drop, while the internal text/plain tdrive-move dragover must remain unprevented and keep the browser overlay hidden. It records run 48330400975 as passing frontend typecheck/lint/Vitest/build, Go tests, and several platform/security jobs at the last poll, but notes a Windows failure in backend/mountwrite TestCoordinatorBoundsAdmittedAndConcurrentOperations at coordinator_test.go:1133, where a 10-second context expired waiting for bounded-4. It notes that the same test passed on Windows in run 48329554935. It records the failure as unrelated to changed files, with no planned mountwrite edit.
+- **Root cause / motivation:** Preserve the added internal/external event-boundary coverage and stop an unrelated Windows concurrency-test timeout from being attributed to the drop-overlay changes without evidence.
+- **Status:** **Documentation/CI handover only; no product behavior changed.** It records the Windows failure classification as the agent's contemporaneous assessment, not as an independently proven root cause.
+- **Classification:** Review documentation; test inventory; CI failure attribution; session handover.
+- **Pros:** Keeps both sides of the drag/drop contract visible and preserves the exact failing test and comparison run where that test passed.
+- **Cons / risks:** The claim that the Windows failure is unrelated is an assessment in the agent log; the current audit did not retrieve the workflow job/log to independently confirm it. Treat the workflow state as attributed evidence.
+- **Tests / validation:** [skip ci]. No source or test change. The log attributes run 48330400975 to head e739711 and run 48329554935 to ad3fb33; no exact current Actions detail was independently retrieved here.
+- **Follow-up:** #623 adds the external-payload exception to onDragOver. #625 records the corrected helper implementation and full CI caveats.
+
+## Commit #623 — allow external browser URL dragovers while an internal row-drag state is stale
+
+- **SHA:** [f67a1f83b2dcf267a777341232f8884e6d985a72](https://github.com/silicon-valley-mafia/TDrive/commit/f67a1f83b2dcf267a777341232f8884e6d985a72)
+- **Message:** U3: accept browser URI drags while row drag state is stale [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:07:48 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.ts.
+- **Code changes — intended behavior:** Adds a set of browser-originated URL formats: text/uri-list, text/x-moz-url and text/html. The intended helper hasBrowserURLDragPayload checks the DataTransfer types for any of those formats. onDragOver no longer rejects every event merely because state.dragState is truthy; it first checks that the payload is supported and the app has an active channel/non-virtual view, then suppresses the stale-drag guard only when the payload is not a browser URL format. That allows supported external URL/HTML drags to be accepted while an old internal row-drag state exists, while preserving the internal text/plain sentinel path.
+- **Root cause / motivation:** #619 reproduces that the browser URI dragover was rejected before preventDefault when state.dragState remained populated from a prior internal drag. The browser therefore might not deliver the corresponding drop event to the overlay.
+- **Status:** **External dragover exception was attempted, but this commit contains an intermediate helper-structure defect corrected by #624.** The diff introduces the URL-type predicate and modifies the onDragOver guard, but the insertion leaves the previous isSupportedDrag body displaced at top-level rather than keeping its logic in a correctly scoped function. The next commit restructures the helper definitions and restores the existing supported-type check. Do not treat #623 alone as the final working fix.
+- **Classification:** Intended bug fix; browser dragover routing; intermediate syntax/structure regression; event-boundary hardening.
+- **Pros:** The intended guard is narrow: only URL-list, Mozilla URL and HTML browser payloads bypass stale internal drag state; other payloads remain subject to the existing guard.
+- **Cons / risks:** The helper insertion is malformed in this intermediate diff, so this commit is not a sound final implementation on its own. The external-type allowlist is also a policy boundary: future browser payload formats require deliberate addition and tests.
+- **Tests / validation:** [skip ci]. No test file changed in this commit; relies on #619 and #621. No exact-SHA test/CI result was retrieved for this intermediate commit.
+- **Follow-up:** #624 moves the external-format predicate into a standalone helper and restores isSupportedDrag's original type-list logic. Then verify URI positive and internal row-move negative cases together.
+
+## Commit #624 — correct the drag helper structure and retain the full supported-payload predicate
+
+- **SHA:** [795dd6e6038e39e554a3fbfda083696cd1657a01](https://github.com/silicon-valley-mafia/TDrive/commit/795dd6e6038e39e554a3fbfda083696cd1657a01)
+- **Message:** U3: preserve external URI dragovers with stale row state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:08:26 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.ts.
+- **Code changes:** Renames the new helper to hasBrowserURLDragPayload(event) and makes it a separate, correctly scoped function returning true for text/uri-list, text/x-moz-url or text/html. Re-establishes isSupportedDrag(event) as a distinct function that reads DataTransfer.types, returns false when types are unavailable, and retains the existing supported payload classification for Files, URL/HTML and the explicit text/plain internal sentinel. This corrects the misplaced original function body introduced by #623 while keeping the intended onDragOver stale-state exception already added there.
+- **Root cause / motivation:** The previous helper insertion in #623 left the old supported-type logic outside its function. That intermediate structure needed correction before relying on the dragover guard.
+- **Status:** **Helper structure corrected; intended stale-URI dragover behavior is now represented by the combined #623/#624 source state.** This commit itself only restructures the helper definitions; it does not add further test coverage.
+- **Classification:** Bug fix; syntax/control-flow correction; drag/drop helper refactor.
+- **Pros:** Restores a clearly separated external browser URL predicate and the general supported-drag classifier; preserves the narrower stale-state exception without losing the original type checks.
+- **Cons / risks:** The behavior depends on the dataTransfer.types values matching the allowlist exactly. Internal text/plain handling remains intentionally excluded from the external-URL bypass; broader browser compatibility still requires coverage and manual verification.
+- **Tests / validation:** [skip ci]. No new tests changed in this commit. The paired regressions are #619 and #621. No exact-SHA workflow result or local test run was available for #624.
+- **Follow-up:** #625 records the corrected implementation and CI status. Verify both new tests on a CI run that contains #624, and add MIME-type coverage for text/x-moz-url and text/html if not already present.
+
+## Commit #625 — record corrected stale-drag handling and CI handover
+
+- **SHA:** [266807e9e77b69a7227eed21da14bc9670abbd7f](https://github.com/silicon-valley-mafia/TDrive/commit/266807e9e77b69a7227eed21da14bc9670abbd7f)
+- **Message:** U3: record corrected stale drag handling and CI handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:12:45 UTC.
+- **Files changed:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a handover summary for R-U3-3. It records that the remote head is 795dd6e; the stale-state guard now permits only the browser URL payload set (text/uri-list, text/x-moz-url, text/html) while internal row moves using text/plain tdrive-move remain guarded. It lists the two regression cases in drop-overlay.dom.test.ts: URI-list dragover/drop accepted under stale state and internal move dragover not prevented/not shown as browser overlay. It also records the prior helper-placement correction and an explicit CI-budget error: after run 48330400975 on e739711, four code commits (3f2d969, 7fa43ff, f67a1f8, 795dd6e) were pushed with [skip ci], so no new workflow was triggered on corrected head 795dd6e.
+- **Root cause / motivation:** Preserve the final state of the dragover fix and accurately record that the expected four-commit CI trigger was omitted, rather than implying a new green workflow exists.
+- **Status:** **Documentation/CI handover only; no behavior changed.** It records a corrected source state but explicitly says that state has no new workflow run attached at this checkpoint.
+- **Classification:** Review documentation; CI-budget deviation; drag/drop fix handover; validation status.
+- **Pros:** Provides an exact source head and test inventory; keeps the workflow-trigger omission visible; records the Windows timeout and Linux AppImage apt mirror failure from earlier runs without hiding those environment issues.
+- **Cons / risks:** The CI matrix in this note is an agent-log snapshot. It reports run 48330400975 with frontend/Go/static/bindings/Android/race passing, Windows failure in an unrelated mountwrite timeout, and Linux AppImage smoke failure due to Ubuntu security mirror 404s; it reports run 48329554935 as passing most core jobs. These claims were not independently retrieved through Actions in this audit. Neither run proves the final corrected #624 head because no new run was triggered after #624.
+- **Tests / validation:** [skip ci]. No product/test file changed. The two drag overlay regressions exist in prior commits; the corrected helper is committed at #624. No exact-head CI result for #624 was available.
+- **Follow-up:** #626 is the next source commit. Continue the browser drag/drop bug hunt and start a fresh four-code-commit window from head 795dd6e as recorded by the owner process; trigger CI only at the designated fourth code commit.
