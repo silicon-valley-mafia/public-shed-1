@@ -15136,3 +15136,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Create/rename/move checks and corresponding write are not one transaction in this change, so concurrent sibling creation can still race unless the lower-level operation/projection rejects or resolves the collision. The 10,000-suffix search has a finite ceiling. Import/copy paths that call CreateContext are intentionally not covered yet.
 - **Tests / validation:** Adds tests for case-only duplicate creation, folder/file sibling collisions, rename collision, move collision, legal case-only rename and CreateUniqueContext choosing "Photos (2)". No local Go, race or filesystem test was run in this documentation task.
 - **Follow-up:** #1049 extends case-folded free-name selection to imported folder names and archive-root naming.
+
+## Commit #1049 — choose a case-insensitively free name for imported top-level folders
+
+- **SHA:** [3f4eab4eb1c36316ec7ba65d82adcc6d2a570a0e](https://github.com/silicon-valley-mafia/TDrive/commit/3f4eab4eb1c36316ec7ba65d82adcc6d2a570a0e)
+- **Parent:** fa45bc120cb2677ede1eb884c97e342d78ea6ba6 (#1048).
+- **Message:** fix: give imported folders a free name, ignoring case
+- **Author/date:** silicon-valley-mafia — 2026-12-15 16:07:02 UTC.
+- **Files changed:** backend/services/file/import_tree.go (16 additions, 1 deletion); new backend/services/file/import_name_conflict_test.go (70 additions).
+- **Code changes:** Replaces the case-sensitive NextFreeFolderName call for top-level imported folders with nextFreeImportFolderName. The new helper uses NextFreeSiblingName and the projection's portable, case-folded sibling key, checking both folders and files. If the requested name cannot be represented by the portable naming rules, it falls back to the previous exact-name check. Tests import a folder named Photos next to an existing photos folder and next to a file named Photos, expecting the imported folder to be named Photos (2).
+- **Root cause / motivation:** #1048 protected interactive folder create/rename/move, but imported folder roots still used a case-sensitive check and could be projected under a generated alias when a case-only sibling or file already existed.
+- **Status:** **Production import naming correction plus tests.**
+- **Classification:** Archive/local folder import; case-folded sibling collision; portable naming.
+- **Pros:** Makes imported top-level folder names consistent with the portable namespace and prevents case-only folder/file collisions.
+- **Cons / risks:** This change covers top-level imported folder roots; nested imported subfolders and archive-root naming are extended in #1059. Invalid portable names retain the previous exact-name fallback, so callers still depend on the import sanitizer for those cases.
+- **Tests / validation:** Adds tests for a case-variant folder collision and a same-named file collision; no local Go/import test was run in this documentation task.
+- **Follow-up:** #1050 applies the same case-folded free-name selection to copied folder roots and descendants.
+
+## Commit #1050 — choose case-insensitively free names for copied folder trees
+
+- **SHA:** [b17a1a306d467e27d976f4d2475e58097b2f35c4](https://github.com/silicon-valley-mafia/TDrive/commit/b17a1a306d467e27d976f4d2475e58097b2f35c4)
+- **Parent:** 3f4eab4eb1c36316ec7ba65d82adcc6d2a570a0e (#1049).
+- **Message:** fix: copy folders to a free name, ignoring case
+- **Author/date:** silicon-valley-mafia — 2026-12-15 16:59:22 UTC.
+- **Files changed:** backend/services/file/source_copy_folder.go (16 additions, 1 deletion); source_copy_folder_test.go (21 additions).
+- **Code changes:** Replaces the folder-copy destination sibling check with copyFolderNameTaken. The helper uses LiveDirentByName and the projection's portable case-folded key to detect both folder and file collisions. When the candidate name is invalid under portable rules it falls back to the old FolderSiblingHasName check. The existing numbered folder-name attempt loop therefore advances to Photos (2) when a destination already contains photos or a file named Photos. Adds a folder-copy test with a lowercase sibling and verifies that the copied tree is created beneath Photos (2).
+- **Root cause / motivation:** #1049 fixed import roots and #1048 fixed interactive folder operations, but Copy to still used a case-sensitive folder-only check that could produce an aliased destination folder.
+- **Status:** **Production Copy-to folder naming correction plus tests.**
+- **Classification:** Drive-to-drive folder copy; case-folded destination collision; file/folder namespace.
+- **Pros:** Extends the same portable naming semantics to folder-copy destinations and includes sibling files in the collision check.
+- **Cons / risks:** This addresses folder names created by Copy to; file names inside copied folder contents and any concurrent destination-name race remain governed by their own projection/write checks.
+- **Tests / validation:** Adds a case-variant destination-folder regression test; no local Go/Telegram copy test was run in this documentation task.
+- **Follow-up:** #1051 re-reads a resumable download journal after stopping its worker, before deciding whether it is safe to discard.
+
+## Commit #1051 — re-read a resumable download after stopping its worker before discard
+
+- **SHA:** [7a6fda3d61244d04266687204c3b1352e45c5b0e](https://github.com/silicon-valley-mafia/TDrive/commit/7a6fda3d61244d04266687204c3b1352e45c5b0e)
+- **Parent:** b17a1a306d467e27d976f4d2475e58097b2f35c4 (#1050).
+- **Message:** fix: re-read a download job after stopping its run before discard
+- **Author/date:** silicon-valley-mafia — 2026-12-15 16:59:30 UTC.
+- **Files changed:** backend/services/file/resumable_download.go (8 additions); backend/services/file/download_file_test.go (38 additions).
+- **Code changes:** After DiscardResumableDownload cancels/stops a running download and waits for its run to finish, it now reloads the download job from the journal before applying discard logic. The worker may have reached publication while the caller was waiting: the journal can have transitioned to saving, with an output hash and a backup file holding the user's previous destination. The discard path must reconcile that latest state rather than act on the stale job snapshot taken before stopping the run. The regression test simulates this timing and verifies that discard restores the previous destination from the backup and removes the backup.
+- **Root cause / motivation:** A stale pre-cancel job record could cause discard to remove the journal while the previous destination remained stranded at a backup path after the worker had begun publication.
+- **Status:** **Production resumable-download discard safety correction plus test.**
+- **Classification:** Download cancel/discard; publication reconciliation; preservation of pre-existing destination.
+- **Pros:** Uses the journal state after the worker has stopped and protects the prior destination file during a cancel/publication race.
+- **Cons / risks:** Correctness still depends on the job reload and publication reconciliation handling every state transition; the test covers the critical saving/backup race but not every possible filesystem interruption point.
+- **Tests / validation:** Adds TestDiscardRereadsJobAfterStoppingItsRun; no local Go/filesystem test was run in this documentation task.
+- **Follow-up:** #1052 prevents file rename/move from colliding with case-variant sibling names.
+
+## Commit #1052 — refuse file rename and move when a sibling already uses the name, ignoring case
+
+- **SHA:** [3fd0a66787afc13ef934921fa6b316d6bf4e049f](https://github.com/silicon-valley-mafia/TDrive/commit/3fd0a66787afc13ef934921fa6b316d6bf4e049f)
+- **Parent:** 7a6fda3d61244d04266687204c3b1352e45c5b0e (#1051).
+- **Message:** fix: refuse file names a sibling already uses, ignoring case
+- **Author/date:** silicon-valley-mafia — 2026-12-15 17:06:22 UTC.
+- **Files changed:** backend/services/file/mutations.go (37 additions); new backend/services/file/file_name_conflict_test.go (46 additions).
+- **Code changes:** Adds fileNameTaken, which compares a requested file name against live sibling files and folders using the projection's portable case-folded name key. File Rename obtains the current parent and refuses a target name owned by another sibling, while allowing a case-only rename of the same file. File Move checks the destination parent for a sibling with the file's current display name and refuses the move if another entry owns it. Invalid portable-name values defer to the existing projection behavior. Tests cover a rename onto a case-variant sibling, a legal case-only self-rename and a move into a folder containing a case-variant name.
+- **Root cause / motivation:** The case-folded namespace protection from #1048 covered folders only. File rename and move could still produce generated aliases when another sibling file or folder already used the same portable name.
+- **Status:** **Production file rename/move collision enforcement plus tests.**
+- **Classification:** File namespace; case-insensitive sibling collision; rename/move validation.
+- **Pros:** Extends portable sibling-name protection across both file and folder object types and allows a file to change only its own casing.
+- **Cons / risks:** The preflight name lookup and subsequent write are separate operations in this change; simultaneous operations can race unless lower-level projection validation catches the collision. Invalid names intentionally fall through to existing validation/alias behavior.
+- **Tests / validation:** Adds file rename and move collision tests; no local Go/projection test was run in this documentation task.
+- **Follow-up:** #1053 changes the order of move and rename when the destination already contains the source's current name.
+
+## Commit #1053 — rename before moving when the destination already contains the old name
+
+- **SHA:** [d934ef4fff1640e4654a580f381fb94f057ec6fc](https://github.com/silicon-valley-mafia/TDrive/commit/d934ef4fff1640e4654a580f381fb94f057ec6fc)
+- **Parent:** 3fd0a66787afc13ef934921fa6b316d6bf4e049f (#1052).
+- **Message:** fix: rename before moving when the destination holds the old name
+- **Author/date:** silicon-valley-mafia — 2026-12-15 17:06:31 UTC.
+- **Files changed:** backend/daemon/server_commands.go (50 additions, 8 deletions).
+- **Code changes:** The daemon move command now determines whether the operation both changes parent and renames the entry, and whether the destination already contains the old name under case-insensitive comparison. In that specific case it renames the source to its requested free target name before moving it. Otherwise it retains the usual move-then-rename order. The daemon's ensureNameFree check now compares both folder and file names using strings.EqualFold. Adds nameUsedIgnoringCase to detect whether the destination holds the original name and trigger the safe order.
+- **Root cause / motivation:** With the new service-level collision checks, moving an item before renaming can fail when the destination already has an item with the source's current name—even though the requested final name is free.
+- **Status:** **Production daemon move-order correction and case-insensitive destination preflight.**
+- **Classification:** CLI/daemon move; rename-before-move ordering; sibling name validation.
+- **Pros:** Supports a move-plus-rename where the destination already contains the old name, while retaining explicit collision checks for the final target name.
+- **Cons / risks:** Move and rename remain two operations. If the first rename succeeds and the subsequent move fails, the source may remain renamed in its original folder. nameUsedIgnoringCase treats a listing error as no early collision, relying on the service-level checks to refuse an unsafe operation.
+- **Tests / validation:** No test file changed in this commit; no local daemon/CLI test was run in this documentation task.
+- **Follow-up:** #1054 preserves URL-tool error text after invalid bytes instead of truncating the message at the first invalid byte.
+
+## Commit #1054 — preserve URL-tool error text after invalid UTF-8 bytes
+
+- **SHA:** [8f093e4a083aeb7818b0656adefe7e26d506cf2a](https://github.com/silicon-valley-mafia/TDrive/commit/8f093e4a083aeb7818b0656adefe7e26d506cf2a)
+- **Parent:** d934ef4fff1640e4654a580f381fb94f057ec6fc (#1053).
+- **Message:** fix: keep tool error text after invalid bytes
+- **Author/date:** silicon-valley-mafia — 2026-12-15 17:06:40 UTC.
+- **Files changed:** backend/services/file/url_tools.go (3 additions); new backend/services/file/url_truncate_test.go (18 additions).
+- **Code changes:** truncateUTF8 now first removes invalid UTF-8 byte sequences with strings.ToValidUTF8(text, ""), then applies the existing byte limit without splitting a valid multi-byte character. This preserves valid diagnostic text that occurs after an invalid byte instead of truncating at the first invalid position.
+- **Root cause / motivation:** A helper-tool stderr message containing an invalid byte near its beginning could make truncation return an empty or prematurely shortened string, hiding the useful error detail that followed.
+- **Status:** **Production URL-tool diagnostic text correction plus tests.**
+- **Classification:** UTF-8 error sanitation; helper-tool diagnostic output.
+- **Pros:** Retains valid text after malformed bytes while continuing to keep JSON/error output valid UTF-8 and bounded in length.
+- **Cons / risks:** Invalid byte sequences are discarded, so exact raw stderr bytes are not preserved; this is appropriate for a user-facing diagnostic string but not a byte-for-byte forensic log.
+- **Tests / validation:** Adds tests for invalid bytes before useful text, invalid bytes in short text and truncation inside a multi-byte character; no local Go test was run in this documentation task.
+- **Follow-up:** #1055 makes a resumable upload with a wrong remote part eligible for discard even when it can no longer be resumed.
+
+## Commit #1055 — allow mismatched remote upload parts to be discarded
+
+- **SHA:** [5d92b463976dc7afa6785a31647d5f4035429673](https://github.com/silicon-valley-mafia/TDrive/commit/5d92b463976dc7afa6785a31647d5f4035429673)
+- **Parent:** 8f093e4a083aeb7818b0656adefe7e26d506cf2a (#1054).
+- **Message:** fix: let parts that no longer match their upload be discarded
+- **Author/date:** silicon-valley-mafia — 2026-12-15 17:21:51 UTC.
+- **Files changed:** backend/services/file/resumable_run.go (50 additions, 23 deletions); new backend/services/file/upload_discard_mismatch_test.go (73 additions).
+- **Code changes:** Introduces errRemotePartMismatch for a Telegram part whose size or attachment name does not match the upload journal. Resume treats this as resumeRestartRequired instead of a generic uncertain state. Discard is separated from resume reconciliation: it checks for an already-published manifest and refuses to discard if a manifest may have been published, but it can still identify and delete this job's visible part messages by the embedded upload UUID and sender identity, including an unrecorded part that no longer matches the expected size/name. It verifies the parts belong to the current account before deletion and queues message cleanup when Telegram deletion fails. The wrong-part test confirms resume fails with restart required, then discard removes the upload job and all associated Telegram parts.
+- **Root cause / motivation:** A remote part that no longer matched the local upload definition could block both resume and cancel/discard, leaving the upload stuck in Activity even though the user wanted to abandon it.
+- **Status:** **Production resumable-upload recovery/discard correction plus tests.**
+- **Classification:** Multipart upload reconciliation; restart-required state; safe discard of mismatched parts.
+- **Pros:** Separates "cannot safely resume" from "cannot safely delete", checks sender and upload identity before removal, and refuses discard when a manifest might already have published the file.
+- **Cons / risks:** The discard path must retain conservative ownership checks; deleting every message with the same upload UUID without checking sender would risk removing unrelated content. Attachment-name matching is relaxed in #1056 after confirming Telegram rewrites long names.
+- **Tests / validation:** Adds a test for a wrong-sized part that cannot resume but can be discarded, with checks that no upload messages remain; no local Go/Telegram test was run in this documentation task.
+- **Follow-up:** #1056 treats Telegram-rewritten attachment names as cosmetic while retaining part-size and upload-identity checks.
+
+## Commit #1056 — resume uploads when Telegram rewrites multipart attachment names
+
+- **SHA:** [4d15f898f4d225bab74b960bed58cd67df5cd7fb](https://github.com/silicon-valley-mafia/TDrive/commit/4d15f898f4d225bab74b960bed58cd67df5cd7fb)
+- **Parent:** 5d92b463976dc7afa6785a31647d5f4035429673 (#1055).
+- **Message:** fix: resume uploads whose part names Telegram rewrote
+- **Author/date:** silicon-valley-mafia — 2026-12-15 17:37:01 UTC.
+- **Files changed:** backend/services/file/resumable_run.go (16 additions, 13 deletions); backend/services/file/upload_discard_mismatch_test.go (53 additions, 17 deletions).
+- **Code changes:** Removes attachment DocumentName from remote multipart-part identity validation. A remote part remains acceptable when its upload UUID, sender, part index and recorded/Telegram media sizes match the job. Resume still hashes any unrecorded part against the original local source before trusting it. A part with a real size/window mismatch remains restart-required and can be discarded through the ownership-checked path introduced in #1055. Tests now prove that a long attachment name rewritten by Telegram (spaces/dashes to underscores) can resume, while a wrong-size part remains unresumable but can still be discarded.
+- **Root cause / motivation:** Telegram can rewrite long attachment names, including replacing spaces and dashes with underscores. The attachment name is cosmetic and therefore must not be part of the identity proof for an upload part.
+- **Status:** **Production multipart upload resume-compatibility correction plus tests.**
+- **Classification:** Telegram multipart attachment normalization; resume identity; content-size/hash verification.
+- **Pros:** Allows legitimate interrupted uploads to resume after Telegram normalizes the displayed part name, while keeping upload ID, sender, index, size and source hash checks.
+- **Cons / risks:** Name is no longer a corruption signal; safety rests on the remaining identity/size checks and hashing any unrecorded part against the original source before reuse. This should not be weakened to trust upload UUID alone.
+- **Tests / validation:** Adds a long rewritten-name resume test and retains wrong-size restart/discard coverage; no local Go/Telegram test was run in this documentation task.
+- **Follow-up:** #1057 protects another TDrive installation's legacy mount-staging files during recovery of this installation.
+
+## Commit #1057 — read another installation's mount-staging files without counting or pruning them
+
+- **SHA:** [2a964e17469a5b59f1b45e53016b7aa28f2fcee9](https://github.com/silicon-valley-mafia/TDrive/commit/2a964e17469a5b59f1b45e53016b7aa28f2fcee9)
+- **Parent:** 4d15f898f4d225bab74b960bed58cd67df5cd7fb (#1056).
+- **Message:** fix: keep another install's mount staging files during recovery
+- **Author/date:** silicon-valley-mafia — 2026-12-15 18:37:40 UTC.
+- **Files changed:** backend/mountadapter/constructor.go; backend/mountcontroller/writer.go; writer_adapter_test.go; backend/mountwrite/staging.go and staging_test.go.
+- **Code changes:** Adds SharedStagingRoots to mountadapter and DiskStagingConfig. The writer now splits legacy staging folders into roots owned by this install, which recovery may inventory/prune, and shared roots that may still be in use by another TDrive installation. Shared roots are opened only to recover a stage explicitly named in this install's journal and to remove that stage after it is safely consumed; they are not counted against this install's staging quota and are never pruned as a group. The writer identifies when the prior default user-cache staging path belongs to a separate portable install or Windows profile and passes it as shared rather than owned. Adds tests proving that a separate install's stage remains untouched, this install can still read/remove its own journal-referenced stage from that root, and shared-root bytes do not affect the local quota.
+- **Root cause / motivation:** When a portable or separately profiled TDrive install shares the old default user-cache staging location, one install's recovery/prune pass could delete another install's unfinished mount-write payloads.
+- **Status:** **Production mount-staging ownership/recovery correction plus tests.**
+- **Classification:** Cross-install mount staging; legacy workspace ownership; quota/prune isolation.
+- **Pros:** Keeps journal-addressable payloads recoverable across a staging-root migration without allowing one install to count or bulk-prune another install's live staging folder.
+- **Cons / risks:** Shared roots are intentionally not inventoried against the local quota and rely on journal references for access; root identity and path ownership must remain correctly classified across portable paths, symlinks and Windows profiles. Individual referenced files can still be removed after their own journaled operation completes.
+- **Tests / validation:** Adds a staging-store test for shared legacy-root read/remove behavior and a writer root classification test; no local Go/race/filesystem test was run in this documentation task.
+- **Follow-up:** #1058 prevents CLI cache-location loading from running startup cleanup while the app/daemon may still use the previous cache.
+
+## Commit #1058 — stop CLI cache commands from deleting a cache still in use
+
+- **SHA:** [032bfa3c2404657fcd4699dc94b90c11860c8cf4](https://github.com/silicon-valley-mafia/TDrive/commit/032bfa3c2404657fcd4699dc94b90c11860c8cf4)
+- **Parent:** 2a964e17469a5b59f1b45e53016b7aa28f2fcee9 (#1057).
+- **Message:** fix: stop CLI cache commands from deleting a cache still in use
+- **Author/date:** silicon-valley-mafia — 2026-12-15 18:37:48 UTC.
+- **Files changed:** backend/datadir/cache_location.go (22 additions, 6 deletions); backend/datadir/datadir_test.go (29 additions); cmd/tdrive/cache.go (3 additions, 1 deletion).
+- **Code changes:** Factors cache loading into loadCustomCacheLocation(cleanup bool). The normal app-start path retains startup cleanup, while LoadCustomCacheLocationWithoutCleanup selects and validates the configured location but skips CleanupPendingCacheLocations and RunPendingLogoutCacheWipe. CLI cache commands now use the no-cleanup variant because they can execute beside the running app/daemon and do not own the single-instance lock. Adds a test that a CLI-style cache load does not remove a previously scheduled cache folder or consume the pending cleanup journal.
+- **Root cause / motivation:** Merely resolving the configured cache location in a CLI process previously ran startup cleanup, which could delete a previous cache root or pending logout-wipe target still used by an app/daemon process.
+- **Status:** **Production CLI/cache ownership correction plus regression test.**
+- **Classification:** Cache location loading; cross-process cleanup ownership; CLI safety.
+- **Pros:** Separates path selection/validation from destructive startup cleanup and leaves cleanup to the process that owns the app lifecycle.
+- **Cons / risks:** Pending cache cleanup and logout wipes remain deferred until a later normal app startup. CLI operations must continue to use the no-cleanup path whenever they can run beside the application.
+- **Tests / validation:** Adds TestLoadCustomCacheLocationWithoutCleanupKeepsScheduledCache; no local Go/filesystem test was run in this documentation task.
+- **Follow-up:** #1059 extends case-folded unique naming to imported subfolders and archive-root names.
