@@ -144,3 +144,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Demonstrates that a stale descriptor cannot authorize deletion of a different inode at the same pathname. The exact replacement test is platform-limited and skipped on Windows; separate Windows behavior still needs CI/platform evidence.
 - **Tests / validation:** Adds one non-Windows regression test; no check run or exact-head result was returned for this SHA.
 - **Follow-up:** Continue with #11; keep distinguishing helper implementation, migrated callers and the tests that prove each property.
+
+
+## Commit #11 — pin cache-temp deletion to its opened parent directory
+
+- **SHA:** [92f4897f75306a410427b245caeefe8f688b67db](https://github.com/silicon-valley-mafia/TDrive/commit/92f4897f75306a410427b245caeefe8f688b67db)
+- **Message/date:** fix: pin cache temp removal to its parent [skip ci] — Deepesh J, 2026-12-01 02:53:08 UTC.
+- **Files:** backend/datadir/datadir.go; 14 additions and 4 deletions.
+- **Code changes:** RemoveCacheTemp now opens the temp file's parent with os.OpenRoot, Lstats the basename relative to that root, verifies the entry is a regular file and the same inode as the original descriptor, revalidates the selected cache volume, then calls Root.Remove on the basename. It no longer unlinks through the original absolute path.
+- **Root cause / motivation:** Even after the #8 SameFile check, the selected volume could disappear between validation and os.Remove(name), causing the absolute pathname to resolve against the underlying mount-point filesystem. A pinned parent root keeps deletion relative to the directory object opened before the race.
+- **Status:** **Production race-hardening refinement.**
+- **Classification:** Descriptor-relative filesystem operation; mount/unmount race defense.
+- **Pros/cons:** Narrows the pathname redirection window and avoids resolving the deletion path again from the process root. Still relies on validation immediately before the relative unlink; later commits apply the same opened-root approach to directory cleanup and other cache consumers.
+- **Tests / validation:** No new test in this commit; #10 already tests replacement of the temp pathname, while #11 changes the deletion mechanism. No check run/pass claimed.
+- **Follow-up:** #12 applies opened-root cleanup to startup orphan deletion; #13/#14 apply it to updater pruning.
+
+## Commit #12 — pin startup cache-temp cleanup to its opened root
+
+- **SHA:** [f458bfc7e9d523e5a41dbc2f64943b1d9671f069](https://github.com/silicon-valley-mafia/TDrive/commit/f458bfc7e9d523e5a41dbc2f64943b1d9671f069)
+- **Message/date:** fix: pin startup cache cleanup to its root [skip ci] — Deepesh J, 2026-12-01 02:54:20 UTC.
+- **Files:** backend/datadir/datadir.go and docs/architecture/cache-storage.md; 47 additions and 9 deletions.
+- **Code changes:** CleanupCacheTemps validates the cache, opens its directory with os.OpenRoot, obtains the handle's Stat and compares it with Lstat of the named path using SameFile. It reads entries from a directory handle opened relative to the root. Before each deletion it revalidates volume identity, compares the enumerated entry's Info with Root.Lstat of the current name, and uses Root.Remove. If a directory entry changes or cannot be safely inspected, it is left in place and logged rather than unlinked by path.
+- **Root cause / motivation:** Startup orphan cleanup previously enumerated a path and later removed absolute child paths. A mount-point swap or replacement between those operations could direct cleanup to unrelated underlying files.
+- **Status:** **Production cleanup hardening.**
+- **Classification:** Startup cleanup; opened-root traversal; same-inode deletion.
+- **Pros/cons:** Keeps cleanup relative to the opened cache directory and revalidates before each removal; unsafe/ambiguous entries are retained rather than deleted. Retained orphan files may consume space until a later successful cleanup.
+- **Tests / validation:** No new test file in this commit. The prior datadir tests cover volume-change preservation and temp identity; no exact-head CI pass is claimed.
+- **Follow-up:** #13 moves updater pruning to the same opened-root model; #14 makes volume-loss abort the remaining prune loop.
+
+## Commit #13 — pin updater-cache pruning to its opened root
+
+- **SHA:** [3dbe5e11961236bb3eecef38c22094b22c78cdc5](https://github.com/silicon-valley-mafia/TDrive/commit/3dbe5e11961236bb3eecef38c22094b22c78cdc5)
+- **Message/date:** fix: pin updater pruning to its cache root [skip ci] — Deepesh J, 2026-12-01 02:55:35 UTC.
+- **Files:** backend/updater/cache.go; 75 additions and 12 deletions.
+- **Code changes:** Adds openValidatedCacheRoot, which validates the custom volume, opens the updater cache with os.OpenRoot, compares the opened root and path using SameFile, and validates again. Adds cacheEntries to read the directory through the opened root and removeCacheEntry to compare the enumerated DirEntry identity with Root.Lstat before Root.Remove. Both stale-version pruning and prune-except-current use the root-relative helpers.
+- **Root cause / motivation:** Updater cleanup had the same removable-volume race as datadir cleanup: a valid path at the final check could be replaced by the underlying mount point before os.Remove.
+- **Status:** **Updater cleanup hardening implemented.**
+- **Classification:** Updater cache pruning; descriptor-relative filesystem operations.
+- **Pros/cons:** Applies opened-root deletion and SameFile identity checks to both pruning modes. At this revision, removeCacheEntry returns no signal to the caller when validation fails, so the prune loop can continue examining later entries after the volume becomes unavailable; #14 changes the helper contract to stop pruning on that condition.
+- **Tests / validation:** No test file changed in this commit. Existing updater validator tests are extended in #14; no passing CI result claimed.
+- **Follow-up:** #14 makes volume-loss abort pruning immediately and strengthens the validator-call test.
+
+## Commit #14 — stop updater pruning immediately when cache volume identity changes
+
+- **SHA:** [15017a435c1d69ca1f7751253cf3394026a52552](https://github.com/silicon-valley-mafia/TDrive/commit/15017a435c1d69ca1f7751253cf3394026a52552)
+- **Message/date:** fix: stop updater pruning when cache volume changes — Deepesh J, 2026-12-01 02:56:13 UTC.
+- **Files:** backend/updater/cache.go; backend/updater/cache_test.go; docs/architecture/cache-storage.md; 19 additions and 14 deletions.
+- **Code changes:** Changes removeCacheEntry to return a boolean stop signal. It returns true when the per-entry cache validator fails; both pruning callers stop iterating in that case. Entry stat/path mismatch still skips that individual entry without claiming the whole volume is unavailable. The test now requires the validator to be called a third time and checks that no later entry is deleted after the simulated volume loss. Documentation clarifies that partial updater files are kept when volume identity becomes invalid.
+- **Root cause / motivation:** #13 could detect the volume becoming unavailable but did not stop the overall prune loop after a failed validation.
+- **Status:** **Behavioral correction plus regression assertion.**
+- **Classification:** Updater cleanup abort semantics; race regression.
+- **Pros/cons:** Distinguishes a stale/replaced entry from loss of the selected volume and prevents later deletion attempts in the same prune pass. The boolean's meaning is implicit; a named result or sentinel could be clearer if the helper grows more outcomes.
+- **Tests / validation:** Strengthens TestPruneCacheRevalidatesBeforeEachDeletion; no exact-head workflow result claimed.
+- **Follow-up:** #15 fixes the missing datadir import in an upload caller before photo-backup staging changes.
+
+## Commit #15 — add the datadir import required by upload cleanup
+
+- **SHA:** [1586492491aa8115fe7780e7cf19719fca31513e](https://github.com/silicon-valley-mafia/TDrive/commit/1586492491aa8115fe7780e7cf19719fca31513e)
+- **Message/date:** fix: import datadir for upload temp cleanup — Deepesh J, 2026-12-01 02:57:01 UTC.
+- **Files:** backend/services/file/upload.go; one import added.
+- **Code changes:** Adds the backend/datadir import required by the upload code changed in #9 to call datadir.RemoveCacheTemp.
+- **Root cause / motivation:** The shared cleanup migration referenced datadir without importing the package in this source file.
+- **Status:** **Compile/build correction.** No runtime behavior change.
+- **Classification:** Go import/compilation fix.
+- **Pros/cons:** Minimal correction restores the dependency declaration; it also means the preceding call-site migration was not compile-clean until this commit.
+- **Tests / validation:** No tests changed; no passing workflow result attached.
+- **Follow-up:** #16 applies the opened-root cleanup model to desktop photo-backup staging.
+
+## Commit #16 — pin photo-backup staging and recursive cleanup to opened cache roots
+
+- **SHA:** [9959e85aa2b5d1275f164c26dcdebbdaad9111d7](https://github.com/silicon-valley-mafia/TDrive/commit/9959e85aa2b5d1275f164c26dcdebbdaad9111d7)
+- **Message/date:** fix: pin photo backup staging cleanup to cache root [skip ci] — Deepesh J, 2026-12-01 03:00:13 UTC.
+- **Files:** internal/app/photo_backup_staging.go; internal/app/photo_backup_test.go; docs/architecture/cache-storage.md; 188 additions and 45 deletions.
+- **Code changes:** Adds opened-root helpers for the TDrive cache directory and the photo-backup staging directory. It verifies the opened roots with Lstat/SameFile and validates the custom cache volume before operations. It creates the desktop photo-backup staging root and per-resource directories relative to os.Root handles, using cryptographically random names with up to ten collision attempts and private directory permissions. Staged resource files are opened relative to the pinned root. Recursive cleanup validates that the supplied path is a direct child of the owned staging root, checks directory identity, revalidates volume identity and calls Root.RemoveAll relative to the opened root; whole-root cleanup is similarly relative to the opened cache root.
+- **Root cause / motivation:** Photo-backup staging still used path-based MkdirTemp/OpenFile/RemoveAll operations, leaving the same mount disappearance and path-replacement risk that #11–#14 address for other cache consumers.
+- **Status:** **Production photo-backup staging/cleanup hardening.**
+- **Classification:** Photo-backup scratch lifecycle; secure directory creation; recursive deletion safety.
+- **Pros/cons:** Makes creation and recursive cleanup relative to opened directory roots and restricts cleanup to one resource subdirectory. It does not yet verify after writing that the staged destination pathname still refers to the output descriptor, or that the selected volume is valid after the copy finishes; #17 adds those checks.
+- **Tests / validation:** Adds TestRemovePhotoBackupCacheRootPreservesDataWhenVolumeUnavailable. No check run/pass claimed.
+- **Follow-up:** #17 verifies staged file identity after copying and makes missing-root cleanup idempotent; #18–#19 add cleanup lifecycle tests.
+
+## Commit #17 — verify photo-backup staging after writes and tolerate absent cleanup roots
+
+- **SHA:** [9c9b2297e457fe2387b664391777aa59d8e76410](https://github.com/silicon-valley-mafia/TDrive/commit/9c9b2297e457fe2387b664391777aa59d8e76410)
+- **Message/date:** fix: verify photo backup staging after writes [skip ci] — Deepesh J, 2026-12-01 03:00:46 UTC.
+- **Files:** internal/app/photo_backup_staging.go; 20 additions and 7 deletions.
+- **Code changes:** removePhotoBackupCachePath now treats a missing staging root as an already-cleaned success. During stagePhotoBackupFile, records the output descriptor's Stat before close; after copying it validates the custom cache volume, Lstats the destination and requires a regular file with SameFile equality to the descriptor. On copy/stat/close/volume/path-identity failure it invokes cleanup and returns an error; an output path swapped during staging is not accepted as a completed snapshot.
+- **Root cause / motivation:** #16 pinned the directory, but still needed a post-write check to ensure the bytes were actually left at the intended pathname on the selected volume. Missing cleanup roots should also be harmless for retries/cancellation.
+- **Status:** **Production correctness/race refinement.**
+- **Classification:** Post-write verification; idempotent cleanup; staged-file identity.
+- **Pros/cons:** Checks both volume identity and output inode before returning the staged snapshot. Cleanup failure can still leave retained scratch data when the volume is unavailable, which is intentional fail-closed behavior.
+- **Tests / validation:** No new test in this commit; #18 adds the absent-root idempotency assertion. No CI result claimed.
+- **Follow-up:** #18–#19 exercise cleanup idempotency and staging-directory removal.
+
+## Commit #18 — test idempotent photo-backup cleanup when no staging root exists
+
+- **SHA:** [1160d0650507a63ee956e7b10d5bc8a09dba0597](https://github.com/silicon-valley-mafia/TDrive/commit/1160d0650507a63ee956e7b10d5bc8a09dba0597)
+- **Message/date:** test: keep photo backup cleanup idempotent [skip ci] — Deepesh J, 2026-12-01 03:02:37 UTC.
+- **Files:** internal/app/photo_backup_test.go; 14 additions.
+- **Code changes:** Adds TestRemovePhotoBackupCacheCleanupIsIdempotentWithoutStagingRoot, calling both per-resource and whole-root cleanup for paths that do not exist and requiring nil error.
+- **Root cause / motivation:** The #17 change deliberately treats a missing staging root as already cleaned; the new test protects that lifecycle contract.
+- **Status:** **Test-only regression coverage.**
+- **Classification:** Idempotency; cleanup regression test.
+- **Pros/cons:** Makes repeated cancellation/recovery cleanup safe when no staging directory was ever created or it has already been removed. Does not exercise mount swaps or path replacement.
+- **Tests / validation:** One Go test added; no check run/pass claimed.
+- **Follow-up:** #19 strengthens the staging snapshot test to assert that cleanup actually removes its resource directory.
+
+## Commit #19 — verify photo-backup cleanup removes the resource staging directory
+
+- **SHA:** [6eab7698670c09e0fa3ab15e4963b386e0025350](https://github.com/silicon-valley-mafia/TDrive/commit/6eab7698670c09e0fa3ab15e4963b386e0025350)
+- **Message/date:** test: verify photo backup staging cleanup — Deepesh J, 2026-12-01 03:03:33 UTC.
+- **Files:** internal/app/photo_backup_test.go; 6 additions and 1 deletion.
+- **Code changes:** Changes the stagePhotoBackupFile test to register cleanup with t.Cleanup, capture the resource directory, invoke the cleanup callback explicitly, and assert the directory no longer exists.
+- **Root cause / motivation:** The prior test verified that staged bytes were correct but did not assert the lifecycle callback removed the staging directory.
+- **Status:** **Test-only coverage improvement.**
+- **Classification:** Temp lifecycle regression test.
+- **Pros/cons:** Verifies the positive cleanup path as well as the missing-root idempotency path. It still tests the normal valid-volume path rather than a concurrent unmount during cleanup.
+- **Tests / validation:** Extends the existing photo-backup staging test; no CI result claimed.
+- **Follow-up:** #20 applies opened-root destructive operations to the thumbnail cache.
+
+## Commit #20 — pin thumbnail-cache deletion and clear operations to opened roots
+
+- **SHA:** [707f1d050639dfe98c31205cecce024543e31edb](https://github.com/silicon-valley-mafia/TDrive/commit/707f1d050639dfe98c31205cecce024543e31edb)
+- **Message/date:** fix: pin thumbnail cache cleanup to opened roots [skip ci] — Deepesh J, 2026-12-01 03:05:29 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 255 additions and 15 deletions.
+- **Code changes:** Adds openPinnedRoot to validate/open the thumbnail cache root, compare its path with the opened directory by SameFile and revalidate the volume. File removals now check the expected entry inode, re-open the pinned cache root and remove relative to it. Empty shard cleanup uses Root.Remove. Cache Clear now opens the parent directory, validates its identity and deletes the thumbnail directory with Root.RemoveAll relative to that parent rather than path-based os.RemoveAll. Startup eviction and ordinary LRU removal use the relative helpers; the removeFile hook is now test-only rather than the production default.
+- **Root cause / motivation:** Thumbnail cache cleanup still relied on absolute path deletion even though the cache now supports a removable selected volume. A mount or directory replacement after validation could redirect cleanup to unrelated files.
+- **Status:** **Production thumbnail-cache filesystem hardening.**
+- **Classification:** LRU eviction safety; cache clear semantics; opened-root traversal; path identity.
+- **Pros/cons:** Applies the same opened-root/inode-pinning discipline to file deletion, shard cleanup and full Clear. The added root replacement tests are skipped on Windows because renaming an opened cache directory/parent is not supported by those tests; Windows CI therefore cannot establish those exact race cases.
+- **Tests / validation:** Adds TestCacheRemoveIfAvailablePinsRootAgainstPathReplacement and TestCacheClearPinsParentAgainstPathReplacement, both with Windows skips. No exact-head CI pass claimed.
+- **Follow-up:** Continue the chronological compare inventory at #21; distinguish implementation commits from later regression tests and platform fixes.
