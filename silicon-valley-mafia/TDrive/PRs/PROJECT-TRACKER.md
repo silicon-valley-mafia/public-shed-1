@@ -48,7 +48,7 @@ Document every commit in fork PRs #1–#19 with a deep analysis per PR and detai
 | #9 | `b9d4558c4c1b6d01638bd611456678748a78037b` | 984 | 28 incremental commits documented; 983/984 cumulative coverage via PR #8 ledger; CI/artifact unverified; do not merge |
 | #10 | `6aeea5a3209a571ff5cca5c38dae6ea8cab191cf` | 986 | 3 incremental commits documented; 985/986 cumulative via PR #8/#9 ancestry; CI/artifact unverified; do not merge |
 | #11 | `5ab2662eb4eb5c6da78c4ce83b9f194ea3777c06` | 1027 | 42 incremental commits documented; 1,026/1,027 cumulative via PR #8/#9/#10 ancestry; CI/artifact unverified; do not merge |
-| #12 | `91289dc9c28bfe187a4e9eb3853122d368eb6a2e` | 1029 | Not started; CI-only screenshot capture after mount row fix |
+| #12 | `91289dc9c28bfe187a4e9eb3853122d368eb6a2e` | 1029 | 3 incremental commits documented; 1,028/1,029 cumulative via PR #8–#11 ancestry; screenshot predates inset fix; CI/artifact unverified; do not merge |
 | #13 | `95d6ecf5357d470ea7dd9bf6fdabac5838447794` | 1074 | Not started; CI-only retry fixes, do not merge |
 | #14 | `f89ace616c49c9fbc02d4aa95fcd1ea9971369d2` | 1072 | Not started; CI-only saved report nits, do not merge |
 | #15 | `08abcf76b1a582d35a4cc48b484856b5ab6d4a9d` | 1073 | Not started; CI-only upload retry translations, do not merge |
@@ -1010,9 +1010,9 @@ These are integration-lineage snapshots with a single compare/list discrepancy p
 
 ### Next work
 
-Continue sequentially with **PR #12**. PR #19 is the requested additional PR beyond the original #1–#18 range and is now documented. Continue to preserve source `silicon-valley-mafia/TDrive` as read-only; write only to `silicon-valley-mafia/public-shed-1` on `main`. Use `README.md`, this tracker and `METHODOLOGY.md` as the active handoff set.
+Continue sequentially with **PR #13**. PR #19 is the requested additional PR beyond the original #1–#18 range and is now documented. Continue to preserve source `silicon-valley-mafia/TDrive` as read-only; write only to `silicon-valley-mafia/public-shed-1` on `main`. Use `README.md`, this tracker and `METHODOLOGY.md` as the active handoff set.
 
-## Current checkpoint — 2026-12-22 (after PR #11)
+## Historical checkpoint — 2026-12-22 (after PR #11)
 
 - PR #11 exact master-to-head compare: 1,027 commits, 525 changed files, +71,472/−2,976. Its ancestry diverges from PR #10: 42 ahead / 1 behind, merge base ec679917604370898f5bdede68823962e3377134 (PR #10 commit #985). PR #10's workflow commit 6aeea5a is not an ancestor; PR #11 adds its own 42 commits (#986–#1027).
 - PR #11 incremental documentation is complete 42/42. The shared inherited prefix has 984 documented records for 985 source commits; with PR #11's 42 records cumulative coverage is 1,026/1,027. Preserve the inherited unmatched SHA from PR #8.
@@ -1020,6 +1020,17 @@ Continue sequentially with **PR #12**. PR #19 is the requested additional PR bey
 - PRs #4, #7 and #8 each retain one unmatched compare SHA. PR #9 is documented 28/28 on its own compare; PR #10 3/3 incremental; PR #19 2/2 (CI failed govulncheck).
 - Pending sequential audit: PRs #12–#18. **Next target: PR #12.**
 - Source silicon-valley-mafia/TDrive remains read-only. Write only to silicon-valley-mafia/public-shed-1 on main.
+
+## Current checkpoint — 2026-12-22 (after PR #12)
+
+- PR #12 exact master-to-head compare: 1,029 commits, 526 changed files, +71,478/−2,976. It diverges from PR #11: 3 ahead / 1 behind, merge base at PR #11 commit #1026 (`2bb26c6`). PR #11's workflow commit #1027 is not an ancestor; PR #12 adds its own three commits (#1027–#1029).
+- PR #12 incremental documentation is complete 3/3. The common prefix has 1,025 documented records for 1,026 source commits; with PR #12's three records cumulative coverage is 1,028/1,029. Preserve the single inherited unmatched SHA from PR #8.
+- PR #12 is closed, draft, unmerged and explicitly DO NOT MERGE. Its screenshot directory contains 65 PNGs plus INDEX.md; #1027 adds the Settings > Mount desktop screenshot and refreshes 13 existing PNGs. #1028 fixes the Mount switch-row inset. The #1027 capture predates #1028 and the new screenshot appears to show the old un-inset layout; no later recapture is present.
+- PR #12's final workflow is identical to the screenshot-only workflow in PRs #10 and #11 and grants contents: write. Exact-head check runs = 0; queried Actions inventory has no matching run; pr-217-screenshots artifact count = 0. Screenshot files are committed, but Actions execution/artifact publication remain unverified.
+- PR #11's own #1027 workflow commit is not in PR #12's ancestry; the PR #12 ledger's #1027 is a different screenshot-refresh SHA. PRs #4, #7 and #8 each retain one unmatched compare SHA. PR #9 is documented 28/28 on its own compare; PR #10 3/3 incremental; PR #11 42/42; PR #19 2/2 (CI failed govulncheck).
+- Pending sequential audit: PRs #13–#18. **Next target: PR #13.**
+- Source silicon-valley-mafia/TDrive remains read-only. Write only to silicon-valley-mafia/public-shed-1 on main.
+
 
 
 ## Historical checkpoint — 2026-12-21 (after PR #9)
