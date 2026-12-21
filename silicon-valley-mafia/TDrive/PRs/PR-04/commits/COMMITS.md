@@ -2829,3 +2829,66 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Distinguishes eight reportedly successful jobs from three cancelled platform jobs and the skipped Windows Store package. It does not claim the cancelled jobs passed. The next reviewer directive explicitly says Phase A is not yet verified, so this agent completion marker must not be interpreted as acceptance.
 - **Tests/validation:** Agent-reported run URL: https://github.com/silicon-valley-mafia/TDrive/actions/runs/48026848383. Eight jobs succeeded, three cancelled, one skipped; no failing job was reported. Exact-SHA check-runs query returned zero. The current audit cannot independently retrieve the workflow run.
 
+
+
+## Commit #216 — reopen Phase A for exact Windows profile-cache deletion and journal robustness
+
+- **SHA:** [d22ba2e05fb323db74a1d7b6fed503776c641ef6](https://github.com/silicon-valley-mafia/TDrive/commit/d22ba2e05fb323db74a1d7b6fed503776c641ef6)
+- **Message/date:** review: directive 09:45, Phase A not yet verified (F5-2a cross-profile delete) [skip ci] — Deepesh J, 2026-12-08 09:35:57 UTC.
+- **Files:** .review/DIRECTIVE.md; 18 additions and 18 deletions.
+- **Code changes/findings:** The reviewer states Phase A is not verified. F5-2a: CurrentCacheCleanupTarget records the OS default as Base=filepath.Dir(cacheDirectoryPath("")), but removePendingCacheTree deletes filepath.Join(Base, appDir). Under nonstandard Windows APPDATA, the actual default is LOCALAPPDATA/TDrive-profile-<id>; cleanup would instead delete LOCALAPPDATA/TDrive (another profile's cache) and leave the actual old profile cache. The fix is to persist the exact child name/path and delete only that leaf, preserving all existing checks. Test fixture must create both TDrive and TDrive-profile-<id>, then prove only the profile directory is removed. F5-2b: one invalid record currently poisons the whole journal on every startup; quarantine malformed/invalid journal files as pending-cache-cleanup.json.bad-<UTC>, retaining at most one. F5-2c: the scheduler has a read-modify-write race if GUI and CLI can both write; use a data-directory lock or document why concurrent processes cannot coexist. The reviewer says they reran cancelled run-265 macOS Wails, iOS and WebKit jobs at 09:36 UTC and says the agent must record later results but must not dispatch/rerun anything. The early-CI exception is revoked; only every fourth code commit may trigger CI.
+- **Root cause/motivation:** Source inspection found an unsafe Windows cross-profile deletion target and reliability gaps in journal parsing/concurrent writes.
+- **Status:** **Phase A re-opened; F5-2a, F5-2b and F5-2c are new reviewer blockers.**
+- **Classification:** Reviewer directive; cross-profile cleanup safety; journal corruption recovery; concurrency; CI governance.
+- **Pros/cons:** Defines a precise Windows regression and robust invalid-journal/concurrency requirements. It also removes the early-CI exception after two more heartbeat gaps; all future CI should be fourth code commit only.
+- **Tests/validation:** Review-only. The reviewer reports rerunning the three cancelled run-265 jobs at 09:36 UTC; this audit's exact-SHA check-runs query returned zero and cannot independently verify those reruns.
+- **Follow-up:** #217 explains the finding and Phase A status; #218 implements exact directory-leaf cleanup; #219 quarantine; #220 process-local serialization.
+
+## Commit #217 — independently verify Phase A and record the F5-2a/b/c blockers
+
+- **SHA:** [b87c57c0ac89c3e250e4b9a13fe40453e5555533](https://github.com/silicon-valley-mafia/TDrive/commit/b87c57c0ac89c3e250e4b9a13fe40453e5555533)
+- **Message/date:** review: check 09:45 UTC, batch 19de26ce..f1bfb3fe [skip ci] — Deepesh J, 2026-12-08 09:36:16 UTC.
+- **Files:** .review/REVIEW.md; 23 additions.
+- **Code changes/findings:** Reviewer marks F2a-3 relabelled, F4-1 fixed (selected-cache mount staging plus legacy read/remove compatibility), F5-T fixed. F5-2a is opened because a nonstandard Windows APPDATA profile default cleanup target contains a hashed TDrive-profile child but the remover always appDir/TDrive, so it can delete another profile's cache. F5-2b asks for quarantine of malformed/invalid journal files; F5-2c asks for serialization of the journal read-modify-write. It records run 265 as eight jobs green on head #213 (tests, race, static, bindings, browser, Linux, Windows, Android) with Mac Wails/iOS/WebKit cancelled; reviewer says it reran those cancelled jobs at 09:36. It also records CI budget violations (#255–#265), heartbeat gaps and other process issues, and explicitly says Phase A is not VERIFIED until F5-2a is fixed and the platform reruns are green.
+- **Root cause/motivation:** Independent review of the whole Phase A batch discovered the profile-specific deletion bug missed by the agent's Phase A completion log.
+- **Status:** **F4/F5-T accepted; Phase A still open due F5-2a/b/c and platform verification.**
+- **Classification:** Reviewer verification; cross-profile data deletion; journal resilience and concurrency; process/CI review.
+- **Pros/cons:** Correctly prevents a false Phase A completion claim and prioritizes the actual cross-profile privacy risk. Exact run results are reviewer-recorded evidence; the present GitHub API did not return exact-SHA checks.
+- **Tests/validation:** Review-only; the run-265 successes/reruns are attributed to .review/REVIEW.md. Exact-SHA check-runs query returned zero.
+
+## Commit #218 — persist and delete the exact cache child, including Windows profile-hashed defaults
+
+- **SHA:** [ec2324c5a3da7e146bc82f6c19a2f6faa55dbd32](https://github.com/silicon-valley-mafia/TDrive/commit/ec2324c5a3da7e146bc82f6c19a2f6faa55dbd32)
+- **Message/date:** F5-2a: remove the exact previous cache directory — Deepesh J, 2026-12-08 09:47:14 UTC.
+- **Files:** backend/datadir/cache_cleanup.go; backend/datadir/datadir_test.go; internal/app/cache_location.go; 96 additions and 20 deletions.
+- **Code changes:** Extends CacheCleanupTarget and pendingCacheCleanupRecord with Directory, so a target records both the base opened as root and the exact direct cache child name. Custom caches use appDir; default cache target obtains the effective full directory through cacheDirectoryPath("") and stores filepath.Base(directory), preserving names such as TDrive-profile-<id>. Removal uses Join(Base,Directory), and root-relative Lstat/Open/RemoveAll and pending-staging inspection all use the stored directory child. validCacheCleanupDirectory accepts only TDrive or TDrive-profile- followed by exactly 32 lowercase hex characters. sameCacheCleanupDirectory compares the full Base+Directory target for dedup and active-root skip. All existing cleanup tests are updated to supply Directory. Adds Windows-only TestCleanupPendingCacheLocationsRemovesOnlyNonstandardWindowsProfileCache: creates both LOCALAPPDATA/TDrive and LOCALAPPDATA/TDrive-profile-<id>, schedules the actual profile target and proves only that hashed profile directory is deleted.
+- **Root cause/motivation:** #216/#217 demonstrated that deleting Join(Base,appDir) is wrong when the effective Windows default leaf is profile-hashed.
+- **Status:** **F5-2a fix and targeted Windows regression added; test execution/CI verification pending.**
+- **Classification:** Windows profile isolation; deferred cache cleanup target schema; exact-child deletion.
+- **Pros/cons:** Removes the cross-profile deletion target ambiguity and constrains the removable child name to known TDrive cache namespaces. It keeps the existing opened-root/marker/data-overlap protections. The active-root comparison still relies on normalized path strings rather than SameFile, so filesystem aliases to the same directory may not be recognized as the same target.
+- **Tests/validation:** Adds TestCleanupPendingCacheLocationsRemovesOnlyNonstandardWindowsProfileCache and extends TestCurrentCacheCleanupTargetUsesResolvedDefaultCacheBase to assert the exact directory leaf. Windows test is OS-specific; exact-SHA check-runs query returned zero.
+
+## Commit #219 — quarantine invalid cleanup journals and allow startup to continue
+
+- **SHA:** [8decd1f00a7681990a1af071f11463c271c31053](https://github.com/silicon-valley-mafia/TDrive/commit/8decd1f00a7681990a1af071f11463c271c31053)
+- **Message/date:** F5-2b: quarantine invalid cache cleanup journals — Deepesh J, 2026-12-08 09:49:02 UTC.
+- **Files:** backend/datadir/cache_cleanup.go; backend/datadir/datadir_test.go; 90 additions and 9 deletions.
+- **Code changes:** Adds errInvalidPendingCacheCleanup and classifies non-regular/empty/oversize journal files, payloads exceeding limit, malformed JSON, non-array JSON, invalid target records and bad retry metadata as invalid journals. During startup cleanup, an invalid journal is renamed to pending-cache-cleanup.json.bad-<UTC timestamp>, a warning is logged and startup continues even if quarantine itself fails. Scheduling also quarantines an invalid prior journal before creating a new record. quarantineInvalidPendingCacheCleanup keeps at most one .bad file by removing previous quarantines before renaming the active file. Adds TestCleanupPendingCacheLocationsQuarantinesInvalidJournalAndContinues for malformed JSON and structurally invalid records, checking the active journal disappears, exactly one quarantine remains and the original bytes are preserved.
+- **Root cause/motivation:** Before this change, one malformed record caused readPendingCacheCleanup to fail every startup, preventing the entire pending cleanup list from being consumed indefinitely.
+- **Status:** **Invalid-journal quarantine implemented with startup continuation and tests.**
+- **Classification:** Persistent journal corruption recovery; best-effort startup.
+- **Pros/cons:** A corrupt journal no longer blocks startup forever and its original bytes are retained for diagnosis. Only one quarantined file is kept, so later corruption replaces older evidence. Quarantine uses path-based ReadDir/Remove/Rename rather than an os.Root-pinned parent directory; the active journal itself is checked for regular-file identity when read, but the directory entry operations are not pinned to one opened parent.
+- **Tests/validation:** Adds TestCleanupPendingCacheLocationsQuarantinesInvalidJournalAndContinues with malformed JSON and invalid record cases. Exact-SHA check-runs query returned zero.
+
+## Commit #220 — serialize pending cache-cleanup journal reads and writes
+
+- **SHA:** [924c229d08cd9a3be597f2897b3736462b781a48](https://github.com/silicon-valley-mafia/TDrive/commit/924c229d08cd9a3be597f2897b3736462b781a48)
+- **Message/date:** F5-2c: serialize cache cleanup journal updates [skip ci] — Deepesh J, 2026-12-08 09:50:51 UTC.
+- **Files:** backend/datadir/cache_cleanup.go; backend/datadir/datadir_test.go; 57 additions.
+- **Code changes:** Adds package-level pendingCacheCleanupMu and locks ScheduleCacheCleanup across the read/dedup/append/write sequence. cleanupPendingCacheLocations takes the same mutex while it reads, evaluates, rewrites or removes the pending journal. The comment says GUI and CLI daemon cannot own the data directory simultaneously; the mutex additionally serializes multiple Settings actions within one GUI process. Adds TestScheduleCacheCleanupPreservesConcurrentAppends, launching eight goroutines that schedule distinct targets and then asserting that all eight records remain in the journal.
+- **Root cause/motivation:** Two in-process goroutines could race through journal read-modify-write and overwrite a concurrent append; reviewer also explicitly asked whether GUI and CLI can simultaneously write to a shared persistent directory.
+- **Status:** **In-process journal synchronization and concurrency test added; the cross-process exclusivity assumption remains a documented dependency.**
+- **Classification:** Journal concurrency; data-dir ownership; concurrent scheduling.
+- **Pros/cons:** Prevents lost concurrent appends within a process and serializes cleanup consumption against scheduling. The sync.Mutex is process-local; it does not provide cross-process exclusion. The comment states GUI and CLI daemon cannot own the data directory simultaneously, but that invariant must remain true for users who launch a standalone daemon while the GUI is running. If concurrent processes can share the same APPDATA/config root, an OS-level file lock or shared data-dir lock is still needed.
+- **Tests/validation:** Adds TestScheduleCacheCleanupPreservesConcurrentAppends with eight writers. Exact-SHA check-runs query returned zero.
+
