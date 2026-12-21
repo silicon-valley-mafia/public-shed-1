@@ -12976,3 +12976,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The UI remains bounded by the backend's 2,000-position cap and yt-dlp ordering; a page may contain fewer than 50 usable entries when unavailable videos are omitted.
 - **Tests / validation:** [skip ci]. No local Vitest or typecheck was run.
 - **Follow-up:** #914 wires CLI import into command dispatch and machine-readable JSON/help.
+
+## Commit #914 — wire tdrive import into CLI dispatch, JSON mode and help
+
+- **SHA:** [27c34d5354073109d93d8933aeea6de929371be7](https://github.com/silicon-valley-mafia/TDrive/commit/27c34d5354073109d93d8933aeea6de929371be7)
+- **Parent:** eacc8134f478020f0739092e0adc41084f2c1665 (#913).
+- **Message:** cli: wire tdrive import into dispatch, JSON mode and help [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:46:21 UTC.
+- **Files changed:** cmd/tdrive/help.go (23 additions); machine.go (4 additions); main.go (4 additions, 1 deletion).
+- **Code changes:** Adds help text for tdrive import, including encryption, extraction, destination folder, media preset and keep-going options, supported direct/cloud-share/media-page links and security/cache notes. Registers import in CLI command dispatch and explicit-drive support. Adds machine command metadata and routes JSON mode to runMachineImport.
+- **Root cause / motivation:** Make the new local URL-import CLI command discoverable and consistent with human and machine-readable command surfaces.
+- **Status:** **CLI dispatch/help integration; implementation follows in #915.**
+- **Classification:** CLI command registration; help; machine-readable manifest/JSON routing.
+- **Pros:** Keeps human help, command manifest and JSON handling aligned.
+- **Cons / risks:** Dispatch alone does not make the command usable until #915 adds argument parsing, acquisition and upload logic.
+- **Tests / validation:** [skip ci]. No local Go or CLI test was run in this documentation task.
+- **Follow-up:** #915 implements tdrive import and argument/variant/redaction tests.
+
+## Commit #915 — implement tdrive import for direct URLs and platform media
+
+- **SHA:** [161ceb91f587ea080a12e3f110944434412ee9c6](https://github.com/silicon-valley-mafia/TDrive/commit/161ceb91f587ea080a12e3f110944434412ee9c6)
+- **Parent:** 27c34d5354073109d93d8933aeea6de929371be7 (#914).
+- **Message:** cli: tdrive import <url...> [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:46:24 UTC.
+- **Files changed:** New cmd/tdrive/import.go (388 additions); import_test.go (67 additions).
+- **Code changes:** Adds a local CLI import flow that stages HTTP(S) direct files and selected platform media using URLDownloader's shared public-address/redirect policy, size limits, cache reserve and private staging rules; it then uploads staged files through the daemon like tdrive put. Supports up to 100 URLs, encryption, extraction, an existing destination folder, keep-going and media presets (best, smallest, audio or a height such as 720p). Platform media selects one available variant per media item according to the preset. Terminal output redacts URL credentials, query strings and fragments. The command handles SIGINT/SIGTERM and removes private staging directories after upload. JSON mode emits per-file success/failure and counts. Archive items, YouTube playlists and Telegram posts are directed to the app or individual file/video links; this CLI does not implement their special multi-file/source-copy workflows. Tests cover option parsing, URL cap, preset selection and redaction.
+- **Root cause / motivation:** Provide command-line URL import without bypassing the app's network/security/download policy or implementing a separate uploader.
+- **Status:** **Production CLI feature plus parser/selection/redaction tests.**
+- **Classification:** CLI URL import; local staging; platform-media preset; daemon upload; machine JSON.
+- **Pros:** Reuses URLDownloader policy and daemon upload, limits batches to 100 links, redacts signed/credential-bearing URLs from terminal output, and removes per-item staging directories.
+- **Cons / risks:** App-only workflows such as Telegram source copy, Internet Archive item/folder/collection and playlist expansion are unsupported in this CLI version. It is sequential per URL and does not mirror the app's download-ahead/prefetch workflow. It depends on the daemon for upload and optional yt-dlp for platform pages.
+- **Tests / validation:** [skip ci]. Adds argument, variant-choice and URL-redaction tests; no local Go/CLI test was run.
+- **Follow-up:** #916 fixes an error-variable shadowing issue in playlist page resolution.
+
+## Commit #916 — fix error-variable shadowing in playlist page resolution
+
+- **SHA:** [d86513c29ef51bd3fc921829d273eaa06ee70f16](https://github.com/silicon-valley-mafia/TDrive/commit/d86513c29ef51bd3fc921829d273eaa06ee70f16)
+- **Parent:** 161ceb91f587ea080a12e3f110944434412ee9c6 (#915).
+- **Message:** url import: fix playlist page err shadowing [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:46:38 UTC.
+- **Files changed:** backend/services/file/url_playlist.go (1 addition, 1 deletion).
+- **Code changes:** Changes the result assignment from a short declaration to ordinary assignment, preserving the earlier err variable rather than shadowing it in the function scope.
+- **Root cause / motivation:** ResolvePlaylistPage had already declared err while parsing/canonicalizing the URL; the later yt-dlp session result needed to update that same variable so the execution error is returned.
+- **Status:** **Compile/logic correction; no intended feature behavior change.**
+- **Classification:** Go variable scope; playlist resolver error propagation.
+- **Pros:** Ensures the error returned by the yt-dlp session call is the one checked and returned.
+- **Cons / risks:** A build/test run is still needed to establish that the full playlist page flow compiles and behaves correctly.
+- **Tests / validation:** [skip ci]. No local Go test or build was run in this documentation task.
+- **Follow-up:** #917 adds opt-in archive extraction and media extras.
+
+## Commit #917 — add opt-in archive unpacking and media subtitle/cover embedding
+
+- **SHA:** [f19529be10b6771315e95a5b062d6678158c419c](https://github.com/silicon-valley-mafia/TDrive/commit/f19529be10b6771315e95a5b062d6678158c419c)
+- **Parent:** d86513c29ef51bd3fc921829d273eaa06ee70f16 (#916).
+- **Message:** url import: unpack downloaded archives and embed subtitles/cover art (opt-in) [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:50:42 UTC.
+- **Files changed:** backend/services/file/url_acquire.go (19 additions); url_download.go (3 additions); internal/app/app.go (21 additions); internal/app/url_import_prefetch.go (13 additions, 2 deletions).
+- **Code changes:** Adds EmbedMediaExtras to URLDownloader. For supported containers (MP4/M4V/MOV/MKV/M4A/MKA/MP3) when FFmpeg is available, yt-dlp is asked to embed converted JPEG thumbnails and, for non-audio-only variants, subtitles excluding live_chat. Adds Extract and MediaExtras options to URLImportRequest. Extends the shared App import pipeline: when extraction is enabled and the downloaded name is a recognized archive, the staged payload is renamed within its private stage directory and sent through the existing RunImport archive extractor instead of uploading the compressed archive. The prefetch key includes the media-extras option so staged output with different processing settings is not reused.
+- **Root cause / motivation:** Let users choose the final imported representation: unpack recognized downloaded archives into a folder and optionally embed available subtitles/cover art into media without changing defaults for existing imports.
+- **Status:** **Production acquisition/processing feature and App request-model expansion; frontend controls follow in #918 and later commits.**
+- **Classification:** Optional archive extraction; yt-dlp FFmpeg processing; prefetch key identity.
+- **Pros:** Uses the existing archive importer and private staging lifetime; extras are conditional on FFmpeg and supported containers; audio-only media avoids subtitle embedding.
+- **Cons / risks:** Subtitle/thumbnail availability and supported muxing depend on yt-dlp, FFmpeg and container support. Processing may enlarge files and must remain within staging/batch limits. Prefetch identity must include all options that change staged output.
+- **Tests / validation:** [skip ci]. No local Go test or helper-tool run was performed in this documentation task.
+- **Follow-up:** #918 wires unpack/media-extras preferences, source-link records and unfinished-import offers into frontend transfers.
+
+## Commit #918 — wire unpack/media-extras options, source links and pending imports into transfers
+
+- **SHA:** [c0b5f7785a4560828f3bca76a6b2a94e90569622](https://github.com/silicon-valley-mafia/TDrive/commit/c0b5f7785a4560828f3bca76a6b2a94e90569622)
+- **Parent:** f19529be10b6771315e95a5b062d6678158c419c (#917).
+- **Message:** url import: frontend wiring for unpack, media extras, source links and resumable queue [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:51:36 UTC.
+- **Files changed:** frontend/src/api/files.ts (6 additions); frontend/src/modules/transfers.ts (55 additions, 7 deletions).
+- **Code changes:** Adds optional extract/mediaExtras fields to the typed URLImportRequest and forwards them as extract/media_extras. Transfer-row creation reads unpack/media-extras preferences, includes the options in ImportURLWithOptions calls when needed, and includes mediaExtras in platform prefetch identity. It records successful source URLs against resulting file IDs, tracks pending non-data-URI links while active and clears each pending marker when the item finishes. It also adds offerPendingImports: when the persistence preference is enabled, links still pending after restart can be offered in an actionable notification that opens them for review in the current folder.
+- **Root cause / motivation:** Connect backend processing options and the import-extras preference/state layer to queued URL/media rows, while preserving source URLs for later reference and offering interrupted links for user-reviewed recovery.
+- **Status:** **Frontend transfer integration step; depends on import-extras state/preferences and UI wiring outside this commit.**
+- **Classification:** URL request options; download prefetch identity; source-link association; pending-import resume prompt.
+- **Pros:** Keeps processing options in the typed request, avoids reusing prefetched output with different media-extras settings and makes restart recovery user-confirmed instead of silently requeueing links.
+- **Cons / risks:** The imported import-extras module is not included in this commit and was not present at this commit ref when checked; the referenced preference/store functions therefore depend on subsequent implementation. offerPendingImports also needs to be called from the app startup/notification lifecycle. Pending-link persistence is opt-in and must not persist signed query credentials without redaction.
+- **Tests / validation:** [skip ci]. No local TypeScript, Vitest or browser test was run in this documentation task.
+- **Follow-up:** Continue with #919 to inspect the import-extras store, Settings toggles, source-link UI, resume-offer wiring, tests and regenerated bindings.
