@@ -1716,3 +1716,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Error telemetry remains classifiable without including raw error strings or path names. Per-profile prefix means cleanup in one profile no longer matches another profile's workspace. However, startup diagnostics still write full environment/config/cache paths and the expected WebView2 profile location to the private log, so access control/retention remain relevant. Profile prefix is a truncated 64-bit digest; collision is improbable but not mathematically impossible. Temp frame generation and cleanup still use os.TempDir and path-based operations, which is appropriate for session-only plaintext scratch but a separate lifecycle/race boundary from the opened-root cache files.
 - **Tests/validation:** Adds TestSweepStaleVideoThumbnailDirsIsolatedByDataProfile and extends logging tests to verify `error_class=permission_denied`, `storage=os_temp_dir` and absence of source filename/payload text; exact-SHA check-runs query returned zero runs.
 - **Follow-up:** Continue at #131; audit whether all temp producers/consumers use the profile-specific prefix and sanitized logging consistently, and verify no other cleanup path still sweeps the shared legacy prefix.
+
+
+## Commit #131 — harden cache trace classification and profile-specific thumbnail cleanup tests
+
+- **SHA:** [2d1b74487c37887222bb54d60af1ee1e168db866](https://github.com/silicon-valley-mafia/TDrive/commit/2d1b74487c37887222bb54d60af1ee1e168db866)
+- **Message/date:** test: harden cache tracing and profile cleanup — Deepesh J, 2026-12-02 05:25:18 UTC.
+- **Files:** backend/datadir/datadir.go and datadir_test.go; backend/media/video_thumbnails.go and video_thumbnails_test.go; docs/architecture/cache-storage.md; 50 additions and 20 deletions.
+- **Code changes:** Expands and formats LogCacheConfiguration/LogCacheWrite attributes, including the expected Wails WebView2 default user-data path. In videoThumbnailer.generate, turns a successful zero-byte ReadFile into an explicit `empty output` error before logging; previously the logger could record it as a successful zero-byte staging write before the later failure branch. The profile-isolation test now checks on Windows that uppercasing the data-profile path does not change the derived temp prefix. Documentation clarifies that unscoped directories from older builds are left for OS temp cleanup rather than swept across profiles.
+- **Root cause/motivation:** Strengthen profile hash behavior on case-insensitive Windows and ensure an empty thumbnail frame is logged as a failed write rather than a successful staging operation.
+- **Status:** **Test/diagnostic correctness refinement.**
+- **Classification:** Cache trace formatting; empty output handling; Windows path normalization; stale temp cleanup documentation.
+- **Pros/cons:** Aligns the telemetry with the actual failure and verifies profile-prefix stability when Windows paths differ only by case. Old unscoped temp directories are deliberately not swept by the new per-profile cleanup, leaving their removal to normal OS temp cleanup.
+- **Tests/validation:** Extends TestSweepStaleVideoThumbnailDirsIsolatedByDataProfile with Windows case-variant prefix assertion; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #132 adds staging-write telemetry to WebDAV, encryption, rendition and photo-backup operations.
+
+## Commit #132 — trace WebDAV, encryption, rendition and photo-backup staging writes
+
+- **SHA:** [5d57faf64d75a16e7adb7986187f3bfff3c9ca48](https://github.com/silicon-valley-mafia/TDrive/commit/5d57faf64d75a16e7adb7986187f3bfff3c9ca48)
+- **Message/date:** feat: trace cache-backed staging writes — Deepesh J, 2026-12-02 05:25:44 UTC.
+- **Files:** backend/mountdav/put_body_buffer.go; backend/services/encryption/service.go; backend/services/file/rendition_prepare.go; internal/app/photo_backup_staging.go; 17 additions and 11 deletions.
+- **Code changes:** Calls LogTempFileWrite after buffering an unknown-length WebDAV PUT body and rewinding its temp; after encrypting/rewinding ciphertext staging; and from the rendition preparation defer before removing its private source temp. Photo-backup staging now calculates a joined stage error from copy/stat/close/source-stat outcomes and calls LogCacheWrite with component and copied-byte count. Named return values allow the deferred rendition trace to see the final resultErr.
+- **Root cause/motivation:** #129 added shared cache/staging telemetry and instrumented selected upload/thumbnail/updater paths, but these other cache-backed write paths were still invisible when diagnosing a failed or misrouted staging operation.
+- **Status:** **Additional staging diagnostics wired to existing helpers.**
+- **Classification:** Observability; WebDAV staging; encryption temp; rendition temp; photo-backup cache staging.
+- **Pros/cons:** Centralizes classification through the datadir logger instead of emitting ad-hoc path-bearing logs; successful writes depend on TDRIVE_CACHE_TRACE while failures remain logged. The deferred rendition helper logs the error result but cleanup still ignores RemoveCacheTemp's own error, so a retained temp due to volume loss may not be separately surfaced.
+- **Tests/validation:** No new test files in this commit; tracing is exercised in existing datadir/photo-backup tests. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #133 makes profile-isolation test cleanup reliable across both profiles; #134 corrects the OS temp classification code.
+
+## Commit #133 — isolate video-thumbnail test fixture cleanup and fix the WebView path example
+
+- **SHA:** [0fa44c7fd58775a9f9f5ed85f9cd889e08506ab3](https://github.com/silicon-valley-mafia/TDrive/commit/0fa44c7fd58775a9f9f5ed85f9cd889e08506ab3)
+- **Message/date:** test: isolate thumbnail workspace cleanup fixtures — Deepesh J, 2026-12-02 05:26:46 UTC.
+- **Files:** backend/media/video_thumbnails_test.go and docs/architecture/cache-storage.md; 4 additions and 7 deletions.
+- **Code changes:** Converts manual/defer cleanup in TestSweepStaleVideoThumbnailDirsIsolatedByDataProfile to separate t.Cleanup callbacks for datadir.Set reset, profile A workspace and profile B workspace, so all paths are cleaned even when a later fixture step fails. Corrects the Windows WebView2 default path example escaping in the architecture doc from a doubled backslash to a normal path separator.
+- **Root cause/motivation:** The profile-isolation test was setting global datadir state for two profiles and only restored/cleaned it in a final defer; fixture failures before that defer setup could leave global state or temp directories behind. The architecture path example also contained an extra escaped slash.
+- **Status:** **Test fixture cleanup and documentation correction.**
+- **Classification:** Test isolation; shared global cleanup; docs.
+- **Pros/cons:** Uses t.Cleanup so every registered resource is released when a test exits; Go executes cleanup in reverse registration order, which keeps profile state available until directory cleanup is complete. No product code changes.
+- **Tests/validation:** Updates TestSweepStaleVideoThumbnailDirsIsolatedByDataProfile; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #134 fixes the temp-root classification expression in LogStagingWrite.
+
+## Commit #134 — correct OS temp-directory classification in staging diagnostics
+
+- **SHA:** [10cab8c69ce3561bd3561d053a16580f92e191d7](https://github.com/silicon-valley-mafia/TDrive/commit/10cab8c69ce3561bd3561d053a16580f92e191d7)
+- **Message/date:** fix: correct temp directory classification — Deepesh J, 2026-12-02 05:29:14 UTC.
+- **Files:** backend/datadir/datadir.go; two additions and two deletions.
+- **Code changes:** Replaces an invalid conditional that attempted to receive two return values from os.TempDir with a normal else branch and `filepath.Abs(os.TempDir())`, then checks whether a non-cache staging path is under the OS temp root and labels it `os_temp_dir`.
+- **Root cause/motivation:** os.TempDir returns a single string, not `(path,error)`. The previous code did not compile and therefore did not classify generic temp paths correctly.
+- **Status:** **Compile correction and classification fix.**
+- **Classification:** Go compile fix; staging-storage telemetry.
+- **Pros/cons:** Restores valid Go syntax and makes the remaining non-cache staging path classification use the OS temp directory. `os.TempDir` itself does not return an error; filepath.Abs can still fail and in that case the storage label remains the default `outside_cache`.
+- **Tests/validation:** No new test in this commit; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #135 instruments archive import and MPV thumbnail workspaces.
+
+## Commit #135 — trace archive extraction and MPV thumbnail workspaces
+
+- **SHA:** [9666b38863c240780fb5abeecd601a5ccdc0494e](https://github.com/silicon-valley-mafia/TDrive/commit/9666b38863c240780fb5abeecd601a5ccdc0494e)
+- **Message/date:** chore: trace archive and media temp workspaces — Deepesh J, 2026-12-02 05:45:16 UTC.
+- **Files:** backend/media/mpv_thumbnail_session_unix.go and backend/services/file/import.go; 6 additions.
+- **Code changes:** Logs MPV thumbnail session directory creation using LogStagingWrite with component `mpv-thumbnail-session`. Logs archive import workspace creation with component `archive-import-workspace`; after copying each archive entry to its actual destination path it logs component `archive-import-extraction`, written byte count and joined copy/close error.
+- **Root cause/motivation:** Cache/staging telemetry from #129–#132 did not cover MPV session workspaces or archive extraction, both of which write temporary data outside the persistent cache and can consume disk space.
+- **Status:** **Additional media/archive staging observability.**
+- **Classification:** MPV temp workspace; archive extraction; byte/error telemetry.
+- **Pros/cons:** Reuses the shared privacy-preserving logger instead of logging archive entry names or source paths. The extraction logger runs after each output file closes and reports bytes/error class, but no test is added in this commit to assert that nested archive entries are all correctly classified.
+- **Tests/validation:** No new test files; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #136 instruments the updater's verified copy beside the install target.
+
+## Commit #136 — trace the updater's verified install-target handoff
+
+- **SHA:** [5ff438890a183eedb8836a2a4defc36f79d22aca](https://github.com/silicon-valley-mafia/TDrive/commit/5ff438890a183eedb8836a2a4defc36f79d22aca)
+- **Message/date:** test: trace updater handoff outside cache — Deepesh J, 2026-12-02 05:50:34 UTC.
+- **Files:** backend/datadir/datadir.go; backend/updater/download.go and download_test.go; 56 additions and 3 deletions.
+- **Code changes:** LogStagingWrite special-cases component `updater-install-stage` as `install_target`, because the updater deliberately stages verified bytes next to the application binary, not inside the cache. stageVerifiedPayloadFromCache now has named return values, tracks copied bytes and defers LogStagingWrite for the temporary file with final resultErr. Adds TestStageVerifiedPayloadLogsInstallTargetSeparatelyFromCache to require the install-target storage label and byte count and ensure the log contains neither staged path nor payload. In this commit the new test does not yet turn on TDRIVE_CACHE_TRACE, which suppresses successful-write log entries; #139 enables the trace in the test.
+- **Root cause/motivation:** After #68, the updater stages a verified cache payload to an install-target-local file. Treating this as outside_cache or default OS temp would obscure the intended storage handoff; it should be identified as a separate install_target class.
+- **Status:** **Updater handoff telemetry added; success-path test setup is incomplete until #139.**
+- **Classification:** Updater verified staging; storage telemetry; privacy regression test.
+- **Pros/cons:** Makes the non-cache destination explicit without revealing the destination path or payload bytes. Success logging is opt-in, so tests that assert success logs must enable the flag; failure logging is unconditional.
+- **Tests/validation:** Adds TestStageVerifiedPayloadLogsInstallTargetSeparatelyFromCache; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #137 replaces logout's absolute-path directory removal with pinned cache-root deletion; #139 enables tracing in the updater handoff test and returns final staged metadata.
+
+## Commit #137 — pin logout cache-directory cleanup to the selected volume
+
+- **SHA:** [15dd78eb0ba915db8b84f71c026d8fffaf2dc025](https://github.com/silicon-valley-mafia/TDrive/commit/15dd78eb0ba915db8b84f71c026d8fffaf2dc025)
+- **Message/date:** fix: pin cache cleanup to selected volume — Deepesh J, 2026-12-02 05:54:09 UTC.
+- **Files:** backend/auth/logout.go; backend/datadir/datadir.go and tests; 152 additions and 7 deletions.
+- **Code changes:** Adds datadir.RemoveCacheDir(name). It validates the name as one direct path component, opens the configured cache directory with os.OpenRoot, verifies that opened root still matches the named cache path, checks the child directory is a real directory and still the same inode through Lstat, validates the selected volume, then calls Root.RemoveAll(name) relative to the opened root. LogoutFull replaces absolute os.RemoveAll on thumbnails, photo-backup-stage and photo-backup-desktop with RemoveCacheDir. Adds tests for direct-child name validation and for a simulated volume replacement at the old cache path: the original directory on the opened volume is deleted while a replacement directory/file at the former mount path remains intact.
+- **Root cause/motivation:** Auth logout still removed cache children with absolute-path RemoveAll. If a removable cache volume disappeared after resolution, those calls could follow the mount-point pathname onto the underlying filesystem and delete unrelated files.
+- **Status:** **Logout cleanup now uses pinned cache-root deletion.**
+- **Classification:** Full logout cleanup; root-relative recursive deletion; removable-volume race safety.
+- **Pros/cons:** Restricts cleanup to a direct cache child and performs RemoveAll relative to a pinned root after identity/volume checks. This also removes the old requirement that CacheDir be resolved externally by the auth package. Root.RemoveAll remains recursive but is confined to the opened root and a validated child directory.
+- **Tests/validation:** Adds TestRemoveCacheDirRemovesOnlyDirectCacheChildren and TestRemoveCacheDirStaysBoundToOpenedVolumeDuringMountPathSwap; Windows skip for opened-directory rename. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #138 repairs a Go redeclaration in updater staging metadata inspection.
+
+## Commit #138 — fix staged updater metadata variable redeclaration
+
+- **SHA:** [9298408c75115d5474287245864e9507c82bde65](https://github.com/silicon-valley-mafia/TDrive/commit/9298408c75115d5474287245864e9507c82bde65)
+- **Message/date:** fix: assign updater staged payload result — Deepesh J, 2026-12-02 05:57:13 UTC.
+- **Files:** backend/updater/download.go; one addition and one deletion.
+- **Code changes:** Changes `stagedInfo, err := os.Lstat(temporaryPath)` to assignment `stagedInfo, err = os.Lstat(temporaryPath)`, reusing the named return variable and existing err in stageVerifiedPayloadFromCache.
+- **Root cause/motivation:** #136 changed the function to named return values; the short declaration had no new variable and was invalid Go.
+- **Status:** **Compile correction only.** No runtime semantics intended.
+- **Classification:** Go compile/build fix.
+- **Pros/cons:** Minimal compile repair; establishes that the #136 implementation did not compile until this follow-up.
+- **Tests/validation:** No test changes; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #139 returns the re-statted final metadata rather than the earlier pre-copy metadata, and makes the tracing test opt in.
+
+## Commit #139 — return final staged updater metadata and enable success tracing in the test
+
+- **SHA:** [73c1049b4365f50d6431870b88012b1fea758bdf](https://github.com/silicon-valley-mafia/TDrive/commit/73c1049b4365f50d6431870b88012b1fea758bdf)
+- **Message/date:** fix: return refreshed staged updater metadata — Deepesh J, 2026-12-02 10:07:08 UTC.
+- **Files:** backend/updater/download.go and download_test.go; one addition and one deletion.
+- **Code changes:** stageVerifiedPayloadFromCache now returns stagedInfo (the Lstat result after the copy/close and final pathname SameFile validation), not temporaryInfo captured when the empty staging file was first created. TestStageVerifiedPayloadLogsInstallTargetSeparatelyFromCache now sets TDRIVE_CACHE_TRACE=1 so the expected success-path LogStagingWrite entry is emitted.
+- **Root cause/motivation:** The service needs to retain metadata for the final fully written staging file, not the zero-length or pre-copy metadata captured when the temp was opened. The new test from #136 also assumed success logs were unconditional, despite the trace flag intentionally gating success telemetry.
+- **Status:** **Updater staging result correctness and test setup corrected.**
+- **Classification:** File identity/metadata; test logging configuration.
+- **Pros/cons:** Ensures the returned FileInfo represents the actual completed staged payload and makes the privacy/opt-in telemetry test deterministic. It does not change the installer input bytes or checksum procedure.
+- **Tests/validation:** Updates the updater handoff trace test; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #140 classifies downloaded output staged in the destination directory separately from cache and source-local temp files.
+
+## Commit #140 — trace destination-local file download staging
+
+- **SHA:** [1166102dc69f79823f9f91c2e2063040c58ec17e](https://github.com/silicon-valley-mafia/TDrive/commit/1166102dc69f79823f9f91c2e2063040c58ec17e)
+- **Message/date:** feat: trace destination-local download staging — Deepesh J, 2026-12-02 12:23:10 UTC.
+- **Files:** backend/datadir/datadir.go and tests; backend/services/file/download_file.go and download_staging.go; 54 additions and 5 deletions.
+- **Code changes:** LogStagingWrite now recognizes `download-final`, `download-ciphertext`, `download-part` and `folder-download-workspace` as `destination_local`, distinct from cache-backed `tdrive_cache`, source-local `source_local`, OS temporary workspace and updater `install_target`. Successful staging logs return early unless TDRIVE_CACHE_TRACE is enabled; failures remain logged. downloadProjectedFileToPath tracks a named resultErr and logs the final assembled temp, encrypted ciphertext staging and per-part temps. It logs byte count after output-size verification, and emits another failure trace on close error. Folder download staging logs workspace creation. Adds a datadir test creating a file in the destination directory and asserting the `destination_local` label/byte count appear without the filename or payload content.
+- **Root cause/motivation:** Previous tracing mostly categorized cache and OS-temp writes; downloaded files are assembled in a temp beside the destination before atomic replacement, which is a separate storage path with its own capacity/permission failure mode.
+- **Status:** **Destination-local transfer staging telemetry added.**
+- **Classification:** Download transfer staging; storage diagnostics; privacy-preserving telemetry.
+- **Pros/cons:** Distinguishes destination-volume pressure from cache/source/OS temp pressure and avoids exposing names/contents. The classification is component-name based; new destination-local download paths must use one of the recognized component labels to be reported correctly. In `downloadProjectedFileToPath`, the success log is emitted before Close; close errors are logged separately, but a later final-rename failure occurs after success logging and is not itself passed to LogStagingWrite by this patch.
+- **Tests/validation:** Extends TestLogTempFileWriteDistinguishesCacheAndSourceLocalStaging with a destination-local download sample and absence-of-path/content assertions. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Continue at #141; verify later staging instrumentation covers every destination-local download and folder path, and keep success logging opt-in with sanitized error metadata.
