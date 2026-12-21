@@ -22,7 +22,7 @@ After the final assertions, the test deliberately throws an error containing the
 - **Runtime / backend:** No runtime package, API, data model, configuration, or backend behavior is changed by the unique PR #5 commit.
 - **Frontend production code:** No production frontend module is changed by the unique commit.
 - **Test architecture:** One existing Playwright E2E test is augmented with an in-test stopwatch and stage labels. It measures wall-clock elapsed time with `Date.now()`; timings are emitted in the thrown error rather than in a structured report or CI artifact.
-- **Shared inherited architecture:** PR #5 carries the same URL-import, acquisition, cloud-share, Telegram post, X/YouTube media, Internet Archive, CLI, resolver, egress-policy, prefetch, retry, and related frontend/backend work already documented in PR-03. This audit does not reclassify that inherited feature set as newly introduced by PR #5. See [PR-03 deep analysis](../PR-03/analysis/DEEP-ANALYSIS.md) and [PR-03 commit ledger](../PR-03/commits/COMMITS.md).
+- **Shared inherited architecture:** PR #5 carries the same URL-import, acquisition, cloud-share, Telegram post, X/YouTube media, Internet Archive, CLI, resolver, egress-policy, prefetch, retry, and related frontend/backend work already documented in PR-03. This audit does not reclassify that inherited feature set as newly introduced by PR #5. See [PR-03 deep analysis](../../PR-03/analysis/DEEP-ANALYSIS.md) and [PR-03 commit ledger](../../PR-03/commits/COMMITS.md).
 
 ## Commit-by-commit patterns
 
