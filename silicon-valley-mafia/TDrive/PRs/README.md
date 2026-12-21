@@ -19,7 +19,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | #1 | [PR-01/](PR-01/) | 35 | 35 | Complete |
 | #2 | [PR-02/](PR-02/) | 522 | 522 | Complete |
 | #3 | [PR-03/](PR-03/) | 423 | 423 | Complete |
-| #4 | [PR-04/](PR-04/) | 1,079* | 720 | In progress |
+| #4 | [PR-04/](PR-04/) | 1,079* | 898 | In progress |
 | #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
 | #6 | [PR-06/](PR-06/) | 7 | 7 | Complete |
 | #7 | [PR-07/](PR-07/) | Pending | Pending | Pending |
@@ -142,7 +142,7 @@ Important review findings retained in the ledger:
 - Remaining technical concerns include helper-tool rate shares not forming a strict aggregate bandwidth cap; preflight free-space checks not reserving combined bytes for concurrent prefetch; CLI JSON output serializing raw signed URLs despite terminal redaction; in-memory retry and simplified restart-pending state; and native browser/WebView behavior requiring real-platform verification.
 - No merge, approval, close or ready action was performed.
 
-**Completed audit counts:** PR #1 35/35; PR #2 522/522; PR #3 423/423; PR #6 7/7. PR #4 is in progress at 720/1,079 commits; PRs #5 and #7–#18 remain pending.
+**Completed audit counts:** PR #1 35/35; PR #2 522/522; PR #3 423/423; PR #6 7/7. PR #4 is in progress at 898/1,079 commits; PRs #5 and #7–#18 remain pending.
 
 ## PR #4 audit update — commits 701–720 (2026-12-21)
 
@@ -150,4 +150,10 @@ The detailed PR #4 ledger now covers **720 of 1,079 commits**. This batch comple
 
 The exact parent graph was retained, including #717 as a parallel U3 reviewer-note commit descending from #709 rather than the W-13–W-19 cache chain. Historical CI reports for runs 48362189885, 48364679105 and 48366084536 remain attributed source-log snapshots; no terminal exact-head green result for #720 was independently verified. No local Go or frontend tests were run during this documentation pass.
 
-**Last documented:** #720, `b0d7d1bf432f990793f53abcd12be2eb6929dba6`. **Next:** #721, `ec80d96e84110bf119fee1be52de7d99939ac497`. **359 commits remain.** Source TDrive remains read-only.
+**Last documented:** #898, `ff5c0f9661d9f630706da97009007fa49eb0f524`. **Next:** #899, `4d58656496fac000e28a4310253ba89978a87bd6`. **181 commits remain.** Source TDrive remains read-only.
+
+## PR #4 audit update — commits 721–898 (2026-12-21)
+
+The detailed PR #4 ledger now covers **898 of 1,079 commits**. These records span multiple parallel parent branches and include Windows/cache-path identity fixes and fail-closed volume handling; U3 drag/drop and selective-review hardening; URL preflight and cancellable review sessions; X/YouTube platform resolution with policy-controlled helper tools and resumable acquisition; Internet Archive item/folder/collection import; the optional Save To picker with recents, cross-drive switching, retries and duplicate checks; playlist discovery, download-ahead, shared rate limiting and response-digest checks; and the Storage settings/CLI system with cache usage, cleanup, separate staging, portable mode and diagnostics.
+
+The parent graph was preserved across playlist, cache-storage, platform-import and Archive branches. The source `.review/` handover directory was deleted by #841/#842 while feature work continued; that housekeeping does not constitute review sign-off or proof that all requirements passed. CI notes remain attributed source snapshots unless terminally verified. No local Go, frontend, race, build or Wails-generation tests were run during this documentation pass.
