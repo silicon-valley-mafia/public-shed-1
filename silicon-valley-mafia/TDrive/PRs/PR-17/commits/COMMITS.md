@@ -7,7 +7,7 @@
 - **Incremental ancestry:** PR #16 head `0242914400ed5a1b7fcefba01fdf6045995e5dc6` to PR #17 is diverged, ahead 5 / behind 1; merge base `697ba6f4799dd659f9aabf5d9bfe13b0caec7bb3` (PR #16 locale commit #1071).
 - **Ancestry distinction:** PR #16 #1072 (`0242914`) is not an ancestor. PR #17 #1073 (`433987b`) has the same 29 paths, resulting blob SHAs and patch text as PR #16 #1072. This is an exact file-content replay, not a distinct implementation.
 - **Incremental suffix:** five commits, numbered #1073–#1077.
-- **Inherited coverage:** The common prefix contains 1,072 source commits and 1,071 detailed records. Adding five PR #17 entries gives **1,076/1,077 cumulative coverage**. Preserve the inherited unmatched SHA from PR #8.
+- **Inherited coverage:** The common prefix contains 1,072 source commits and all 1,072 now have SHA records, including the supplemental PR #8 source-position #698 entry. Adding five PR #17 entries gives **1,077/1,077 cumulative coverage**.
 - **State:** Closed, draft, unmerged; explicit CI-only staging for `integration/pr2-pr3`; “Do not merge”.
 - **Dates:** UTC. Full SHA and direct source commit link are included for each incremental entry.
 

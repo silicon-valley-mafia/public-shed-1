@@ -6,7 +6,7 @@
 - **Compare:** 1,073 master-to-head commits; 588 changed files; +77,209 / −2,210.
 - **Incremental ancestry:** PR #15 head `08abcf76b1a582d35a4cc48b484856b5ab6d4a9d` to PR #16 is diverged, ahead 2 / behind 2; merge base `c730da513476ee0a47b1a25abf2ae98a929b9832` (PR #15's privacy/logout commit #1071).
 - **Branch-local numbering:** PR #15's locale commits #1072–#1073 are not ancestors. PR #16 has its own suffix #1071–#1072: one consolidated 24-locale translation commit, followed by the bug-fix batch.
-- **Inherited coverage:** The common prefix has 1,071 source commits and 1,070 detailed records because one inherited PR #8 compare SHA remains unmatched. With the two PR #16 records, cumulative coverage = **1,072/1,073**.
+- **Inherited coverage:** The common prefix has 1,071 source commits and all 1,071 now have SHA records, including the supplemental PR #8 source-position #698 entry. With the two PR #16 records, cumulative coverage = **1,073/1,073**.
 - **State:** Closed, draft, unmerged; explicit CI-only staging for `integration/pr2-pr3`; “Do not merge”.
 - **Dates:** UTC. Full SHA and direct source commit link are included for each incremental entry.
 

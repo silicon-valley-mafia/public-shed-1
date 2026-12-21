@@ -6,7 +6,7 @@
 - **Compare:** 1,074 master-to-head commits; 583 changed files; +76,126 / −2,173.
 - **Incremental ancestry:** PR #12 head `91289dc9c28bfe187a4e9eb3853122d368eb6a2e` to this head is diverged, ahead 46 / behind 1; merge base `78c79f3066e49c194a34e711b3ab5b05ac8f855f` (PR #12 commit #1028).
 - **Branch-local numbering:** PR #12's alternate screenshot workflow commit #1029 is not an ancestor. PR #13 #1029 is its own Mount screenshot refresh; this ledger continues #1029–#1074.
-- **Inherited coverage:** 1,028 source commits precede the suffix; inherited records cover 1,027 because one PR #8 SHA remains unmatched. With 46 new records, cumulative coverage = **1,073/1,074**.
+- **Inherited coverage:** 1,028 source commits precede the suffix and all 1,028 now have SHA records, including the supplemental PR #8 source-position #698 entry. With 46 new records, cumulative coverage = **1,074/1,074**.
 - **State:** Closed, draft, unmerged; explicit “do not merge”. This is a temporary CI validation branch, not proof that its changes landed on the integration branch.
 - **Dates:** UTC. Full SHA and direct commit link are provided for every incremental entry below.
 

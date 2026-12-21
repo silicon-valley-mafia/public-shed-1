@@ -5,7 +5,7 @@
 - **State:** Closed, draft, unmerged; explicit `[DO NOT MERGE]`.
 - **Full compare:** 1,029 commits from master; 526 changed files; +71,478 / −2,976.
 - **Ancestry:** PR #11 head `5ab2662eb4eb5c6da78c4ce83b9f194ea3777c06` → PR #12 head returns `diverged`, ahead 3 / behind 1, merge base `2bb26c637b7faafb86a520090a38d6990b13c592` (PR #11 commit #1026). PR #11's workflow commit `5ab2662` is not an ancestor. PR #12's own branch-local suffix is #1027–#1029.
-- **Inherited history:** The common prefix has 1,026 source commits and 1,025 detailed records: PR #8 contributes 955/956; PR #9 commits #957–#983 contribute 27; PR #10 commits #984–#985 contribute two; PR #11 commits #986–#1026 contribute 41. PR #11's alternate-branch workflow #1027 is excluded. With PR #12's three new records the cumulative coverage is 1,028/1,029. Preserve the single unmatched inherited SHA.
+- **Inherited history:** The common prefix has 1,026 source commits and 1,026 detailed SHA records: PR #8 contributes all 956 source SHAs (955 numbered legacy entries plus the supplemental source-position #698 record); PR #9 commits #957–#983 contribute 27; PR #10 commits #984–#985 contribute two; PR #11 commits #986–#1026 contribute 41. PR #11's alternate-branch workflow #1027 is excluded. With PR #12's three new records the cumulative coverage is 1,029/1,029.
 - **Branch-local numbering note:** #1027 in this ledger is `00cd0d4` (screenshot refresh), not PR #11's #1027 workflow commit `5ab2662`; those commits are on divergent branches.
 - Dates are UTC. PNG files are binary; image changes are counted by file rather than meaningful line totals.
 

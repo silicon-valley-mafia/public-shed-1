@@ -5,7 +5,7 @@
 - **State:** Closed, draft, unmerged; explicit DO NOT MERGE.
 - **Full compare:** 1,027 commits from master; 525 changed files; +71,472 / −2,976.
 - **Ancestry:** PR #10 head 6aeea5a3209a571ff5cca5c38dae6ea8cab191cf → PR #11 head returns diverged, 42 ahead / 1 behind, merge base ec679917604370898f5bdede68823962e3377134 (PR #10 commit #985). PR #10's #986 workflow commit is not an ancestor; PR #11's own suffix is #986–#1027.
-- **Inherited history:** PR #8 supplies 955 detailed records for 956 source commits; PR #9 commits #957–#983 add 27 shared records; PR #10 commits #984–#985 add two. PR #9's non-ancestor workflow commit #984 is excluded. The inherited prefix therefore has 984 records for 985 commits. With PR #11's 42 new records the cumulative coverage is 1,026/1,027; preserve the single inherited unmatched SHA.
+- **Inherited history:** PR #8 supplies complete SHA coverage for all 956 source commits through 955 numbered legacy records plus the supplemental source-position #698 record; PR #9 commits #957–#983 add 27 shared records; PR #10 commits #984–#985 add two. PR #9's non-ancestor workflow commit #984 is excluded. The inherited prefix therefore has 985 records for 985 commits. With PR #11's 42 new records the cumulative coverage is 1,027/1,027.
 - Dates are UTC. Diff statistics are GitHub commit statistics; binary screenshot changes are listed by file count where line stats are unavailable.
 
 | # | Full SHA | Date (UTC) | Subject | Diff | Change summary |

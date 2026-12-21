@@ -5,7 +5,7 @@
 - **State:** Closed, draft, unmerged; explicit `[DO NOT MERGE]`.
 - **Full compare:** 986 commits from master; 499 changed files; +68,206 / −2,955.
 - **Ancestry:** Comparing PR #9 head `b9d4558c4c1b6d01638bd611456678748a78037b` to PR #10 head gives `diverged`, ahead 3 / behind 1, merge base `66d94e7b4f798707d140c3de6c01cc8c859d56e0` (PR #9 commit #983). PR #9's final CI commit #984 is not in PR #10's ancestry. PR #10's own three-commit suffix is numbered #984–#986.
-- **Inherited ledger:** The common prefix includes 955 documented records from PR #8's 956-commit compare, plus PR #9 commits #957–#983 (27 records). The one unmatched SHA remains in the inherited prefix; PR #9's non-ancestor #984 entry is excluded. This gives 982 inherited records for 983 inherited commits; PR #10's three new records bring coverage to 985/986.
+- **Inherited ledger:** The common prefix includes all 956 PR #8 source SHAs (955 numbered legacy records plus the supplemental source-position #698 record), plus PR #9 commits #957–#983 (27 records). PR #9's non-ancestor #984 entry is excluded. The inherited prefix therefore has 983 records for 983 commits; PR #10's three new records bring cumulative SHA coverage to 986/986.
 - Dates are UTC. Diff counts are GitHub commit statistics. Binary PNGs do not contribute line additions; #984's directory contains 64 PNGs plus its index.
 
 | # | Full SHA | Date (UTC) | Subject | Diff | Change summary |

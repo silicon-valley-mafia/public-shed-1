@@ -7,7 +7,7 @@
 - **Incremental ancestry:** PR #17 head `47ed560a8bf01ae2cfdd6ddc445c94b84bc83267` to PR #18 is diverged, ahead 2 / behind 4; merge base `433987b463e2fb440a965d819592cd9e5bacc101` (PR #17 #1073).
 - **Incremental suffix:** two commits, #1074–#1075.
 - **Critical replay distinction:** PR #18 #1074 has the same Git tree SHA as PR #17 HEAD (`c662da7fe3d857dc341a28a1c4dbfb62f5eb4f9e`). It consolidates PR #17 commits #1074–#1077; its 67-path set is exactly that four-commit union. It adds no new tree content.
-- **Inherited coverage:** The common prefix contains 1,073 source commits and 1,072 detailed records (one inherited PR #8 compare SHA remains unmatched). With two PR #18 records cumulative coverage = **1,074/1,075**.
+- **Inherited coverage:** The common prefix contains 1,073 source commits and all 1,073 now have SHA records, including the supplemental PR #8 source-position #698 entry. With two PR #18 records cumulative coverage = **1,075/1,075**.
 - **State:** Closed, draft, unmerged; explicit CI-only staging for `integration/pr2-pr3`; “Do not merge”.
 - **Dates:** UTC. Full SHA and direct source commit link are included for each incremental entry.
 

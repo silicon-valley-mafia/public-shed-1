@@ -4,7 +4,7 @@
 - **Base/head:** `master` `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24` → `ci-only/pr217-screenshots` `b9d4558c4c1b6d01638bd611456678748a78037b`.
 - **State:** Closed, draft, unmerged; explicit `[DO NOT MERGE]`.
 - **Inventory:** 984 commits from master. PR #8 head `9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f` is the merge base; PR #9 adds 28 commits (#957–#984).
-- **Inherited history:** See [PR #8's commit ledger](../../PR-08/commits/COMMITS.md) for the shared 956-commit prefix. That ledger has 955 records for 956 source commits, so cumulative coverage is 983/984. The unmatched SHA is not guessed.
+- **Inherited history:** See [PR #8's commit ledger](../../PR-08/commits/COMMITS.md) for the shared 956-commit prefix. It now covers all 956 source SHAs through 955 numbered legacy records plus one supplemental record at source compare position #698. PR #9's 28 incremental commits bring cumulative SHA coverage to 984/984; PR #8's legacy identifiers are preserved.
 - Dates are UTC. Diff counts are GitHub commit stats; summaries are diff-grounded.
 
 | # | Full SHA | Date (UTC) | Subject | Diff | Summary |
