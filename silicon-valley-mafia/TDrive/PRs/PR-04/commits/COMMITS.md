@@ -7426,3 +7426,70 @@ No commit has been documented yet. The section will be populated only after the 
 - **Tests/validation:** Review/Directive/matrix only [skip ci], no code/test changes. Exact-SHA check-runs returned zero.
 - **Follow-up:** Finish C-U3-7, U3 cleanup and stale-dragState, Phase F1–F10, remaining V/X/T rows, then Phase Z and manual OS steps. No READY status until no U/P/M/C rows and Z-4 evidence recorded.
 
+
+
+## Commit #566 — record D-R4-4 test-first work and cancellations of CI runs 368/369
+
+- **SHA:** [0f6a0d9b73124e0707b75b9e01f71e53dfd169d2](https://github.com/silicon-valley-mafia/TDrive/commit/0f6a0d9b73124e0707b75b9e01f71e53dfd169d2)
+- **Message/date:** CI: record D-R4-4 test run cancellations [skip ci] — svm-mcp-reserve bot, 2026-12-09 12:44:37 UTC.
+- **Files:** .review/AGENT-LOG.md; 10 additions.
+- **Code changes:** Records state on PR #2 branch feature/configurable-cache-location, with D-R4-4 test-only commit 113581c included in the code tree. It restates the regression: with Budget(100), 80 already reserved and a 60-byte waiter, reducing limit to 50 should keep the old waiter waiting; a new 51-byte request at 50 should still be rejected; after raising limit and releasing the original reservation the waiter should proceed. It reports run 48303540066 (run 368) was cancelled wholesale by a reviewer commit superseding it, and run 48303828901 (run 369) was also cancelled shortly after Tests/frontend began downloading golang.org/x/term and Static started staticcheck. Neither run produced a test result or compile-gate result.
+- **Root cause/motivation:** The D-R4-4 test-first regression had been pushed, but CI was cancelled before the red baseline could be observed. The handover explains that production budget code must not be changed without the test failure and compile gate being recorded.
+- **Status:** **Test-first patch pending; no pass or red test result is available.** The source logic is expected to fail, but this has not been established by a completed CI job.
+- **Classification:** CI cancellation evidence; session continuity; dynamic memory budget regression.
+- **Pros/cons:** Explicitly distinguishes cancelled runs from failed tests and does not overclaim. Repeated cancellation delays the test-first evidence chain and requires a reviewer/owner decision or a later scheduled run.
+- **Tests/validation:** No test changes in this log commit. Runs 48303540066 and 48303828901 are source-agent reported as cancelled before Go tests/Static completed. Exact-SHA check-runs for #566 returned zero.
+- **Follow-up:** #570 adds cancellation semantics; continue with the four-code-commit CI budget and avoid claiming D-R4-4 red/green until an executed batch reaches the target Go test and Static.
+
+## Commit #567 — re-confirm owner's one-workflow-per-four-code-commits CI budget for PR #3
+
+- **SHA:** [7b1127f8a492b0b2897bdf08e7eb91c62f358ca9](https://github.com/silicon-valley-mafia/TDrive/commit/7b1127f8a492b0b2897bdf08e7eb91c62f358ca9)
+- **Message/date:** review: CI budget is owner rule 2 again - one workflow run per 4 code commits (owner 2026-12-09 18:11 IST) [skip ci] — silicon-valley-mafia, 2026-12-09 12:45:13 UTC.
+- **Files:** .review/DIRECTIVE.md, .review/REVIEW.md and .review/START-HERE.md; 10 additions/deletions.
+- **Code changes:** Restores the owner's CI budget rule in the PR #3 session-start instructions: one workflow run for every four code commits. Code commits 1–3 in a batch use [skip ci]; commit 4 triggers CI and must be the last commit in that push, because GitHub reads the HEAD commit's skip marker. Review-log-only commits always [skip ci] and do not count. Phase Z's repeated full-run and mutation proofs are to be performed by the reviewer on its own runner; agents should record test names/required evidence and must not push mutation branches or trigger extra runs. Corrects the earlier conflict where START-HERE said every code commit should trigger CI despite the README's four-code-commit budget. The review note says a preceding reviewer commit d10d5b1 lacked [skip ci] and started run 48304064489, which the reviewer cancelled.
+- **Root cause/motivation:** Conflicting session-start instructions had unintentionally overridden the owner's earlier four-code-commit CI budget, generating extra/cancelled workflows. Owner reconfirmed the budget at 18:11 IST.
+- **Status:** **Reviewer process rule only; no product source changes.**
+- **Classification:** CI governance; workflow budget; reviewer-run final validation.
+- **Pros/cons:** Reduces unnecessary CI runs and reserves expensive repeated/fuzz/mutation runs for the reviewer. The push boundary matters: a [skip ci] log-only commit after the fourth code commit suppresses the workflow, so the triggering code commit must be the push's HEAD or the log must be pushed first. This supersedes the previous “every code commit runs CI” instruction.
+- **Tests/validation:** Review/process documentation only [skip ci]; no product tests. Exact-SHA check-runs returned zero.
+- **Follow-up:** Apply this CI cadence to PR #3 changes; PR #2 receives the parallel owner-rule correction in #568. Treat this owner-level requirement as higher priority than earlier contradictory bootstrap text.
+
+## Commit #568 — apply the same four-code-commit CI budget to PR #2
+
+- **SHA:** [357809c99301feec761c6a7a3fe5704840fae086](https://github.com/silicon-valley-mafia/TDrive/commit/357809c99301feec761c6a7a3fe5704840fae086)
+- **Message/date:** review: CI budget is owner rule 2 again - one workflow run per 4 code commits (owner 2026-12-09 18:11 IST) [skip ci] — silicon-valley-mafia, 2026-12-09 12:45:13 UTC.
+- **Files:** .review/DIRECTIVE.md, .review/REVIEW.md and .review/START-HERE.md; 12 additions/deletions.
+- **Code changes:** Mirrors the PR #3 rule in PR #2's branch-specific reviewer instructions: one workflow run per four code commits; first three code commits use [skip ci]; fourth code commit triggers CI and must be the last commit of its push. Review-only commits are [skip ci]. Phase Z's three consecutive full runs and mutation checks belong to the reviewer runner, not an agent pushing additional CI workflows. Changes the compile-gate language from after every code push to after each CI-running batch. The log explains the preceding reviewer commit e45aef9 had no [skip ci] and started run 48303828901, which the reviewer cancelled.
+- **Root cause/motivation:** Ensure PR #2's START-HERE and DIRECTIVE agree with the owner-reconfirmed CI budget and avoid redundant cancelled workflows.
+- **Status:** **Reviewer process rule only; no product code changes.**
+- **Classification:** CI governance; PR #2 branch rules; run-budget enforcement.
+- **Pros/cons:** Removes instruction conflict and makes the four-commit boundary explicit. It is important that log-only commits not inadvertently follow a fourth code commit on the same push, because GitHub evaluates the head commit's skip marker. The branch-specific rule must not be confused with PR #3's work queue.
+- **Tests/validation:** Review/process documentation only [skip ci]. Exact-SHA check-runs returned zero.
+- **Follow-up:** Apply owner rule 2 to all future PR #2 code batches; ensure reviewer handles Phase Z repeated/fuzz/mutation validation on its own runner.
+
+## Commit #569 — recover the C-U3-7 review-mode implementation handover
+
+- **SHA:** [c3e8a5cbf425ab89be0c7c8b884859bd5b8fbe79](https://github.com/silicon-valley-mafia/TDrive/commit/c3e8a5cbf425ab89be0c7c8b884859bd5b8fbe79)
+- **Message/date:** U3: record recovered C-U3-7 session state [skip ci] — Deepesh J, 2026-12-09 12:50:02 UTC.
+- **Files:** .review/AGENT-LOG.md; 9 additions.
+- **Code changes:** Records PR #3 session recovery on feature/url-import at head 7b1127f. It states C-U3-7 is now active after D-U3-7 closed and owner added Phase F/Phase Z. The C-U3-7 owner ruling is explicit: Settings preference “Dropped and pasted files” with “Review before importing” as default and “Import immediately” as selectable alternative. It records run 48299674446 on D7 code head 8d59872: race/Linux/Windows/Static/bindings/Browser/Android passed; Tests/frontend had 2,517 pass / 1 fail, specifically the URL-list review-modal test at transfers.dom.test.ts:1664; Darwin/iOS/separate WebKit were cancelled or queued; Store skipped. It also records run 48304064489 was cancelled because reviewer commit d10d5b1 omitted [skip ci]. The next work item is to inspect the frontend drop/paste controller, modal store and Settings persistence, then add six owner-required test-first cases.
+- **Root cause/motivation:** Preserve the C-U3-7 work queue and its known red test after the review ruling and newer Phase F/Z scope changes.
+- **Status:** **Agent-log-only session state.** The review-first workflow remains unimplemented here.
+- **Classification:** Session recovery; owner UX decision; frontend test-first handover; CI cancellation note.
+- **Pros/cons:** Keeps URL-list review failure clearly separate from the already-completed D7 backend filename checks. It also records the revised CI budget and branch-specific next step. No code implementation is included.
+- **Tests/validation:** Log-only [skip ci]. Run 48299674446 details are source-log reported on D7 head 8d59872, not this commit; exact-SHA check-runs returned zero.
+- **Follow-up:** Implement six test-first C-U3-7 behaviors and persisted settings. Then U3 finish, Phase F1–F10, V/X/T, sweep and Phase Z before READY.
+
+## Commit #570 — add cancellation coverage for a budget waiter after a limit decrease
+
+- **SHA:** [3d7994bd6ba76dc9327557f1e3bdab12dfbe5e4d](https://github.com/silicon-valley-mafia/TDrive/commit/3d7994bd6ba76dc9327557f1e3bdab12dfbe5e4d)
+- **Message/date:** D-R4-4: cover cancellation of a waiter after limit decrease [skip ci] — svm-mcp-reserve bot, 2026-12-09 12:52:51 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/memorylimit/budget_test.go; 54 additions.
+- **Code changes:** Adds TestBudgetWaiterCanBeCancelledAfterLimitDecrease using testing/synctest. It reserves 80 bytes from Budget(100), starts a cancellable 60-byte waiter and waits for it to block. SetLimit(50) must not settle the existing waiter; the test confirms it is still pending. It then cancels the waiter's context, waits for the goroutine, requires context.Canceled and no reservation, releases the original 80-byte hold and asserts Used()==0. This complements #563's test that the existing waiter eventually succeeds after the limit is restored and capacity freed.
+- **Root cause/motivation:** D-R4-4 changes the rule for already-admitted waiters when a limit is reduced. The fix must preserve both wait semantics and cancellation; a waiter that cannot be admitted must still wake and release cleanly when its context is cancelled.
+- **Status:** **Test-only regression; budget.go remains unchanged.** Both D-R4-4 tests are still in the failing-parent baseline until the four-code-commit CI batch provides evidence.
+- **Classification:** Memory-budget waiter semantics; context cancellation; dynamic limit reduction; synctest.
+- **Pros/cons:** Verifies an existing waiter survives a limit decrease until its own cancellation, returns the correct sentinel and leaves no used-byte reservation. It does not alter the requirement that new requests above the reduced limit fail immediately. The test is paired with #563 to cover both recovery and cancellation paths.
+- **Tests/validation:** Adds TestBudgetWaiterCanBeCancelledAfterLimitDecrease. The agent log says this is code commit 2/4 of the D-R4-4 batch and runs 368/369 had been cancelled before Go tests; no red baseline result is available yet. Exact-SHA check-runs returned zero.
+- **Follow-up:** Add the separate boundary regression for a new request made after limit reduction, then trigger the batch's fourth code commit and record main/race/static results. Do not change budget.go until the test-first failure is confirmed.
+
