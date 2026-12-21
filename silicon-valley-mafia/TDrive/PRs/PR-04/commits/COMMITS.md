@@ -15296,3 +15296,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Pending cache cleanup and logout wipes remain deferred until a later normal app startup. CLI operations must continue to use the no-cleanup path whenever they can run beside the application.
 - **Tests / validation:** Adds TestLoadCustomCacheLocationWithoutCleanupKeepsScheduledCache; no local Go/filesystem test was run in this documentation task.
 - **Follow-up:** #1059 extends case-folded unique naming to imported subfolders and archive-root names.
+
+## Commit #1059 — exclude yt-dlp post-processing temp files from the import byte watchdog
+
+- **SHA:** [9467578d251b81ce353ff0b9f2a8ef1438162a23](https://github.com/silicon-valley-mafia/TDrive/commit/9467578d251b81ce353ff0b9f2a8ef1438162a23)
+- **Parent:** 032bfa3c2404657fcd4699dc94b90c11860c8cf4 (#1058).
+- **Message:** fix: stop counting yt-dlp merge temp files against import limits
+- **Author/date:** silicon-valley-mafia — 2026-12-15 18:37:59 UTC.
+- **Files changed:** backend/services/file/url_acquire.go (21 additions, 4 deletions); url_acquire_test.go (25 additions).
+- **Code changes:** Adds an optional skipFile predicate to directorySize and stores it on stagingWatchdog. The yt-dlp acquisition watchdog now skips filenames containing ".temp." via ytdlpPostprocessTemp. FFmpeg/yt-dlp may temporarily have the two source formats and a growing merged output beside each other; counting all three against the final staged-payload cap double-counted a transient intermediate. The final output remains subject to the normal size validation after yt-dlp finishes. Error handling also avoids returning context.DeadlineExceeded as though it were a watchdog size-limit cause.
+- **Root cause / motivation:** A valid merge could temporarily make the staging directory appear larger than the permitted download size even though the eventual output fit the cap.
+- **Status:** **Production yt-dlp staging-accounting correction plus regression test.**
+- **Classification:** URL/media acquisition; FFmpeg temporary-file accounting; staged-size enforcement.
+- **Pros:** Prevents a temporary merge artifact from causing a false too-large cancellation while retaining final-payload validation.
+- **Cons / risks:** The exclusion is filename-pattern based, so it depends on the helper tool's naming convention. It must remain narrow; excluding arbitrary temporary files could undercount real payload growth.
+- **Tests / validation:** Adds a watchdog test where the source-format files total 700 bytes and the 700-byte merge temp is excluded under a 1,000-byte cap. No local Go/yt-dlp test was run in this documentation task.
+- **Follow-up:** #1060 applies case-insensitive portable naming to all imported subfolders and archive-root stripping.
+
+## Commit #1060 — name imported subfolders and archive roots without case-only collisions
+
+- **SHA:** [440b0d1d4e54c75ced0fa9bc65690a484e9afa1b](https://github.com/silicon-valley-mafia/TDrive/commit/440b0d1d4e54c75ced0fa9bc65690a484e9afa1b)
+- **Parent:** 9467578d251b81ce353ff0b9f2a8ef1438162a23 (#1059).
+- **Message:** fix: name imported subfolders and archive roots ignoring case
+- **Author/date:** silicon-valley-mafia — 2026-12-15 18:38:08 UTC.
+- **Files changed:** backend/services/file/import.go (8 additions, 6 deletions); import_name_conflict_test.go (52 additions); import_tree.go (7 additions, 7 deletions).
+- **Code changes:** Extends nextFreeImportFolderName to every imported folder, not only the top-level directory. Case-sensitive sources such as Docs and docs, or archive members that contain a file/folder name collision, receive a free portable sibling name instead of a generated projection alias. Reworks stripArchiveRoot to inspect the first path segment and compare it to the archive root using strings.EqualFold. This handles ZIPs that contain differently cased spellings such as Backup/a and backup/b, stripping all variants of the same logical archive root while leaving unrelated prefixes intact.
+- **Root cause / motivation:** The previous fix covered imported root folders, but nested case-variant folders and archives with inconsistent root casing could still create aliases or duplicate-looking top-level paths.
+- **Status:** **Production import-tree and archive-path normalization correction plus tests.**
+- **Classification:** Import tree naming; archive-root normalization; portable case-folding.
+- **Pros:** Applies the portable sibling-name rule recursively and makes archive root stripping resilient to case variation.
+- **Cons / risks:** Case-folded archive-root stripping treats differently cased first segments as one root; this is intentional for portable paths but must not strip a genuinely distinct first-level directory that merely differs by case.
+- **Tests / validation:** Adds import tests for two source subfolders differing only by case and table-driven archive-root stripping cases for mixed casing, exact root, unrelated names and prefix-like names. The case-variant directory test skips on filesystems that themselves ignore case. No local Go/import test was run.
+- **Follow-up:** #1061 prevents an asynchronous duplicate check from queueing a stale URL-import selection.
+
+## Commit #1061 — queue the current URL-import selection after an asynchronous duplicate check
+
+- **SHA:** [755999bc2b8e2806b770e05089f4d81494717631](https://github.com/silicon-valley-mafia/TDrive/commit/755999bc2b8e2806b770e05089f4d81494717631)
+- **Parent:** 440b0d1d4e54c75ced0fa9bc65690a484e9afa1b (#1060).
+- **Message:** fix: queue the current link list after the duplicate check
+- **Author/date:** silicon-valley-mafia — 2026-12-15 18:38:17 UTC.
+- **Files changed:** frontend/src/ui/modals/UrlImportModal.svelte (7 additions, 1 deletion).
+- **Code changes:** After the duplicate-check request completes, the modal first verifies it remains open. It then compares both the active payload identity and a serialization of the current confirmed items against the items that were checked. If the user changed rows, names or the Encrypt selection while the check was in flight, the modal restarts queue() against the current selection rather than confirming the captured stale list.
+- **Root cause / motivation:** The user could edit the URL review while a duplicate lookup was awaiting the backend. The old completion path checked only that the same modal payload was open and could queue an outdated row set or encryption choice.
+- **Status:** **Frontend URL-import race correction.**
+- **Classification:** Modal asynchronous state; duplicate-check/confirm consistency.
+- **Pros:** Ensures queued items match the latest visible review state, including edited names and the per-batch encryption option.
+- **Cons / risks:** A changing selection may cause another duplicate check, so queue() must retain its own busy/serialization protections to avoid redundant or overlapping confirmation.
+- **Tests / validation:** No test file changed in this commit; no local Vitest or browser test was run.
+- **Follow-up:** #1062 clears the busy state on resumable-upload rows when their job status changes.
+
+## Commit #1062 — re-enable resumable-upload row actions after the job changes state
+
+- **SHA:** [23c4eef7c3849c3c9afdf536f4161b4319e278e8](https://github.com/silicon-valley-mafia/TDrive/commit/23c4eef7c3849c3c9afdf536f4161b4319e278e8)
+- **Parent:** 755999bc2b8e2806b770e05089f4d81494717631 (#1061).
+- **Message:** fix: re-enable upload row buttons when a resumed upload changes state
+- **Author/date:** silicon-valley-mafia — 2026-12-15 18:38:26 UTC.
+- **Files changed:** frontend/src/ui/mobile/MobileResumableUploadRow.svelte (3 additions); frontend/src/ui/notifications/ResumableUploadRow.svelte (3 additions).
+- **Code changes:** In both desktop notification and mobile Transfers resumable-upload rows, the status-change handler now clears the local busy flag when the job status changes. This releases the buttons after Check/Retry resolves and the job transitions to a new state, allowing controls appropriate to the new state (such as Pause or Discard) to become interactive.
+- **Root cause / motivation:** A resumed upload's check/retry action could leave its row locally busy even after the backend reported a different job status, making the new available actions appear disabled.
+- **Status:** **Frontend desktop/mobile control-state correction.**
+- **Classification:** Resumable upload UI; state transition; action enablement.
+- **Pros:** Keeps the local busy indicator aligned with the backend job status on both surfaces.
+- **Cons / risks:** The row assumes a status change means the prior asynchronous check/retry action is complete; repeated or intermediate status transitions must not re-enable an action while a separate local operation is still active.
+- **Tests / validation:** No test file changed in this commit; no local Svelte/Vitest/mobile browser test was run.
+- **Follow-up:** #1063 raises URL imports to the picked-file 40 GiB cap and replaces the default wall-clock limit with progress-based stall detection.
+
+## Commit #1063 — allow URL imports up to 40 GiB and stop only when a download stalls
+
+- **SHA:** [b26667895d150e6c9947c421d83ce783c03a443e](https://github.com/silicon-valley-mafia/TDrive/commit/b26667895d150e6c9947c421d83ce783c03a443e)
+- **Parent:** 23c4eef7c3849c3c9afdf536f4161b4319e278e8 (#1062).
+- **Message:** fix: let link imports reach 40 GiB and run while they progress
+- **Author/date:** silicon-valley-mafia — 2026-12-15 19:08:28 UTC.
+- **Files changed:** backend/services/file/url_acquire.go (54 additions, 6 deletions); url_acquire_test.go (27 additions); url_download.go (10 additions, 4 deletions); url_download_test.go (6 additions).
+- **Code changes:** Sets URLDownloadMaxBytes to LargeFileMaxBytes, aligning link downloads with the same 40 GiB single-file limit as picked files. NewURLDownloader no longer installs a default OverallTimeout. A caller-supplied overall deadline remains supported, but the default direct-URL path relies on connect, response-header and idle timeouts rather than an arbitrary total elapsed duration. The yt-dlp path gains a ten-minute no-progress watchdog that watches both stage-directory size and tool output; aria2c uses stage growth as the progress signal because its periodic status output can continue even while a transfer is stalled. The watchdog ends a genuinely stalled helper operation with ErrURLDownloadTimeout. FFmpeg merge temp files remain excluded from size charging by #1059, but their growth still counts as progress for stall detection.
+- **Root cause / motivation:** A hard total duration could expire a large or rate-limited file that was still progressing, while the old 2 GB cap prevented link acquisition from using the same large-file path as picked files.
+- **Status:** **Production URL-download cap and timeout-policy change plus watchdog tests.**
+- **Classification:** URL import large-file support; no-progress watchdog; connect/header/idle timeout policy.
+- **Pros:** Aligns URL and local-file per-item caps and lets a slow large download continue while observable progress is being made.
+- **Cons / risks:** A transfer can now run for a long time if it continues making small amounts of progress. The ten-minute watchdog is specific to external helper acquisition; direct HTTP remains governed by transport idle/header/connect behavior and any caller-supplied deadline.
+- **Tests / validation:** Adds tests for a merge-temp file not triggering a size cap, stall detection with stage growth/tool output, and the URL cap/default no-overall-timeout contract. No local Go, HTTP, yt-dlp or aria2c test was run.
+- **Follow-up:** #1064 retains large URL/browser staging for resumable uploads and removes restrictive aggregate batch-byte limits.
+
+## Commit #1064 — retain large import workspaces for resume and size batches by item count and per-file cap
+
+- **SHA:** [d07cfddb44a32a8582cc6c55c90363297e827788](https://github.com/silicon-valley-mafia/TDrive/commit/d07cfddb44a32a8582cc6c55c90363297e827788)
+- **Parent:** b26667895d150e6c9947c421d83ce783c03a443e (#1063).
+- **Message:** fix: keep large link stages for resume and lift the batch byte cap
+- **Author/date:** silicon-valley-mafia — 2026-12-15 19:08:38 UTC.
+- **Files changed:** docs/architecture/transfers-and-mounts.md (8 additions, 3 deletions); generated frontend App binding comments; internal/app/app.go; url_archive_import.go; url_import_budget.go and url_import_budget_test.go.
+- **Code changes:** Replaces fixed aggregate byte budgets with budgets derived from each batch's maximum item count and the 40 GiB per-file limit. Ordinary batches are bounded by 20 items and allow two times the per-file cap per item, leaving room for one complete restart from zero; Internet Archive batches are bounded by 1,000 items with the same per-item allowance. Files are still downloaded/staged/uploaded one at a time, with per-file cap and available-cache-headroom checks retained. In the App URL-import and browser-file paths, a staged payload larger than fileservice.MinResumableUploadBytes now has its workspace marked retained before the upload call. The retained-workspace startup sweep added in #956 can therefore preserve its bytes across a crash while the resumable-upload journal still references the payload.
+- **Root cause / motivation:** A fixed cumulative byte ceiling could reject otherwise valid large-file batches even though files are processed sequentially, and a large staged file could be deleted after a crash while its resumable upload still needed the source payload.
+- **Status:** **Production URL-import budget and retained-workspace integration plus tests/documentation.**
+- **Classification:** Batch acquisition budget; 40 GiB per-file imports; retained URL/browser staging; resumable upload source persistence.
+- **Pros:** Removes an arbitrary aggregate limit that could undercut the per-file allowance and connects large URL/browser imports to the durable workspace lifecycle.
+- **Cons / risks:** The new budget intentionally allows very large theoretical cumulative totals; this does not mean the app stages the entire batch concurrently. Actual disk usage remains constrained by sequential staging, cache free space, per-file size and restart accounting. The retained marker depends on the upload-journal sweep to release workspaces after jobs finish or are discarded.
+- **Tests / validation:** Adds a budget test proving each configured item slot can consume the full per-file cap and updates cumulative accounting tests. No local Go/cache/restart test was run.
+- **Follow-up:** #1065 raises the browser-drop/paste file cap to the same 40 GiB limit.
+
+## Commit #1065 — accept browser drops up to the 40 GiB picked-file cap
+
+- **SHA:** [e581fb5c3f61e3e6d6c5449b5fca1a59af89c79b](https://github.com/silicon-valley-mafia/TDrive/commit/e581fb5c3f61e3e6d6c5449b5fca1a59af89c79b)
+- **Parent:** d07cfddb44a32a8582cc6c55c90363297e827788 (#1064).
+- **Message:** fix: accept browser drops up to the 40 GiB file cap
+- **Author/date:** silicon-valley-mafia — 2026-12-15 19:08:45 UTC.
+- **Files changed:** frontend/src/modules/browser-file-import.ts (5 additions, 2 deletions); transfers.dom.test.ts (1 addition, 1 deletion); frontend/src/modules/transfers.ts (5 additions, 2 deletions).
+- **Code changes:** Adds a 40 GiB BROWSER_FILE_IMPORT_MAX_BYTES limit to the browser-file review staging path and the immediate drop/paste selection path. A file must still be non-empty and within the 40 GiB cap. The immediate drop path continues to accept at most 20 files per batch; only its per-file byte threshold changes. The user-facing warning is updated to state 40 GB rather than 2 GB.
+- **Root cause / motivation:** The browser File review/import route retained the old 2 GB limit after URL imports and picked files were raised to 40 GiB.
+- **Status:** **Frontend browser-file size-cap alignment plus test fixture correction.**
+- **Classification:** Browser drop/paste; per-file size cap; desktop import UX.
+- **Pros:** Aligns browser-file staging with the backend large-file and URL-import caps.
+- **Cons / risks:** A browser File object does not itself guarantee that backing bytes remain available for a long resumable retry after process restart; the durable upload workspace path in #1064 is what protects staged browser bytes for supported large imports.
+- **Tests / validation:** Updates the over-limit browser-drop fixture to use 40 GiB + 1. No local Vitest or browser test was run.
+- **Follow-up:** #1066 exposes retry actions for definite upload failures while keeping unknown send outcomes separate.
+
+## Commit #1066 — offer retry for files Telegram definitely did not accept
+
+- **SHA:** [672ec81b558fe9f79504869b1f06f9b99402b657](https://github.com/silicon-valley-mafia/TDrive/commit/672ec81b558fe9f79504869b1f06f9b99402b657)
+- **Parent:** e581fb5c3f61e3e6d6c5449b5fca1a59af89c79b (#1065).
+- **Message:** fix: offer Retry for failed uploads that Telegram never accepted
+- **Author/date:** silicon-valley-mafia — 2026-12-16 16:22:48 UTC.
+- **Files changed:** backend/services/file/upload_failures.go and tests; import_retry_test.go; transfer architecture docs; frontend transfer module/tests; FailedUploadsModal and store/tests; FeatureLayer.svelte.
+- **Code changes:** classifyUploadFailure now marks otherwise-unclassified definite failures retryable after explicitly classifying canceled operations, file-too-large, unknown send outcome, pending projection and durable resumable job. This makes failures such as a definite Telegram RPC rejection, exhausted flood wait or local read error eligible for a fresh upload. The failed-upload modal separates safe retryable files from outcome_unknown files: the normal Retry button includes only safe failures, while a separate “Upload unconfirmed files again” control first displays a warning and requires a second explicit confirmation because Telegram may already have the file. The retry path is one-shot per report. Folder-import tests prove a definitely rejected source is retained for retry while an unknown acceptance is not silently sent again.
+- **Root cause / motivation:** Definite Telegram rejections and local failures were not consistently retryable, leaving the Failed uploads Retry control disabled even though a new send could not create a duplicate. Conversely, a lost receipt may mean Telegram already accepted the file, so it must not share the same one-click path.
+- **Status:** **Production upload-failure classification and failed-file retry UX, with backend/frontend tests and architecture documentation.**
+- **Classification:** Upload failure taxonomy; retry eligibility; duplicate-safe resend confirmation.
+- **Pros:** Separates definite failure from uncertain acceptance, enabling retries without silently duplicating already accepted files.
+- **Cons / risks:** Every newly introduced failure code must be classified correctly; an unknown outcome must never fall into the retryable-by-default branch. The duplicate-risk action is intentionally explicit and should remain separate from the ordinary Retry action.
+- **Tests / validation:** Adds backend retry-classification and folder-import tests plus frontend safe/confirmed retry tests. No local Go, Vitest or browser test was run.
+- **Follow-up:** #1067 extends retry reporting to browser drops and to folder-imported files with an uncertain Telegram receipt.
+
+## Commit #1067 — offer retry for failed browser drops and report unconfirmed folder-import files
+
+- **SHA:** [23155cd530094d5970e07e4488f9d19c518569ba](https://github.com/silicon-valley-mafia/TDrive/commit/23155cd530094d5970e07e4488f9d19c518569ba)
+- **Parent:** 672ec81b558fe9f79504869b1f06f9b99402b657 (#1066).
+- **Message:** fix: offer Retry for failed browser drops and unconfirmed folder files
+- **Author/date:** silicon-valley-mafia — 2026-12-16 16:39:52 UTC.
+- **Files changed:** backend/services/file/import_retry.go and tests; transfer architecture docs; frontend import-retry-store.ts, transfers.ts and tests; ActivityDetails.svelte.
+- **Code changes:** RunImportWithRetry now returns source paths for both definitely retryable failures and files whose send result is outcome_unknown; uncertain files are reported with that code but remain excluded from ordinary safe retry. This gives folder imports the same explicit “Upload unconfirmed files again” route as picked files. Browser drop/paste import retry storage expands from URL-only to browser File/data sources as well: it retains the original File object or pasted data while the app is running, tracks whether the retry contains files or only links and whether any included send is unconfirmed, and excludes non-retryable failure codes. Small data-URI payloads are retained only up to the configured 32 MiB retry bound. Activity and failure notifications now expose “Retry failed files” for eligible dropped/pasted files; the Activity path first presents the duplicate warning for unconfirmed sends, while ordinary safe retries remain separate. Architecture documentation explains that these source objects are session-memory state and are not durable across application close.
+- **Root cause / motivation:** The previous retry implementation only retained URL/Archive links, and folder imports hid unknown-acceptance failures instead of offering a user-controlled retry path.
+- **Status:** **Production retry-source retention and reporting across browser drops, links and folder imports, plus tests/docs.**
+- **Classification:** Browser drop/paste retry; folder import retry; in-memory source retention; unknown-send confirmation.
+- **Pros:** Makes failed local browser inputs retryable during the live session and lets users consciously resend an unconfirmed folder-import item without silently duplicating it.
+- **Cons / risks:** Browser File and pasted-data retry sources are in-memory and are lost when the app/dashboard lifecycle ends; their retention is bounded (notably pasted data is limited to 32 MiB). outcome_unknown remains duplicate-risk and must never be silently included in normal Retry. Extracted intermediate copies are not treated as original retry sources.
+- **Tests / validation:** Adds tests for retrying a dropped file that failed before Telegram, classifying a dropped file with uncertain acceptance, and reporting unknown acceptance from folder imports. No local Go, Vitest or browser test was run.
+- **Follow-up:** #1068 restores retry offers if retry queueing does not complete, asks to unlock the vault for encrypted retries and further limits which files may be resent.
+
+## Commit #1068 — preserve retry offers that never ran and require explicit consent for uncertain resends
+
+- **SHA:** [b60dc9950a940c945e39517029893beab314e7e6](https://github.com/silicon-valley-mafia/TDrive/commit/b60dc9950a940c945e39517029893beab314e7e6)
+- **Parent:** 23155cd530094d5970e07e4488f9d19c518569ba (#1067).
+- **Message:** fix: keep retry offers that never ran and stop unsafe one-click resends
+- **Author/date:** silicon-valley-mafia — 2026-12-16 17:19:41 UTC.
+- **Files changed:** backend/services/file/import_retry.go; upload.go; frontend transfers.ts and tests; ActivityDetails.svelte.
+- **Code changes:** A backend upload panic is now classified as ErrSendOutcomeUnknown because it can happen after Telegram accepted the file but before the local receipt was recorded. The browser/import retry store preserves the offer if a retry never actually enters the queue (for example, queue full, vault still locked, original destination no longer selected, or user removes the queued retry); the one-time retry record is restored rather than consumed. Encrypted browser/link retries call the vault unlock flow before queueing and preserve the retry source when unlock is canceled. If an upload API call fails after Activity has already observed a specific file complete, that file is excluded from retry and only the remaining uncertain/unconfirmed inputs are eligible. “Retry failed files” and “Upload again anyway” are separate paths: the latter selects only the unconfirmed items it counts, not safe failures as well. Activity distinguishes browser-file versus link retry and requires a first click that explains possible duplicates when the stored retry includes an unknown send. Folder-import unknown receipts remain visible to the user, and the backend does not silently remove earlier unconfirmed results from the retry report.
+- **Root cause / motivation:** The first retry implementation could lose the retry action when nothing was queued, could resend a file that Activity had already seen uploaded, and could offer a one-click resend of a file whose Telegram send may have succeeded.
+- **Status:** **Production retry lifecycle and duplicate-safety correction across backend, frontend and Activity.**
+- **Classification:** Retry retention; vault-unlock gating; unknown-send panic classification; partial-batch reconciliation.
+- **Pros:** Keeps retry actions usable until the retry is truly queued, avoids resending files confirmed complete by Activity, and makes duplicate-risk resends a separate explicit user decision.
+- **Cons / risks:** Browser File and pasted-data sources are still session-bound, not durable after process restart; the next commit extends retry across phone selections, Android folders and restart recovery for supported source types. Uncertain sends remain inherently ambiguous and can still duplicate when the user explicitly confirms “Upload again anyway”.
+- **Tests / validation:** Adds a regression proving files already marked uploaded are not resent when the overall upload call fails, and retains the unconfirmed-only resend test. No local Go, Vitest, Svelte or E2E run was performed.
+- **Follow-up:** #1069 adds durable failure reports and retry for phone picks, Android folders, folder imports and app restarts.
