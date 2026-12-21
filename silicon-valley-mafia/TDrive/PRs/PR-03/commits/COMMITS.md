@@ -2363,6 +2363,20 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests / validation:** Documentation-only and [skip ci]. Reviewer notes #167 inadvertently triggered run 48304064489 because its review commit lacked [skip ci]; it was cancelled after the budget was clarified.
 - **Follow-up:** New code and test commits must follow the four-code-commit cadence; continue from #170 and include a rolling handover entry on every push. No merging, approval, closing or ready action is permitted.
 
+## Commit #169 — re-confirm the owner’s four-code-commit CI budget
+
+- **SHA:** [7b1127f8a492b0b2897bdf08e7eb91c62f358ca9](https://github.com/silicon-valley-mafia/TDrive/commit/7b1127f8a492b0b2897bdf08e7eb91c62f358ca9)
+- **Message:** review: CI budget is owner rule 2 again - one workflow run per 4 code commits (owner 2026-12-09 18:11 IST) [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 12:45:13 UTC.
+- **Files:** .review/DIRECTIVE.md, .review/REVIEW.md and .review/START-HERE.md.
+- **Code changes:** Reaffirms the owner's process requirement: one workflow run for every four code commits; commits 1–3 of a batch carry [skip ci], and the fourth code commit triggers the run and must be the final commit in that push. Review/log-only commits always use [skip ci] and do not count. Phase Z three-run/mutation work is to be run by the reviewer on a separate runner; the implementation agent must not push mutation branches or rerun CI. The directive records that this owner rule supersedes the older Start-Here instruction that every code commit triggers CI. The review log notes that reviewer commit d10d5b1 omitted [skip ci], started run 48304064489, and the reviewer cancelled it.
+- **Root cause/motivation:** Resolve conflicting instructions and explicitly reinstate the four-code-commit CI cadence as owner rule 2, including the requirement that GitHub evaluates the last commit in the push.
+- **Status:** **Process rule clarified and made authoritative.** No product source changes.
+- **Classification:** Owner directive; CI budget; review process control.
+- **Pros/cons:** Removes ambiguity around when CI should run and avoids wasteful/superseded workflows. It requires accurate code-commit counting and careful push composition; a trailing log-only commit can still suppress a batch's workflow.
+- **Tests/validation:** [skip ci]. Documentation/process-only; no application tests changed. Run 48304064489 is recorded as cancelled by the reviewer, not as a pass/fail validation of product code.
+- **Follow-up:** Apply the four-code-commit cadence to all later batches; keep log-only commits skipped and ensure the trigger commit is the last commit pushed. The directive and control directory are later removed by #346 (source commit 953e2fd), so retain this rule in the external audit record.
+
 ## Commit #170 — recover C-U3-7 implementation state and restate acceptance cases
 
 - **SHA:** [c3e8a5cbf425ab89be0c7c8b884859bd5b8fbe79](https://github.com/silicon-valley-mafia/TDrive/commit/c3e8a5cbf425ab89be0c7c8b884859bd5b8fbe79)
