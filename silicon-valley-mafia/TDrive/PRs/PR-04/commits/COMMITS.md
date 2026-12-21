@@ -12404,3 +12404,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The mock is a module-initialization compatibility fix; it does not validate the generated bindings themselves or real Wails runtime behavior.
 - **Tests / validation:** [skip ci]. No local Vitest run was performed in this documentation task.
 - **Follow-up:** Continue from #879; inspect exact-head CI for archive import, item/collection selection, queue folder behavior and large-batch accounting.
+
+## Commit #879 — add an explicit files-only choice for archive folders
+
+- **SHA:** [f7162067fa1eb3b7138220fab8ff808cb2dc7c11](https://github.com/silicon-valley-mafia/TDrive/commit/f7162067fa1eb3b7138220fab8ff808cb2dc7c11)
+- **Parent:** ea02cff9c734aca665589705d74d1803ab950579 (#878).
+- **Message:** feat(url-import): explicit "files only" choice for archive folders [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 19:22:33 UTC.
+- **Files changed:** frontend/src/modules/archive-import-model.test.ts (10 additions); archive-import-model.ts (11 additions); frontend/src/ui/modals/ArchiveImportPicker.svelte (12 additions).
+- **Code changes:** Adds a separate files-only selection action for an Archive folder. The model expands the folder to descendant file entries without including subfolder nodes as selections; the picker exposes the choice alongside ordinary recursive folder selection. Adds a model test for files-only expansion.
+- **Root cause / motivation:** A user may want every file directly represented under a chosen folder without recursively including its nested subfolders. The original folder selection always included descendants.
+- **Status:** **Frontend Archive selection behavior and model test; no backend acquisition code changed.**
+- **Classification:** Archive folder selection; recursive versus files-only behavior.
+- **Pros:** Makes folder-selection semantics explicit rather than forcing users to deselect each nested subtree manually.
+- **Cons / risks:** The distinction between files directly inside the chosen folder and files in nested folders must remain consistent between the tree UI and flattened upload plan.
+- **Tests / validation:** [skip ci]. Adds a focused archive-selection model test; no local Vitest run was performed in this documentation task.
+- **Follow-up:** #880 is the Archive import CI trigger; #881 introduces an optional Save To destination picker for URL, Archive and reviewed-drop imports.
+
+## Commit #880 — trigger CI for Internet Archive import
+
+- **SHA:** [4b4e5d44d8de80aa9c46f26453ec783e5f61ef01](https://github.com/silicon-valley-mafia/TDrive/commit/4b4e5d44d8de80aa9c46f26453ec783e5f61ef01)
+- **Parent:** f7162067fa1eb3b7138220fab8ff808cb2dc7c11 (#879).
+- **Message:** ci: run checks for Internet Archive import
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 19:28:29 UTC.
+- **Files changed:** None (empty commit).
+- **Code changes:** Creates an empty CI-trigger commit after the files-only Archive folder selection change.
+- **Root cause / motivation:** Provide a dedicated validation head for the Internet Archive item/collection picker and the files-only folder behavior.
+- **Status:** **CI-trigger-only commit; no application code changed.**
+- **Classification:** Empty CI trigger; Archive import validation.
+- **Pros:** Separates the Archive selection validation target from subsequent destination-picker work.
+- **Cons / risks:** The empty commit is not evidence that Archive tests or platform jobs passed; terminal job results must be checked separately.
+- **Tests / validation:** No terminal workflow result is asserted by the inspected commit metadata.
+- **Follow-up:** #881 adds the optional import destination picker.
+
+## Commit #881 — add an optional Save To picker for URL, Archive and reviewed-drop imports
+
+- **SHA:** [256803a279799201de81bd7ef6a4e4e85f834f3d](https://github.com/silicon-valley-mafia/TDrive/commit/256803a279799201de81bd7ef6a4e4e85f834f3d)
+- **Parent:** 4b4e5d44d8de80aa9c46f26453ec783e5f61ef01 (#880).
+- **Message:** feat(import): optional Save to picker for URL / Archive / reviewed drop imports [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 19:49:55 UTC.
+- **Files changed:** Adds import-destination-preferences.ts, import-destination.dom.test.ts, import-destination.ts and ImportDestinationPicker.svelte; modifies the URL modal, transfer flow, Archive picker, modal store and SettingsWindow.
+- **Code changes:** Adds a Settings preference, off by default, named "Choose where imports are saved". When enabled, URL/Archive review shows a Save To row and Change action. The picker browses subfolders of the currently open drive, displays a breadcrumb, and only changes the destination after the user presses Save here. The confirmed folder becomes the parent for every queued URL or Archive item, with Archive relative folders created below it. The modal returns both selected rows and its final destination payload. The transfer review stores whether destination selection is enabled so a later reviewed drop from another folder of the same drive can join the existing review instead of being rejected solely because the original parent folder differs.
+- **Root cause / motivation:** Let users choose an import folder without changing default behavior or creating a separate upload workflow. The destination remains bound to the currently open drive.
+- **Status:** **Production frontend destination preference, picker, modal and transfer-review integration, with DOM tests.**
+- **Classification:** Import destination selection; same-drive review aggregation; Archive parent-folder routing.
+- **Pros:** Opt-in and backward-compatible by default; browsing is rooted in the open drive; the chosen folder is applied consistently to queued files and Archive folder trees.
+- **Cons / risks:** This first version browses only within the currently open drive; #884 later expands to cross-drive selection. Drive/destination changes must invalidate an in-flight review rather than silently send items to an unexpected target.
+- **Tests / validation:** [skip ci]. Adds destination module and DOM tests and extends transfer/Archive review tests. No local Vitest or typecheck was run in this documentation task.
+- **Follow-up:** #882 documents the picker; #884 adds new-folder creation, recent destinations, drive switching and retry support.
+
+## Commit #882 — document the import destination picker
+
+- **SHA:** [43710f49082123ebed0486ad70f0aae071a42062](https://github.com/silicon-valley-mafia/TDrive/commit/43710f49082123ebed0486ad70f0aae071a42062)
+- **Parent:** 256803a279799201de81bd7ef6a4e4e85f834f3d (#881).
+- **Message:** docs: import destination picker [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 19:51:29 UTC.
+- **Files changed:** docs/architecture/transfers-and-mounts.md (15 additions, 2 deletions).
+- **Code changes:** Documents the optional destination setting, browsing within the open drive, same-drive reviewed-drop aggregation and the fact destination selection is committed only when the user confirms Save To. Normal imports still default to the current folder when the setting is disabled.
+- **Root cause / motivation:** Keep transfer architecture documentation aligned with the new destination-picking behavior.
+- **Status:** **Architecture documentation only; no runtime behavior changed.**
+- **Classification:** Transfer architecture; import destination behavior.
+- **Pros:** Records opt-in/default behavior and the same-drive constraint.
+- **Cons / risks:** This describes the first implementation and needs updating for later cross-drive, recents and retry behavior.
+- **Tests / validation:** [skip ci]. No tests are applicable to this documentation-only commit.
+- **Follow-up:** #883 triggers validation for the optional destination picker.
+
+## Commit #883 — trigger CI for the import destination picker
+
+- **SHA:** [dd1a6db5d960323b577127399f6f1a3a6caf4150](https://github.com/silicon-valley-mafia/TDrive/commit/dd1a6db5d960323b577127399f6f1a3a6caf4150)
+- **Parent:** 43710f49082123ebed0486ad70f0aae071a42062 (#882).
+- **Message:** ci: verify import destination picker
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 19:51:39 UTC.
+- **Files changed:** None (empty commit).
+- **Code changes:** Creates an empty CI-trigger commit following the destination picker feature and architecture documentation.
+- **Root cause / motivation:** Establish a validation head for the Save To preference, folder browser, selected destination payload and same-drive review aggregation.
+- **Status:** **CI-trigger-only commit; no application behavior changed.**
+- **Classification:** Empty CI trigger; destination-picker validation.
+- **Pros:** Provides an explicit validation boundary before further import workflow additions.
+- **Cons / risks:** The commit does not indicate whether tests passed; retrieve terminal results from the associated workflow.
+- **Tests / validation:** No terminal CI result is asserted by the commit metadata.
+- **Follow-up:** #884 expands the destination picker and import workflow.
