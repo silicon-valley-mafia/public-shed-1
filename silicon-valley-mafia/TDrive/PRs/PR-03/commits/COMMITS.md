@@ -4307,3 +4307,139 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Does not give a fresh CI result for #294/#296; it reports the prior run on #291.
 - **Tests / validation:** [skip ci]. No product code changed.
 - **Follow-up:** #298 adds a test for private-marker File payloads missing the text/plain sentinel; #300 fixes the corresponding drop path.
+
+
+## Commit #298 — test private-marker File drops without the text/plain sentinel
+
+- **SHA:** [f30e68a071e298c6f0ad8c8cc596869e83767583](https://github.com/silicon-valley-mafia/TDrive/commit/f30e68a071e298c6f0ad8c8cc596869e83767583)
+- **Message:** U3: test private MIME marker without text sentinel [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:00:42 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds a File payload that advertises Files plus application/x-tdrive-row-move but omits text/plain. With dragState null, the overlay must remain hidden; dropping must not stage/capture the File, invoke any File/URL/data-URI importer, or show a notification.
+- **Root cause / motivation:** The overlay's dragover classifier recognizes the private marker, but the onDrop handler at this point only rejects the text/plain tdrive-move sentinel. If the sentinel is stripped or absent, the same internal drag can fall through to browser File intake.
+- **Status:** **Test-first regression.** It exposes a production gap fixed in #300.
+- **Classification:** Regression test; internal/external drop protocol; marker consistency.
+- **Pros:** Checks the drop path separately from dragover and covers the missing-sentinel shape directly.
+- **Cons / risks:** Synthetic DataTransfer payload; native bridge behavior may alter types and must be checked on supported platforms.
+- **Tests / validation:** [skip ci], code commit 3/4 after run 48377927882. No local test result claimed.
+- **Follow-up:** #299 records the exact gap and batch state; #300 shares the private marker predicate with onDrop.
+
+## Commit #299 — record private-marker drop gap and Linux environment failure
+
+- **SHA:** [44c2889d2be731404e08c78aed443af8e3ad705b](https://github.com/silicon-valley-mafia/TDrive/commit/44c2889d2be731404e08c78aed443af8e3ad705b)
+- **Message:** U3: record private marker drop regression and Linux environment failure [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:03:31 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the Wails runtime cancellation test correction, inherited contenteditable test and #298 missing-text-sentinel regression. It records run 48377927882 on #291 as frontend failing the former cancellation expectation, while Browser, Windows, bindings, Android, static/vulnerability and race passed; Linux AppImage failed on external Ubuntu security mirror 404s; Darwin/iOS/WebKit were queued. It also reconfirms the AppImage Dockerfile is identical to master and is left unchanged pending owner scope decision.
+- **Root cause / motivation:** Track the latest U3 finding and separate the Linux package-source issue from product behavior.
+- **Status:** **Documentation only.** The source log points to a concrete production bug in onDrop: it must reject private-marker payloads even without text/plain.
+- **Classification:** CI status handover; environment issue; bug-tracking record.
+- **Pros:** Explicitly separates the Wails cancellation test fix, the new drop-path defect and the unrelated apt mirror issue.
+- **Cons / risks:** AppImage smoke remains intermittently failing due upstream package mirror behavior; no change is made to the inherited Dockerfile.
+- **Tests / validation:** [skip ci]. No product tests changed.
+- **Follow-up:** #300 fixes marker precedence on drop and triggers exact-head run 48381508936.
+
+## Commit #300 — make the private MIME marker authoritative on drop
+
+- **SHA:** [e85ea73205f0cedcd4968b042af6999453242e43](https://github.com/silicon-valley-mafia/TDrive/commit/e85ea73205f0cedcd4968b042af6999453242e43)
+- **Message:** U3: keep private MIME marker authoritative on drop
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:04:26 UTC
+- **Files:** frontend/src/modules/drop-overlay.ts only.
+- **Code changes:** Adds hasInternalRowDragMarker(event), which normalizes DataTransfer type names to lowercase and checks for application/x-tdrive-row-move. Both hasExternalDropPayload and isSupportedDrag now return false for any payload carrying that private marker. onDrop also returns early when the private marker exists, or when text/plain still equals tdrive-move. The guard no longer depends on dragState, which may be stale or cleared.
+- **Root cause / motivation:** Fixes #298. The earlier implementation guarded dragover/overlay display by private type but used only the text/plain sentinel at drop, allowing a private-marker Files payload with missing text/plain to be imported.
+- **Status:** **Production bug fixed in source.** Reviewer later signs off the fix and exact-head non-macOS CI.
+- **Classification:** Bug fix; DnD marker protocol; browser intake guard.
+- **Pros:** One shared predicate protects overlay classification and drop acquisition; the private marker remains authoritative if text/plain is absent or rewritten.
+- **Cons / risks:** Reliance on the private MIME type surviving native OS/WebView drag bridges remains a platform-specific compatibility concern; the text sentinel remains a secondary check.
+- **Tests / validation:** Code commit 4/4 in the batch after #294, #296 and #298; no [skip ci] marker. Exact-head run 48381508936 was triggered. No local test execution claimed.
+- **Follow-up:** #301 records the run; #305 contains reviewer sign-off after all 8 non-macOS jobs passed.
+
+## Commit #301 — record private-marker drop guard and exact-head CI trigger
+
+- **SHA:** [a3f38f10d2556fd8cea961c00bc3518d3c10d04d](https://github.com/silicon-valley-mafia/TDrive/commit/a3f38f10d2556fd8cea961c00bc3518d3c10d04d)
+- **Message:** U3: record private marker drop guard and exact-head CI [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:05:29 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the #294 Wails cancellation test, #296 contenteditable inheritance test, #298 private-marker/no-text regression and #300 production drop guard as a 4/4 code batch. Records exact-head CI run 48381508936 on #300; at the first poll, frontend, Browser, Android, static/vulnerability and race were active, with Linux, Windows, bindings and Apple jobs queued. It also reports the prior 48377927882 outcomes including the old frontend cancellation assertion and external Linux apt mirror failure.
+- **Root cause / motivation:** Preserve the run/SHA association and distinguish current-run initial state from results of the prior run.
+- **Status:** **Documentation only.** This entry's initial poll contains no pass result for run 48381508936.
+- **Classification:** CI handover; test batch record.
+- **Pros:** Identifies the exact head and the four code changes included in the workflow.
+- **Cons / risks:** First-poll status is not a completed run. Later reviewer note #305 provides the terminal non-macOS result.
+- **Tests / validation:** [skip ci]. No product tests changed.
+- **Follow-up:** #302 adds persisted-settings restart coverage; #305 later records exact CI success and reviewer sign-off.
+
+## Commit #302 — verify dropped/pasted mode persistence across a fresh module load
+
+- **SHA:** [4d3b3f5078d9aed2b104fa569efc508f4c8844b3](https://github.com/silicon-valley-mafia/TDrive/commit/4d3b3f5078d9aed2b104fa569efc508f4c8844b3)
+- **Message:** U3: verify dropped-file mode survives module restart [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:13:17 UTC
+- **Files:** frontend/src/ui/settings/settings-window.dom.test.ts only.
+- **Code changes:** Adds an isolated test with stubbed localStorage. It resets the module registry and imports drop-import-preferences; the first fresh store must default to review. It then sets immediate, verifies the value is persisted under tdrive.dropped-paste-mode.v1, resets modules again to model renderer restart, and verifies the new module instance hydrates immediate from storage. Cleanup unstubs globals and resets modules.
+- **Root cause / motivation:** Existing component remount coverage proved the settings UI reflects a value but did not prove the preference module itself reloads persisted state after a fresh module instance.
+- **Status:** **Regression coverage added; production persistence code unchanged.**
+- **Classification:** Settings persistence test; module rehydration; C-U3-7 preference.
+- **Pros:** Tests the durable storage boundary and fresh module initialization instead of only a UI remount.
+- **Cons / risks:** A module reset is a test-level restart simulation; native app process restart behavior still depends on normal localStorage persistence in the runtime.
+- **Tests / validation:** [skip ci], code commit 1/4 after run 48381508936. No local test result claimed.
+- **Follow-up:** #303 records the prior CI state; #304 covers staged File cleanup when a user removes it from mixed review.
+
+## Commit #303 — record settings restart persistence test and CI state
+
+- **SHA:** [fcea5b5859f4d3bf04b4da42ccbe24c1ac361a23](https://github.com/silicon-valley-mafia/TDrive/commit/fcea5b5859f4d3bf04b4da42ccbe24c1ac361a23)
+- **Message:** U3: record settings restart persistence coverage [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:13:56 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #302 as code commit 1/4 after run 48381508936. Records that the #300 exact-head run had passed frontend typecheck/lint/coverage/build, Browser contracts, targeted race, Android, generated bindings and static/vulnerability; Linux AppImage, Windows Wails and iOS build were still active, while Darwin/WebKit were queued at the poll.
+- **Root cause / motivation:** Carry forward the CI progress and the new C-U3-7 settings persistence coverage.
+- **Status:** **Documentation only.** The entry does not claim all platforms completed.
+- **Classification:** CI handover; preference-test evidence.
+- **Pros:** Explicitly identifies which frontend and platform checks were green vs active/queued.
+- **Cons / risks:** It is a point-in-time poll and still does not provide Apple/WebKit completion.
+- **Tests / validation:** [skip ci]. No product behavior changed.
+- **Follow-up:** #304 adds transfer-side source-discard proof; #305 records reviewer sign-off on #300.
+
+## Commit #304 — verify removed staged Files are never acquired from a mixed review
+
+- **SHA:** [10527a10979f44285b3bf9db98df3c54b160eab5](https://github.com/silicon-valley-mafia/TDrive/commit/10527a10979f44285b3bf9db98df3c54b160eab5)
+- **Message:** U3: verify removed staged Files are never acquired [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:16:33 UTC
+- **Files:** frontend/src/modules/transfers.dom.test.ts only.
+- **Code changes:** Adds a mixed URL/File review integration test. The modal initially contains a URL plus a staged File; the test retains only the URL when resolving the review. It asserts the URL is imported, the removed File's stage is discarded, and neither takeBrowserFileReviewStage nor the browser File importer/upload APIs are called for that File.
+- **Root cause / motivation:** The modal already tested row removal, but there was no transfer-side proof that a deselected staged File is discarded and never acquired/uploaded when a mixed review is confirmed.
+- **Status:** **Regression coverage added; no production behavior changed.**
+- **Classification:** Integration test; review selection; staged source lifecycle and memory cleanup.
+- **Pros:** Verifies end-to-end that user deselection has a real acquisition side effect: the removed staged source is released instead of uploaded.
+- **Cons / risks:** Tests the staged File mixed with a URL; other source combinations still rely on adjacent review tests.
+- **Tests / validation:** [skip ci], code commit 2/4 after #300's exact-head CI. No local test result claimed.
+- **Follow-up:** #305 records reviewer sign-off and CI; #306 updates the next C-U3-7 evidence gap.
+
+## Commit #305 — reviewer corrects Wails runtime assumption and signs off the marker fix
+
+- **SHA:** [fb091a43b3eec70602e842af08d52f8d41cc64b5](https://github.com/silicon-valley-mafia/TDrive/commit/fb091a43b3eec70602e842af08d52f8d41cc64b5)
+- **Message:** review: correction - Wails runtime is the preventDefault caller; sign-off [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 19:17:04 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Reviewer explicitly corrects their earlier claim that native/Wails cancellation was impossible in the DOM test; Wails JS runtime is loaded in the test and registers global dragenter/dragover/drop listeners. Reviewer confirms #294 correctly traced and asserted the runtime's preventDefault. Reviewer also signs off the separate production fix #300 for Files + private marker without text/plain. It records run 48381508936 on #300 as passing all 8 non-macOS jobs. Reviewer cancelled superseded runs 48377927882 and 48379627985 which were waiting only for Mac jobs.
+- **Root cause / motivation:** Close the preventDefault investigation with a verified explanation and acknowledge the private-marker drop fix.
+- **Status:** **Reviewer sign-off on the two findings.** Non-macOS CI was green; macOS/WebKit jobs are not evidenced as passed and were cancelled while queued.
+- **Classification:** Reviewer sign-off; CI evidence; runtime correction.
+- **Pros:** Confirms the exact runtime-origin explanation, preserves test integrity and acknowledges the missing-sentinel production fix.
+- **Cons / risks:** "All 8 non-macOS jobs green" does not mean iOS/Darwin/WebKit all passed; those jobs were waiting on Mac and were cancelled. The AppImage Dockerfile apt retry remains an owner decision because it is unchanged from master.
+- **Tests / validation:** Reviewer cites run 48381508936 on #300: all 8 non-macOS jobs passed, including frontend, Browser, race, Android, bindings, static/vulnerability, Linux and Windows. Superseded 48377927882 and 48379627985 were cancelled; Apple/WebKit not independently green.
+- **Follow-up:** #306 records C-U3-7 evidence and next step. Native WKWebView/WebKitGTK manual delivery checks remain separate.
+
+## Commit #306 — record reviewer sign-off, settings persistence and mixed-review cleanup evidence
+
+- **SHA:** [ccf5fef9cd249c8571f3f672d089a82d71d55a69](https://github.com/silicon-valley-mafia/TDrive/commit/ccf5fef9cd249c8571f3f672d089a82d71d55a69)
+- **Message:** U3: record reviewer sign-off and mixed review tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:18:15 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the source head and current code count of 2/4 after #300's CI: #302 adds fresh-module persistence rehydration coverage and #304 proves a removed File stage is discarded and never acquired in mixed review. It records reviewer 19:16 UTC correction/sign-off for the Wails runtime caller and private-marker drop fix. It attributes run 48381508936 to #300 and notes all 8 non-macOS jobs green, with iOS/Darwin/WebKit still waiting on Mac and subsequently cancelled by reviewer. It retains the AppImage apt retry as an owner question because the file is identical to master.
+- **Root cause / motivation:** Update the rolling audit and distinguish completed C-U3-7 behavior from remaining acceptance-matrix and native-platform evidence.
+- **Status:** **Documentation only.** It does not close C-U3-7 or P6-12; additional review/source-ownership evidence and platform manual tests remain.
+- **Classification:** CI handover; reviewer sign-off; requirement evidence tracking.
+- **Pros:** Precisely records the test and CI head, non-macOS pass scope and outstanding platform caveats.
+- **Cons / risks:** Apple/Darwin/WebKit jobs are not passes; the requirements matrix has not yet been updated here; native WKWebView/WebKitGTK delivery remains manual.
+- **Tests / validation:** [skip ci]. No product tests changed. CI result is attributed to reviewer/source log: run 48381508936 on #300, all 8 non-macOS jobs green.
+- **Follow-up:** Continue C-U3-7 evidence review and inspect/update the requirements matrix only against demonstrated behavior; then proceed through the current directive's next phase. Do not mark P6-12 complete solely from this handover.
