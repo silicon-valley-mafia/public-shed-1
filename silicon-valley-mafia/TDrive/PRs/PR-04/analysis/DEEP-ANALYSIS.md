@@ -7,7 +7,7 @@
 - **Head at this checkpoint:** integration/pr2-pr3 — aa116db5aac68eb72e04f0a2c99f4c89200811dd
 - **Live PR metadata:** 1,079 commits; 663 changed files; +90,198 / −2,458; open, unmerged, not draft, and reported mergeable.
 - **Audit status:** In progress. The destination ledger contains commit records #1–#580 from earlier work; this session added detailed records #581–#585. Last audited source commit: fefbeeb0f588f5beeae934d6e26a517b8321955b. Next commit in the verified chronology: #586, 89375c262040f3ee3dcd391389e5c8f4bbcedc9b.
-- **Count qualification:** The 1,079 figure is the live PR metadata count. The earlier tracker recorded 1,078 and an older head. The full commit inventory must still be reconciled by paging the current head's commit history back to the exact base SHA; do not mark the inventory complete until that comparison is finished. The earlier 580 records were present in the archive before this session and have not all been independently re-audited in this session.
+- **Count qualification:** The exact base-to-head compare for the recorded base and head returned `ahead_by=1079`, `total_commits=1079`, and a merge base equal to the exact base SHA. The 1,079 commit inventory count is therefore verified for this head. Re-run the compare if the PR head moves. The earlier 580 records were present in the archive before this session and have not all been independently re-audited in this session.
 
 ## Objective and scope
 
@@ -68,7 +68,7 @@ These are source PR instructions, not actions taken in this documentation task. 
 
 ## Key risks and remaining audit questions
 
-1. **Inventory completeness:** Reconcile the 1,079 metadata count against a complete paginated commit list ending exactly at the base SHA; verify the current head has not moved before continuing.
+1. **Inventory completeness:** The current compare verifies 1,079 commits ahead of the exact base at head aa116db5aac68eb72e04f0a2c99f4c89200811dd. Continue auditing the individual diffs and rerun the compare if the head changes.
 2. **Cache and staging ownership:** Verify all writers and cleanup paths respect the selected volume, ownership boundaries, pinned directory handles and process-lock constraints. Check crash recovery, logout, portable/multiple-profile scenarios and unavailable-volume behavior.
 3. **Encryption integrity:** Verify that plaintext writes cannot replace encrypted mounted-drive files when the setting is disabled, including temporary-file rename and editor-save paths. Verify password reset/rewrap semantics and ensure shared-drive encryption is not represented as implemented.
 4. **Copy and retry correctness:** Audit partial folder copies, cancellation during transformation/upload, retries after missing receipts, duplicate risk, restart recovery and orphaned remote parts.

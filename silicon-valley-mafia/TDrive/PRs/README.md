@@ -35,7 +35,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | #17 | [PR-17/](PR-17/) | Pending | Pending | Pending |
 | #18 | [PR-18/](PR-18/) | Pending | Pending | Pending |
 
-* PR #4's 1,079 count is the live PR metadata count at the checkpoint, not yet a base-ancestry-verified inventory. Reconcile the full paginated commit history against the exact PR base before marking the inventory complete.
+* PR #4's 1,079 count is verified by comparing the exact base and head: GitHub reports ahead_by=1079, total_commits=1079, and the merge base equals the recorded base SHA. Re-run the comparison if the head changes.
 
 See [PROJECT-TRACKER.md](PROJECT-TRACKER.md) for the cross-session checkpoint and [METHODOLOGY.md](METHODOLOGY.md) for the required commit template.
 

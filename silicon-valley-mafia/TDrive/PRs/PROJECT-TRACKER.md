@@ -10,11 +10,11 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 - Source: `silicon-valley-mafia/TDrive`, branch `master`; source remains read-only for this documentation task.
 - Completed audits: PR #1 (35/35), PR #2 (522/522), PR #3 (423/423), and PR #6 (7/7).
 - In progress: PR #4. The existing ledger contains 580 commit records; this session added #581–#585. Last audited source SHA: `fefbeeb0f588f5beeae934d6e26a517b8321955b`. Next source commit #586: `89375c262040f3ee3dcd391389e5c8f4bbcedc9b`.
-- Live PR #4 metadata at this checkpoint: base `master` at `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`; head `integration/pr2-pr3` at `aa116db5aac68eb72e04f0a2c99f4c89200811dd`; 1,079 commits, 663 changed files, +90,198/−2,458; open, unmerged, not draft and marked mergeable. The previous tracker recorded 1,078 commits and an older head; reconcile the count by completing paginated inventory/base-ancestry verification before declaring the inventory final.
-- PR #4 deep analysis is now an interim architecture/status summary. Commit-level audit is documented through #585 / 1,079 metadata-reported commits; 494 commits remain to be inspected and documented. The earlier 580 entries existed in the archive before this session and were not all re-audited in this session.
+- Live PR #4 metadata at this checkpoint: base `master` at `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`; head `integration/pr2-pr3` at `aa116db5aac68eb72e04f0a2c99f4c89200811dd`; 1,079 commits, 663 changed files, +90,198/−2,458; open, unmerged, not draft and marked mergeable. The exact base-to-head compare returned `ahead_by=1079`, `total_commits=1079`, and a merge base equal to the recorded base SHA; the count is verified for this head.
+- PR #4 deep analysis is an interim architecture/status summary. Commit-level records run through #585 / 1,079; 494 commits remain to be inspected and documented. The earlier 580 records existed in the archive before this session and were not all re-audited in this session.
 - Outstanding after PR #4: PR #5 and PR #7–#18. PR #5 is a closed, unmerged, draft scratch timing baseline for PR #3; it must not be treated as an integration PR.
 - PR #3's later completion entry and its 423-heading ledger supersede the stale earlier checkpoint below. Its final audit count is 423/423, not 112/423.
-- Inventory discipline: verify pagination count, exact PR base ancestry, and current head for each PR. Do not assume compare endpoint arrays are complete, and do not treat PR body claims or CI handover notes as independently observed results.
+- Inventory discipline: verify pagination count, exact PR base ancestry, and current head for each PR. Re-run the compare if a PR head changes; do not treat PR body claims or CI handover notes as independently observed results.
 
 ## Completed PRs
 
@@ -39,7 +39,7 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 | #1 | `727859742a5fb217bc80ed8018e73d85521413ee` | 35 | Complete |
 | #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 522/522 diff-audited; complete |
 | #3 | `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` | 423 | 423/423 diff-audited; complete |
-| #4 | `aa116db5aac68eb72e04f0a2c99f4c89200811dd` | 1079 | 585/1079 documented; in progress; base ancestry/count reconciliation pending |
+| #4 | `aa116db5aac68eb72e04f0a2c99f4c89200811dd` | 1079 | 585/1079 documented; count and merge base verified; in progress |
 | #5 | `44fd5662d66da797778df3a58a6f1a14f37856a1` | 423 | Not started; scratch timing baseline for #3 |
 | #6 | `f326ed332eb84fd7de4fc7455a11306ffc729b96` | 7 | Complete |
 | #7 | `e996883b3bc883ed0d43fb16c09762ab19704d5b` | 953 | Not started; CI-only check, fast-forwarded integration/pr2-pr3 |
