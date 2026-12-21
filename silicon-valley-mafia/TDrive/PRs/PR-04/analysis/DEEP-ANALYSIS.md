@@ -85,7 +85,7 @@ No local Go, frontend, race, build or platform tests were run as part of this do
 
 - **Documented through:** commit #585, fefbeeb0f588f5beeae934d6e26a517b8321955b.
 - **Next source commit:** #586, 89375c262040f3ee3dcd391389e5c8f4bbcedc9b.
-- **Remaining by current PR metadata arithmetic:** 494 commits after #585, subject to the pending base-ancestry/count reconciliation.
+- **Remaining by verified compare count:** 494 commits after #585 at the recorded head; rerun the compare if the PR head moves.
 - **Next action:** fetch and inspect #586's full commit metadata and diff, then continue in bounded chronological batches. Update this summary and the shared tracker only when supported by the newly audited evidence.
 
 See ../commits/COMMITS.md for the chronological commit ledger, ../../PROJECT-TRACKER.md for project status, and ../README.md / ../../METHODOLOGY.md for scope and documentation rules.
