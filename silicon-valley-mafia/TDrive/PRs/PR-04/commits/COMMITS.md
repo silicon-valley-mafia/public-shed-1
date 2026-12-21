@@ -11858,3 +11858,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** A clean mock reset does not address asynchronous Svelte render timing; #845 covers that separate issue.
 - **Tests / validation:** [skip ci]. No local Vitest run was performed in this documentation task.
 - **Follow-up:** #845 waits for preflight status rendering before asserting modal output.
+
+## Commit #845 — wait for Svelte preflight status rendering before asserting modal output
+
+- **SHA:** [8d386f540ded20c617ef4e240bb425e1c5da156f](https://github.com/silicon-valley-mafia/TDrive/commit/8d386f540ded20c617ef4e240bb425e1c5da156f)
+- **Parent:** 5a0cab74330058dffb0c69cb43dcb441f0334dc2 (#844).
+- **Message:** test: wait for preflight state to render before asserting it [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:07:35 UTC.
+- **Files changed:** frontend/src/ui/modals/url-import-modal.dom.test.ts (8 additions, 8 deletions).
+- **Code changes:** Replaces immediate DOM assertions for unsafe, too-large, valid, unknown-size, appended URL, reopened-review and unsupported-scheme status labels with vi.waitFor assertions. Queue enabled/disabled assertions remain after the expected state becomes visible.
+- **Root cause / motivation:** The resolver mock can be called before Svelte has completed the reactive update that puts the preflight status in the DOM. The prior assertions raced the asynchronous rendering step.
+- **Status:** **Frontend test timing correction only; no production modal behavior changed.**
+- **Classification:** Svelte DOM test; asynchronous render synchronization.
+- **Pros:** Waits for the actual user-visible state rather than assuming the resolver promise and DOM update finish synchronously together.
+- **Cons / risks:** vi.waitFor can distinguish a delayed render from a missing render only through its timeout; exact frontend CI is still required.
+- **Tests / validation:** [skip ci]. No local Vitest run was performed in this documentation task.
+- **Follow-up:** #846 is the CI validation commit for the Windows cache-child correction; #847 begins platform URL resolution and improved direct-download acquisition.
+
+## Commit #846 — trigger CI for the Windows cache-child test correction
+
+- **SHA:** [2afd42036e4a58d9652a9c737299b95d2d466668](https://github.com/silicon-valley-mafia/TDrive/commit/2afd42036e4a58d9652a9c737299b95d2d466668)
+- **Parent:** 90c43dacb1d78f611908a9feabde3032c3e92d8b (#843); W-18 validation branch.
+- **Message:** ci: validate Windows cache-child test fix
+- **Author/date:** silicon-valley-mafia — 2026-12-11 16:08:07 UTC.
+- **Files changed:** None (empty commit).
+- **Code changes:** Creates an empty commit to trigger validation of the Windows cache-child rejection-message adjustment from #843. No source, test, configuration or documentation file changes are included.
+- **Root cause / motivation:** Obtain a CI head containing the corrected Windows error-message expectation without introducing unrelated code changes.
+- **Status:** **CI-trigger-only commit; no product behavior changed.**
+- **Classification:** Validation trigger; empty commit.
+- **Pros:** Isolates the validation head to the preceding test correction.
+- **Cons / risks:** The commit itself contains no evidence of a green result. The workflow and individual job conclusions must be inspected separately before treating W-18 as validated.
+- **Tests / validation:** The purpose is to trigger CI; no terminal workflow result is asserted in the inspected commit metadata.
+- **Follow-up:** #847 begins the platform-resolution/direct-acquisition implementation, adding X/YouTube-style media discovery, optional aria2c for large direct files and resumable Go HTTP downloads.
+
+## Commit #847 — route direct and platform URL imports through resumable and optional acquisition paths
+
+- **SHA:** [815b11d3d2a44e09381cc7f2b9548f025acf3f3c](https://github.com/silicon-valley-mafia/TDrive/commit/815b11d3d2a44e09381cc7f2b9548f025acf3f3c)
+- **Parent:** 8d386f540ded20c617ef4e240bb425e1c5da156f (#845); URL download implementation branch.
+- **Message:** feat: route URL import through platform resolvers, aria2c and resumable Go HTTP [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:18:32 UTC.
+- **Files changed:** backend/services/file/url_download.go (154 additions, 65 deletions).
+- **Code changes:** Extends URL preflight results with platform, media metadata and a user-facing message. Recognized platform-page URLs go to a platform resolver instead of being treated as direct file URLs. For ordinary URLs, an HTML/XHTML response may be passed to platform resolution when yt-dlp is available. The HTTP transport now uses the shared policyDialer, reusing the same DNS/public-IP checks across download paths. Direct-download staging uses a private temp-directory helper. Large range-capable files with a validator can be handed to aria2c as the single acquisition owner. The built-in Go HTTP path adds Range plus If-Range resume after a dropped connection, bounded retry/restart behavior and source-change detection so a changed representation is not silently concatenated with already downloaded bytes.
+- **Root cause / motivation:** Expand URL import to page-based media discovery and improve large direct-file reliability without introducing a second unguarded network path or allowing two downloaders to acquire the same item.
+- **Status:** **Production URL-download behavior change.** The concrete resolver, helper execution and policy proxy are implemented in #848.
+- **Classification:** URL acquisition; platform-page detection; resumable range transfer; optional segmented download.
+- **Pros:** Reuses the pinned policy dialer, supports validator-guarded resume and routes eligible large direct files to an optional segmented downloader.
+- **Cons / risks:** This commit references resolver/tool functions introduced by the immediately following #848 commit, so this intermediate [skip ci] head is not a standalone compile/CI checkpoint. Resume correctness depends on validator and Content-Range handling; #850 adds interruption and source-change tests.
+- **Tests / validation:** [skip ci]. No local Go test was run in this documentation task. No exact-head result for #847 is established here.
+- **Follow-up:** #848 supplies platform resolution, authenticated egress proxy, tool discovery/process lifecycle and acquisition owners; #849 exposes platform media acquisition through the shared App import path.
+
+## Commit #848 — add platform media resolution, authenticated policy egress and external tool owners
+
+- **SHA:** [41e1f4ad4c8e5c7c8f3afeb232ee531cf9096d13](https://github.com/silicon-valley-mafia/TDrive/commit/41e1f4ad4c8e5c7c8f3afeb232ee531cf9096d13)
+- **Parent:** 815b11d3d2a44e09381cc7f2b9548f025acf3f3c (#847).
+- **Message:** feat: platform URL resolvers, policy egress proxy and external acquisition owners [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:19:09 UTC.
+- **Files changed:** backend/services/file/url_acquire.go (700 additions); url_egress_proxy.go (334); url_media.go (1,005); url_tools.go (383); url_tools_unix.go (23); url_tools_windows.go (34) — 2,479 additions total.
+- **Code changes:** Adds platform-media resolution for supported X/Twitter status and YouTube URLs, plus generic page extraction through yt-dlp. The X resolver tries a bounded, unofficial syndication endpoint and falls back to yt-dlp. Resolved results are normalized into media items and selectable variants without exposing signed CDN URLs as persistent frontend state. Adds helper discovery/version reporting for yt-dlp, aria2c and FFmpeg, with explicit path overrides and fixed search locations; tools are invoked directly rather than through a shell. Adds platform-specific process cancellation: Unix helpers run in their own process group, and Windows cancellation terminates the helper process tree while hiding console windows. Adds a loopback-only authenticated egress proxy for external tools. Its upstream dial path resolves DNS, rejects non-public addresses, pins connections to validated IPs and applies the same policy to subsequent connections/redirects. Acquisition support assigns one owner per item: Go HTTP, aria2c or yt-dlp. A staging watchdog monitors external-tool output size/cache headroom and charges newly written bytes against the active batch budget.
+- **Root cause / motivation:** Complete the resolver and acquisition architecture needed for media pages that do not expose direct file URLs, while ensuring external helpers cannot bypass the application's SSRF policy or upload quota.
+- **Status:** **Major production backend feature addition.**
+- **Classification:** Platform resolver; helper-tool management; SSRF/egress boundary; bounded staging; media acquisition.
+- **Pros:** Keeps signed media URLs internal, re-resolves pages when acquiring a selection, assigns one acquisition owner per item and routes external tools through a per-instance authenticated policy proxy rather than granting them unrestricted outbound access.
+- **Cons / risks:** The X syndication endpoint is explicitly unofficial/best-effort and may change independently. yt-dlp/aria2c/FFmpeg are optional external binaries whose versions, process-tree cancellation and proxy behavior require platform testing. The watchdog samples disk use periodically, so the code path should be reviewed for growth between samples and cleanup after cancellation. Proxy authentication, loopback binding and redirect enforcement are security-sensitive and require adversarial tests.
+- **Tests / validation:** [skip ci]. Dedicated resolver/proxy/acquisition tests appear in #850 and later commits; no local Go tests or external-tool checks were run in this documentation task.
+- **Follow-up:** #849 exposes selected-media acquisition through the shared App path; #850 adds resolver, proxy and resumable-download tests.
+
+## Commit #849 — import selected platform media through the shared URL-import App path
+
+- **SHA:** [ea68a3ab009ae2154e0763696fe9f8c987061492](https://github.com/silicon-valley-mafia/TDrive/commit/ea68a3ab009ae2154e0763696fe9f8c987061492)
+- **Parent:** 41e1f4ad4c8e5c7c8f3afeb232ee531cf9096d13 (#848).
+- **Message:** feat: import selected platform media through the shared URL import path [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:19:56 UTC.
+- **Files changed:** internal/app/app.go (36 additions, 8 deletions).
+- **Code changes:** Refactors ImportURLToDriveFS into a shared importURLSource acquisition pipeline while preserving direct URL and data-URI selection. Adds ImportURLMediaToDriveFS, which re-resolves the source page, acquires the selected media item/variant through URLDownloader.AcquireMedia and emits URL-import stage events. Adds URLImportTools so Settings can report yt-dlp, aria2c and FFmpeg availability. The common path retains destination validation, active acquisition-batch budget, cancellation slot, private staging lifetime and Telegram upload handoff. Stage events include resolving, acquiring, processing and uploading.
+- **Root cause / motivation:** Platform media must use the same budgeted, cancellable, staged import path as direct HTTP(S) URLs and data URIs, rather than a separate upload route with different accounting or cleanup.
+- **Status:** **Production App API and shared acquisition refactor.**
+- **Classification:** App import bridge; media/variant selection; unified acquisition ownership; stage telemetry.
+- **Pros:** Reuses destination validation, batch accounting, cancellation and upload handling for platform variants; reports optional helper availability for user-facing Settings.
+- **Cons / risks:** Generated Wails bindings and the frontend media chooser are not included here and arrive later. The shared import path and stage-event consumers require exact CI and platform validation.
+- **Tests / validation:** [skip ci]. No local Go test or generated-binding check was run in this documentation task.
+- **Follow-up:** #850 adds tests for platform resolution, helper egress and resumable download; later commits add generated App bindings and frontend media/variant selection.
