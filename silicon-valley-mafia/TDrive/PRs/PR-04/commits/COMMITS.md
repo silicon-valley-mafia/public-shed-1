@@ -5934,3 +5934,120 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Pinpoints one mechanical lint correction and confirms no test assertion failure had yet been observed because lint stopped the stage. It is an incomplete run snapshot, not a final matrix.
 - **Tests/validation:** Source agent-log evidence for run 48171508574 on #448; exact-SHA check-runs returned zero.
 - **Follow-up:** Change timer to const in the next allowed code commit under the owner cadence rule, then rerun frontend lint/tests and review the remaining workflow matrix.
+
+## Commit #451 — record stale native-drop marker finding
+
+- **SHA:** [184359145b0994e471dd8cedc5a717f9fa382762](https://github.com/silicon-valley-mafia/TDrive/commit/184359145b0994e471dd8cedc5a717f9fa382762)
+- **Message/date:** U3: record native drop marker finding [skip ci] — Deepesh J, 2026-12-08 22:06:21 UTC.
+- **Files:** .review/AGENT-LOG.md; 9 additions.
+- **Changes:** The agent log finds that activateFileDropEvents recorded a native drop marker before elementFromPoint had confirmed the drop was inside #file-list. A native drop over the sidebar could leave a marker and suppress a later browser File fallback at nearby coordinates. It proposes recording only after the import-surface hit test and adds a planned regression test. It also notes the prefer-const correction for #450's lint issue.
+- **Motivation/status:** Bug-hunt preparation only; no product code changed. An unrelated native drop must not leave a suppression marker.
+- **Classification/risks:** Native/browser drop arbitration; stale marker suppression. The finding is precise but not implemented here.
+- **Tests/validation:** Proposes a test that sends a native drop to #sidebar and requires no consumable marker. Exact-SHA check-runs returned zero.
+- **Follow-up:** #453 moves marker recording after the target test and adds a bounded delayed fallback timer set.
+
+## Commit #452 — identify committed truncation of datadir tests and the agent log
+
+- **SHA:** [a8eeacd2be0ea912a6c824b334f58a7ee042fb1b](https://github.com/silicon-valley-mafia/TDrive/commit/a8eeacd2be0ea912a6c824b334f58a7ee042fb1b)
+- **Message/date:** review: truncated datadir test file note [skip ci] — silicon-valley-mafia, 2026-12-08 22:06:45 UTC.
+- **Files:** .review/REVIEW.md; 10 additions.
+- **Finding:** Reviewer identifies #443 (dc03ebe) as a blocking truncation. backend/datadir/datadir_test.go fell from 90,015 to 60,031 bytes and ends mid-statement at line 1683 (“base := fil”), with the literal marker “...[32751 more characters cut]” at line 1684. It also says .review/AGENT-LOG.md line 494-495 was truncated, with “...[29398 more characters cut]”.
+- **Independent verification:** I read the historical #443 blob and confirmed the partial source statement and literal marker. Scanning the full #443 agent log also found its truncation marker. The previous parent-to-child diff shows 35 test functions removed from datadir_test.go (82 before, 48 after including the newly added recovery test). They were not moved to another file; backend/datadir has only datadir_test.go as its test file.
+- **Removed coverage includes:** OpenCacheFile outside-path classification; CreateCacheTemp absolute-name, safe-cleanup and opened-root replacement tests; marker size/missing/mismatch and symlink validation; cache override semantics; unavailable-cache fail-closed cases; cache-temp cleanup/ownership and replacement races; malformed/oversized/symlinked/relative preference handling; source-local temp cleanup via symlinked directories; and OpenCacheDir replacement protection.
+- **Root cause/status:** A truncated tool/read result appears to have been copied into tracked source and review documentation. This is a blocking parser/build defect and major regression-test loss; this commit reports it but does not repair either file.
+- **Required action in reviewer note:** Restore complete files from a known-good revision, reapply only intended changes, remove all truncation markers, inspect diff stats, and do not hand-reconstruct missing tests. Preserve later legitimate tests when restoring.
+- **CI evidence:** Reviewer cites run 48171067920 on #445: WebKit media contracts, Android, generated bindings and browser contracts passed; iOS and Darwin were queued. The truncated datadir source would fail Go tests/build/race/static when those stages execute. Exact-SHA check-runs returned zero for #452.
+- **Follow-up:** Restore datadir_test.go and AGENT-LOG.md, account for all 35 removed tests, scan for “characters cut]”, and require Go/race/Linux/Windows CI.
+
+## Commit #453 — bound delayed browser File fallbacks and register native markers only for accepted drops
+
+- **SHA:** [00cd938a8c48cfde17d6e3461448a5870f14f3db](https://github.com/silicon-valley-mafia/TDrive/commit/00cd938a8c48cfde17d6e3461448a5870f14f3db)
+- **Message/date:** U3: bound delayed browser drop fallbacks — Deepesh J, 2026-12-08 22:10:25 UTC.
+- **Files:** drop-overlay.dom.test.ts, drop-overlay.ts, transfers.dom.test.ts and transfers.ts; 53 additions and 5 deletions.
+- **Changes:** Fixes the prefer-const lint issue. Adds MAX_PENDING_BROWSER_FILE_DROP_TIMERS = 10; an eleventh pending browser File fallback is rejected with a warning instead of retaining another File reference and timer. Adds a DOM test for ten accepted drops and the overflow warning. Moves noteNativeFileDrop after elementFromPoint verifies the target is #file-list, preventing unrelated sidebar drops from leaving suppression markers; adds a corresponding test.
+- **Motivation/status:** Production drop-arbitration and resource-bound correction with regression tests.
+- **Risks:** Bounds pending browser fallback closures; native marker queue has its own count and TTL limits. Platform delivery remains a manual verification requirement.
+- **Tests/validation:** Run 48173466630 tested this exact head. Agent log says frontend had 2,493 passes and one failure: the timer-cap test saw 11 captures because the CI DOM runtime lacked a global DragEvent and the fallback Event had no coordinates, causing the handler to take its immediate path. Typecheck/lint passed. Browser/race/bindings/static/Android/Linux passed, Windows was in progress, macOS/iOS/WebKit queued. Exact-SHA check-runs returned zero.
+- **Follow-up:** #458 removes the dependency on instanceof DragEvent by using structural event type/coordinates and adds further plain-text feedback tests.
+
+## Commit #454 — record bounded fallback correction and CI queue state
+
+- **SHA:** [413d13ecc715e7991569bdeba59f077ff28805fa](https://github.com/silicon-valley-mafia/TDrive/commit/413d13ecc715e7991569bdeba59f077ff28805fa)
+- **Message/date:** U3: record bounded drop fallback correction [skip ci] — Deepesh J, 2026-12-08 22:10:49 UTC.
+- **Files:** .review/AGENT-LOG.md; 14 additions.
+- **Changes:** Records #453's timer const, ten-pending-timer bound, overflow warning, native-marker target check and regression tests. Adds the overflow warning string to the localization backlog.
+- **CI state:** Run 48173466630 was created on #453 and was queued at the time of the note; no pass was claimed.
+- **Status/classification:** Agent-log handover only; CI and localization bookkeeping.
+- **Follow-up:** Record the completed job matrix separately and preserve the timer-cap failure's tested-head attribution.
+
+## Commit #455 — owner says to continue working while CI runs
+
+- **SHA:** [8676b70a038d1fad61d45132674d1c184ee1ee17](https://github.com/silicon-valley-mafia/TDrive/commit/8676b70a038d1fad61d45132674d1c184ee1ee17)
+- **Message/date:** review: owner rule, keep working while CI runs [skip ci] — silicon-valley-mafia, 2026-12-08 22:11:28 UTC.
+- **Files:** .review/REVIEW.md; 8 additions.
+- **Changes:** Owner instructs agents not to wait idle for CI. After a batched code push, continue with the next fix, tests, docs, review notes or source reading and commit progress at least every ten minutes. The next CI-triggering code push must still respect the ten-minute minimum interval; every code commit must run CI.
+- **Status/classification:** Process directive only; no product code changed.
+- **Pros/cons:** Reduces idle time while retaining the cadence limit. It requires progress commits and CI-triggering code commits to remain distinct.
+- **Tests/validation:** Review-only [skip ci]; exact-SHA check-runs returned zero.
+- **Follow-up:** Continue source review/test preparation while CI runs, but do not push code again before the next allowed window.
+
+## Commit #456 — repeat the owner instruction and prioritize datadir restoration
+
+- **SHA:** [b5302f1cd95f858c20ed502f82b56b53d860ce26](https://github.com/silicon-valley-mafia/TDrive/commit/b5302f1cd95f858c20ed502f82b56b53d860ce26)
+- **Message/date:** review: owner rule, keep working while CI runs [skip ci] — silicon-valley-mafia, 2026-12-08 22:12:06 UTC.
+- **Files:** .review/REVIEW.md; 8 additions.
+- **Changes:** Repeats #455's instruction to continue during CI while maintaining the ten-minute heartbeat and minimum interval between CI-triggering pushes. Adds the explicit immediate priority to restore the truncated datadir_test.go before unrelated feature work.
+- **Status/classification:** Owner/reviewer process directive; no product code changed.
+- **Pros/cons:** Makes source restoration an explicit priority. The instruction does not itself restore the file.
+- **Tests/validation:** Review-only [skip ci]; exact-SHA check-runs returned zero.
+- **Follow-up:** Verify subsequent commits restore the complete file and remove the truncation marker; ensure the 35 removed tests return.
+
+## Commit #457 — record the DOM event identity failure and additional plain-text drag requirements
+
+- **SHA:** [760c4e7f034787bafb224ffe31c62da7bfe9b909](https://github.com/silicon-valley-mafia/TDrive/commit/760c4e7f034787bafb224ffe31c62da7bfe9b909)
+- **Message/date:** U3: record timer test and plain-text feedback findings [skip ci] — Deepesh J, 2026-12-08 22:17:14 UTC.
+- **Files:** .review/AGENT-LOG.md; 11 additions.
+- **Changes:** Records run 48173466630: typecheck/lint passed, but timer-cap test saw 11 captures instead of ten; 2,493 tests passed. CI DOM had no global DragEvent, so fileDrag created plain Event objects without clientX/clientY. Production routing relied on instanceof DragEvent and bypassed the timer branch. Proposed fix is structural detection with event.type === drop and finite coordinates; the fallback test event should supply coordinates.
+- **Additional finding:** isSupportedDrag rejected unsupported text/plain on dragover. A browser may therefore suppress the drop event and make the “Save the file first” warning unreachable for blob-only plain text. Accept text/plain on the non-editable file list and let the payload classifier decide supported vs unsupported; keep editable controls untouched.
+- **Prepared test plan:** Plain HTTP(S) text URL trimming; 21-item sentinel for FileList and items; blob-only and ordinary text feedback; textarea paste unaffected; native marker TTL and 20-record cap. These were not yet committed here.
+- **Startup cleanup note:** The agent log states core.New invokes datadir.CleanupCacheTemps before engine construction and tdrive-url-import- is an owned-temp prefix; startup removes orphan URL-import scratch directories while preserving unrelated cache entries.
+- **Status/classification:** Review/implementation preparation only; DOM cross-realm compatibility, unsupported drag feedback and resource bounds.
+- **Tests/validation:** Run 48173466630 on #453 reported 2,493 pass/1 fail; browser/race/bindings/static/Android/Linux passed; Windows in progress and Mac/iOS/WebKit queued. Exact-SHA check-runs returned zero.
+- **Follow-up:** #458 implements structural event detection and plain-text feedback; test queue TTL/cap and mixed DataTransfer items.
+
+## Commit #458 — harden browser drop feedback, structural event routing and native notification matching
+
+- **SHA:** [18570db9a81e9367ca346ab480985847b473d495](https://github.com/silicon-valley-mafia/TDrive/commit/18570db9a81e9367ca346ab480985847b473d495)
+- **Message/date:** U3: harden browser drop feedback and native matching — Deepesh J, 2026-12-08 22:20:50 UTC.
+- **Files:** drop-overlay.dom.test.ts, drop-overlay.ts, drop-payload.test.ts, native-file-drop-state.test.ts and native-file-drop-state.ts; 92 additions and 11 deletions.
+- **Changes:** Accepts any text/plain drag on the non-editable file-list during dragover, allowing eventual drop delivery even if the content is unsupported; the classifier then chooses import versus warning. Editable controls remain excluded. The handler no longer relies on instanceof DragEvent; it uses event.type === drop plus finite structural clientX/clientY. The test helper supplies coordinates to fallback plain Event objects.
+- **Payload bounds:** Adds tests for plain-text HTTP(S) extraction and at most 21 retained FileList/items entries (20 plus sentinel).
+- **Native matching:** On coordinate mismatch, consumeNativeFileDropMatch now leaves unmatched native notifications in the queue instead of discarding the oldest. They expire through existing TTL, avoiding an early browser fallback consuming a later drop's native marker.
+- **Root cause/status:** Fixes #453's test environment event-identity mismatch and #457's unsupported text/plain dragover issue, plus the native marker ordering race. Production and test changes.
+- **Risks:** Queue remains capped at 20 and expires after one second; real Wails platform delivery remains to be tested manually.
+- **Tests/validation:** Run 48175388970 on #458 failed Tests/frontend typecheck before lint/Vitest because drop-payload.test.ts line 57 missed a closing parenthesis. Generated bindings passed; race/browser/Android/static/Linux/Windows were in progress; macOS/iOS/WebKit queued. Exact-SHA check-runs returned zero.
+- **Follow-up:** #459/#460 record the missing parenthesis and prepared 21-entry loop-index/TTL tests. Require a successful frontend run after correction.
+
+## Commit #459 — record browser-drop CI #321 typecheck failure and remaining test plan
+
+- **SHA:** [d937d233cc6f53d05787f7b61cf415d60c53b600](https://github.com/silicon-valley-mafia/TDrive/commit/d937d233cc6f53d05787f7b61cf415d60c53b600)
+- **Message/date:** U3: log drop event and correlation hardening [skip ci] — Deepesh J, 2026-12-08 22:21:28 UTC.
+- **Files:** .review/AGENT-LOG.md; 15 additions.
+- **Changes:** Records run 48175388970 and the exact compiler error: drop-payload.test.ts line 57, TS1005 “)” expected. The plain-text HTTP URL test closed transfer/readDropPayload but omitted the final expect parenthesis, stopping frontend typecheck before lint/Vitest. Generated bindings passed; race/browser/Android/static/Linux/Windows were in progress; macOS/iOS/WebKit queued.
+- **Prepared corrections:** Add the missing parenthesis; bound the loop index for FileList/items to the 21-entry sentinel even when early items are strings; add a test with 21 string-kind items before a File; test native marker TTL and 20-record cap. The log says these were not yet on the branch.
+- **Status/classification:** CI/test syntax diagnosis and preparation only; TypeScript compile failure and DataTransfer resource bound.
+- **Pros/cons:** Exact cause, no false claim of tests running. Fix and added bounds still require a code commit and CI.
+- **Tests/validation:** Agent log for run 48175388970 on #458; exact-SHA check-runs returned zero.
+- **Follow-up:** Commit the syntax/loop-bound/test correction with CI and complete native queue TTL/cap tests.
+
+## Commit #460 — record classifier test syntax failure and pending correction
+
+- **SHA:** [b0be39abf513f229d294f628b584fc86dc8960e4](https://github.com/silicon-valley-mafia/TDrive/commit/b0be39abf513f229d294f628b584fc86dc8960e4)
+- **Message/date:** U3: log classifier test syntax failure [skip ci] — Deepesh J, 2026-12-08 22:23:51 UTC.
+- **Files:** .review/AGENT-LOG.md; 10 additions.
+- **Changes:** Reiterates that run 48175388970 failed Tests/frontend at typecheck before lint or Vitest because the new plain-text URL assertion omitted a closing parenthesis. Notes that the correction is prepared but not committed. Also records planned 21-entry loop-index bounds for FileList/items and native correlation TTL/20-entry cap tests.
+- **CI snapshot:** Generated bindings passed; Tests/frontend failed typecheck; race, browser, Android, static/vulnerability, Linux and Windows were in progress; macOS, iOS and WebKit queued. No later outcome is claimed.
+- **Status/classification:** Agent-log only; pending test correction and resource-bound follow-up.
+- **Pros/cons:** Clearly states no frontend assertion tests ran in that job. Prepared fixes are not present in this commit; code head remains #458.
+- **Tests/validation:** Agent-log report for run 48175388970 on #458; exact-SHA check-runs returned zero.
+- **Follow-up:** Inspect subsequent commits for the syntax correction, explicit loop-index cap and native queue TTL/size tests, then require a completed frontend/race/platform matrix.
