@@ -2254,9 +2254,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Closes two earlier defects with exact CI evidence, finds a practical file-list/display spoofing issue and directs the implementation to shared path policy rather than a third divergent list.
 - **Cons / risks:** Until fixed, malicious Content-Disposition/URL names can carry bidi/C1 characters into staged names and user-facing metadata. The double-decode issue can change literal percent sequences in filenames.
 - **Tests / validation:** Documentation-only; no code changed. Cites exact test-first and fix-head runs for D-U3-5/6; D7 tests are the next required action.
-- **Follow-up:** #162 adds failing-parent tests for D-U3-7 and R-U3-8; #165 implements the sanitizer; #165 adds R-U3-9 for other Unicode format/separator characters.
+- **Follow-up:** #163 adds failing-parent tests for D-U3-7 and R-U3-8; #165 implements the sanitizer; #165 adds R-U3-9 for other Unicode format/separator characters.
 
-## Commit #162 — add test-first bidi/C1, shared-device-name and RFC 2231 regressions
+## Commit #163 — add test-first bidi/C1, shared-device-name and RFC 2231 regressions
 
 - **SHA:** [b07e168c4794640127f787b1277c1e1442a3e090](https://github.com/silicon-valley-mafia/TDrive/commit/b07e168c4794640127f787b1277c1e1442a3e090)
 - **Message:** U3: test bidi and shared device-name rules
@@ -2293,12 +2293,12 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Author/date:** Deepesh J — 2026-12-09 12:15:06 UTC
 - **Files:** .review/AGENT-LOG.md; backend/mountpath/path.go; backend/services/file/url_download.go.
 - **Code changes:** Adds unicode-aware filename cleaning: removes runes for which unicode.IsControl or unicode.Is(unicode.Bidi_Control, r) is true, while retaining underscore replacement for Windows-invalid punctuation. Extracts sanitizeURLDownloadFilename so direct URL Content-Disposition/path fallback and safeURLImportDisplayName use the same sanitizer. Reuses mountpath.IsWindowsReservedComponent instead of the URL service's private DOS-device list, and adds CONIN$/CONOUT$ to the shared predicate. If a server-provided Content-Disposition name sanitizes to empty, it falls back to the URL path basename and sanitizes that. Removes the extra url.PathUnescape: mime.ParseMediaType already RFC 2231-decodes filename*, and url.URL.Path is already decoded by url.Parse. This intentionally means plain filename="caf%C3%A9.mp4" and browser file name a%20b.txt remain literal percent strings; only filename* is RFC 2231 decoded once.
-- **Root cause / motivation:** Fixes D-U3-7 and R-U3-8 proven by the failing-parent tests in #162.
+- **Root cause / motivation:** Fixes D-U3-7 and R-U3-8 proven by the failing-parent tests in #163.
 - **Status:** **Source fixes implemented; reviewer later closed D-U3-7 using run 48299674446.** A new R-U3-9 remains for non-bidi Unicode format and separator characters.
 - **Classification:** Security fix; filename sanitization; shared policy refactor; RFC 2231 parsing correction.
 - **Pros:** Removes bidi/C1 spoofing/control runes; one shared device-alias rule for file paths and URL staging names; keeps names valid UTF-8 within existing length cap; prevents double percent-decoding; guarantees a usable URL-path fallback when the server name cleans empty.
 - **Cons / risks:** unicode.IsControl plus the Bidi_Control property does not cover all Unicode Cf format characters or Zl/Zp separators; reviewer flags this in #165. Literal percent in plain filename= and browser File names is a deliberate semantic change that must be documented, not later reverted.
-- **Tests / validation:** Run 48294438513 on #162 records failing-parent evidence for the new cases. Fix-head run 48299674446 on #165 reports targeted race, Linux and Windows Go tests, Static/vulnerability, generated bindings, Browser and Android passing; the main frontend suite still failed only the separate C-U3-7 modal baseline (2,517 passed, one failed). Darwin/iOS/separate WebKit remained queued/cancelled. No local Go/gofmt run claimed.
+- **Tests / validation:** Run 48294438513 on #163 records failing-parent evidence for the new cases. Fix-head run 48299674446 on #165 reports targeted race, Linux and Windows Go tests, Static/vulnerability, generated bindings, Browser and Android passing; the main frontend suite still failed only the separate C-U3-7 modal baseline (2,517 passed, one failed). Darwin/iOS/separate WebKit remained queued/cancelled. No local Go/gofmt run claimed.
 - **Follow-up:** #165 closes D-U3-7 and adds R-U3-9 (Cf/Zl/Zp, preserving ZWNJ/ZWJ); #167 records closure and the new C-U3-7 next task.
 
 ## Commit #166 — reviewer confirms D-U3-7 sanitizer review and opens R-U3-9
@@ -2321,7 +2321,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Message:** U3: record D-U3-7 closure and C-U3-7 next step [skip ci]
 - **Author/date:** Deepesh J — 2026-12-09 12:26:33 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records D-U3-7 completion and the exact test-first/CI mapping: #162 parent tests failed in 48294438513; #165 fix-head 48299674446 had race/Linux/Windows/Static/bindings/Browser/Android green. The main Tests/frontend job failed only on the C-U3-7 URL-list drop modal baseline: 2,517 passed, one failed because openURLImportModal was not called. Logs that browser File and data-URI display names route through the shared safe name sanitizer; plain filename= percent escapes and browser literal percent names are preserved. Adds the next queue: implement the six test-first review/immediate Settings cases; then U3 stale drag-state confirmation; V spec verification; X starting with R-U3-9; T translations; integrated sweep and wrap-up.
+- **Code changes:** Records D-U3-7 completion and the exact test-first/CI mapping: #163 parent tests failed in 48294438513; #165 fix-head 48299674446 had race/Linux/Windows/Static/bindings/Browser/Android green. The main Tests/frontend job failed only on the C-U3-7 URL-list drop modal baseline: 2,517 passed, one failed because openURLImportModal was not called. Logs that browser File and data-URI display names route through the shared safe name sanitizer; plain filename= percent escapes and browser literal percent names are preserved. Adds the next queue: implement the six test-first review/immediate Settings cases; then U3 stale drag-state confirmation; V spec verification; X starting with R-U3-9; T translations; integrated sweep and wrap-up.
 - **Root cause / motivation:** Close the D7 task in the cross-session log and ensure the known frontend failure is attributed to the next owner-directed feature, not the sanitizer.
 - **Status:** **D-U3-7 done in source log; C-U3-7 still unimplemented.**
 - **Classification:** CI evidence; bug-hunt closure; session handover.
