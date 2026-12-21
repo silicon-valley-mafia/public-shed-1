@@ -7343,3 +7343,86 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Captures the exact code SHA and workflow run association. It explicitly does not claim the new Windows test passes.
 - **Tests/validation:** Source-log reports run 48301164070 on #559 pending; exact-SHA check-runs for #560 returned zero. Direct workflow lookup was unavailable in this audit.
 - **Follow-up:** Inspect the final run 48301164070 outcomes on the exact #559 head, then resume D-R4-4 only after the required compile and test gates pass.
+
+
+## Commit #561 — record D-U3-7 closure and move the review-first URL-list gap to C-U3-7
+
+- **SHA:** [a86691599f71a72359daf14b1f06002fe6edd4a8](https://github.com/silicon-valley-mafia/TDrive/commit/a86691599f71a72359daf14b1f06002fe6edd4a8)
+- **Message/date:** U3: record D-U3-7 closure and C-U3-7 next step [skip ci] — Deepesh J, 2026-12-09 12:26:33 UTC.
+- **Files:** .review/AGENT-LOG.md; 23 additions.
+- **Code changes:** Records the shared URL filename sanitizer audit across Content-Disposition and URL-path names, plus browser File/data-URI display names. The log states the common sanitizer removes Cc/C1 controls and Unicode Bidi_Control, uses the shared mountpath Windows reserved-name list, preserves Unicode, maps invalid Windows punctuation, caps UTF-8-safe names at 180 bytes, and falls back to the URL basename if the untrusted Content-Disposition name cleans to empty. It records the single-decode behavior: mime.ParseMediaType already decodes RFC 2231 filename*, and url.URL.Path is already decoded; ordinary filename= and browser File names with literal percent escapes remain literal. It then adds D-U3-7 DONE with the test-first baseline and exact-head run.
+- **CI evidence:** Run 48294438513 on test-only head b07e168 was red for the filename tests in race/Linux/Windows Go jobs; it separately had the C-U3-7 frontend review-modal failure. Run 48299674446 on exact fix head 8d59872 reports targeted race, Linux Wails, Windows Wails, Static/vulnerability, generated bindings, Browser frontend contracts and Android green. The main Tests/frontend job remains red only for the known C-U3-7 URL-list review-modal test (2,517 passed / 1 failed). Darwin, iOS and separate WebKit media jobs were queued; Windows Store sideload skipped.
+- **Root cause/motivation:** Preserve evidence for the Unicode filename/security correction and move to the next owner-directed task without hiding the independent front-end review issue.
+- **Status:** **D-U3-7 recorded DONE by the agent log; C-U3-7 is now next.** This commit makes no product change.
+- **Classification:** Security-defect closeout; CI evidence; session handover; review-modal workflow.
+- **Pros/cons:** Documents the shared boundary coverage and exact red/green head relationship. It explicitly separates a frontend failure for review-first URL-list UX from the completed backend/name-sanitization code checks. Manual WKWebView/WebKitGTK non-file drop delivery is still not claimed.
+- **Tests/validation:** Documentation-only [skip ci]. Evidence is agent-log reported on #548/#555; exact-SHA check-runs for #561 returned zero.
+- **Follow-up:** Complete six C-U3-7 owner-required cases: default review/no acquisition, remove before confirm, Cancel cleanup, immediate mode, persisted preference, and a second drop joining the open review list. Then proceed U3 finish, Phase F/V/X/T and Phase Z.
+
+## Commit #562 — mark the five-file gofmt row complete after exact-head tests and Static pass
+
+- **SHA:** [66533a962dad9525745df263664bc1841d45b5f6](https://github.com/silicon-valley-mafia/TDrive/commit/66533a962dad9525745df263664bc1841d45b5f6)
+- **Message/date:** D-R4-3: record formatter gate pass and matrix evidence [skip ci] — svm-mcp-reserve bot, 2026-12-09 12:32:20 UTC.
+- **Files:** .review/AGENT-LOG.md and .review/SPEC-MATRIX.md; 20 additions and one deletion.
+- **Code changes:** Records exact code head 01b2aa1 and run 48301164070 as passing Tests/frontend (including TestReviewedGoFilesRemainGofmtClean), Static/vulnerability and the Windows daemon/mount test. It states the formatter test passed all five reviewed Go files. It updates the PR #2 SPEC-MATRIX row RV-31 from U to T and captures run evidence. The log also says the prior Windows timeout was a test setup issue: the 10-second deadline included file-backed SQLite/schema setup; #559 moved the hang guard until after fixture initialization.
+- **Root cause/motivation:** Close D-R4-3 only after the strict byte-for-byte formatter test and Static/vulnerability compile gate passed on the exact corrected code head.
+- **Status:** **D-R4-3 / RV-31 marked DONE/T in the source review log.** This commit is documentation/spec-matrix only.
+- **Classification:** Formatter gate closure; exact-head CI evidence; spec matrix update.
+- **Pros/cons:** Ties the completion row to explicit Tests and Static results and a concrete Windows test correction. At the captured run state, Linux Wails and race were still in progress, while Darwin/iOS/WebKit were queued; full platform completion was not asserted.
+- **Tests/validation:** Agent-log-reported run 48301164070 on code SHA 01b2aa1: Tests/frontend PASS (includes the formatter guard); Static/vulnerability PASS; Windows daemon/mount test step PASS; Browser, Android and generated bindings PASS; Linux Wails and race were still in progress, Apple/WebKit jobs queued. Exact-SHA check-runs returned zero for #562; evidence comes from the source log.
+- **Follow-up:** D-R4-4 becomes the next Phase R defect: a waiter admitted under the old memory limit should remain pending when the limit is reduced rather than failing immediately.
+
+## Commit #563 — add the test-first regression for a waiter surviving a budget limit decrease
+
+- **SHA:** [113581c8cf5b068e19fe45a6c209ebb490654190](https://github.com/silicon-valley-mafia/TDrive/commit/113581c8cf5b068e19fe45a6c209ebb490654190)
+- **Message/date:** D-R4-4: add memory budget limit-decrease waiter regression — svm-mcp-reserve bot, 2026-12-09 12:37:32 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/memorylimit/budget_test.go; 81 additions.
+- **Code changes:** Adds TestBudgetWaiterSurvivesLimitDecreaseWithinStartingLimit using testing/synctest. It creates Budget(100), reserves 80 bytes and starts an existing waiter for 60 bytes; the waiter initially blocks because only 20 remain. It lowers the limit to 50 and uses synctest.Wait to observe the notification. The existing waiter must remain pending rather than returning ErrReservationTooLarge. A new 51-byte reservation at the reduced limit must still be rejected with ErrReservationTooLarge. It then raises the limit back to 100 while the original 80-byte reservation is still held and asserts the waiter remains pending; only after releasing the 80-byte hold should the existing 60-byte waiter be admitted. It checks Used()==60 during the reservation and returns to zero after release.
+- **Root cause/motivation:** Reserve currently rechecks bytes > b.limit after every wake. If an operation was accepted to wait when the limit was 100 and then SetLimit lowers it to 50, the existing 60-byte waiter is incorrectly failed rather than remaining in the queue until memory/limit permits it.
+- **Status:** **Test-first regression only; budget.go is unchanged.** The commit message says the test is expected to fail on the current implementation.
+- **Classification:** Memory admission; dynamic limit reduction; waiter fairness/liveness; synctest regression.
+- **Pros/cons:** Separates admission rules for an already-existing waiter from new requests created after a limit reduction. It verifies the held reservation is respected and the waiter only completes when both limit and available capacity recover. It does not yet test cancellation of the same waiter after reduction; #570 adds that case.
+- **Tests/validation:** Adds TestBudgetWaiterSurvivesLimitDecreaseWithinStartingLimit. The source log states this is test-first and that CI should prove the expected red result; no local Go run is claimed. Exact-SHA check-runs returned zero.
+- **Follow-up:** Add the cancellation path and a distinct post-reduction new-request boundary test, then run the tests as the fourth code commit of the current CI batch per the owner's four-code-commit rule. Do not edit budget.go until the red baseline is captured.
+
+## Commit #564 — add Phase W cache-write identification and Phase Z rigorous testing for PR #2
+
+- **SHA:** [e45aef9a5daa63952d3adfa0c229f471c4419ff8](https://github.com/silicon-valley-mafia/TDrive/commit/e45aef9a5daa63952d3adfa0c229f471c4419ff8)
+- **Message/date:** review: Phase W (cache write identification) + Phase Z (rigorous final testing) per owner 2026-12-09 18:05 IST; D-R4-3 closed — silicon-valley-mafia, 2026-12-09 12:39:07 UTC.
+- **Files:** .review/DIRECTIVE.md, .review/REVIEW.md and .review/SPEC-MATRIX.md; 95 additions and 20 deletions.
+- **Code changes:** Records an owner requirement to test “various scenarios for cache writing identification” and require rigorous testing before PR #2 is ready. Adds Phase W after D-R4-4 and Phase Z before READY.
+  - W-00 requires an env-isolated write-identification harness that records before/after directory deltas, categorizes every write and fails on unknown categories.
+  - W-01..W-24 cover small/multipart/encrypted/plain uploads; low-memory uploads; cancellation at 0/50/99%; Telegram-side failure; downloads/encrypted/folder; image previews/video range cache; images/video thumbnails; renditions; mount copy-in including WebDAV; archive import; desktop photo backup; daemon path; default/custom switching across restart; missing/read-only/full cache; crash/restart orphan cleanup; logout; concurrent uploads/previews; Windows non-ASCII/long paths; and a docs write-location table with drift test.
+  - W-B1..W-B6 separately identify remaining write categories needing fix or explicit decision: video thumbnail temp workspaces in os.TempDir, archive-import workspaces in os.TempDir, mountdav resume scratch in os.TempDir, source-local upload staging, destination-local download temps, and mpv IPC/socket paths.
+  - Phase Z adds fuzzing of cache-base validation, cleanup journal decoding, memory-limit parsing; mutation proof for critical lines; three consecutive full CI runs on the final head; race tests with count 3 across datadir/memorylimit/mountwrite/mountcontroller/file service; per-OS manual T1–T5; independent reviewer fuzz/scenario runs.
+- **Root cause/motivation:** Owner wants evidence of where every write lands across normal operations, cancellation, failure, custom/default transitions, disk-full/offline and concurrent scenarios, plus stronger final testing before review-ready status.
+- **Status:** **New review phases and scope requirements; no product code or tests changed.** The 63-row PR #2 matrix already existed; W and Z add substantial acceptance work.
+- **Classification:** Reviewer scope expansion; filesystem write audit; final acceptance testing; cache location correctness.
+- **Pros/cons:** Moves beyond cache-directory path correctness to verify every application write path and retained temp category. It makes previously hidden os.TempDir/source-local/destination-local writes explicit instead of treating all as cache content. Scope is large: W-00 harness and 24 scenarios plus six write-category findings and Phase Z. Each row starts M and needs evidence or owner decision; no implementation is implied by adding the table.
+- **Tests/validation:** Review/Directive/matrix only [skip ci]. No product code/tests changed. Exact-SHA check-runs returned zero.
+- **Follow-up:** Finish D-R4-4 first, then Phase W identification and W-B1..W-B6 disposition, and Phase Z. Do not mark READY until all W/Z requirements are T or D with evidence.
+
+## Commit #565 — add Phase F feature build-out and expanded Phase Z to PR #3
+
+- **SHA:** [d10d5b1863c3492a19e7cd9828b5a8f3e21dc181](https://github.com/silicon-valley-mafia/TDrive/commit/d10d5b1863c3492a19e7cd9828b5a8f3e21dc181)
+- **Message/date:** review: Phase F (feature build-out F1-F10) + Phase Z (rigorous final testing) per owner 2026-12-09 18:05 IST — silicon-valley-mafia, 2026-12-09 12:40:27 UTC.
+- **Files:** .review/DIRECTIVE.md, .review/REVIEW.md and .review/SPEC-MATRIX.md; 70 additions and 12 deletions.
+- **Code changes:** Records the owner requirement for PR #3 to implement missing/partial specification features before the final rigorous testing and review. The directive retains C-U3-7 review-first/immediate mode first, then U3 finish and spec verification, and inserts Phase F after those:
+  - F1 preflight per URL via same pinned SSRF/dial/redirect policy, HEAD with GET Range fallback, 10 s per URL, four-way parallelism, states valid/invalid/unsupported/unsafe/inaccessible/too-large; confirm allowed only for valid/unknown size.
+  - F2 review modal completeness: destination, encryption, deselect and selected count.
+  - F3 stable crypto.randomUUID IDs preserved across modal/queue/Activity/retry; normalized source kind, safe name, MIME/size hints, preview and validation state.
+  - F4 explicit Resolving/Downloading/Staged/Uploading/Done states and stage-specific failure messages.
+  - F5 real Retry only when Telegram outcome is known, no retry for unknown outcomes.
+  - F6 pause remaining items on drive switch and resume original drive or cancel, never silently not_sent.
+  - F7 .part + atomic rename, startup/hourly 24-hour cleanup, owned-name-only sweep.
+  - F8 content sniffing, warning for MIME/name mismatch, blocking HTML error pages, SVG file only not inline.
+  - F9 WHATWG bad-port list, disallow HTTPS-to-HTTP redirects, replace fixed 30-minute timeout with 60-second idle timeout plus 2 GB cap (reviewer defaults marked RD).
+  - F10 Playwright E2E for multi-URL paste/preflight/deselect/confirm/partial failure/duplicate names/queue saturation/drive switch/Files+URI drop/PNG clipboard paste/both review modes.
+  - Phase Z adds Go fuzz for sanitizers, Content-Disposition, URL and IP policy; frontend property tests for parser and stable URL IDs; mutation checks; three consecutive green full CI runs same final head; race count 3; per-OS manual steps; independent reviewer fuzz/live URL smoke. Owner's latest matrix pointer maps F1–F10 to the missing/partial source rows and adds Z-01..Z-09.
+- **Root cause/motivation:** Owner wants not only the initial URL-import feature working but the wider public specification fully implemented and rigorously tested before PR #3 is review-ready.
+- **Status:** **Scope/acceptance expansion only.** The feature groups begin M; there are no corresponding implementation changes in this commit.
+- **Classification:** Reviewer feature roadmap; spec verification; final QA/security/fuzzing; user workflow.
+- **Pros/cons:** Converts 33 non-T feature/behavior rows into ten coherent reviewable feature pushes and creates a concrete final test bar. It adds substantial scope beyond the initial URL importer. Defaults labelled RD (bad ports, no HTTPS downgrade, idle timeout, 24-hour staging expiry, warn on mismatch, SVG not preview) are reviewer proposals and may be overridden by owner decisions; all should be documented in final PR body. Phase Z explicitly leaves three consecutive full runs and mutation/fuzz verification with reviewer-runner evidence, not agent-created mut branches.
+- **Tests/validation:** Review/Directive/matrix only [skip ci], no code/test changes. Exact-SHA check-runs returned zero.
+- **Follow-up:** Finish C-U3-7, U3 cleanup and stale-dragState, Phase F1–F10, remaining V/X/T rows, then Phase Z and manual OS steps. No READY status until no U/P/M/C rows and Z-4 evidence recorded.
+
