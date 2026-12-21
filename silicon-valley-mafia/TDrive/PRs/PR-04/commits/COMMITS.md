@@ -1847,3 +1847,133 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Distinguishes destination-volume pressure from cache/source/OS temp pressure and avoids exposing names/contents. The classification is component-name based; new destination-local download paths must use one of the recognized component labels to be reported correctly. In `downloadProjectedFileToPath`, the success log is emitted before Close; close errors are logged separately, but a later final-rename failure occurs after success logging and is not itself passed to LogStagingWrite by this patch.
 - **Tests/validation:** Extends TestLogTempFileWriteDistinguishesCacheAndSourceLocalStaging with a destination-local download sample and absence-of-path/content assertions. Exact-SHA check-runs query returned zero runs.
 - **Follow-up:** Continue at #141; verify later staging instrumentation covers every destination-local download and folder path, and keep success logging opt-in with sanitized error metadata.
+
+
+## Commit #141 — test destination-local staging classification on every download output path
+
+- **SHA:** [0de35ebfa717864c2e1b05d72556986f0e12dd08](https://github.com/silicon-valley-mafia/TDrive/commit/0de35ebfa717864c2e1b05d72556986f0e12dd08)
+- **Message/date:** test: cover destination-local staging classifications — Deepesh J, 2026-12-02 12:24:02 UTC.
+- **Files:** backend/datadir/datadir_test.go, backend/services/file/download_file.go and download_staging.go; 10 changes overall.
+- **Code changes:** Extends the logger test to call LogTempFileWrite for all four destination-local component labels: download-final, download-ciphertext, download-part and folder-download-workspace. In downloadProjectedFileToPath, adds LogStagingWrite on the final temporary file when replaceDownloadedFile fails, so a failure during the final publish/rename is reported instead of only reporting the earlier successful write. Reorders the filepath import into gofmt order.
+- **Root cause/motivation:** #140 emitted a success log before the final destination replacement; when replaceDownloadedFile failed, the staging operation failed as a whole but the logger had only reported the successfully-written temp bytes.
+- **Status:** **Destination-local error telemetry completed for final replacement failure.**
+- **Classification:** Logging regression test; download-stage failure telemetry; Go formatting.
+- **Pros/cons:** Covers the four intended destination-local output stages and reports a failed final replacement separately from temp creation. The log still describes the staged temp path/class and error class rather than recording the target filename or payload.
+- **Tests/validation:** Extends TestLogTempFileWriteDistinguishesCacheAndSourceLocalStaging; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #142 changes OpenCacheFile to distinguish an untrusted cache state from an ordinary external source; #143 broadens that to a missing/untrusted volume marker.
+
+## Commit #142 — prevent upload fallback when cache preference resolution failed
+
+- **SHA:** [ed0296614a8e76ba2e518e7354ca0eec8415c3a4](https://github.com/silicon-valley-mafia/TDrive/commit/ed0296614a8e76ba2e518e7354ca0eec8415c3a4)
+- **Message/date:** fix: prevent upload fallback when cache preference is unavailable — Deepesh J, 2026-12-02 20:59:07 UTC.
+- **Files:** backend/datadir/datadir.go and datadir_test.go; backend/services/file/service_cache_location_test.go; 37 additions and 5 deletions.
+- **Code changes:** When datadir is in cacheUnavailable state, OpenCacheFile now returns ErrCacheUnavailable instead of ErrPathOutsideCache. The distinction matters because openUploadSource falls back to ordinary os.Open only for ErrPathOutsideCache; it must not treat an unknown/untrusted cache root as proof that the source is an external file. Adds TestOpenUploadSourceDoesNotFallBackWhenCachePreferenceIsUnavailable: with an existing file and SetCacheUnavailable, openUploadSource must return no descriptor and the unavailable error, not open the file through the normal external-source path.
+- **Root cause/motivation:** The prior unavailable branch returned ErrPathOutsideCache, which was also the intentional signal for a valid external source outside the cache. The upload layer interpreted it as permission to fall back to os.Open, potentially reading through the underlying filesystem at a vanished cache mount point.
+- **Status:** **Fail-closed cache ownership error is now distinct from ordinary external path.**
+- **Classification:** Upload source ownership; cache preference failure propagation; error taxonomy.
+- **Pros/cons:** Prevents upload fallback when the preference is unavailable. The diff also changes TestOpenCacheFileReportsOutsidePath to expect ErrCacheUnavailable, which conflates a normal external path with an unavailable preference; #145 restores the distinction.
+- **Tests/validation:** Adds TestOpenUploadSourceDoesNotFallBackWhenCachePreferenceIsUnavailable; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #143 applies the same fail-closed behavior when the selected cache preference exists but its marker is missing/untrusted; #145 corrects the external-path assertion.
+
+## Commit #143 — reject cache-owned upload fallback when the marker identity is untrusted
+
+- **SHA:** [3bcc4f732b4f0c6970d16d52697589895a31f6d6](https://github.com/silicon-valley-mafia/TDrive/commit/3bcc4f732b4f0c6970d16d52697589895a31f6d6)
+- **Message/date:** fix: reject uploads with untrusted cache identity — Deepesh J, 2026-12-02 21:01:07 UTC.
+- **Files:** backend/datadir/datadir.go and backend/services/file/service_cache_location_test.go; 70 changes.
+- **Code changes:** Adds `cacheLocationUntrusted()`, which returns true when cacheUnavailable is set or a marker-backed custom cache is configured but cacheMarker is empty. OpenCacheFile now returns ErrCacheUnavailable in either case, so an existing external-looking path cannot be used as an unrestricted upload fallback while selected-volume identity is untrusted. relativeToCacheDir returns no ownership classification in that state. RemoveTempFile closes the descriptor but leaves the temp untouched and returns ErrCacheUnavailable if the cache location is untrusted, because it cannot safely decide whether the path is cache-owned or source-local. Reworks the openUploadSource regression into table cases for an unavailable preference directory and an untrusted custom marker.
+- **Root cause/motivation:** #142 protected the explicit cacheUnavailable state, but SetCustomCache with a missing/untrusted marker could still proceed down a path that classified a source as external, despite the selected cache volume identity not being established.
+- **Status:** **Fail-closed semantics extended to an untrusted marker-backed cache.**
+- **Classification:** Cache marker state; source ownership; safe cleanup; error classification.
+- **Pros/cons:** Unifies “preference cannot be trusted” states and prevents both reading a stale mount path and deleting a temp whose ownership cannot be determined. It intentionally leaves such temps in place until the cache preference can be resolved, trading possible orphan files for avoiding deletion on an unverified volume.
+- **Tests/validation:** Adds table-driven TestOpenUploadSourceDoesNotFallBackWhenCachePreferenceIsUntrusted with unavailable and missing-marker variants. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #144 is an empty commit with a test-related subject; #145 contains the actual assertion correction distinguishing external-path errors from unavailable-cache errors.
+
+## Commit #144 — empty commit labelled as an external/unavailable cache error test change
+
+- **SHA:** [800e4c4141cae6c5f291fcff4ba3a41dbe12bcfd](https://github.com/silicon-valley-mafia/TDrive/commit/800e4c4141cae6c5f291fcff4ba3a41dbe12bcfd)
+- **Message/date:** test: distinguish external and unavailable cache errors — Deepesh J, 2026-12-02 21:03:55 UTC.
+- **Files/code:** No changed files, no insertions or deletions; GitHub commit details report an empty `stats` object and no file patches.
+- **Root cause/motivation:** The subject suggests the intention was to distinguish ordinary external source errors from the fail-closed unavailable-cache error, but the commit itself contains no diff from which to verify implementation or test changes.
+- **Status:** **Empty commit; no repository content change.**
+- **Classification:** Empty/history-only commit.
+- **Pros/cons:** It records a point in the branch history but adds no source or test coverage. The intended distinction is implemented/clarified in #145 rather than evidenced by this commit.
+- **Tests/validation:** No files or tests changed; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #145 restores the exact `ErrPathOutsideCache` expectation for ordinary external paths while retaining `ErrCacheUnavailable` for an unavailable preference.
+
+## Commit #145 — correct the external-versus-unavailable cache error assertions
+
+- **SHA:** [536f0018dfa0bdef52cf3195f1cacfa5fe1e2810](https://github.com/silicon-valley-mafia/TDrive/commit/536f0018dfa0bdef52cf3195f1cacfa5fe1e2810)
+- **Message/date:** test: correct cache path classification assertions — Deepesh J, 2026-12-02 21:53:24 UTC.
+- **Files:** backend/datadir/datadir_test.go; four additions and four deletions.
+- **Code changes:** Restores TestOpenCacheFileReportsOutsidePath to expect ErrPathOutsideCache for a normal source outside the configured cache; keeps TestOpenCacheFileDoesNotUseDefaultCacheWhenPreferenceIsUnavailable expecting ErrCacheUnavailable when the preference root is untrusted.
+- **Root cause/motivation:** #142 changed the wrong assertion while introducing ErrCacheUnavailable. An ordinary external path with a valid cache configuration must remain distinguishable from a missing/untrusted cache preference.
+- **Status:** **Test assertion correction only.** Production error behavior from #142/#143 remains.
+- **Classification:** Error taxonomy regression test; external-source vs fail-closed state.
+- **Pros/cons:** Restores the intended two-outcome contract and guards the external upload fallback from being enabled by an unavailable cache state. Does not add new behavioral tests beyond correcting the expectations.
+- **Tests/validation:** Updates the two datadir assertions; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #146 adds directory-identity classification for Windows junction paths, since EvalSymlinks does not resolve all NTFS reparse-point forms.
+
+## Commit #146 — classify cache-owned files through Windows directory junction aliases
+
+- **SHA:** [7809a8806f17381d265b21f5f86dc395305a55c0](https://github.com/silicon-valley-mafia/TDrive/commit/7809a8806f17381d265b21f5f86dc395305a55c0)
+- **Message/date:** fix: classify cache paths through Windows junctions — Deepesh J, 2026-12-02 21:55:40 UTC.
+- **Files:** backend/datadir/cache_location.go; datadir.go and datadir_test.go; 127 additions and 10 deletions.
+- **Code changes:** Adds relativePathByIdentity(root,path), which makes paths absolute, obtains existingPathIdentities for both and compares each existing ancestor with os.SameFile. When the shared ancestor identity is found, it compares the missing suffix components with filepath.Rel and accepts only a descendant relative to the cache root. OpenCacheFile uses this when normal lexical/EvalSymlinks containment fails, so a path through a Windows directory junction can still be treated as cache-owned. relativeToCacheDir uses the same identity fallback. Adds cacheLocationUntrusted to centralize the unavailable or marker-missing state check, and tests a junction alias into the cache as well as retaining a cache temp when the preference marker becomes untrusted.
+- **Root cause/motivation:** filepath.EvalSymlinks does not resolve all Windows directory junction/reparse point aliases, so the cache ownership classifier could mistake a file under the selected cache for an ordinary external source, enabling os.Open fallback or unsafe cleanup.
+- **Status:** **Cache ownership classification extended through junction identity.**
+- **Classification:** Windows filesystem identity; cache source ownership; cleanup safety.
+- **Pros/cons:** Uses directory identity and relative suffix rather than depending entirely on path spelling/canonicalization; untrusted marker state has one reusable predicate. The identity algorithm walks existing path prefixes and assumes matching ancestor identity plus descendant suffix is enough to establish containment; unrelated paths sharing only a common parent are rejected by the suffix relationship. It may require more metadata lookups than simple lexical containment.
+- **Tests/validation:** Adds Windows-only TestOpenCacheFileTreatsWindowsJunctionToCacheAsCacheOwned and TestRemoveTempFileLeavesCacheFileWhenPreferenceMarkerIsUntrusted. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #147 makes the root canonicalizer tolerate a Windows junction when EvalSymlinks does not return a resolved path.
+
+## Commit #147 — canonicalize cache roots when Windows junctions are not resolved by EvalSymlinks
+
+- **SHA:** [ba247592275d9010f693ecaa82c7f0de71c0dbf0](https://github.com/silicon-valley-mafia/TDrive/commit/ba247592275d9010f693ecaa82c7f0de71c0dbf0)
+- **Message/date:** fix: resolve cache roots through Windows junction aliases — Deepesh J, 2026-12-02 21:57:02 UTC.
+- **Files:** backend/datadir/datadir.go; 44 additions and 11 deletions.
+- **Code changes:** Adds canonicalExistingDirectory(path): gets an absolute path, tries filepath.EvalSymlinks, and if that fails, calls os.Stat and returns the cleaned absolute path only if it is still an existing directory. OpenCacheFile uses it for the cache root and active CacheDir. If the requested file itself resolves, it tries resolved containment then relativePathByIdentity on the resolved target; otherwise it uses identity containment on the original path. This lets an existing Windows junction remain in its original spelling while identity-based relative logic proves the target is within the cache.
+- **Root cause/motivation:** #146 compares directory identities for junctions but `OpenCacheFile` still failed earlier when `filepath.EvalSymlinks(cacheDirSpelled)` could not produce a canonical path for a junction-backed cache root.
+- **Status:** **Cache-root resolver made tolerant of Windows junction aliases.**
+- **Classification:** Windows junction support; cache path canonicalization; identity fallback.
+- **Pros/cons:** Preserves the original junction spelling when EvalSymlinks fails but Stat proves the directory exists, allowing `os.Root` to open that path and SameFile checks to bind it. The fallback accepts any EvalSymlinks error if Stat sees a directory, not only a known junction condition; this can mask the original canonicalization error, although the later open/identity/volume validation still applies.
+- **Tests/validation:** No new test in this commit; #146's Windows junction test exercises the behavior. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #148 extends the identity logic to an external file symlink whose resolved target is behind a cache-root junction.
+
+## Commit #148 — classify file symlinks whose physical target is behind a cache junction
+
+- **SHA:** [8947ec853892587ec32136b27e8e85b1aa273801](https://github.com/silicon-valley-mafia/TDrive/commit/8947ec853892587ec32136b27e8e85b1aa273801)
+- **Message/date:** docs: explain cache ownership through Windows junctions — Deepesh J, 2026-12-02 21:58:45 UTC.
+- **Files/code:** docs/architecture/cache-storage.md only; 12 additions and 5 deletions.
+- **Code changes:** Documents that cache-owned upload sources opened through a junction alias are identified by opened directory identity because EvalSymlinks does not resolve Windows junctions. It reiterates that an untrusted preference/missing volume identity is not proof that a source is external; upload code must not fall back to os.Open through a stale mount-point path. Updates test inventory with Windows junction aliases and fail-closed cleanup tests.
+- **Root cause/motivation:** Explain the new shared identity fallback and its relationship to the no-fallback source classification after #146/#147.
+- **Status:** **Documentation only.**
+- **Classification:** Cache storage architecture docs; Windows junction ownership.
+- **Pros/cons:** Explains a non-obvious Windows path policy. It is descriptive and does not itself add coverage for file symlinks into a junction-backed cache; #149 adds that case.
+- **Tests/validation:** No code/test changes; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #149 resolves the external file-symlink-to-junction-backed-cache classification gap.
+
+## Commit #149 — resolve external file symlinks through Windows junction-backed cache roots
+
+- **SHA:** [784f76cd32ebc1afc3b3fc6d26dffa99b293e615](https://github.com/silicon-valley-mafia/TDrive/commit/784f76cd32ebc1afc3b3fc6d26dffa99b293e615)
+- **Message/date:** fix: classify file symlinks through cache junctions — Deepesh J, 2026-12-02 22:06:09 UTC.
+- **Files:** backend/datadir/datadir.go and datadir_test.go; 55 additions and 2 deletions.
+- **Code changes:** When the supplied source path resolves through EvalSymlinks but the resolved target is not lexically inside cacheDir, OpenCacheFile now also calls relativePathByIdentity(cacheDir, resolved). This handles an external file symlink whose physical target is below a cache root reached through a Windows junction. relativeToCacheDir similarly checks the resolvedPath by directory identity before checking the original spelled path. Adds Windows-only TestOpenCacheFileTreatsWindowsFileSymlinkToJunctionBackedCacheAsCacheOwned, creating a cache-base junction, a file under the physical base, and an external symlink to that physical target; OpenCacheFile and relativeToCacheDir must still classify it as cache-owned.
+- **Root cause/motivation:** #146 handled the original source path containing a junction, but an external file symlink can resolve to the physical target path behind that junction; ordinary `relativePath` still failed because the cache root spelling remained the junction alias.
+- **Status:** **Symlink target ownership now resolved through the junction identity path.**
+- **Classification:** Windows symlink/junction intersection; cache source ownership.
+- **Pros/cons:** Covers both the original path and resolved symlink target, reducing false external classification. The expanded existingPathIdentities comparisons should be kept constrained to descendant suffixes so the same physical parent alone does not grant ownership.
+- **Tests/validation:** Adds TestOpenCacheFileTreatsWindowsFileSymlinkToJunctionBackedCacheAsCacheOwned; test is Windows-only and skips if file symlink privilege is unavailable. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #150 changes that test to use the physical target spelling explicitly, ensuring it actually exercises the identity fallback rather than a spelling that canonicalization could normalize.
+
+## Commit #150 — exercise the physical target behind a cache-base junction
+
+- **SHA:** [75e57c5dc799e7c205c7f5e9bfc1ea504251ab20](https://github.com/silicon-valley-mafia/TDrive/commit/75e57c5dc799e7c205c7f5e9bfc1ea504251ab20)
+- **Message/date:** test: exercise physical target behind cache junction — Deepesh J, 2026-12-02 22:06:36 UTC.
+- **Files:** backend/datadir/datadir_test.go; four additions and one deletion.
+- **Code changes:** In TestOpenCacheFileTreatsWindowsFileSymlinkToJunctionBackedCacheAsCacheOwned, changes the file symlink's target from the cacheDir path (which itself contains the junction spelling) to the physical `base/appDir` target. The configured cache root remains the junction spelling. This forces EvalSymlinks to return the physical base path and makes relativePathByIdentity, not string/normalized-path comparison, prove the file belongs to the cache.
+- **Root cause/motivation:** The earlier test linked to a path that preserved the junction alias and could be accepted through ordinary resolved-path comparison, so it did not reliably cover the identity fallback introduced in #149.
+- **Status:** **Test fixture correction only.**
+- **Classification:** Windows junction/symlink regression test strengthening.
+- **Pros/cons:** Tests the intended branch of the ownership classifier more directly. It remains Windows-only and requires junction creation and file symlink privileges.
+- **Tests/validation:** Adjusts TestOpenCacheFileTreatsWindowsFileSymlinkToJunctionBackedCacheAsCacheOwned; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Continue with #151; verify Windows junction identity logic remains compatible with symlinked source cleanup, cache path canonicalization and native CI test coverage.
