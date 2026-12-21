@@ -10930,7 +10930,7 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros:** The tests make the intended state vocabulary and security contract executable and check both request shape and absence of private-address dial attempts.
 - **Cons / risks:** Resolve remains a placeholder in this commit. It does not yet make the HEAD/Range requests, apply the configured URL policy, or implement the classification.
 - **Tests / validation:** [skip ci]. The source log explicitly says the tests are expected to fail until implementation. No local Go tests were run in this documentation task.
-- **Follow-up:** #786 sets the per-URL timeout contract; #787 adds unknown-size/DNS/timeout coverage; #788 introduces bounded multi-URL preflight scheduling as another test-first seam.
+- **Follow-up:** #786 sets the per-URL timeout contract; #787 adds unknown-size/DNS/timeout coverage; #789 introduces bounded multi-URL preflight scheduling as another test-first seam.
 
 ## Commit #786 — define the per-URL preflight timeout budget
 
@@ -10962,12 +10962,28 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros:** Uses deterministic local HTTP and resolver fakes for the key failure states.
 - **Cons / risks:** These tests deliberately fail against the current stub until #785's Resolve method is implemented. No live external service test is included.
 - **Tests / validation:** [skip ci]. The source log identifies the resolver and ResolveMany as intentionally incomplete scaffolds at this stage. No local Go test was run in this documentation task.
-- **Follow-up:** #788 adds ResolveMany's ordering and maximum-parallelism contract; subsequent F1 implementation commits must make the full red baseline pass.
+- **Follow-up:** #789 adds ResolveMany's ordering and maximum-parallelism contract; subsequent F1 implementation commits must make the full red baseline pass.
 
-## Commit #788 — add test-first bounded multi-URL preflight scheduling
+## Commit #788 — record the red test-first URL preflight batch state
+
+- **SHA:** [eb6a63503aab206b493001a29aad385db39afe17](https://github.com/silicon-valley-mafia/TDrive/commit/eb6a63503aab206b493001a29aad385db39afe17)
+- **Parent:** f76e24e08b2405c9dff6b9fff34e3517dde80f8d (#787).
+- **Message:** F1: record test-first preflight batch state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:47:26 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Records the F1 baseline after #785–#787: the result vocabulary and Resolve test seam, the 10-second per-URL timeout setting, and unknown-size/DNS-failure/deadline tests. It explicitly says Resolve and ResolveMany remain intentionally incomplete scaffolds and the baseline is expected to fail before the implementation batch. It also records the previous CI run 48386121416 on #784: Tests/frontend, Browser, Android, generated bindings, targeted race, static/security, Linux and Windows were reported passing; Darwin Wails was still building and iOS/WebKit queued at the 19:47 UTC checkpoint.
+- **Root cause / motivation:** Preserve the deliberate test-first state and next implementation step. The record says the fourth code commit should add an order-preserving ResolveMany test requiring no more than four concurrent preflights, then trigger exact-head CI without a skip marker.
+- **Status:** **Agent-log handover only; no resolver implementation or test behavior changed.**
+- **Classification:** F1 development checkpoint; red-baseline status; CI handover.
+- **Pros:** Clearly distinguishes scaffold/test-first work from a functional preflight implementation and identifies the intended concurrency bound.
+- **Cons / risks:** Prior run 48386121416 is a historical source-log report and does not validate the new F1 scaffold. The preflight tests are not yet expected to pass.
+- **Tests / validation:** [skip ci]. No local Go test was run in this documentation task.
+- **Follow-up:** #789 introduces the bounded multi-URL scheduling contract and triggers the F1 red baseline run.
+
+## Commit #789 — add test-first bounded multi-URL preflight scheduling
 
 - **SHA:** [0b7dfd633aa3b092cf40da44c10aa18d86b1a7b8](https://github.com/silicon-valley-mafia/TDrive/commit/0b7dfd633aa3b092cf40da44c10aa18d86b1a7b8)
-- **Parent:** eb6a63503aab206b493001a29aad385db39afe17 (#788's prior F1 test-state commit); F1 preflight branch.
+- **Parent:** eb6a63503aab206b493001a29aad385db39afe17 (#788); F1 preflight branch.
 - **Message:** F1: test bounded multi-URL preflight scheduling
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:51:50 UTC.
 - **Files changed:** backend/services/file/url_download.go (9 additions); backend/services/file/url_download_test.go (45 additions).
