@@ -3416,3 +3416,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Uses the final redirected URL basename. It still relies on safeURLDownloadFilename for path stripping/reserved-name sanitation.
 - **Tests/validation:** No new test for redirect without Content-Disposition where the final path basename differs from the original. [skip ci]; no pass claimed.
 - **Follow-up:** Fix the remaining duplicate import/build failure; add a redirected-resource filename regression and audit URL workspace cleanup for opened-root safety.
+
+
+## Commit #261 — make the memory-limit frontend adapter tolerate missing generated Wails functions
+
+- **SHA:** [f834ffc21bb02224d8f8db054d39b2a36dfa0ca7](https://github.com/silicon-valley-mafia/TDrive/commit/f834ffc21bb02224d8f8db054d39b2a36dfa0ca7)
+- **Message/date:** fix: resolve memory limit bindings dynamically [skip ci] — Deepesh J, 2026-12-08 12:33:58 UTC.
+- **Files:** frontend/src/api/memory-limit.ts, new memory-limit.test.ts, a Settings DOM assertion and internal/app/memory_limit.go comment; +143/−12.
+- **Code changes:** Replaces direct named imports of GetMemoryLimit/SetMemoryLimit with a namespace import of the generated App module, a typed Record lookup helper that checks each property exists and throws a clear error if unavailable, and runtime calls through invokeBackend. Adds normalization of Wails snake_case response fields to camelCase view-model fields and conversion of customMiB back to custom_mib on save. Adds tests for normalization, saved-value mapping and loading an Auto preference.
+- **Root cause/motivation:** The generated Wails App bindings had not yet been refreshed, so hard named imports prevented the frontend from compiling while the separate generated-bindings step was pending.
+- **Status:** **Frontend adapter workaround; it does not create the missing generated functions.** If the App module lacks either function at runtime, the adapter fails with an explicit unavailable-in-this-build error.
+- **Classification:** Frontend API boundary; generated binding compatibility; response DTO normalization.
+- **Pros/cons:** Lets the source compile without hand-editing generated files and keeps field conversion in one place. It defers failure from compile time to runtime if the generated function is not ultimately added.
+- **Tests/validation:** Adds three Vitest cases for response normalization, SetMemoryLimit argument conversion and persisted preference retrieval. [skip ci]; no pass claimed.
+- **Follow-up:** #263 applies the preference in daemon startup; #267 commits generated memory-limit bindings. U1's separate ImportURLToDriveFS binding is still missing at #270.
+
+## Commit #262 — add the single-URL review modal and route URL import through Upload Activity
+
+- **SHA:** [6421d7a704a29039a2711ea2e3b3975c2a3a834a](https://github.com/silicon-valley-mafia/TDrive/commit/6421d7a704a29039a2711ea2e3b3975c2a3a834a)
+- **Message/date:** U1: wire direct URL import into upload activity [skip ci] — Deepesh J, 2026-12-08 12:36:52 UTC.
+- **Files:** frontend/src/api/files.ts; new modules/modals/url-import.ts; transfers.ts; AppShell.svelte; FeatureLayer.svelte; UploadMenu.svelte; new UrlImportModal.svelte and url-import-modal-store.ts; +224/−3.
+- **Code changes:** Adds a promise-based modal controller with Cancel/Confirm; a single-line HTTP/HTTPS URL textarea with credential rejection and SSRF/private-network guidance; adds an Upload menu action and FeatureLayer modal wiring; and calls ImportURLToDriveFS through the upload API wrapper. It creates one upload Activity and one transfer-bell row, runs acquisition/upload through the existing queue, updates filename/size on success and reuses cancellation/failure handling.
+- **Root cause/motivation:** Complete U1's user-facing entry point while preserving the same destination capture and queue ordering as ordinary file uploads.
+- **Status:** **Initial single-URL frontend integration.** U2 later replaces the single URL field with a multi-line list and review rows.
+- **Classification:** Frontend modal/store; upload menu; transfer queue; Activity/progress integration.
+- **Pros/cons:** Reuses the upload scheduler and captures/rechecks the target drive/folder around the modal. The modal validates syntax, protocol and credentials; actual public-IP/redirect validation remains backend-side. A compile dependency is missing at this commit: files.ts imports ImportURLToDriveFS from the generated App module, but app.ts at this SHA contains no such export. #267 generates only the memory-limit API, not ImportURLToDriveFS, so the URL binding remains missing at #270. Download byte progress is not shown yet; #268 adds it.
+- **Tests/validation:** No dedicated U1 modal/queue DOM test added here. Exact-SHA check-runs query returned zero.
+- **Follow-up:** #266 improves error secrecy; #268 adds progress; #269 extends to up to 20 URLs. Ensure the Wails bindings include ImportURLToDriveFS before claiming the frontend path builds.
+
+## Commit #263 — apply the saved Go memory limit in daemon startup
+
+- **SHA:** [dbb36da54790ebf77466b444afcb2a91ec4bd49b](https://github.com/silicon-valley-mafia/TDrive/commit/dbb36da54790ebf77466b444afcb2a91ec4bd49b)
+- **Message/date:** fix: apply the memory limit in daemon startup [skip ci] — Deepesh J, 2026-12-08 12:37:08 UTC.
+- **Files:** backend/daemon/server.go; +10/−3.
+- **Code changes:** After processlock acquisition and application-log initialization, resolves datadir.Dir(), constructs the shared memory-limit preference path and calls memorylimit.ApplyFromFile before creating the core engine. Logs the effective limit reason or a warning if the preference cannot be applied. Adds filepath.Join.
+- **Root cause/motivation:** #258 applied the Go soft limit only in the GUI; the reviewer required whichever mutually exclusive backend owns the per-user process lock to enforce the setting.
+- **Status:** **Daemon startup application added.** #270 later factors the logic into a named helper and adds a daemon-level unit test.
+- **Classification:** Runtime memory policy; daemon startup; processlock ownership.
+- **Pros/cons:** Applies the same saved preference before core engine allocations. It depends on datadir.Dir resolving the same persistent data root as the GUI and does not implement Phase R2 aggregate allocation reservations.
+- **Tests/validation:** No tests in this commit; #270 adds TestApplyMemoryLimitPreferenceUsesSharedPersistedAutoSetting. [skip ci]; no workflow pass claimed.
+- **Follow-up:** #264 hardens parser/overflow tests; #267 supplies generated bindings; #270 adds daemon helper coverage and fixes preference test paths.
+
+## Commit #264 — harden memory preference parsing and extreme-RAM calculations
+
+- **SHA:** [b0e8ea10c91f64752c57ce7953f75abe3647295b](https://github.com/silicon-valley-mafia/TDrive/commit/b0e8ea10c91f64752c57ce7953f75abe3647295b)
+- **Message/date:** test: harden memory preference parsing and RAM limits [skip ci] — Deepesh J, 2026-12-08 12:38:31 UTC.
+- **Files:** backend/memorylimit/limit.go and limit_test.go; internal/app/memory_limit.go and tests; +82/−15.
+- **Code changes:** Adds tests that ReadPreference defaults to Auto when the file is absent and rejects empty content, null, arrays, a second JSON value, malformed trailing bytes and a directory at the preference path. Adds a Custom 256 MiB round-trip and an overflow test with physical RAM at max uint64, expecting the desktop Max and Auto values to saturate at the absolute cap. Also cleans struct/constant formatting and import groups.
+- **Root cause/motivation:** Verify malformed input rejection and arithmetic saturation rather than relying on nominal hardware sizes and the first JSON decode alone.
+- **Status:** **Parser/calculator regression coverage and formatting.** No user-facing behavior change intended.
+- **Classification:** Settings input validation; overflow safety; unit tests.
+- **Pros/cons:** Covers malformed trailing data and extreme RAM arithmetic. The tests do not independently prove race-free preference replacement or concurrent SetMemoryLimit behavior.
+- **Tests/validation:** Adds three named memorylimit tests and strengthens existing tests; [skip ci], no workflow pass claimed.
+- **Follow-up:** #265 prevents selecting presets larger than device Max.
+
+## Commit #265 — disable memory presets that exceed the device Max
+
+- **SHA:** [6e4210c0625ba94a55d5faa0fc2225cc95492cd5](https://github.com/silicon-valley-mafia/TDrive/commit/6e4210c0625ba94a55d5faa0fc2225cc95492cd5)
+- **Message/date:** fix: disable memory presets above the device limit — Deepesh J, 2026-12-08 12:40:39 UTC.
+- **Files:** SettingsWindow.svelte and settings-window.dom.test.ts; +63/−5.
+- **Code changes:** Adds a derived memoryPresetEnabled object based on platform-specific Low/Balanced/High target sizes and the calculator's MaxMiB. Disables any preset whose target exceeds Max, while retaining Auto and enabling Custom only when the server reports a valid Custom floor. Adds DOM tests for a low-RAM desktop (1 GiB physical RAM, Max 153 MiB, all fixed presets disabled) and an 8-GiB mobile profile (Max 512 MiB, all three mobile presets allowed).
+- **Root cause/motivation:** A preference selector should not offer options that the backend calculator will reject for the current device.
+- **Status:** **Settings validation fix.**
+- **Classification:** UI constraint; device-specific preset availability; DOM tests.
+- **Pros/cons:** Aligns UI availability with the server Max. Preset constants now exist in both frontend and backend; a future size change must update both or expose available profiles from the backend.
+- **Tests/validation:** Adds two DOM tests; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #266 removes raw URL error details and corrects the byte-cap test.
+
+## Commit #266 — suppress raw HTTP error details and correct the URL byte-cap test
+
+- **SHA:** [2089a8da8d988f8430fda9081936fea8ab548bd3](https://github.com/silicon-valley-mafia/TDrive/commit/2089a8da8d988f8430fda9081936fea8ab548bd3)
+- **Message/date:** U1: redact URL failure details and tighten acquisition tests [skip ci] — Deepesh J, 2026-12-08 12:42:17 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go and tests; frontend/src/modules/transfers.ts; internal/app/app.go; +19/−9.
+- **Code changes:** Removes wrapped net/http Do errors and body-read errors from public error strings, replacing them with generic messages that do not echo full URL paths/query values or response error text. Corrects TestURLDownloaderMaxBytesDefaultsToTelegramUploadCap to assert URLDownloadMaxBytes rather than the larger generic Telegram file cap. Fixes the URL display-name control-character regex escape and reorders App imports. The source AGENT-LOG records that an earlier privacy/progress note was written before the corresponding blob changes existed.
+- **Root cause/motivation:** Standard-library transport errors can include requested URLs, including signed query strings. Returning or logging them verbatim risks exposing credentials/tokens in Activity/console output; the U1 cap test also expected the wrong ceiling.
+- **Status:** **Partial privacy hardening and test correction.** The App's NotSentFailures values still contain raw URLs in several branches at this commit; #268 replaces those with URL basenames and adds progress.
+- **Classification:** Error redaction; URL acquisition test correctness; source log correction.
+- **Pros/cons:** Removes transport/body details that could leak signed query values and corrects the max-byte assertion. Does not yet sanitize every failure's Name or add a regression proving signed URLs are absent from the final UploadResult.
+- **Tests/validation:** Updates the max-byte test; no new signed-query redaction test. [skip ci]; no passing CI claimed.
+- **Follow-up:** #267 applies generated memory bindings; #268 completes basename-only failure names and download progress.
+
+## Commit #267 — apply generated Wails bindings for the memory-limit API
+
+- **SHA:** [3a1f4697c39daa8cf3cea7dab1eb0a13f58afa20](https://github.com/silicon-valley-mafia/TDrive/commit/3a1f4697c39daa8cf3cea7dab1eb0a13f58afa20)
+- **Message/date:** R1: apply generated bindings from CI run 48062138466 [skip ci] — Deepesh J, 2026-12-08 12:45:58 UTC.
+- **Files:** frontend/bindings/TDrive/backend/memorylimit/index.ts and models.ts; frontend/bindings/TDrive/internal/app/app.ts; +62.
+- **Code changes:** Copies generated Mode, Preference and Effective models into the Wails backend/memorylimit package bindings and adds generated GetMemoryLimit/SetMemoryLimit App functions with call IDs 638071014 and 2475059586. The App binding imports the memorylimit model module and adds generated comments matching the Go methods.
+- **Root cause/motivation:** #261 uses dynamic binding lookup while waiting for official generated output. This commit adds the CI-generated memory functions to source for typed frontend calls.
+- **Status:** **Memory API binding sync only.** It does not generate the separate ImportURLToDriveFS method introduced by #257 and referenced by #262.
+- **Classification:** Wails generated code; API DTO synchronization.
+- **Pros/cons:** Removes the memory-limit-specific generated binding gap and preserves the generator's model/call-ID output. It is a dedicated generated-only diff, but the URL import method remains absent from app.ts at #267 and #270, so the named frontend import remains unresolved.
+- **Tests/validation:** Commit message attributes the generated output to CI run 48062138466. The exact-SHA check-runs query for this bindings-only commit itself returned zero; this does not independently prove that run 48062138466 was green or that the diff covers all App methods.
+- **Follow-up:** Add/commit generated ImportURLToDriveFS binding separately, or keep frontend access dynamic until the official method is generated. #268 adds URL progress and sanitized failure names.
+
+## Commit #268 — redact URL failure names and report download-byte progress
+
+- **SHA:** [78374650f38c3dbd39d2627847036fc8792a044e](https://github.com/silicon-valley-mafia/TDrive/commit/78374650f38c3dbd39d2627847036fc8792a044e)
+- **Message/date:** U1: redact URL errors and report download progress [skip ci] — Deepesh J, 2026-12-08 12:46:42 UTC.
+- **Files:** .review/AGENT-LOG.md; frontend/src/api/runtime.ts; frontend/src/modules/transfers.ts; internal/app/app.go; +37/−7.
+- **Code changes:** Adds urlFailureName to convert a submitted URL to a bounded sanitized basename/hostname, stripping path separators and controls; all ImportURLToDriveFS NotSentFailures branches now use that name rather than raw URL. App passes a progress callback to URLDownloader and emits url_import_progress with received/total bytes. Frontend registers the event for the active URL upload, bounds percentage to 0–99 during acquisition, updates Activity as Downloading and unsubscribes in finally. Replaces console.error of the thrown URL error with a user-facing notification after error humanization. Also corrects the URL display-name regex escape.
+- **Root cause/motivation:** Prevent signed query strings or detailed transport errors from leaking through upload failure records and provide visible progress during a long direct download.
+- **Status:** **U1 privacy/progress follow-up.** The source AGENT-LOG states #266 did not yet contain the previously drafted basename/progress changes; they are committed here.
+- **Classification:** Error redaction; download progress event; transfer Activity integration.
+- **Pros/cons:** Keeps full URLs out of failure names, makes progress visible and clears the listener after each transfer. Backend errors are intentionally generic; progress is byte-count only and reports zero percentage when Content-Length is unknown.
+- **Tests/validation:** No dedicated progress listener lifecycle test and no signed-URL failure-record regression added. Source log says U1 remains unverified pending tests/build/bug hunt; [skip ci], no exact workflow pass claimed.
+- **Follow-up:** #269 adds a bounded 20-item parser/review/queue; ensure batch aggregation preserves per-item outcomes and cancellation.
+
+## Commit #269 — add bounded multi-URL review and sequential queued uploads
+
+- **SHA:** [28852bd65fd4ebc1c3dfe0ec05fca351708649b7](https://github.com/silicon-valley-mafia/TDrive/commit/28852bd65fd4ebc1c3dfe0ec05fca351708649b7)
+- **Message/date:** U2: add multi-URL review and queued uploads [skip ci] — Deepesh J, 2026-12-08 12:54:09 UTC.
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/modals/url-import.ts; transfers.ts; new url-import-model.ts and tests; UrlImportModal.svelte; +244/−67.
+- **Code changes:** Adds MAX_URL_IMPORT_ITEMS=20; a URL-list parser that accepts one URL per line, validates HTTP/HTTPS/no credentials, removes fragments for normalized deduplication, tracks invalid lines/duplicate count/limit overflow, and creates item IDs/display names. Changes the modal to a multi-line field, shows invalid/duplicate/too-many messages, renders review rows, supports remove and queues accepted URLs. Reworks uploadURLBatch to process URLs sequentially through the existing uploader, emits per-item progress, tracks done/failed/canceled rows and marks remaining rows canceled after user cancellation.
+- **Root cause/motivation:** Extend U1 from one URL to a bounded multi-URL review, deduplicate list entries and use one queue activity rather than unbounded concurrent transfers.
+- **Status:** **Multi-URL model/modal/queue implementation; exact commit has frontend compile and UI-copy defects.** transfers.ts contains two exported importURLForCurrentFolder implementations: the new multi-item function and the old single-item function left beneath it. This duplicate implementation declaration is a frontend compile blocker. The failure-summary message calls desktopText with a normal quoted string containing interpolation placeholders, so the placeholders are not evaluated and would appear literally/be treated as an unmatched translation key. UrlImportModal also imports MAX_URL_IMPORT_ITEMS but does not use it. removeItem reconstructs the textarea from parsed valid entries only, dropping invalid and over-limit raw lines when a user removes one visible row.
+- **Classification:** Multi-URL parser; deduplication; review UI; sequential transfer scheduler; cancellation/progress aggregation.
+- **Pros/cons:** Bounded at 20 and sequential so acquisition does not multiply staging concurrency. Per-row results and cancellation are carried in one Activity. The duplicate function declaration is a hard build defect; the failure summary is a visible UX defect. The parser keeps first 20 unique valid URLs if over limit; removing a visible row can discard hidden excess lines because the textarea is rebuilt from only parsed items. Invalid lines are skipped rather than individually displayed.
+- **Tests/validation:** Adds five model tests for valid line parsing, protocol/credentials, fragment dedupe, 20-item cap and basename privacy. No tests for orchestration, cancellation during item N, per-row progress, partial failures or Activity state. [skip ci]; no exact CI pass claimed.
+- **Follow-up:** #270 fixes memory preference test paths/startup coverage but does not touch the duplicate transfer function, literal failure-summary message or missing generated ImportURLToDriveFS binding. Later changes must correct those before U2 is build/test-complete.
+
+## Commit #270 — correct memory preference test paths and add daemon startup coverage
+
+- **SHA:** [bf8100b4090b8ddc9c09f9e24bb6cdf0d606e56d](https://github.com/silicon-valley-mafia/TDrive/commit/bf8100b4090b8ddc9c09f9e24bb6cdf0d606e56d)
+- **Message/date:** fix: correct memory preference paths and startup coverage [skip ci] — Deepesh J, 2026-12-08 12:54:46 UTC.
+- **Files:** backend/daemon/memory_limit_test.go; backend/daemon/server.go; internal/app/memory_limit_test.go; 24 desktop locale catalogs; SettingsWindow and DOM tests; +135/−29.
+- **Code changes:** Extracts applyMemoryLimitPreference(dataDir) in daemon/server.go and uses it in Run after processlock acquisition; adds TestApplyMemoryLimitPreferenceUsesSharedPersistedAutoSetting verifying a positive Auto target is applied through debug.SetMemoryLimit. Fixes App memory preference tests to read/write beneath datadir.Dir() (the actual TDrive child) rather than the parent directory passed to datadir.Set; adds a GUI startup test for a saved Custom 256 MiB setting. Adds the explanatory Storage copy, "This setting applies now. The background service uses it after restart," to all 24 desktop catalogs and tests that wording.
+- **Root cause/motivation:** Earlier memory preference tests wrote files at the override parent, while production resolves persistent data beneath a TDrive subdirectory; daemon startup also needed a named, independently testable helper.
+- **Status:** **Memory preference path and daemon startup coverage correction.** Daemon now applies the same saved preference under the exclusive processlock model. No URL import code changes.
+- **Classification:** Daemon runtime integration; test-path correctness; startup regression; localization copy.
+- **Pros/cons:** Tests the actual persistence path and confirms the daemon process applies the saved Go soft-limit target. The UI copy distinguishes active GUI from daemon next-start behavior. Locale additions are English fallback in the inspected diff, not localized translations. The Go soft limit remains only a runtime GC target; it does not enforce Phase R2 aggregate allocation reservations or cover native WebView/mpv decoder memory.
+- **Tests/validation:** Adds a daemon unit test and GUI startup test; updates preference-path tests and a Settings DOM test. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Continue U2/E2E/localization and generated API integration. At #270, the duplicate strings import introduced in #259 remains in datadir.go; app.ts still lacks ImportURLToDriveFS; transfers.ts still has duplicate importURLForCurrentFolder definitions and the literal failure-summary message. These remain unresolved at this point in the history.
