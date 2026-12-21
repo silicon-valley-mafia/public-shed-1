@@ -10371,3 +10371,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Neither the listener teardown ordering nor the caller stack has been resolved by this commit; the test must be rerun.
 - **Tests / validation:** [skip ci]. Run 48372808062 results are attributed to the source AGENT-LOG; no local Vitest run was performed here.
 - **Follow-up:** #751 should make the teardown asynchronous and await unmount before checking the tracked listener set; preserve the event-scoped preventDefault assertions.
+
+## Commit #751 — preserve fail-closed symlink checks while canonicalizing cache bases
+
+- **SHA:** [298551f4b9906575acf1a1713c5977e8d589649d](https://github.com/silicon-valley-mafia/TDrive/commit/298551f4b9906575acf1a1713c5977e8d589649d)
+- **Parent:** e066c18e3b6092e3be211e8bfd69de79ff777604 (#749); W-18 cache-path branch.
+- **Message:** W-18: preserve fail-closed symlink validation
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:45:29 UTC.
+- **Files changed:** .review/AGENT-LOG.md; backend/datadir/datadir.go; backend/datadir/datadir_test.go; backend/datadir/writepaths_test.go.
+- **Code changes:** Refines canonicalCacheBase so it first converts the requested base to an absolute cleaned path, then Lstats that path. Existing symlinks and non-directories retain their lexical absolute spelling so CacheDir fail-closed checks can still reject them; real directories and paths whose final component is missing may be canonicalized through resolveExistingPath. It updates the unavailable-custom-cache error expectation to use the canonical existing parent. The write-path test harness initially switches its custom root to selectedCache to deduplicate aliases, but this is not the right root level: selectedCache is the TDrive child, while the measured custom root needs to remain the base containing the volume marker. #755 identifies this and #756 corrects it.
+- **Root cause / motivation:** Run 48376410392 on #748 reportedly exposed a security regression on Linux: canonicalizing an existing symlink before Lstat allowed symlinked selected bases and preference paths to bypass fail-closed rejection. The same run exposed duplicate write-path roots on Windows because the raw 8.3 caller spelling and canonical long spelling referred to one directory.
+- **Status:** **Production security correction plus test-harness adjustment.** The Lstat-first preservation is important; the custom write-path root adjustment was incomplete and was corrected in #756.
+- **Classification:** Cache-base canonicalization; symlink fail-closed behavior; cross-platform write-path accounting.
+- **Pros:** Prevents canonicalization from erasing the symlink evidence needed by existing rejection checks; retains stable canonicalization for real directories and missing descendants.
+- **Cons / risks:** The initial customCacheRoot = selectedCache change omitted the base-level marker from measured roots and made the custom-cache and selected-cache roots coincide. The reviewer explicitly rejects that part in #755. This commit alone should not be treated as completing the Windows harness correction.
+- **Tests / validation:** [skip ci]. Source review for run 48376410392 reported Linux symlink failures and Windows duplicate-root/double-counting failures on the earlier #748 head. No local Go tests were run in this documentation task.
+- **Follow-up:** #752 documents the three failure causes; #755 clarifies the correct root; #756 updates the harness and remaining path expectations.
+
+## Commit #752 — record the three W-18 CI failure causes
+
+- **SHA:** [3db5d5e22e7536e2ec64c210baf79ac9dd23a259](https://github.com/silicon-valley-mafia/TDrive/commit/3db5d5e22e7536e2ec64c210baf79ac9dd23a259)
+- **Parent:** 298551f4b9906575acf1a1713c5977e8d589649d (#751).
+- **Message:** review: run 48376410392 - symlink regression, gofmt, harness 2x double count [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 18:46:18 UTC.
+- **Files changed:** .review/REVIEW.md only (6 additions).
+- **Code changes:** Adds a three-part reviewer diagnosis for run 48376410392. First, the earlier canonicalCacheBase implementation followed symlinks before fail-closed validation, affecting TestCacheDirRejectsSelectedBaseSymlink, TestLoadCustomCacheLocationRejectsSymlinkedPreference and the internal/app symlink-base test; #751 is noted as the Lstat-first correction. Second, a blank line in backend/datadir/cache_location.go caused TestReviewedGoFilesRemainGofmtClean to fail. Third, Windows write-path roots double-counted the same custom cache through short and canonical spellings: examples included ciphertext measurement doubling 851 to 1702 bytes, WebDAV PUT doubling 64 MiB to 128 MiB and archive writes doubling 14 to 28 bytes, along with unclassified marker and thumbnail paths.
+- **Root cause / motivation:** Preserve distinct security, formatting and harness-root failures rather than treating them as a single generic Windows issue.
+- **Status:** **Reviewer findings only; no source changes.** #751 addresses the symlink defect, #756 addresses gofmt/root normalization, and #760 corrects remaining direct path expectations.
+- **Classification:** CI failure analysis; symlink security regression; gofmt; measurement-root identity.
+- **Pros:** Separates independent failure modes and gives concrete test names and observed byte-count discrepancies.
+- **Cons / risks:** The review note is a historical interpretation of run 48376410392, not a newly executed test. The write-path counts were distorted by duplicate roots and therefore should not be interpreted as actual product double-writing.
+- **Tests / validation:** [skip ci]. The listed failures are attributed to run 48376410392; no terminal all-job result was independently retrieved here.
+- **Follow-up:** #755 clarifies the intended custom-cache root as the canonical base (filepath.Dir(selectedCache)), not selectedCache.
+
+## Commit #753 — await Svelte teardown before checking drag listener leaks
+
+- **SHA:** [22eb32a01fff3046d5397a33e8c080343c7d4481](https://github.com/silicon-valley-mafia/TDrive/commit/22eb32a01fff3046d5397a33e8c080343c7d4481)
+- **Parent:** 262ae6ab388183a6bf3917731d3da1bcbfa1c457 (#750); parallel U3 event-diagnostic branch.
+- **Message:** U3: await drag listener teardown before checking leaks
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:46:32 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (9 additions, 3 deletions).
+- **Code changes:** Makes the suite afterEach asynchronous and awaits Svelte unmount before checking listener cleanup. The EventTarget listener registry also mirrors platform duplicate-registration semantics: it records a listener only once for the same target, event type, callback and capture flag. This avoids false-positive leak records when addEventListener is called more than once with the same identity.
+- **Root cause / motivation:** #745 listener tracking checked the active registry before Svelte unmount/disposer completion. That ordering could report listeners as leaked when teardown was still pending. Duplicate registrations could also inflate the tracker even though EventTarget ignores duplicate target/type/callback/capture registrations.
+- **Status:** **Frontend test-harness correction only; no production listener code changed.**
+- **Classification:** DOM test teardown; listener lifecycle instrumentation.
+- **Pros:** Makes the listener-leak check observe the post-unmount state and models EventTarget duplicate registration behavior.
+- **Cons / risks:** It measures listeners registered through EventTarget during the test suite; exact CI rerun is still needed to establish that the test exits cleanly and does not hide a true teardown issue.
+- **Tests / validation:** No [skip ci] marker. The accompanying next handover records run 48377927882 on this #753 head as queued/in progress at first poll, with no final result at that checkpoint. No local Vitest run was performed here.
+- **Follow-up:** #754 records the exact-head run and #757 later identifies the actual preventDefault caller.
+
+## Commit #754 — record the exact-head drag cancellation tracing run
+
+- **SHA:** [526240156b97b54453cc0d27239d7def1630263c](https://github.com/silicon-valley-mafia/TDrive/commit/526240156b97b54453cc0d27239d7def1630263c)
+- **Parent:** 22eb32a01fff3046d5397a33e8c080343c7d4481 (#753).
+- **Message:** U3: record exact-head preventDefault trace run [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:47:44 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Records the #753 test teardown change and run 48377927882 on exact SHA 22eb32a. At first poll, Tests/frontend, Browser, Linux, Android and generated bindings were active; race, static/security, Windows and Apple/WebKit lanes were queued. The log keeps both defaultPrevented assertions and asks for the emitted stack trace if the private-marker drag test continues to fail. It also records that the working tree/diff check were clean.
+- **Root cause / motivation:** Preserve the exact CI-trigger head and keep the root-cause investigation open until the stack is actually inspected.
+- **Status:** **Agent-log/CI handover only; no behavior changed.**
+- **Classification:** Exact-head CI handover; drag event diagnostic.
+- **Pros:** Explicitly prevents first-poll queue state from being treated as a pass and identifies the required next diagnostic.
+- **Cons / risks:** The initial run snapshot is not a terminal result and does not establish cross-platform status.
+- **Tests / validation:** [skip ci]. Run 48377927882 is reported in source AGENT-LOG; no independent terminal Actions result was obtained in this audit.
+- **Follow-up:** #757 contains the later stack-trace diagnosis from the same run.
+
+## Commit #755 — clarify the custom-cache measurement root must be the canonical base
+
+- **SHA:** [0a511795416aff2731e259aad68e45fefd9c7fdf](https://github.com/silicon-valley-mafia/TDrive/commit/0a511795416aff2731e259aad68e45fefd9c7fdf)
+- **Parent:** 3db5d5e22e7536e2ec64c210baf79ac9dd23a259 (#752); W-18 reviewer branch.
+- **Message:** review: 298551f symlink fix OK; harness root should be the canonical base, not CacheDir [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 18:48:13 UTC.
+- **Files changed:** .review/REVIEW.md only (6 additions).
+- **Code changes:** Confirms #751 Lstat-first symlink handling is directionally correct, then identifies a separate mistake in its write-path root adjustment: selectedCache is <base>/TDrive, not the custom cache base itself. Using selectedCache as the custom-cache root leaves the volume marker (stored at the base) outside all measured roots and makes the custom-cache root identical to the selected-cache root. The reviewer specifies filepath.Dir(selectedCache) as the canonical base. The note also reiterates the outstanding gofmt correction.
+- **Root cause / motivation:** Ensure the telemetry harness covers both base-level marker files and the private TDrive child exactly once, with correct parent/child classification.
+- **Status:** **Reviewer finding only; no source changes.**
+- **Classification:** Test harness review; root hierarchy and write accounting.
+- **Pros:** Identifies why the first attempted deduplication is structurally wrong, not merely a path spelling issue.
+- **Cons / risks:** If the custom root is set to CacheDir, volume marker writes become unclassified and custom-cache vs selected-cache distinctions collapse.
+- **Tests / validation:** [skip ci]. This is a review interpretation of run 48376410392 and #751; no local test was run here.
+- **Follow-up:** #756 applies the canonical parent/base model and updates expected paths.
+
+## Commit #756 — normalize Windows cache test roots and remove the gofmt defect
+
+- **SHA:** [68596d306d6f095ea3771686b9e8a46ac89c28e7](https://github.com/silicon-valley-mafia/TDrive/commit/68596d306d6f095ea3771686b9e8a46ac89c28e7)
+- **Parent:** 0a511795416aff2731e259aad68e45fefd9c7fdf (#755).
+- **Message:** W-18: normalize Windows cache test roots [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:52:56 UTC.
+- **Files changed:** .review/AGENT-LOG.md; backend/datadir/cache_location.go; backend/datadir/datadir_test.go; backend/datadir/writepaths_test.go.
+- **Code changes:** Removes the extra blank line before existingPathIdentity in cache_location.go to satisfy gofmt. In the write-path harness, keeps the raw t.TempDir spelling separately as callerParent, resolves parent once with EvalSymlinks, creates the custom base using the original caller path for the stale-alias test, then uses filepath.Dir(selectedCache) as the canonical measured custom base. This deduplicates short/long aliases but preserves the base-vs-TDrive-child root distinction. It also introduces reusable test path helpers: canonicalExistingPathForTest and canonicalPathWithMissingLeafForTest. They are applied to telemetry expectations, canonical parent assertions and the matching-volume-marker test.
+- **Root cause / motivation:** Address reviewer corrections from #752/#755 and remove the gofmt failure plus duplicate-root write measurements found in run 48376410392.
+- **Status:** **Test harness and expected-path corrections, plus formatting-only cleanup; no further production cache behavior changed.**
+- **Classification:** Windows test portability; write-path root accounting; test path canonicalization.
+- **Pros:** Separates the caller alias needed for the restart regression from the one canonical measured root, and retains volume marker coverage at the custom base.
+- **Cons / risks:** Additional direct expectations in datadir_test.go remained and were corrected separately in #760. The batch still required exact-head CI validation.
+- **Tests / validation:** [skip ci]. Source AGENT-LOG records that run 48376410392 had Static/Android/bindings success while Linux/Windows Wails, Tests and Race failed on pre-fix #748; this commit corrects the reported causes but does not establish a passing rerun. No local Go test, build or formatter command was run in this audit.
+- **Follow-up:** #760 finishes the remaining Windows canonical-path test expectations; #763 adds setter-level symlink/missing-base validation.
+
+## Commit #757 — identify Wails runtime as the source of drag event cancellation
+
+- **SHA:** [0e2c29adbf5b288073567194fe97da137ebdd4a9](https://github.com/silicon-valley-mafia/TDrive/commit/0e2c29adbf5b288073567194fe97da137ebdd4a9)
+- **Parent:** 526240156b97b54453cc0d27239d7def1630263c (#754); parallel U3 diagnostic branch.
+- **Message:** U3: record Wails runtime preventDefault root cause [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:54:07 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Records the stack trace from run 48377927882: HTMLHtmlElement in @wailsio/runtime/dist/window.js at line 642 receives the bubbling drag event at document.documentElement. The pinned Wails runtime version is 3.0.0-beta.22. Its global dragenter/dragover/drop handlers check for Files and call preventDefault to prevent browser navigation before application-specific drop handling. Therefore a Files plus private-marker drag can legitimately have defaultPrevented=true even though TDrive's overlay rejects it and does not import anything. The log says the async teardown/listener tracking was retained and asks the test to assert the Wails stack as the source.
+- **Root cause / motivation:** Resolve the apparent event-listener leak: the cancellation comes from Wails' global Files handler, not an unremoved TDrive listener.
+- **Status:** **Agent-log/root-cause handover only; no code changed.**
+- **Classification:** Runtime integration diagnosis; global drag event cancellation.
+- **Pros:** Uses the captured event stack to distinguish framework-level cancellation from TDrive overlay behavior and cross-test leaks.
+- **Cons / risks:** The finding is tied to the pinned Wails runtime version; if that dependency changes, the behavior and stack location may change. The test should assert behavior and an appropriately stable runtime origin.
+- **Tests / validation:** [skip ci]. Source AGENT-LOG describes run 48377927882 as one frontend coverage failure (one failed, 2,565 passed), with typecheck/lint passed and other jobs partly active/queued. This is not an independent terminal run report.
+- **Follow-up:** #758 updates the test to expect exactly one Wails cancellation per dragover/drop while retaining no-overlay/no-import assertions.
+
+## Commit #758 — assert Wails cancellation while preserving TDrive's no-import contract
+
+- **SHA:** [91b41d7801737aa732c85741f13adca26b4684f4](https://github.com/silicon-valley-mafia/TDrive/commit/91b41d7801737aa732c85741f13adca26b4684f4)
+- **Parent:** 0e2c29adbf5b288073567194fe97da137ebdd4a9 (#757).
+- **Message:** U3: assert Wails global Files drag cancellation
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:55:04 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (12 additions, 2 deletions).
+- **Code changes:** Changes the private-marker mixed Files test to expect dragover.defaultPrevented and drop.defaultPrevented to be true. For each event it checks exactly one captured preventDefault call and requires the stack to identify @wailsio/runtime/dist/window.js. Existing assertions continue to require the browser overlay stays hidden and no TDrive browser-file capture, URL import, data-URL import or notification is triggered.
+- **Root cause / motivation:** Align the test with the traced Wails framework behavior rather than treating any cancellation as evidence TDrive consumed the event.
+- **Status:** **Test assertion correction and framework-specific behavior coverage; no production code changed.**
+- **Classification:** Frontend DOM integration test; Wails global handler contract.
+- **Pros:** Separates framework-level event cancellation from TDrive's own drag classification and import behavior.
+- **Cons / risks:** Asserting a specific bundled runtime path may be sensitive to package bundling/source-map or dependency upgrades; the package is pinned at 3.0.0-beta.22 in the source log. Cross-platform exact-head CI remains necessary.
+- **Tests / validation:** No [skip ci] marker. The prior run 48377927882 failed the old expectation; #758 is test correction, not proof the new expectation passes. No local Vitest run was performed here.
+- **Follow-up:** #759 records the correction and batch status; #761 begins inherited contenteditable coverage.
+
+## Commit #759 — record the Wails runtime cancellation assertion correction
+
+- **SHA:** [19647c6d761c6cb5603c1ea03b48ea9ca2d25b39](https://github.com/silicon-valley-mafia/TDrive/commit/19647c6d761c6cb5603c1ea03b48ea9ca2d25b39)
+- **Parent:** 91b41d7801737aa732c85741f13adca26b4684f4 (#758).
+- **Message:** U3: record Wails runtime cancellation assertion fix [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:56:27 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (9 additions, 1 deletion).
+- **Code changes:** Records the Wails source stack and the correction in #758, including the exact runtime version and the expected one cancellation for each dragover/drop event. It retains the guarantee that TDrive does not show an import overlay or invoke browser import callbacks. It also records run 48377927882 as frontend coverage failing only the old cancellation expectation (one failed, 2,565 passed; typecheck/lint passed), while Linux, Windows, generated bindings and race were active and Darwin/iOS/WebKit queued at the poll.
+- **Root cause / motivation:** Preserve root-cause evidence and separate Wails's framework-wide browser-navigation protection from TDrive's private marker behavior.
+- **Status:** **Agent-log/CI handover only; no runtime behavior changed.**
+- **Classification:** Runtime integration handover; CI batch status.
+- **Pros:** Documents the cause and makes the next reviewer/auditor aware of the intentional cancellation semantics.
+- **Cons / risks:** The latest run status is attributed source-log state, not terminal verification of the corrected #758 head.
+- **Tests / validation:** [skip ci]. No local frontend test was run in this documentation task.
+- **Follow-up:** #761 adds a separate test for invalid contenteditable values inheriting an editable ancestor; #760 separately finishes W-18 expected-path corrections.
+
+## Commit #760 — align remaining Windows cache-path test expectations with canonical roots
+
+- **SHA:** [34d08fbaa32943a7449a8cd379d4194c62e7ae0a](https://github.com/silicon-valley-mafia/TDrive/commit/34d08fbaa32943a7449a8cd379d4194c62e7ae0a)
+- **Parent:** 68596d306d6f095ea3771686b9e8a46ac89c28e7 (#756); parallel W-18 cache-path branch.
+- **Message:** W-18: align remaining Windows cache path expectations [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:56:49 UTC.
+- **Files changed:** .review/AGENT-LOG.md; backend/datadir/datadir_test.go (22 additions, 13 deletions).
+- **Code changes:** Updates the unavailable custom-cache preference test to expect canonicalPathWithMissingLeafForTest rather than filepath.Abs on a raw short-path parent. Updates a Windows junction-backed cache expectation to build from canonicalExistingPathForTest, and the matching-volume-marker test to use the canonical base spelling. Malformed and relative preference-file fail-closed tests now use canonical existing parent plus the intentionally missing/leaf path helper. The product's canonical spelling remains the intended stable output; this commit aligns test expectations rather than changing behavior.
+- **Root cause / motivation:** Complete the Windows 8.3-to-long-path expectation sweep after #756 introduced shared helpers and canonicalized the write-path harness roots.
+- **Status:** **Test-only path expectation corrections; no production code changed.**
+- **Classification:** Windows path normalization; cache preference fail-closed test fixtures.
+- **Pros:** Makes remaining tests assert the canonical path policy consistently for existing directory roots and intentionally missing leaves.
+- **Cons / risks:** Exact-head Linux/Windows tests must still confirm the new helper assumptions, especially junction behavior and symlink rejection; this commit itself is [skip ci].
+- **Tests / validation:** [skip ci]. Source AGENT-LOG classifies this as W-18 batch 2 code commit 3/4; run 48376410392 on the earlier #748 head had Linux/Windows Wails, main Tests and Race failures, and this batch's corrections remained unverified. No local Go test/build/gofmt run was performed in this documentation task.
+- **Follow-up:** #763 adds direct setter symlink/missing-base tests; inspect the fourth W-18 code commit and exact-head CI before marking the cache path work complete.
