@@ -4916,3 +4916,80 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** The generated-binding failure is still expected until generation output is committed; Tests/frontend failures are not yet verified fixed on a later head.
 - **Tests / validation:** [skip ci]. The recorded run 48400760419 was on #332, not #336. Browser/race/Linux/Windows/Android/static passed; frontend and generated bindings failed; Darwin/iOS/WebKit queued.
 - **Follow-up:** #338 wires independent session start/end around the modal and transfer review lifecycle; #340 implements the modal preflight display/gating.
+
+
+## Commit #338 — bind transfer review lifetime to independent preflight sessions
+
+- **SHA:** [4b54830365cc3ecfda3e93873b7e269ff859a858](https://github.com/silicon-valley-mafia/TDrive/commit/4b54830365cc3ecfda3e93873b7e269ff859a858)
+- **Message:** F1: bind URL review lifecycle to cancellable preflight sessions [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:04:16 UTC
+- **Files:** frontend/src/modules/transfers.ts; frontend/src/modules/transfers.dom.test.ts; frontend/src/ui/modals/url-import-modal-store.ts.
+- **Code changes:** The transfer review flow now starts BeginURLImportPreflight before opening the modal, passes the resulting preflightID plus the captured expectedChannelID in the modal payload, and calls EndURLImportPreflight in a finally block after confirm/cancel/close. The modal payload makes both fields required. It re-reads session.items immediately before opening so URL items appended while session creation is pending are included. Tests assert Begin/End calls and the destination-bound payload.
+- **Root cause / motivation:** Complete the frontend lifecycle binding for the backend's independent preflight session. The review must own cancellation of metadata checks without ending or replacing the acquisition batch.
+- **Status:** **Transfer lifecycle wired.** Modal preflight display/gating and full API behavior tests follow in #340.
+- **Classification:** Frontend session lifecycle; cancellation; destination binding.
+- **Pros:** Uses try/finally to end the review session; captures destination identity; handles an item appended while BeginURLImportPreflight is pending; keeps acquisition budget independent.
+- **Cons / risks:** End failure is surfaced as a warning when the destination is still current; close/unmount races need to ensure the modal resolver settles and finally always executes. The session ID and destination are now required modal payload fields.
+- **Tests / validation:** [skip ci]. Transfer test mocks and assertions cover Begin/End, captured destination and appended URL. No local test result claimed.
+- **Follow-up:** #339 records lifecycle status; #340 adds modal status display and Queue gating.
+
+## Commit #339 — record transfer review preflight-session lifecycle
+
+- **SHA:** [491e14654ea2763df66a3590d7091d02ee7f4e9c](https://github.com/silicon-valley-mafia/TDrive/commit/491e14654ea2763df66a3590d7091d02ee7f4e9c)
+- **Message:** F1: record transfer review session lifecycle state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:04:47 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #338 as cycle 2 code commit 3/4, notes preflight session start/end and destination capture, and distinguishes run 48400760419 on the earlier manager-only #332 head from the subsequent transfer/API changes. It records the earlier run's frontend failures (the modal was not yet implemented and partial Wails mocks lacked the lazy binding behavior) and generated-bindings diff failure.
+- **Root cause / motivation:** Keep exact CI head provenance and the four-code-commit counter aligned before the modal implementation.
+- **Status:** **Documentation only.** #338 itself is not included in run 48400760419.
+- **Classification:** CI handover; commit sequence; test plan.
+- **Pros:** Clearly identifies the exact code head and remaining fourth commit scope.
+- **Cons / risks:** No new CI evidence for the transfer lifecycle code; previous workflow results cannot validate it.
+- **Tests / validation:** [skip ci]. Run 48400760419 is attributed to #332 only; frontend and generated bindings failed on then-current code.
+- **Follow-up:** #340 is the fourth code commit: implement modal preflight scheduling, status/metadata rendering, stale-result invalidation, and Queue gating, with matching tests and architecture documentation.
+
+## Commit #340 — implement modal preflight statuses, metadata display and Queue gating
+
+- **SHA:** [3dbcf12862d14c84a48f335f1093befa9e4ee11c](https://github.com/silicon-valley-mafia/TDrive/commit/3dbcf12862d14c84a48f335f1093befa9e4ee11c)
+- **Message:** F1: show URL preflight results and gate confirmation
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:15:35 UTC
+- **Files:** docs/architecture/transfers-and-mounts.md; frontend/src/api.media.test.ts; frontend/src/modules/transfers.dom.test.ts; frontend/src/modules/transfers.ts; frontend/src/modules/url-import-model.test.ts; frontend/src/modules/url-import-model.ts; frontend/src/ui/modals/UrlImportModal.svelte; frontend/src/ui/modals/url-import-modal.dom.test.ts.
+- **Code changes:** Adds frontend API-level test coverage for Begin/Resolve/End preflight calls. Transfer tests cover a URL appended while session creation is pending. The URL parser now preserves syntactically parseable unsupported schemes as candidates for preflight, while still rejecting credentials and malformed lines. The modal uses per-review preflightID and expectedChannelID, queues new URL checks sequentially in groups of at most four, tracks pending/result state, ignores stale results after close/reopen via a generation/session guard, shows sanitized name, status, content type and size, and enables Queue only when every URL item is valid or unknown-size. It displays unsupported/unsafe/inaccessible/too-large states while keeping those rows visible but unconfirmable. Confirm callbacks substitute the resolver's safe display filename. It updates the prior help text to say name/type/size are checked before queuing.
+- **Architecture documentation:** Adds a section explaining independent review sessions, HEAD then one-byte Range fallback, shared pinned DNS/redirect policy, four concurrent checks, ten-second deadlines, queueable states, stale result invalidation and the separation between metadata preflight and acquisition quota.
+- **Root cause / motivation:** Completes frontend Phase F1 integration, making URL metadata and safety classification visible before acquisition and preventing unsafe or too-large links from entering the upload queue.
+- **Status:** **Feature implementation pushed for CI; not yet validated in this commit.** The next log #341 records the exact-head workflow start; #342 records two code-related failures.
+- **Classification:** Frontend feature; user-facing review state machine; security confirmation gate; architecture documentation.
+- **Pros:** Implements preflight for initial and appended URLs; batches checks at <=4; blocks Queue until every URL has allowed state; invalidates stale results across review lifecycle; separates preflight context from transfer quota.
+- **Cons / risks:** The component uses a native mutable Set for requestedURLs, which violates the repo's Svelte reactivity lint rule and is fixed in #343. The Wails generated bindings were not committed with this batch and CI later detects stale bindings. Resolver errors collapse to inaccessible; status UX depends on localized string support. Network metadata may change between preflight and actual download, so backend acquisition validation remains authoritative.
+- **Tests / validation:** This is cycle 2 code commit 4/4 and omits [skip ci], triggering run 48407072354 on exact head. New tests cover status/gates, typed URL, four-item batches, appended URLs, stale-session response, unsupported schemes and API session lifecycle. The CI failure is documented in #342; no local Svelte/TypeScript run claimed.
+- **Follow-up:** #341 records exact run/string additions; #342 records the SvelteSet lint blocker and precise generated-bindings diff. Fix lint and use generator-produced bindings only.
+
+## Commit #341 — record modal preflight UI CI handover and localization strings
+
+- **SHA:** [49f14b41ffd034a9d94035d96b45500532f3d79d](https://github.com/silicon-valley-mafia/TDrive/commit/49f14b41ffd034a9d94035d96b45500532f3d79d)
+- **Message:** F1: record preflight UI CI handover and strings [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:16:23 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records cycle 2 code commit 4/4 at #340, remote PR head, and exact run 48407072354. At the first poll all 11 jobs were queued. Appends a Strings to localize section covering the updated name/type/size hint and status copy: Checking, Waiting for validation, Ready, Size unknown, Invalid URL, Unsupported URL scheme, Blocked for safety, Could not access URL, File is too large, and Type unknown.
+- **Root cause / motivation:** Preserve the workflow trigger and identify every new user-facing string for localization.
+- **Status:** **Documentation only.** Initial poll does not establish success or failure.
+- **Classification:** CI handover; localization inventory.
+- **Pros:** Ties the run to the exact modal head and inventories all status copy introduced by the UI.
+- **Cons / risks:** All jobs were merely queued at this first poll; translation/catalog work and generated binding validation remain outstanding.
+- **Tests / validation:** [skip ci]. Run 48407072354 created on #340; no results in this commit.
+- **Follow-up:** #342 records code-caused CI failures and the exact generator output; #343 should use SvelteSet and apply generator-produced files.
+
+## Commit #342 — record Svelte reactivity lint and generated-binding blockers
+
+- **SHA:** [6b23e8156525bf3dfb0ba39a44278445c9438afb](https://github.com/silicon-valley-mafia/TDrive/commit/6b23e8156525bf3dfb0ba39a44278445c9438afb)
+- **Message:** F1: record lint and generated binding blockers [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:19:27 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records two failures in run 48407072354 on #340. Tests/frontend job 148672133273: TypeScript and svelte-check passed with zero errors/warnings, but ESLint failed at UrlImportModal.svelte line 20, column 27 because requestedURLs used a mutable native Set instead of SvelteSet. Generated bindings job 148672133288 successfully ran Wails generator and found the committed bindings stale: exact generated output adds state/type entries in backend/services/file bindings and BeginURLImportPreflight, EndURLImportPreflight and ResolveURLImports exports in App bindings. Other lanes (Browser, Windows, Linux, static/vulnerability, targeted race, Android) were still active at the 21:18 poll; Darwin/iOS/WebKit queued.
+- **Root cause / motivation:** Identify code-related blockers before declaring F1 validated and give exact corrective action.
+- **Status:** **Documentation only.** The modal implementation exists, but exact-head CI is red on lint and generated bindings.
+- **Classification:** CI failure analysis; generated-code drift; Svelte reactivity correction.
+- **Pros:** Separates successful typecheck/svelte-check from ESLint failure and specifies the exact generated-binding change required.
+- **Cons / risks:** Bindings must come from the generator's recorded diff, not manual edits. Other platform jobs were still in progress/queued; no full workflow result.
+- **Tests / validation:** [skip ci]. Run 48407072354 on #340: TypeScript and svelte-check PASS; ESLint FAIL; generated bindings FAIL due stale generator output. Other lanes not terminal at the poll.
+- **Follow-up:** After the commit-spacing window, #343 should replace requestedURLs with SvelteSet and commit only the exact generated three-file diff from job 148672133288; further preflight failure-state tests and validation follow.
