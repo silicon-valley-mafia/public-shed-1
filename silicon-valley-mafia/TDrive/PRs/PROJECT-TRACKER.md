@@ -50,7 +50,7 @@ Document every commit in fork PRs #1–#19 with a deep analysis per PR and detai
 | #11 | `5ab2662eb4eb5c6da78c4ce83b9f194ea3777c06` | 1027 | 42 incremental commits documented; 1,026/1,027 cumulative via PR #8/#9/#10 ancestry; CI/artifact unverified; do not merge |
 | #12 | `91289dc9c28bfe187a4e9eb3853122d368eb6a2e` | 1029 | 3 incremental commits documented; 1,028/1,029 cumulative via PR #8–#11 ancestry; screenshot predates inset fix; CI/artifact unverified; do not merge |
 | #13 | `95d6ecf5357d470ea7dd9bf6fdabac5838447794` | 1074 | 46 incremental commits documented; 1,073/1,074 cumulative; CI mixed (WebKit failure; run cancelled); do not merge |
-| #14 | `f89ace616c49c9fbc02d4aa95fcd1ea9971369d2` | 1072 | Not started; CI-only saved report nits, do not merge |
+| #14 | `f89ace616c49c9fbc02d4aa95fcd1ea9971369d2` | 1072 | 3 incremental commits documented; 1,071/1,072 cumulative; CI failed Windows dependency verification; do not merge |
 | #15 | `08abcf76b1a582d35a4cc48b484856b5ab6d4a9d` | 1073 | Not started; CI-only upload retry translations, do not merge |
 | #16 | `0242914400ed5a1b7fcefba01fdf6045995e5dc6` | 1073 | Not started; CI-only bug fixes round 1, do not merge |
 | #17 | `47ed560a8bf01ae2cfdd6ddc445c94b84bc83267` | 1077 | Not started; CI-only bug fixes round 2, do not merge |
@@ -1010,7 +1010,7 @@ These are integration-lineage snapshots with a single compare/list discrepancy p
 
 ### Next work
 
-Continue sequentially with **PR #14**. PR #19 is the requested additional PR beyond the original #1–#18 range and is now documented. Continue to preserve source `silicon-valley-mafia/TDrive` as read-only; write only to `silicon-valley-mafia/public-shed-1` on `main`. Use `README.md`, this tracker and `METHODOLOGY.md` as the active handoff set.
+Continue sequentially with **PR #15**. PR #19 is the requested additional PR beyond the original #1–#18 range and is now documented. Continue to preserve source `silicon-valley-mafia/TDrive` as read-only; write only to `silicon-valley-mafia/public-shed-1` on `main`. Use `README.md`, this tracker and `METHODOLOGY.md` as the active handoff set.
 
 ## Historical checkpoint — 2026-12-22 (after PR #11)
 
@@ -1031,7 +1031,7 @@ Continue sequentially with **PR #14**. PR #19 is the requested additional PR bey
 - Pending sequential audit: PRs #13–#18. **Next target: PR #13.**
 - Source silicon-valley-mafia/TDrive remains read-only. Write only to silicon-valley-mafia/public-shed-1 on main.
 
-## Current checkpoint — 2026-12-22 (after PR #13)
+## Historical checkpoint — 2026-12-22 (after PR #13)
 
 - PR #13 exact master-to-head compare: 1,074 commits, 583 changed files, +76,126/−2,173. It diverges from PR #12: 46 ahead / 1 behind, merge base PR #12 commit #1028 (`78c79f3`). PR #12's alternate screenshot workflow #1029 is not an ancestor; PR #13 contributes its own #1029–#1074 suffix.
 - PR #13 incremental documentation is complete 46/46. The inherited common prefix contains 1,027 detailed records for 1,028 source commits; with these 46 additions cumulative coverage is 1,073/1,074. Preserve the inherited unmatched SHA from PR #8.
@@ -1041,6 +1041,19 @@ Continue sequentially with **PR #14**. PR #19 is the requested additional PR bey
 - PRs #4, #7 and #8 each retain one unmatched compare SHA. PR #9 is documented 28/28 on its own compare; PR #10 3/3; PR #11 42/42; PR #12 3/3; PR #19 2/2 (CI failed govulncheck).
 - Pending sequential audit: PRs #14–#18. **Next target: PR #14.**
 - Source silicon-valley-mafia/TDrive remains read-only. Write only to silicon-valley-mafia/public-shed-1 on main.
+
+## Current checkpoint — 2026-12-22 (after PR #14)
+
+- PR #14 exact master-to-head compare: 1,072 commits, 585 changed files, +76,222/−2,189. Relative to PR #13 it is diverged, 3 ahead / 5 behind, with merge base at PR #13 commit #1069 (`b60dc99`). PR #13 commits #1070–#1074 are not ancestors; PR #14 has its own three-commit suffix #1070–#1072.
+- PR #14 incremental documentation is complete 3/3. The 1,069-commit common prefix has 1,068 detailed records; with three PR #14 entries cumulative coverage is 1,071/1,072. Preserve the inherited unmatched SHA from PR #8.
+- PR #14 #1070 consolidates/reworks the phone-pick, Android-folder and desktop failed-upload persistence work overlapping PR #13's five non-ancestor commits. #1071 redacts saved failure messages and removes persisted source paths at any logout; #1072 tests those privacy/logout behaviors.
+- PR #14 is closed, draft, unmerged and explicitly DO NOT MERGE. Its body says changes are moved to integration after closure; this audit does not independently verify the transfer.
+- Exact-head CI run #544 / ID 49882654474 failed overall: seven checks passed, Windows Wails failed during Go module checksum verification against `sum.golang.org` (HTTP/2 `INTERNAL_ERROR`), three jobs were cancelled and Windows Store package was skipped. Linux Wails/AppImage smoke and Android arm64 artifacts were uploaded. Windows Wails install failed before the app build; this is a dependency-verification transport failure, not an observed source compile/test failure.
+- PR #14 review submissions = 0 and issue comments = 0. Review-thread pagination query returned an error, so complete absence of review threads is not asserted.
+- PRs #4, #7 and #8 each retain one unmatched compare SHA. PR #9 is documented 28/28 on its own compare; PR #10 3/3; PR #11 42/42; PR #12 3/3; PR #13 46/46; PR #19 2/2 (CI failed govulncheck).
+- Pending sequential audit: PRs #15–#18. **Next target: PR #15.**
+- Source silicon-valley-mafia/TDrive remains read-only. Write only to silicon-valley-mafia/public-shed-1 on main.
+
 
 
 
