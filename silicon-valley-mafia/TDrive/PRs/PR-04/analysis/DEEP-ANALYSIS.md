@@ -140,7 +140,7 @@ These are source PR instructions, not actions taken in this documentation task. 
 
 ## Key risks and remaining audit questions
 
-1. **Inventory completeness:** The current compare verifies 1,079 commits ahead of the exact base at head aa116db5aac68eb72e04f0a2c99f4c89200811dd. Continue auditing the individual diffs and rerun the compare if the head changes.
+1. **Inventory completeness:** The exact compare reports 1,079 commits ahead at head aa116db5aac68eb72e04f0a2c99f4c89200811dd, while the ledger has 1,078 contiguous unique numbered entries ending at that head. One compare-list SHA is not yet matched. Reconcile that SHA before declaring the audit complete; rerun the compare if the PR head changes.
 2. **Cache and staging ownership:** Verify all writers and cleanup paths respect the selected volume, ownership boundaries, pinned directory handles and process-lock constraints. Check crash recovery, logout, portable/multiple-profile scenarios and unavailable-volume behavior.
 3. **Encryption integrity:** Verify that plaintext writes cannot replace encrypted mounted-drive files when the setting is disabled, including temporary-file rename and editor-save paths. Verify password reset/rewrap semantics and ensure shared-drive encryption is not represented as implemented.
 4. **Copy and retry correctness:** Audit partial folder copies, cancellation during transformation/upload, retries after missing receipts, duplicate risk, restart recovery and orphaned remote parts.
