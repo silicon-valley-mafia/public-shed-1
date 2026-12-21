@@ -2241,3 +2241,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Turns the red CI jobs into actionable defects and records which parts of F6 were correctly implemented. The current GitHub connector did not return check-runs for the exact F6 SHA and a direct API lookup for run 47999804635 returned 404; therefore its detailed run matrix is retained as reviewer-recorded evidence, not independently re-fetched in this audit.
 - **Tests/validation:** Reviewer source inspection plus recorded run 47999804635; exact-SHA check-runs query returned zero and direct run endpoint was unavailable. Local Go/Vitest status was BLOCKED per the agent log, not PASS.
 - **Follow-up:** Continue at #171 with the current reviewer directive and resolve F6a/F6b plus F2a in the assigned order. The review specifies a single batch of up to four code commits, with only the fourth triggering the next CI run; do not re-run or trigger CI outside that budget.
+
+
+## Commit #171 — authorize parallel F6a/F2a/F3 work and define the next CI batch
+
+- **SHA:** [7130dfbb9beb19acc195583ab4c27cedf37081c6](https://github.com/silicon-valley-mafia/TDrive/commit/7130dfbb9beb19acc195583ab4c27cedf37081c6)
+- **Message/date:** review: directive, F6a (red CI) + F2a + F3 in parallel, one CI run on the 4th code commit [skip ci] — Deepesh J, 2026-12-08 06:15:34 UTC.
+- **Files:** `.review/DIRECTIVE.md`; 22 additions and 15 deletions.
+- **Code changes:** Confirms F1/F1a/F1b/M verified and F6 structurally moved to Settings but blocked by red CI. Authorizes F6a fixes (regenerate Wails bindings, path-formatting fix, command test fix, child-process Wait), F6b Open Settings localization, F2a dismissible/translated/design-token changes, and F3 decision+implementation in parallel while prior CI completes. The batch should run only once per four code commits; first three `[skip ci]`, fourth triggers. F7 proposal and T1/T3/T4 are deferred until CI is green.
+- **Root cause/motivation:** Convert the F6 review into a constrained recovery batch, preserving the CI budget while allowing independent functional fixes to proceed.
+- **Status:** **Reviewer directive update; State GO.**
+- **Classification:** Work-order governance; CI cadence; parallel task authorization.
+- **Pros/cons:** Explicitly lists the four F6a defects and F2a/F3 scope and preserves a single CI run for a four-code-commit batch. The directive still says bindings must be regenerated, not hand-edited, and keeps F7/testing behind green CI.
+- **Tests/validation:** Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #172 fixes the path formatting, command test, child wait and generated-comment mismatch; #173 subsequently changes the owner plan to build functional work first and localize only after Phase A is verified.
+
+## Commit #172 — fix Windows path formatting, command test and file-manager process reaping
+
+- **SHA:** [87c5d21d42bfd161925114f3990db999852a8ba0](https://github.com/silicon-valley-mafia/TDrive/commit/87c5d21d42bfd161925114f3990db999852a8ba0)
+- **Message/date:** F6a: fix cache path errors and process handling [skip ci] — Deepesh J, 2026-12-08 06:26:34 UTC.
+- **Files:** `.review/AGENT-LOG.md`; backend/datadir/datadir.go; generated Wails bindings; internal/app/cache_location.go and tests; 31 additions and 13 deletions.
+- **Code changes:** Replaces `%q` with `%s` in user-visible cache folder/path errors, including withCacheFolderError, OpenCacheLocation's non-directory error, cacheLocationUnavailableError, preference-file regular-file error and cache-marker regular-file error. Changes TestCacheLocationOpenCommandPassesSelectedPathAsSingleArgument to check `filepath.Base(command.Args[0])` instead of command.Path, while retaining the one-argument selected-directory assertion. Replaces `command.Process.Release()` with a goroutine calling `command.Wait()` so the spawned file-manager process is reaped. Updates the two checked-in generated binding comments for GetCacheLocationStartupIssue and UseDefaultCacheLocation to match the expected generator output.
+- **Root cause/motivation:** F6's first CI run exposed escaped Windows path rendering, Linux command lookup path differences, an unreaped child process and generated binding comment drift.
+- **Status:** **F6a implementation changes made; reviewer accepts a2/a3/a4 and accepts the binding text update pending CI.**
+- **Classification:** Windows error formatting; cross-platform command test; subprocess lifecycle; generated binding consistency; audit log.
+- **Pros/cons:** Displays selected paths without Go-quoted escape sequences, makes the command test portable across LookPath resolution and reaps the file manager. The bindings were hand-copied to match the CI generator diff because the Wails generator was unavailable in the Git-only session; no local generation is claimed, and the Generated bindings job remains the arbiter. The Wait goroutine intentionally ignores the child exit status, because opening a file manager is fire-and-forget; errors starting/releasing the process are still returned synchronously.
+- **Tests/validation:** Agent log records the actual Windows test failure and Linux failures for `/usr/bin/open` and `/usr/bin/xdg-open`; the updated Go test now checks basename. Local Go/TS tests remained BLOCKED by DNS/repository clone access. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #174 confirms three F6a corrections and leaves bindings pending CI; #173 revises the sequence so functional work is completed before localization.
+
+## Commit #173 — establish Phase A functional work before Phase B translations
+
+- **SHA:** [308839316380a63a095306870101476b1d830160](https://github.com/silicon-valley-mafia/TDrive/commit/308839316380a63a095306870101476b1d830160)
+- **Message/date:** review: directive, owner rule: build first, translations last [skip ci] — Deepesh J, 2026-12-08 06:34:42 UTC.
+- **Files:** `.review/DIRECTIVE.md`; 27 additions and 19 deletions.
+- **Code changes:** Records the owner's new sequence: Phase A must stabilize functional code before any locale catalog edits. Until Phase B, no strings may be added to `frontend/src/ui/i18n/catalogs/**`; English literals are permitted while preserving existing desktopText/translate wrappers. Every new/changed user-facing string must be listed in AGENT-LOG under `Strings to localize`. Phase A includes finishing F6a, functional F2a (dismissal, design tokens, clear folder message), F3 decision+code, F4 route mount write staging to the selected cache or document why not and inventory other disk-heavy paths, and F5 best-effort logout with unavailable cache plus cleanup of previous cache roots. CI is one run per four code commits. Phase B localizes F6b, F2a notice text and the string inventory after Phase A is green/verified. Phase C handles F7 proposal and T1/T3/T4/T2/T5.
+- **Root cause/motivation:** Avoid repeated UTF-8 corruption from editing locale files during active functional/debugging changes and make all localization a single later pass.
+- **Status:** **Owner workflow/phase directive only; State GO.**
+- **Classification:** Release workflow; localization sequencing; expanded functional scope.
+- **Pros/cons:** Reduces repeated touching of non-ASCII catalogs and creates a complete string inventory for a later localization pass. It expands the authorized Phase A scope to F4 and F5 implementation, which had previously been deferred, so code work must still stay within this updated directive and CI budget.
+- **Tests/validation:** Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #174 records reviewer acceptance of F6a and repeats the Phase A/Phase B split; #175 implements the functional F2a notice fixes without catalog changes.
+
+## Commit #174 — review F6a fixes and accept bindings pending the next CI run
+
+- **SHA:** [e1945801d20e5fcd440baa6b29db0df754b35466](https://github.com/silicon-valley-mafia/TDrive/commit/e1945801d20e5fcd440baa6b29db0df754b35466)
+- **Message/date:** review: F6a check at 87c5d21d; owner plan change (build first, i18n last) [skip ci] — Deepesh J, 2026-12-08 06:35:05 UTC.
+- **Files:** `.review/REVIEW.md`; 16 additions.
+- **Code changes/findings:** Reviewer marks F6a a2 fixed because touched path messages no longer use `%q`; a3 fixed because the test uses `filepath.Base(command.Args[0])` and the recorded `/usr/bin/open`/`/usr/bin/xdg-open` failures confirm the diagnosis; a4 fixed because Process.Release is replaced by Wait in a goroutine. a1 is accepted pending CI: the agent hand-copied the binding comments from generator output because Wails is unavailable in the Git-only environment; CI's Generated bindings job must decide. The owner plan is reiterated: Phase A functional work first, Phase B translations only after Phase A is green and verified.
+- **Root cause/motivation:** Independently verify #172 and explicitly distinguish the fixes supported by source inspection from generated-binding validity that needs CI.
+- **Status:** **Three F6a defects fixed; generated binding consistency pending CI.**
+- **Classification:** Reviewer verification; generator/CI dependency; work-plan update.
+- **Pros/cons:** Records the exact failure output and avoids falsely claiming the binding generator ran locally. Keeps non-ASCII edits deferred until the later translation phase.
+- **Tests/validation:** Review inspection and copied failure output; no exact-SHA check-runs returned.
+- **Follow-up:** #175 addresses the functional F2a items without touching catalogs; #177 later adds a missing Go error-contract test and flaky DOM wait.
+
+## Commit #175 — make the startup cache notice dismissible and diagnostic without exposing raw errors by default
+
+- **SHA:** [d0b690e1efbc74f42f4b1d589be0e3fa2445fa32](https://github.com/silicon-valley-mafia/TDrive/commit/d0b690e1efbc74f42f4b1d589be0e3fa2445fa32)
+- **Message/date:** F2a: make startup cache notice actionable and dismissible [skip ci] — Deepesh J, 2026-12-08 06:45:40 UTC.
+- **Files:** `.review/AGENT-LOG.md`, frontend/src/ui/app/AppRoot.svelte and AppRoot.dom.test.ts; 130 additions and 30 deletions.
+- **Code changes:** Converts the unavailable-cache notice state into an explicit variant carrying a human-readable message and raw-details string. Parses the backend message prefix to extract the folder; defaults to “The configured cache folder is unavailable.” when the folder is unspecified, or shows “The cache folder {folder} is unavailable.” when known. Adds a close/dismiss control that removes both unavailable and restart status notices. Moves the raw Go error chain into a collapsed HTML Details disclosure. Replaces the invalid --fg/--border/--bg-panel fallbacks with actual design tokens for border/surface/text/radius/spacing/type/control/focus. Adds DOM coverage for dismissing the unavailable state, keeping raw details collapsed and dismissing the restart state. No locale catalogs are changed; all new/changed text is inventoried for Phase B.
+- **Root cause/motivation:** Addresses F2a findings from #165: notice had no dismissal, showed raw untranslated implementation error text and used design variables absent from the shared style system.
+- **Status:** **Reviewer later marks the functional F2a core FIXED, with a contract test and one async DOM wait still requested in #177.**
+- **Classification:** Startup recovery UX; disclosure/accessibility; design-system token alignment; DOM tests.
+- **Pros/cons:** Users see a concise folder-specific message; diagnostics remain available on demand; notice can be dismissed in either state; styling aligns with the established theme tokens. The UI parses a formatted Go error string (`Cache folder <path> is unavailable: <cause>`) to recover the path, creating a coupling to exact backend wording. The reviewer therefore requires a Go contract test in #177. The new asynchronous dismissal DOM assertion lacks vi.waitFor until #180. Localization is intentionally deferred per #173.
+- **Tests/validation:** Adds DOM tests for dismissing unavailable state, checking the raw error is inside collapsed Details, transitioning by Choose again, and dismissing restart state. Agent log reports git diff --check clean, U+FFFD grep empty and `var(--fg` absent; Go/Vitest remain BLOCKED locally. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #177 asks for a Go contract test pinning the error message and `vi.waitFor` around the final assertion; #178 folds both into the next code commit; #179/#180 implement those test changes.
+
+## Commit #176 — add a ten-minute agent heartbeat and reasoned early-CI rule
+
+- **SHA:** [d0c8a756f57196ea6ee93135cf9ec30e7b22125d](https://github.com/silicon-valley-mafia/TDrive/commit/d0c8a756f57196ea6ee93135cf9ec30e7b22125d)
+- **Message/date:** review: owner rules, 10-minute commit heartbeat + reasoned early CI trigger [skip ci] — Deepesh J, 2026-12-08 06:46:03 UTC.
+- **Files:** `.review/DIRECTIVE.md` and `.review/README.md`; 14 additions.
+- **Code changes:** Adds an agent-only heartbeat: while State GO, at least one commit every ten minutes. If no code is ready, an AGENT-LOG-only `[skip ci]` progress commit records current work, completed work and blockers; no heartbeat is required under STOP/WAIT. Adds an early-CI exception before the fourth code commit only when the commit message body carries `CI-reason:` and the same reason is repeated in AGENT-LOG. Valid reasons include code verifiable only by CI (bindings/platform-specific), a red job blocking work, or building on uncertain code; early runs reset the four-commit counter and can be rejected by the reviewer. The directive says F6a completion qualifies because bindings require CI verification.
+- **Root cause/motivation:** Keep the reviewer/owner informed during long GO periods while preserving a bounded CI budget and making early CI requests auditable.
+- **Status:** **Process/governance update only.**
+- **Classification:** Agent progress heartbeat; CI budget exception; reviewer enforcement.
+- **Pros/cons:** Adds a liveness signal without forcing half-broken code commits and defines a narrow reasoned CI exception. It increases process overhead and requires accurate timestamps/logs; an early run without the literal CI-reason body line is not compliant.
+- **Tests/validation:** Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #177 records the first 13-minute heartbeat gap as a warning and checks AGENT-LOG append-only compliance.
+
+## Commit #177 — verify F2a, request two test follow-ups and record process warnings
+
+- **SHA:** [0595aa2147b82633b95650604b40be3bcb12b136](https://github.com/silicon-valley-mafia/TDrive/commit/0595aa2147b82633b95650604b40be3bcb12b136)
+- **Message/date:** review: F2a check at d0b690e1, heartbeat gap, AGENT-LOG rewrite [skip ci] — Deepesh J, 2026-12-08 06:56:50 UTC.
+- **Files:** `.review/REVIEW.md`; 43 additions.
+- **Code changes/findings:** Reviewer marks functional F2a in #175 fixed: notice dismissible in both states, actual theme tokens used, human-readable folder sentence shown, raw error kept behind collapsed Details, and no locale catalog touched. Requests F2a-1: add a Go test pinning `cacheLocationUnavailableError("/mnt/archive", errors.New("device is missing"))` to the exact unquoted path sentence, and update the stale fixture in cache_location_test.go that still contains quoted `%q` format. Requests F2a-2: add `await vi.waitFor` to the final cache-notice dismissal assertion to avoid consuming CI on timing flakiness. Optional shadow token improvement is low priority. Process: records a first heartbeat gap of 13+ minutes after #175 as a warning (rule was newly added); identifies that #175 rewrote earlier AGENT-LOG sections instead of appending a correction. The reviewer does not revert it but says all future corrections must be appended as `### Correction <UTC>`. Batch count: #172 is code commit 1, #175 commit 2; next F3 is #3 and F4 #4 triggers the next CI run, or reasoned early trigger after F3.
+- **Root cause/motivation:** Verify F2a and harden the error-string contract and async DOM-test determinism, while enforcing the new process rules.
+- **Status:** **F2a functional changes fixed pending two tests; process warning recorded, not a strike for the first heartbeat gap.**
+- **Classification:** Review verification; Go error-format contract; frontend async-test determinism; append-only/heartbeat compliance.
+- **Pros/cons:** Keeps functional UI fixes separate from the exact-message contract and test timing requests. Highlights that F2a's UI parses backend error wording; the Go test protects this contract. The agent log was corrected in place rather than appended, violating the append-only rule; the reviewer says not to repeat the behavior.
+- **Tests/validation:** Source review only; no CI run result attached to this review commit. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #178 adds F2a-1/F2a-2 to the next code commit and reiterates append-only; #179/#180 implement them. Note the later gap from the 06:57 GO directive (#178) to 08:19 code commits (#179/#180) exceeds the ten-minute heartbeat period; no heartbeat commit appears in this intervening history.
+
+## Commit #178 — update the GO directive with two F2a test follow-ups and append-only rule
+
+- **SHA:** [10cea06d572015ffa62e746667630bc8686d78bd](https://github.com/silicon-valley-mafia/TDrive/commit/10cea06d572015ffa62e746667630bc8686d78bd)
+- **Message/date:** review: directive 06:59, F2a checked, follow-ups folded into the next code commit [skip ci] — Deepesh J, 2026-12-08 06:57:04 UTC.
+- **Files:** `.review/DIRECTIVE.md`; 4 additions and 4 deletions.
+- **Code changes:** Marks F6a/F2a implementation items done/checked pending CI; adds F2a-1 Go error-output contract test and stale fixture update, F2a-2 asynchronous vi.waitFor around the DOM dismissal assertion, and restates that corrections to AGENT-LOG must be appended, never edited in place. Next order: F2a test follow-ups in one code commit, F3 decision/code, F4 mount staging, F5 best-effort logout/previous cache cleanup. It preserves Phase B translation work until Phase A is green and reviewer-verified.
+- **Root cause/motivation:** Incorporate the review's two remaining F2a requests into the next code commit without using additional dedicated CI runs.
+- **Status:** **Reviewer directive only; State GO.**
+- **Classification:** Work-order update; testing requirements; append-only compliance.
+- **Pros/cons:** Avoids spending CI on test-only follow-ups and sets the next functional priorities. The heartbeat remains active while State GO; the later 06:57→08:19 gap is not explained by this directive.
+- **Tests/validation:** Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #179 adds the Go helper contract test and fixes the old fixture; #180 makes the final DOM assertion wait.
+
+## Commit #179 — pin the unavailable-cache error text in a platform-aware Go test
+
+- **SHA:** [7a961812c6ae8116b4bee590307f0a4ecfbf809d](https://github.com/silicon-valley-mafia/TDrive/commit/7a961812c6ae8116b4bee590307f0a4ecfbf809d)
+- **Message/date:** F2a: pin unavailable cache location error — Deepesh J, 2026-12-08 08:19:37 UTC.
+- **Files:** internal/app/cache_location_test.go; 10 additions and 1 deletion.
+- **Code changes:** Adds TestCacheLocationUnavailableErrorNamesSelectedFolder. It calls cacheLocationUnavailableError with base `/mnt/archive` and error `device is missing`, then asserts the exact output `Cache folder <filepath.Join(base, "TDrive")> is unavailable: device is missing`, constructing the expected path with filepath.Join so separators follow the host OS. Updates TestGetCacheLocationStartupIssueReturnsCapturedIssue fixture from the old quoted `%q` format to the unquoted `%s` format.
+- **Root cause/motivation:** F2a UI parses the prefix/suffix of the cache error to extract a folder. The reviewer requires a backend contract test to prevent harmless wording/quoting edits from silently breaking that UI.
+- **Status:** **F2a-1 Go contract regression added; awaiting test execution/CI.**
+- **Classification:** Go unit test; error-format contract; cross-platform path expectation.
+- **Pros/cons:** Locks down the exact user-visible string and uses filepath.Join so the same test describes native path separators. The test only pins one representative path/error and does not test the generic `the configured cache folder` branch or paths containing the phrase ` is unavailable:`.
+- **Tests/validation:** Adds TestCacheLocationUnavailableErrorNamesSelectedFolder and updates the stale fixture; exact-SHA check-runs and workflow-run queries returned no results. The commit message omits `[skip ci]` even though it is code commit 3 of the current batch (#172, #175, #179) and contains no `CI-reason:` body. Under #176's policy, an early run at commit 3 would require that explicit reason; actual CI consumption could not be retrieved.
+- **Follow-up:** #180 adds the missing asynchronous wait to the final DOM removal assertion; as code commit 4 it is the expected scheduled CI trigger for the batch.
+
+## Commit #180 — wait for Svelte DOM teardown in the notice-dismissal test
+
+- **SHA:** [7577b1c44c954ebd9c8475c6b706de4511de1b9d](https://github.com/silicon-valley-mafia/TDrive/commit/7577b1c44c954ebd9c8475c6b706de4511de1b9d)
+- **Message/date:** F2a: await cache notice dismissal in DOM test — Deepesh J, 2026-12-08 08:19:43 UTC.
+- **Files:** frontend/src/ui/app/AppRoot.dom.test.ts; one addition and one deletion.
+- **Code changes:** Wraps the final assertion after clicking the notice dismiss button in `await vi.waitFor(() => expect(...).toBeNull())`, matching the wait pattern already used in the earlier dismissal test.
+- **Root cause/motivation:** The Svelte state update/unmount may not be reflected synchronously in the test DOM immediately after click; a direct assertion could flake in CI.
+- **Status:** **F2a-2 async test-stability correction.**
+- **Classification:** Frontend DOM test; async rendering synchronization.
+- **Pros/cons:** Waits for the actual DOM teardown rather than relying on synchronous rendering timing. It does not change application behavior.
+- **Tests/validation:** One test assertion updated. As code commit 4 after #172 and #175, this is the scheduled CI-trigger commit. Exact-SHA check-runs and workflow-run queries returned no results, so the actual run result/budget consumption is unknown.
+- **Follow-up:** Continue at #181; recheck current DIRECTIVE.md before any further work and do not assume Phase A or F2a is VERIFIED until the scheduled CI result and reviewer response are recorded.
