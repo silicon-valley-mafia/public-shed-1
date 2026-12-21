@@ -4731,3 +4731,135 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Centralizes wakeups under a mutex/condition variable and broadcasts on release/limit change/cancellation. Reserve holds the budget lock throughout its loop and waits atomically through Cond.Wait; context.AfterFunc must not leak a waiter goroutine and its stop callback is deferred. The process budget tests still need `-race`/synctest CI validation.
 - **Tests/validation:** Adds TestProcessBudgetLimitChangeAcrossSynctestBoundary and retains existing admission/cancellation stress tests. Exact-SHA check-runs query returned zero runs.
 - **Follow-up:** Confirm Reserve cancellation and SetLimit wake semantics on the pinned Go toolchain under synctest and race CI; continue PR #4 at #361.
+
+
+## Commit #361 — reviewer corrects the synctest safety claim and narrows R1-CI-3 scope
+
+- **SHA:** [f822e34f96ca436dda0cfe97ab3626a0a8a6b0bd](https://github.com/silicon-valley-mafia/TDrive/commit/f822e34f96ca436dda0cfe97ab3626a0a8a6b0bd)
+- **Message/date:** review: R1-CI-3 notes from run 48114686186 [skip ci] — silicon-valley-mafia, 2026-12-08 17:17:36 UTC.
+- **Files:** .review/REVIEW.md; 12 additions.
+- **Code changes:** Reviewer re-reads run 48114686186 and identifies the fatal test-binary crash `close of synctest channel from outside bubble` in Budget.notifyLocked when an upload memory-budget test mutated ProcessBudget from a test cleanup outside the synctest bubble. The reviewer says #360's comment that sync.Cond is safe across bubble boundaries is incorrect: the Go testing/synctest Isolation docs say waking a goroutine blocked in Cond.Wait from outside its bubble is also fatal. Correct rule: any Budget used inside a synctest bubble, its waiter and all SetLimit/Release signalling must be created and executed inside that same bubble; tests should not use ProcessBudget inside synctest. Calls for a scan of the remaining internal/app and file-service tests. Also records that `reservePhotoSnapshot` is a now-unused wrapper according to staticcheck and that further RAM-budget features should stop pending a green Linux/Windows result and an owner scope decision.
+- **Root cause/motivation:** The process-global budget singleton crosses test-bubble boundaries; switching notification primitives does not itself make cross-bubble signalling valid. The earlier fix changed the primitive without fixing ownership/lifetime of the Budget used by tests.
+- **Status:** **Reviewer finding / correction; no source code changed.** It supersedes the inaccurate cross-bubble safety wording added in #360.
+- **Classification:** Reviewer feedback; Go synctest isolation; CI crash diagnosis; scope control.
+- **Pros/cons:** Clearly identifies the actual test isolation invariant and requests dependency injection rather than a new global signalling workaround. It also asks the owner to decide whether the growing memory-management scope belongs in this cache-location PR. No final verification yet; the requested scan and test changes follow in #362.
+- **Tests/validation:** Review-only [skip ci]. The note refers to run 48114686186's fatal close-of-channel crash; exact-SHA check-runs query returned zero for this reviewer commit.
+- **Follow-up:** #362 injects a bubble-local budget for the photo-upload synctest and changes the dedicated budget test to create/notify only within the bubble; #365 records the follow-up audit and CI findings.
+
+## Commit #362 — isolate memory budgets in synctest tests and inject a test budget into upload Service
+
+- **SHA:** [267fbdfc7881be2948e453be853e6e6387c19d4f](https://github.com/silicon-valley-mafia/TDrive/commit/267fbdfc7881be2948e453be853e6e6387c19d4f)
+- **Message/date:** fix: isolate memory budgets used by synctest tests — Deepesh J, 2026-12-08 17:22:44 UTC.
+- **Files:** backend/memorylimit/budget.go and budget_test.go; backend/services/file/service.go, upload_control_test.go and upload_single.go; 60 additions and 14 deletions.
+- **Code changes:** Corrects ProcessBudget documentation and Reserve comments to state that a Budget used inside synctest must be created in that bubble and signalled only by goroutines in the same bubble. Replaces the prior test that changed ProcessBudget inside the bubble then restored it outside with TestBudgetWaiterWakesInsideSynctestBubble, which creates a new Budget, waiter, release and all signals inside the bubble. Adds a `photoSnapshotBudget` injection field to file Service for test isolation; production leaves it nil, while photoSnapshotBudgetForUploads returns the injected budget or ProcessBudget by default. The upload concurrency synctest that uploads JPGs now injects a NewBudget created inside the bubble.
+- **Root cause/motivation:** #361 identified that Cond.Wait, like channel close, cannot safely wake a synctest-bubble goroutine from outside the bubble. The photo upload test path reached the process singleton while test cleanup or other code signalled it from outside.
+- **Status:** **Test isolation and dependency-injection correction.** Production still uses the same ProcessBudget by default; only the test seam changes.
+- **Classification:** Go synctest isolation; budget injection; unit test determinism.
+- **Pros/cons:** Moves budget/waiter/signaller lifetime fully into one bubble and preserves production singleton behavior. The new Service field is a test seam; it should not be used to silently create separate production budgets for individual services, otherwise the process-wide accounting invariant would be broken.
+- **Tests/validation:** Adds TestBudgetWaiterWakesInsideSynctestBubble and changes the file upload import test to inject a bubble-local budget. The agent log later records run 48117569582 on this exact SHA with Go/frontend tests and the targeted race suite passing; staticcheck found only an unused wrapper, removed in #366. The exact-SHA check-runs query returned zero; the matrix evidence is taken from #365/#368 agent-log reports, not independently re-fetched here.
+- **Follow-up:** #363 logs CI 298 progress; #365 gives the detailed synctest audit; #366 removes the dead wrapper detected by staticcheck.
+
+## Commit #363 — record updated platform progress for CI run 48112722782
+
+- **SHA:** [7b673e34b76790eb8d96128d6acbae0e197b5935](https://github.com/silicon-valley-mafia/TDrive/commit/7b673e34b76790eb8d96128d6acbae0e197b5935)
+- **Message/date:** U1: record CI 298 platform progress [skip ci] — Deepesh J, 2026-12-08 17:24:06 UTC.
+- **Files:** .review/AGENT-LOG.md; 18 additions.
+- **Code changes:** Updates the agent-log snapshot for CI run 48112722782 on the U1 IPv4/IPv6 destination-policy commit. Browser, Android, generated bindings, static/vulnerability, targeted race, Linux and Go/frontend tests were successful at this poll; Windows Wails was also successful. WebKit media contracts were cancelled, macOS Wails remained in progress, and iOS was queued. The log says macOS app build steps and associated tests completed successfully up to that point, but iOS and WebKit were still unresolved.
+- **Root cause/motivation:** Refresh the platform status after more of the U1 CI matrix completed.
+- **Status:** **Agent-log CI snapshot only.**
+- **Classification:** CI result bookkeeping; cross-platform SSRF validation.
+- **Pros/cons:** Distinguishes the cancelled WebKit lane from successful jobs and avoids declaring U1 complete while macOS/iOS were unresolved. The snapshot is not the final run conclusion.
+- **Tests/validation:** Agent-log report for run 48112722782, tested head 75da4a2b. No source/test changes; current exact-SHA check-runs query for this bookkeeping commit returned zero.
+- **Follow-up:** #364 records an additional Windows filename-device alias finding; #367 implements it and starts a new U1 CI batch.
+
+## Commit #364 — identify Windows CONIN$ and CONOUT$ as filename device aliases
+
+- **SHA:** [38375580a2329305a5127057308d4e6099f531c5](https://github.com/silicon-valley-mafia/TDrive/commit/38375580a2329305a5127057308d4e6099f531c5)
+- **Message/date:** U1: record Windows console filename aliases [skip ci] — Deepesh J, 2026-12-08 17:25:47 UTC.
+- **Files:** .review/AGENT-LOG.md; 11 additions.
+- **Code changes:** Adds a source-level filename sanitizer finding: safeURLDownloadFilename already reserves CON/PRN/AUX/NUL, COM/LPT numeric names and superscript variants but not CONIN$ and CONOUT$. Microsoft documentation for RtlIsDosDeviceName_U lists those two console DOS device aliases. A Content-Disposition/URL basename using those names (including extensions) may be interpreted through the device namespace rather than as a normal staged file.
+- **Root cause/motivation:** The Windows reserved-name list was incomplete for lower-level DOS console aliases even though common Win32 naming guidance lists the more familiar device stems.
+- **Status:** **Reviewer/source audit finding only.** No product code changed in this log-only commit.
+- **Classification:** Windows filename safety; DOS device namespace; URL import hardening.
+- **Pros/cons:** Supplies a concrete additional alias pair and asks for both bare and extension forms plus an actual exclusive file-create regression on Windows. The source claim depends on Win32 device-name resolution, so the actual staging test is important rather than relying only on a string assertion.
+- **Tests/validation:** Agent-log-only [skip ci]. Proposed test verifies safe name and creates the result in a private staging directory; no test run claimed. Exact-SHA check-runs returned zero.
+- **Follow-up:** #367 reserves CONIN$/CONOUT$ and adds the test; #370 identifies a separate maximum-extension-length bypass.
+
+## Commit #365 — record synctest audit, CI 48117569582 and RAM-budget scope risks
+
+- **SHA:** [92403f8e42329c80a8a28d637977b7cb620d1dd3](https://github.com/silicon-valley-mafia/TDrive/commit/92403f8e42329c80a8a28d637977b7cb620d1dd3)
+- **Message/date:** review: record R1-CI-3 synctest audit [skip ci] — Deepesh J, 2026-12-08 17:28:24 UTC.
+- **Files:** .review/AGENT-LOG.md; 28 additions.
+- **Code changes:** Records run 48117569582 on head 267fbdfc: Tests/frontend and targeted race (including internal/app) succeeded, Linux/Windows Wails, Android, browser contracts and generated bindings succeeded; static/vulnerability failed only on unused `reservePhotoSnapshot` (U1000). macOS/iOS/WebKit remained queued at the snapshot. The code wrapper removal follows in #366. Logs a targeted synctest scan: internal/app auth readiness tests do not reach ProcessBudget; file upload concurrency tests use text files except one JPG import synctest that now injects a bubble-local NewBudget; backup rendition uses a local worker budget; photo and preview tests use isolated budgets; the new budget synctest test creates budget/waiter/signals within one bubble. It concludes no other ProcessBudget signalling path remains in the inspected synctest tests.
+- **Memory-budget scope inventory:** Enumerates process budget, aggregate 64 MiB media LRU, direct image/preview surfaces, native/portable thumbnail decoding, fMP4 segment accounting, photo snapshot, Telegram download buffers and PreviewFile working set; explicitly notes WebView/mpv/native decoders remain outside hard Go accounting. Identifies two new unresolved defects: RangeReader.fetchSpan allocates `make([]byte, limit)` before the cache put attempts a budget reservation, so in-flight media range buffers are not pre-admitted; fMP4 currently accounts max(source, output) while both may coexist, instead of source+output. Requests owner decision whether these memory additions remain in this custom-cache PR or move to a dedicated RAM-budget PR.
+- **Root cause/motivation:** Preserve run results, validate the synctest fix against reviewer direction, inventory the expanded memory scope, and surface remaining accounting holes before calling R2 complete.
+- **Status:** **Review/CI evidence and bug-hunt log only.** No product code changes.
+- **Classification:** CI closeout; synctest audit; memory accounting scope review; owner decision request.
+- **Pros/cons:** Provides a useful cross-component inventory and separates Go-managed allocations from external decoder memory. Run 48117569582's staticcheck failure is on the tested head before #366; macOS/iOS/WebKit were not yet run. The two memory-accounting findings remain open.
+- **Tests/validation:** Agent-log reports 48117569582: tests/frontend, race, Linux, Windows and Android passed; static failed only unused wrapper; macOS/iOS/WebKit queued. Exact-SHA check-runs for this documentation commit returned zero.
+- **Follow-up:** #366 removes the dead wrapper; later R2 work should reserve in-flight RangeReader buffers before make and reserve both source and encoded fMP4 memory while overlapping.
+
+## Commit #366 — remove the now-unused photo snapshot wrapper
+
+- **SHA:** [b22ab22739da264521a31727773c7faa3af94886](https://github.com/silicon-valley-mafia/TDrive/commit/b22ab22739da264521a31727773c7faa3af94886)
+- **Message/date:** fix: remove unused photo snapshot reservation wrapper [skip ci] — Deepesh J, 2026-12-08 17:29:43 UTC.
+- **Files:** backend/services/file/upload_single.go; eight deletions.
+- **Code changes:** Removes `reservePhotoSnapshot(ctx,size)`, the wrapper that always forwarded to ProcessBudget, because production had moved to the Service's `photoSnapshotBudgetForUploads()` and `reservePhotoSnapshotWithBudget` injection path. The production fallback remains ProcessBudget when no explicit test budget is configured.
+- **Root cause/motivation:** Run 48117569582 staticcheck flagged the wrapper as unused (U1000) after the synctest test seam moved the production call to the budget-injected method.
+- **Status:** **Staticcheck dead-code correction.** No behavior change to the production ProcessBudget fallback.
+- **Classification:** Go dead-code removal; testability seam maintenance.
+- **Pros/cons:** Removes the exact unused function and keeps the injectable path. It does not itself prove staticcheck passes on this new head; #368/#369 record status on the preceding tested SHA.
+- **Tests/validation:** No test code changed; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Trigger/obtain a later exact-head CI run to validate the U1000 correction alongside other platform jobs.
+
+## Commit #367 — reserve CONIN$ and CONOUT$ and test usable staged filenames
+
+- **SHA:** [ada9c924c2d9792b1614d2059838dc23cae6ee29](https://github.com/silicon-valley-mafia/TDrive/commit/ada9c924c2d9792b1614d2059838dc23cae6ee29)
+- **Message/date:** U1: reserve Windows console device filenames — Deepesh J, 2026-12-08 17:33:04 UTC.
+- **Files:** .review/AGENT-LOG.md, backend/services/file/url_download.go and url_download_test.go; 53 additions.
+- **Code changes:** Adds CONIN$ and CONOUT$ to the safeURLDownloadFilename reserved basename switch, so the existing extension-stripping logic also sanitizes `CONIN$.mp4` and `CONOUT$.txt`. Adds TestSafeURLDownloadFilenamePrefixesWindowsConsoleAliases for bare and extension forms. The test asserts `_`-prefixed names and attempts to create each sanitized basename with O_CREATE|O_EXCL in a private staging directory. The agent log cites Microsoft RtlIsDosDeviceName_U guidance and notes that Windows CI should exercise actual file creation.
+- **Root cause/motivation:** Close the additional Windows DOS console alias gap identified in #364.
+- **Status:** **Production filename sanitizer fix plus regression test.**
+- **Classification:** Windows filesystem safety; Content-Disposition filename sanitation; adversarial file-create test.
+- **Pros/cons:** Extends the shared reserved-name check with two documented console aliases and tests the actual path creation rather than only returned text. The test is most meaningful on Windows; a successful Unix file create cannot alone prove the alias would be accepted or blocked under Win32 semantics.
+- **Tests/validation:** Adds TestSafeURLDownloadFilenamePrefixesWindowsConsoleAliases with four cases. Agent log says the next unsuppressed U1 code commit was intended to trigger CI for Windows-specific coverage and retry cancelled iOS/WebKit; exact-SHA check-runs query returned zero.
+- **Follow-up:** Verify the test on Windows CI; #370 identifies the long-extension byte-cap issue as a separate sanitizer defect.
+
+## Commit #368 — inventory memory-budget coverage and record current CI 48117569582 results
+
+- **SHA:** [5a520b00601f744f26cb5d9bfaeff5da7b474f0e](https://github.com/silicon-valley-mafia/TDrive/commit/5a520b00601f744f26cb5d9bfaeff5da7b474f0e)
+- **Message/date:** review: record R1 CI results and RAM budget scope [skip ci] — Deepesh J, 2026-12-08 17:34:48 UTC.
+- **Files:** .review/AGENT-LOG.md; 42 additions and one deletion.
+- **Code changes:** Appends the completed run 48117569582 per-job report: Tests/frontend, targeted race (including internal/app), Linux, Windows, Android, Browser, Generated bindings succeeded; static/vulnerability failed only because of the now-dead reservePhotoSnapshot U1000 wrapper; macOS/iOS/WebKit were queued/not run at the poll. Records #366 as the exact branch correction, but explicitly notes that no new CI had tested it yet. Adds a seven-item memory budget scope table covering process admission, aggregate 64 MiB range cache, image decode, thumbnail source/pixel memory, fMP4 segments, photo snapshots, Telegram download buffers and preview buffers. Repeats two open findings: RangeReader `fetchSpan` allocates its byte buffer before budget admission at cache insertion; fMP4 source+output coexist but current budget effectively accounts only max(source, output), not sum. Requests owner decision whether the seven memory changes stay here or split to a dedicated PR.
+- **Root cause/motivation:** Give the owner a factual cross-component memory protection inventory, distinguish passed jobs from queued/cancelled, and record unresolved process-budget gaps.
+- **Status:** **Agent-log audit and CI record only.** No product changes.
+- **Classification:** CI result bookkeeping; RAM-budget scope; architecture risk inventory.
+- **Pros/cons:** Makes scope expansion and accounting limitations explicit rather than declaring the process budget complete. The CI result is for tested head 267fbdfc, before #366; it does not validate the wrapper removal or #367 filename fix.
+- **Tests/validation:** Agent-log report of run 48117569582: Go/frontend tests, race, Linux/Windows/Android, Browser, Generated bindings green; staticcheck failed only U1000; macOS/iOS/WebKit queued. Exact-SHA check-runs for this docs commit returned zero.
+- **Follow-up:** Obtain a current-head run for #366/#367; address pre-admission RangeReader buffer and overlapping fMP4 source/output charges if memory features remain in this PR.
+
+## Commit #369 — record Linux/Windows and race closeout for R1-CI-3
+
+- **SHA:** [217b9b6a453b27c0310866aef8636f4de3492a0f](https://github.com/silicon-valley-mafia/TDrive/commit/217b9b6a453b27c0310866aef8636f4de3492a0f)
+- **Message/date:** review: record R1-CI-3 Linux and Windows closeout [skip ci] — Deepesh J, 2026-12-08 17:35:18 UTC.
+- **Files:** .review/AGENT-LOG.md; 48 additions and one deletion.
+- **Code changes:** Adds a second agent-log closeout of run 48117569582, giving explicit successful Go/frontend/Go vet, race (including verbose internal/app), Linux AppImage package/smoke, Windows package/installer, Android, Browser and generated-binding outcomes. Static/vulnerability still failed on the same dead wrapper. macOS Wails, iOS and WebKit were queued/not run. It confirms #366 removes the exact unused wrapper from the current branch but that no new CI has yet verified that code correction. Reiterates that seven process memory-budget additions should be split or retained only by owner decision and that RangeReader buffer admission/fMP4 overlapping source+output are unresolved issues.
+- **Root cause/motivation:** Close the Linux/Windows/R1-CI-3 gate with precise job evidence and preserve the remaining static/platform work as open.
+- **Status:** **Agent-log closeout only; not a current-head all-green result.**
+- **Classification:** CI closeout; platform gate; memory scope handover.
+- **Pros/cons:** Correctly treats the first green race `internal/app` run as evidence that the prior silent fatal did not recur, while still distinguishing staticcheck failure on the earlier tested head and queued Apple/WebKit jobs. It does not validate the later Windows alias commit #367.
+- **Tests/validation:** Agent-log-reported run 48117569582: Linux/Windows/Android, Go/frontend, Go vet, race, Browser and generated bindings success; static U1000 failure on pre-#366 head; macOS/iOS/WebKit queued. Exact-SHA check-runs for this log commit returned zero.
+- **Follow-up:** Keep #366's wrapper deletion and #367's console alias test in the next exact CI head; owner decides memory scope.
+
+## Commit #370 — identify a long-extension bypass in the URL filename byte cap
+
+- **SHA:** [de804b67b30cdb48c99be3eb0e62ee78da010c3b](https://github.com/silicon-valley-mafia/TDrive/commit/de804b67b30cdb48c99be3eb0e62ee78da010c3b)
+- **Message/date:** U1: record filename extension length edge [skip ci] — Deepesh J, 2026-12-08 17:35:31 UTC.
+- **Files:** .review/AGENT-LOG.md; 11 additions.
+- **Code changes:** Records a defect in safeURLDownloadFilename's 180-byte truncation: it computes filepath.Ext and only removes complete UTF-8 runes from the basename while len(base)+len(ext)>180. If the extension alone is more than 180 bytes, the basename becomes empty; DecodeLastRuneInString then returns width zero and the loop ends, returning the oversized extension unchanged. Very long untrusted Content-Disposition filenames can thus bypass the intended component-size cap.
+- **Root cause/motivation:** The truncation loop assumes the extension is itself shorter than the total cap, an assumption not enforced for hostile or malformed filename extensions.
+- **Status:** **Security/robustness finding only.** No product code changed.
+- **Classification:** Filename sanitation; byte-bound bypass; UTF-8 truncation.
+- **Pros/cons:** Identifies the exact loop termination condition and proposes a regression using a Unicode extension over 180 bytes. A robust fix must cap the extension too, remove complete UTF-8 runes, and keep the returned component valid UTF-8 rather than merely dropping the basename.
+- **Tests/validation:** Agent-log-only [skip ci]. Proposed TestSafeURLDownloadFilenameCapsLongExtensions; source log notes the current code fails it. Exact-SHA check-runs returned zero.
+- **Follow-up:** Fix total extension+basename truncation and test an extension alone exceeding 180 bytes plus ordinary multi-dot names and UTF-8 validity.
