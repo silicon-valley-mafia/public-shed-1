@@ -6948,3 +6948,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Restores consistent compile-time function arity across success/error paths and the browser-stage test. It is intentionally narrow; no production behavior beyond allowing the refactor to compile.
 - **Tests/validation:** No new test added. The agent log reports run 48282144290 on #526: Generated bindings and Browser contracts passed; Static and Android failed on the three stale five-value early returns plus one five-value browser test assignment; main Go and race were still running, Windows/Linux running, macOS/iOS/WebKit queued. This commit is the correction; no exact-head CI result is yet present. Local Go execution not claimed. Exact-SHA check-runs returned zero.
 - **Follow-up:** Run Go tests, targeted race and Static on #530 exact head; only proceed with D-U3-6 once those gates compile. Confirm new batch-reset and stale callback tests exercise both direct URL and browser-file contexts.
+
+ 
+## Commit #531 — owner rules that browser drops support both review and immediate modes, selected in Settings
+
+- **SHA:** [c7199f688e41ce9b7069d4150143e2ac64c15461](https://github.com/silicon-valley-mafia/TDrive/commit/c7199f688e41ce9b7069d4150143e2ac64c15461)
+- **Message/date:** review: owner ruling C-U3-7 (both behaviours, Settings choice, default = review) + directive 10:45 UTC — silicon-valley-mafia, 2026-12-09 10:44:56 UTC.
+- **Files:** .review/DIRECTIVE.md and .review/REVIEW.md; 20 additions and 5 deletions.
+- **Code changes:** Records the explicit owner ruling from 2026-12-09 16:13 IST: implement both browser drop/paste behaviours behind a persisted Settings choice named “Dropped and pasted files”. “Review before importing” is the default, matching the public workflow specification: browser byte drops, file drops, Ctrl/Cmd+V pastes, URL drops and data URIs enter the same review modal used for URL lists; items can be removed; one confirmation begins acquisition; Cancel deletes staged bytes. “Import immediately” retains the current behavior. Pasted URL lists keep their existing review-first behavior under both settings. Multiple close-together drops remain serialized; in review mode, a second drop while the modal is open joins the same review list instead of opening another modal. The directive adds item 1b with six test-first requirements: default opens review/no acquisition until confirmation; removed row never acquired; Cancel deletes staging; immediate mode bypasses modal; persistence across restart; a subsequent drop while modal open appends to the same list. New strings join translation item T and C-U3-7 becomes T only when tests pass.
+- **Root cause/motivation:** The public specification requires a review/confirm step, but the implementation had deliberately chosen immediate acquisition for browser drops and pastes. The reviewer paused the contradiction for owner direction rather than implementing one interpretation unilaterally.
+- **Status:** **Owner decision recorded; implementation and acceptance tests remain outstanding.** This closes the ambiguity, not the feature row itself.
+- **Classification:** Product UX decision; specification resolution; Settings behavior; browser drop/paste workflow.
+- **Pros/cons:** Preserves the existing immediate-import workflow as an option while satisfying the review-first specification by default. It requires a persisted preference, shared review-session lifecycle for mixed payloads, exact cancellation cleanup and drop aggregation. URL-list paste must remain review-first even in immediate mode, so the setting’s scope is specifically browser-dropped/pasted files/media rather than every URL-list paste.
+- **Tests/validation:** Reviewer/directive-only [skip ci]; no code or tests changed. Exact-SHA check-runs returned zero.
+- **Follow-up:** Implement six test-first cases from the ruling, update translations for the preference labels/help, and mark C-U3-7 T only after exact-head CI passes all six behaviors.
+
+## Commit #532 — retain previous-cache cleanup records while a volume is offline
+
+- **SHA:** [68f3a7430adf74f9d554d18f8340fb1832c01948](https://github.com/silicon-valley-mafia/TDrive/commit/68f3a7430adf74f9d554d18f8340fb1832c01948)
+- **Message/date:** D-R4-2: retain previous cache cleanup while base is offline — Deepesh J, 2026-12-09 10:45:26 UTC.
+- **Files:** backend/datadir/cache_cleanup.go; docs/architecture/cache-storage.md; .review/SPEC-MATRIX.md; 29 additions and 2 deletions.
+- **Code changes:** Adds sentinel errUnavailableCacheCleanupBase. In removePendingCacheTree, only failure opening the previous base root with os.OpenRoot due to os.ErrNotExist is wrapped in this sentinel. cleanupPendingCacheLocations recognizes it separately from other errors: it retains the journal record unchanged, does not increment Attempts or add a cleanup error, and emits one warning per cleanup pass (not one warning per record). Marker missing/mismatch, unsafe child, invalid root and other failures still follow the bounded five-attempt path. The architecture guide now says an offline previous cache volume retains its cleanup record until remount and must remain discoverable for mount-write recovery. SPEC-MATRIX marks CL-10 T based on run 349 and updates total PR #2 matrix counts to T27/U10/P15/M9/C2; CL-14/CL-15 were still partial at this commit.
+- **Root cause/motivation:** D-R4-2 showed that an offline removable cache base was handled like a permanent invalid path: its cleanup attempt count increased on each application start and the journal record was dropped after five starts. A pending mount-write stage on that volume could then become undiscoverable after remount.
+- **Status:** **Production fix added; reviewer-log #533 records the test-first red and exact fix-head run 351 queued.** The commit message says the fix is supported by test-first run 48282780276.
+- **Classification:** Offline removable volume; cleanup journal retry semantics; recovery-critical staging preservation.
+- **Pros/cons:** Distinguishes “volume absent” from “volume present but invalid or unsafe”, preserving recovery state indefinitely across unplugged periods while keeping bounded retries for permanent invalid-root errors. Logging once per cleanup pass reduces duplicate warnings if multiple records refer to offline bases. The special case is deliberately narrow—only os.OpenRoot(target.Base) not-exist is treated as offline; missing marker/child and other failures still consume retries. Indefinite retention is intentional for offline recovery, but may retain an unusable journal record until the device returns.
+- **Tests/validation:** Implements the behavior expected by TestCacheCleanupKeepsMissingVolumeUntilMountRecovery and the modified TestCleanupPendingCacheLocationsRetainsUnavailableVolume. Reviewer/agent log says test-only head b564daf failed those two tests in run 48282780276 and the production fix run 48284494808 was queued at this commit; no pass for #532 itself is claimed here. Exact-SHA check-runs returned zero.
+- **Follow-up:** #533 records exact test-first baseline and run 351; #537 later marks D-R4-2 done after the core tests/race/static/Windows/Linux checks pass on this fix head.
+
+## Commit #533 — record the D-R4-2 red baseline and production-fix head
+
+- **SHA:** [616f4f8f440d50f8e52ec18b64db226bd34519dc](https://github.com/silicon-valley-mafia/TDrive/commit/616f4f8f440d50f8e52ec18b64db226bd34519dc)
+- **Message/date:** D-R4-2: record red test-first evidence and fix head [skip ci] — Deepesh J, 2026-12-09 10:46:24 UTC.
+- **Files:** .review/AGENT-LOG.md; 17 additions.
+- **Code changes:** Records test-only head b564daf and run 48282780276: Tests/frontend failed in backend/datadir for TestCleanupPendingCacheLocationsRetainsUnavailableVolume and TestCacheCleanupKeepsMissingVolumeUntilMountRecovery, both showing missing previous base consumed attempt 1/5 and returned an error. Targeted race failed the same two tests. Linux, Windows and macOS native cache/auth/media steps also failed the same tests. The permanent invalid-root expiry test passed, demonstrating bounded retry behavior remains separate. Static/vulnerability passed on the red test-only head; generated bindings, browser and Android passed; WebKit/iOS were cancelled or queued. Then records production fix head 68f3a743, where only OpenRoot(base) os.ErrNotExist is converted to the unavailable-volume sentinel, and cleanup retains zero-attempt journal records with a warning once per cleanup pass. It updates CL-14/CL-15 status counts to T29/U10/P13/M9/C2 and records run 48284494808 as queued on the exact fix head.
+- **Root cause/motivation:** Preserve a test-first red result and distinguish the production fix from the failing test commit, while giving a clear exact-head CI gate for the fix.
+- **Status:** **Agent-log CI/acceptance handover only.** It makes no source or tests change.
+- **Classification:** Test-first evidence; cache-cleanup recovery; CI state; spec-matrix bookkeeping.
+- **Pros/cons:** Establishes the red test on the unfixed parent, describes the narrow fix and prevents the team from claiming CL-14/15 complete before the next run. The matrix update is based on the test-first and run-349 evidence; only CL-14/15's new offline retention behavior still needs the fix-head run.
+- **Tests/validation:** Reviewer/agent-log evidence: run 48282780276 failed exactly the two new offline-volume tests on b564daf, Static passed; fix run 48284494808 queued on 68f3a74. This commit is [skip ci]; exact-SHA check-runs returned zero.
+- **Follow-up:** #537 records the run-351 result and marks D-R4-2/CL-14/CL-15 T only after the fix-head regression suite succeeds.
+
+## Commit #534 — record D-U3-5 implementation CI checkpoint and next U3 work
+
+- **SHA:** [af1667d72032332dee4c0be239f2c32846269a6f](https://github.com/silicon-valley-mafia/TDrive/commit/af1667d72032332dee4c0be239f2c32846269a6f)
+- **Message/date:** U3: record D-U3-5 CI checkpoint and next steps [skip ci] — Deepesh J, 2026-12-09 10:53:12 UTC.
+- **Files:** .review/AGENT-LOG.md; 9 additions.
+- **Code changes:** Records D-U3-5's passing implementation head 0cea51f. The agent log reports run 48283898153: Tests/frontend build, targeted race, Static/vulnerability, Generated bindings, Browser contracts, Android, iOS, Linux, Darwin and Windows all passed; WebKit media contracts were queued and Windows Store sideload skipped. It records that the batch quota uses per-renderer contexts, short mutex sections and stale callback pointer checks, and that End/renderer replacement cancels old browser stages and transfer contexts. It then directs the next task to D-U3-6 Windows filename safety, after final WebKit outcome.
+- **Root cause/motivation:** Preserve exact-head verification for D-U3-5 before advancing to the next reviewer DEFECT.
+- **Status:** **Agent-log-only CI closeout and handover.** No product code changed.
+- **Classification:** CI bookkeeping; concurrency-defect closure evidence; next-task handover.
+- **Pros/cons:** Identifies the passing main Go/race and full executed desktop/mobile matrix, while leaving WebKit queued and Store skipped. It prevents #523/#526/#530's intermediate compile failures from being conflated with the final #530 fix head.
+- **Tests/validation:** Agent-log-reported run 48283898153 on #530: Tests/frontend, race, Static, bindings, browser, Android, iOS, Linux, Darwin and Windows pass; WebKit queued; Store skipped. Exact-SHA check-runs returned zero.
+- **Follow-up:** Reviewer later explicitly closes D-U3-5; continue D-U3-6 reserved Windows names/invalid characters and then the owner-ratified C-U3-7 behavior.
+
+## Commit #535 — add test-first regressions for Windows device aliases and invalid filename characters
+
+- **SHA:** [2dd959767ae939ebf00458bcbfca76e1f3ef07bf](https://github.com/silicon-valley-mafia/TDrive/commit/2dd959767ae939ebf00458bcbfca76e1f3ef07bf)
+- **Message/date:** U3: test Windows URL download filename safety — Deepesh J, 2026-12-09 10:56:18 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download_test.go; 61 additions.
+- **Code changes:** Adds TestSafeURLDownloadFilenamePrefixesWindowsDeviceNamesBeforeFirstDot for NUL.tar.gz -> _NUL.tar.gz and CON.a.b -> _CON.a.b. Adds TestSafeURLDownloadFilenameReplacesWindowsInvalidCharacters for a<b>|c?.mp4 -> a_b__c_.mp4 and a"b*c.mp4 -> a_b_c.mp4. The commit message and log explain the old sanitizer used filepath.Ext (only the last extension) before checking reserved DOS names, so NUL.tar.gz was evaluated as NUL.tar and not detected. Its rune filter also removed control chars and separators but left Windows-invalid < > " | ? * unchanged.
+- **Root cause/motivation:** A malicious remote Content-Disposition filename can be returned to the user on download/save and can alias Windows device names through multiple suffixes or include forbidden punctuation.
+- **Status:** **Test-first regression only; production sanitizer fix follows in #536.**
+- **Classification:** Windows path/filename security; reserved device aliases; Content-Disposition sanitation.
+- **Pros/cons:** Covers multi-extension reserved aliases and all six common invalid punctuation characters with expected sanitized results. The first-dot stem rule handles any later extension segments; the exact expected underscore replacements pin deterministic UX. It does not itself fix filenames.
+- **Tests/validation:** Adds the two named Go tests. Agent log/commit body indicates run 48286314402 on this test-first head, with both new tests failing for the stated reasons; no local Go execution is claimed. Exact-SHA check-runs returned zero.
+- **Follow-up:** #536 compares the device stem before the first dot and replaces invalid punctuation with underscores; later reviewer #545 closes D-U3-6 on the corresponding CI run.
+
+## Commit #536 — sanitize Windows reserved names before the first dot and replace invalid punctuation
+
+- **SHA:** [805ee0857552d5f41c3063a92a24c814b18f6d34](https://github.com/silicon-valley-mafia/TDrive/commit/805ee0857552d5f41c3063a92a24c814b18f6d34)
+- **Message/date:** U3: fix Windows URL download filename safety — Deepesh J, 2026-12-09 11:01:47 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/services/file/url_download.go; 19 additions and 2 deletions.
+- **Code changes:** Extends the existing filename rune transform to replace Windows-invalid <, >, double quote, |, ? and * with underscore rather than leaving them unchanged. For the reserved-device check, starts with the sanitized name and extracts the portion before the first dot (if any), then trims trailing dot/space and uppercases it before comparing against CON, PRN, AUX, NUL, COM1–COM9 and LPT1–LPT9. This catches multiple suffixes such as NUL.tar.gz and CON.a.b while preserving the original valid extension suffixes and existing control/separator/length rules.
+- **Root cause/motivation:** Fix D-U3-6 demonstrated test-first by #535: Windows reserved aliases can survive the last-extension-only check, and invalid punctuation creates unusable save names.
+- **Status:** **Production filename sanitation fix implemented; reviewer CI closure is recorded in #545.**
+- **Classification:** Windows filename safety; Content-Disposition validation; reserved device alias prevention.
+- **Pros/cons:** Correctly checks the device-name stem before any extension and replaces each prohibited character with a predictable underscore while retaining the rest of the filename. It continues to rely on the surrounding existing trailing-dot/space trim and UTF-8 length cap; the six invalid characters are covered in addition to control characters, colon and separators.
+- **Tests/validation:** Retains the two #535 tests. Agent log says run 48286314402 on the test-only parent reproduced both regressions (NUL.tar.gz/CON.a.b not prefixed and invalid characters unchanged). The fix is expected to pass those tests on its own head; reviewer #545 later reports D-U3-6 closed. Exact-SHA check-runs returned zero; source code was not run locally.
+- **Follow-up:** Reviewer #545 closes D-U3-6 based on exact fix-head CI. Continue the review-confirm mode implementation mandated in #531.
+
+## Commit #537 — record D-R4-2 remount-recovery verification and close the offline-volume defect
+
+- **SHA:** [4492d321e2802bc67e8cb5b023bf1b2842f3eaf6](https://github.com/silicon-valley-mafia/TDrive/commit/4492d321e2802bc67e8cb5b023bf1b2842f3eaf6)
+- **Message/date:** D-R4-2: record remount recovery verification [skip ci] — Deepesh J, 2026-12-09 11:02:57 UTC.
+- **Files:** .review/AGENT-LOG.md and .review/SPEC-MATRIX.md; 21 additions and 3 deletions.
+- **Code changes:** Adds D-R4-2 DONE entry tying the test-only baseline b564daf and its red run 48282780276 to the production fix head 68f3a743 and run 48284494808. Records the red behavior on Tests/frontend and targeted race plus Linux/Windows/macOS native cache suites, with the permanent-invalid-root five-attempt test passing. Records the fix behavior: os.OpenRoot(previousBase) ENOENT now maps to errUnavailableCacheCleanupBase; the cleanup journal retains the record unchanged and logs once per pass. Updates CL-14 and CL-15 matrix rows to T, while explicitly scoping CL-15 evidence to staged-byte preservation and PendingCacheStagingRoots discovery after remount, not end-to-end coordinator replay. Updates PR #2 63-row matrix counts to T29/U10/P13/M9/C2.
+- **Root cause/motivation:** Provide an auditable test-first red -> fix -> exact-head green chain for offline previous-cache cleanup and recovery staging retention.
+- **Status:** **D-R4-2 closed in source review; CL-14 and CL-15 marked T within their recorded evidence scope.**
+- **Classification:** Cache cleanup journal; offline removable volume; mount-write recovery; spec matrix verification.
+- **Pros/cons:** Separates unavailable volume from permanently invalid cache layout, protecting the journal/mount-staging recovery chain across six offline starts. The reviewer evidence is explicitly limited to discoverability and bytes after remount, not full end-to-end mount-write replay; that is a meaningful boundary and avoids claiming a larger test than exists.
+- **Tests/validation:** Reviewer/agent-log run 48284494808 on fix code head 68f3a74: Tests/frontend PASS including backend/datadir; Static/vulnerability PASS; race PASS; Linux Wails PASS; Windows Wails PASS; Android, bindings and Browser PASS. macOS Wails and iOS were still running and WebKit queued in the log snapshot. Exact-SHA check-runs for the documentation commit returned zero.
+- **Follow-up:** Continue D-R4-3 formatting gate and D-R4-4 memory waiter behavior; remember end-to-end mount-write replay is still a broader acceptance question.
+
+## Commit #538 — manually format the five Go files flagged by the reviewer
+
+- **SHA:** [96bdf0e988e7a55f78b7128b85092ed739a8b6d3](https://github.com/silicon-valley-mafia/TDrive/commit/96bdf0e988e7a55f78b7128b85092ed739a8b6d3)
+- **Message/date:** D-R4-3: format memory and cache code — Deepesh J, 2026-12-09 11:11:37 UTC.
+- **Files:** .review/SPEC-MATRIX.md; backend/datadir/cache_cleanup.go, cache_location.go; backend/memorylimit/limit.go; backend/services/file/service.go; internal/app/cache_location.go; 16 additions and 15 deletions.
+- **Code changes:** Performs whitespace/layout-only edits across the five Go files listed by reviewer D-R4-3: align fields in the Effective struct literal; remove extra blank lines; align cache-cleanup sentinel error variables; expand inline if blocks in stageUploadPart to standard multi-line blocks; and correct spacing/indentation around path comparison logic. No production conditions, values or API signatures change. The SPEC-MATRIX moves RV-31 gofmt clean from C to U and updates counts from T29/U10/P13/M9/C2 to T29/U11/P13/M9/C1 because the manual corrections have been pushed but exact-head verification is pending.
+- **Root cause/motivation:** Reviewer found five files with gofmt drift even though the branch's verification policy requires gofmt-clean Go source and the local environment cannot run the repository's Go formatter/toolchain.
+- **Status:** **Formatting-only patch submitted; gofmt gate not yet verified on this head.**
+- **Classification:** Go formatting; static-analysis gate; spec evidence.
+- **Pros/cons:** Cleans the specific five reviewed files without intentionally changing behavior or generated bindings. Because it was hand-formatted rather than produced locally by gofmt, exact Static/Tests CI must prove no additional formatter diffs remain. The source matrix correctly keeps RV-31 U until CI evidence exists.
+- **Tests/validation:** No new test in this commit. The agent log reports worktree diff check, no local gofmt/Go toolchain; the prior run 48284494808 verified D-R4-2, not this formatting head. Exact-SHA check-runs returned zero.
+- **Follow-up:** #539 records exact-head CI handover; #540 adds a regression test using go/format.Source to keep the five files gofmt-clean.
+
+## Commit #539 — record the D-R4-3 formatting head and exact CI gate
+
+- **SHA:** [583273bf34baf17479b2aa2c103c8e897dc4f8eb](https://github.com/silicon-valley-mafia/TDrive/commit/583273bf34baf17479b2aa2c103c8e897dc4f8eb)
+- **Message/date:** D-R4-3: record formatting head and CI gate [skip ci] — Deepesh J, 2026-12-09 11:11:57 UTC.
+- **Files:** .review/AGENT-LOG.md; 9 additions.
+- **Code changes:** Records formatting-only source head 96bdf0e, five reviewed Go files, no generated bindings and SPEC-MATRIX RV-31 moved to U pending exact-head CI. It notes local git diff check passed, but no local gofmt/Go toolchain run was available. It says the previous run 48284494808 on D-R4-2 head 68f3a74 had Tests/frontend, Static, race, Linux, Windows, Android, bindings, Browser and iOS pass; macOS was still building and WebKit queued. The next action is inspect the run for the formatting code head and wait for Tests/frontend plus Static/vulnerability, then inspect static output for gofmt diffs before continuing to D-R4-4.
+- **Root cause/motivation:** Preserve exact head and avoid treating prior D-R4-2 CI as evidence for a later formatting-only code push.
+- **Status:** **Agent-log-only handover.** Formatting remains unverified at this commit.
+- **Classification:** CI/formatting evidence handover; spec matrix state; session recovery.
+- **Pros/cons:** Explicitly separates code change from verification and keeps RV-31 open. It notes the need to check static output, not merely whether the tests compile.
+- **Tests/validation:** Log-only [skip ci]. No exact-head run result is included in this commit; exact-SHA check-runs returned zero.
+- **Follow-up:** #540 adds an explicit gofmt drift test; obtain CI for both the format patch and guard, ensuring static and Tests both pass.
+
+## Commit #540 — add a test that rejects gofmt drift in the five reviewer-identified files
+
+- **SHA:** [518578054d8cb93c743c8c199a42636b88669efc](https://github.com/silicon-valley-mafia/TDrive/commit/518578054d8cb93c743c8c199a42636b88669efc)
+- **Message/date:** D-R4-3: guard reviewed files against gofmt drift — Deepesh J, 2026-12-09 11:15:22 UTC.
+- **Files:** new root gofmt_test.go; 40 additions.
+- **Code changes:** Adds TestReviewedGoFilesRemainGofmtClean in the repository root package. The test reads each of the five reviewer-listed files (backend/memorylimit/limit.go, backend/datadir/cache_location.go, internal/app/cache_location.go, backend/datadir/cache_cleanup.go and backend/services/file/service.go), runs go/format.Source in memory and requires exact byte equality with the checked-in source. Any future unformatted edit in those files fails with a filename-specific message. It does not rewrite files or introduce a formatting command into the build; it is a regression guard.
+- **Root cause/motivation:** The reviewer’s repository policy requires gofmt clean, but the agent could not run gofmt locally in the constrained environment. A committed test can make the five exact files self-check on CI and detect drift in later commits.
+- **Status:** **Formatting regression guard added; no run outcome recorded here.** RV-31 remains U until the test is proven green on this exact head and the static gate shows no gofmt differences.
+- **Classification:** Go formatting regression test; CI gate; repository hygiene.
+- **Pros/cons:** Uses the canonical Go formatter library rather than reproducing gofmt rules manually and checks exact bytes for every listed file. It is narrowly scoped to the five current files; future files that become subject to the same policy will need to be added. Since it lives in a root-level gofmt_test.go, its package discovery/CI inclusion must be confirmed in the repository's normal Go test workflow.
+- **Tests/validation:** Adds TestReviewedGoFilesRemainGofmtClean. The test was added after the manual formatting commit rather than as a red-first test, and no local Go run is claimed. Exact-SHA check-runs returned zero.
+- **Follow-up:** Inspect the exact CI run after #540; if Tests/frontend and Static pass, mark RV-31 T and record exact run ID. Continue D-R4-4 active waiter behavior, then remaining PR #2 matrix items.
