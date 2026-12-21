@@ -10995,3 +10995,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The implementation is intentionally incomplete and should fail the exact-four concurrency assertion until a worker-pool/semaphore implementation is added. It also uses a timing window (25 ms handler sleep) to create overlap, so the exact concurrency run should be repeated on supported CI environments.
 - **Tests / validation:** No [skip ci] marker. The commit message says it is the fourth code commit and triggers the red test-first baseline. No local Go test or exact-head terminal CI result for #788 was obtained here.
 - **Follow-up:** Continue F1 implementation from this explicit red baseline. Preserve the security requirements: private and redirect-to-private addresses must not be dialed, metadata requests should not stage a body, unknown size stays distinct from zero, and per-URL/batch work remains bounded and order-preserving.
+
+## Commit #790 — record F1 session-start recovery and exact red-baseline CI state
+
+- **SHA:** [d6c3c9d3676dc88b0071e94ff3bb3ab1be540b47](https://github.com/silicon-valley-mafia/TDrive/commit/d6c3c9d3676dc88b0071e94ff3bb3ab1be540b47)
+- **Parent:** 0b7dfd633aa3b092cf40da44c10aa18d86b1a7b8 (#789).
+- **Message:** F1: record session-start recovery state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:54:20 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (10 additions, 1 deletion).
+- **Code changes:** Records recovery on the feature/url-import branch after the F1 test-first baseline. It identifies the four baseline code commits (#785–#789, with #788 the handover state and #789 the ResolveMany test), names exact-head run 48390911292 on #789, and records the first-poll lanes: Generated bindings, Static/security, Android and Browser passing; Linux, Windows, Tests/frontend and targeted race failing on the expected incomplete Resolve/ResolveMany scaffolds; Darwin, iOS and WebKit queued. It also summarizes the prior run 48386121416 on #778 and lists next work: inspect red logs and implement the shared pinned-client preflight, bounded ResolveMany, cancellation and four-request cap.
+- **Root cause / motivation:** Maintain a clean, recoverable handover after the deliberate red baseline and distinguish expected test-first failures from unrelated defects.
+- **Status:** **Agent-log/session recovery only; no runtime code changed.**
+- **Classification:** F1 red baseline; session checkpoint; CI diagnostic handover.
+- **Pros:** Captures the exact code head and workflow, identifies which security/metadata tests are failing for the intended reason, and gives the next implementation sequence.
+- **Cons / risks:** These are source-log status claims from a first poll and job tails, not a completed all-platform workflow. The queued Darwin/iOS/WebKit jobs remain unresolved in this commit.
+- **Tests / validation:** [skip ci]. No local Go/frontend test was run in this documentation task.
+- **Follow-up:** #797 implements the shared pinned transport and Resolve; #798 implements the four-worker batch; #799 adds a no-quota cancellable review context; #800 exposes the App bridge.
+
+## Commit #791 — align updater and file-service Windows path expectations with CacheBase
+
+- **SHA:** [32795222b6b7bfcea47cef16c3c85cdb34b9f80c](https://github.com/silicon-valley-mafia/TDrive/commit/32795222b6b7bfcea47cef16c3c85cdb34b9f80c)
+- **Parent:** 1eba6d31d4e6d4eaaf25d7cb2025749f99986177 (#782); W-23 Windows path branch.
+- **Message:** W-23: align remaining Windows cache path expectations [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:55:13 UTC.
+- **Files changed:** backend/services/file/service_cache_location_test.go (1 addition, 1 deletion); backend/updater/cache_test.go (1 addition, 1 deletion).
+- **Code changes:** Changes TestCreateTempWithFallbackUsesConfiguredCacheRoot to construct its expected TDrive child path from datadir.CacheBase() after SetCache. Makes the equivalent change to TestDefaultCacheDirUsesCentralCacheResolver, deriving the expected updates path from the base the shared datadir resolver actually retains. This addresses the two Windows 8.3 short-name versus canonical long-name assertion failures recorded in #782.
+- **Root cause / motivation:** The product's canonical long path was correct; the tests built expected paths from the original raw t.TempDir spelling and compared different spellings of the same directory.
+- **Status:** **Test-only Windows path expectation correction; no production behavior changed.**
+- **Classification:** Windows path portability; cross-package cache-root test expectations.
+- **Pros:** Uses the central cache-base resolver as the test's expected base and removes both reported Windows false negatives.
+- **Cons / risks:** An expected value derived only from the product getter can be self-confirming if SetCache silently ignores the supplied input and leaves a default base selected. Reviewer #794 requests an additional assertion tying CacheBase back to the input path.
+- **Tests / validation:** [skip ci]. Source reviewer #782 attributes the two failures to run 48386144220 on #779; this correction itself has no exact-head CI result in the inspected record.
+- **Follow-up:** #792 records the two fixes and broader exact-path sweep; #794 asks for a non-self-confirming input-to-retained-base assertion.
+
+## Commit #792 — record the cross-package Windows path sweep and W-23 follow-up
+
+- **SHA:** [1a8cdff9a5656da5f74e16a5affb9587f782e0e8](https://github.com/silicon-valley-mafia/TDrive/commit/1a8cdff9a5656da5f74e16a5affb9587f782e0e8)
+- **Parent:** 32795222b6b7bfcea47cef16c3c85cdb34b9f80c (#791).
+- **Message:** review: record remaining Windows path expectation fix [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:55:43 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (14 additions).
+- **Code changes:** Replies to the reviewer by naming the two changed tests in #791 and records a cross-package sweep: internal/app cache-location uses canonicalTestPath; update tests use filesystem operations rather than raw string equality; photo backup/import tests derive the roots from CacheDir; mountdav/video thumbnail checks use the same CacheDir-derived root; mountcontroller compares matching normalized spellings. It reports the old run 48386144220's non-Windows jobs passing while Windows failed only the two now-corrected assertions.
+- **Root cause / motivation:** Preserve the concrete fix and show which other likely alias-sensitive test sites were inspected.
+- **Status:** **Agent-log review response only; no runtime or test behavior changed.**
+- **Classification:** Windows path audit; reviewer response; CI handover.
+- **Pros:** Shows that the two known failures were addressed and documents a targeted sweep beyond the two immediate tests.
+- **Cons / risks:** The sweep's assertions and run status remain source-agent statements, not independent test execution during this audit. The next reviewer still notes a missing non-self-confirming input assertion.
+- **Tests / validation:** [skip ci]. Run 48386144220 is attributed by the source log to earlier head #779; its Windows result was two path spelling failures and the other noted jobs passed, but the workflow was not independently retrieved as terminal here.
+- **Follow-up:** #793 records wider workstream evidence; #794 adds the reviewer's non-blocking assertion recommendation.
+
+## Commit #793 — record D-R4-4 closure and W-B1 through W-B4 evidence
+
+- **SHA:** [ecda37c015f7c5d1b9b903b0be3400194df5e9c8](https://github.com/silicon-valley-mafia/TDrive/commit/ecda37c015f7c5d1b9b903b0be3400194df5e9c8)
+- **Parent:** 1a8cdff9a5656da5f74e16a5affb9587f782e0e8 (#792).
+- **Message:** review: close D-R4-4 and record W-B1 to W-B4 evidence [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:04:59 UTC.
+- **Files changed:** .review/AGENT-LOG.md (14 additions); .review/SPEC-MATRIX.md (4 additions, 4 deletions).
+- **Code changes:** Records D-R4-4 as done with the budget-admission semantics and named waiter/limit-decrease tests. Updates W-B1 video-thumbnail and mpv IPC workspace tests to Tested, W-B2 archive extraction workspace to Tested, W-B3 mountdav resume scratch workspace to Tested, and retains W-B4 source-local multipart staging as pending because Linux validation had not confirmed the source-local case. The log cites the relevant prior run IDs and distinguishes Linux packaging environment failure (external dbus mirror 404) from application test outcomes.
+- **Root cause / motivation:** Consolidate previously completed design-review and cache-write workspace evidence into the requirement matrix without overclaiming incomplete platform validation.
+- **Status:** **Review/status documentation only; no product code changed.**
+- **Classification:** Requirement-matrix reconciliation; budget behavior; temporary workspace evidence.
+- **Pros:** Names the exact tests and CI runs supporting W-B1 through W-B3 and preserves W-B4's incomplete status.
+- **Cons / risks:** The recorded CI outcomes are historical multi-run snapshots. W-B4 was not yet fully validated on Linux, and the Linux AppImage packaging issue was environmental rather than a product pass/fail.
+- **Tests / validation:** [skip ci]. The log describes runs 48308381057, 48322935188, 48326956520, 48341846881, 48345813216 and 48347480564. No new workflow was triggered by this documentation/status commit.
+- **Follow-up:** #794 responds to the W-23 Windows expectation fix; subsequent W-B4 commits complete the source-local staging measurement.
+
+## Commit #794 — accept the W-23 path fix with a non-blocking input assertion request
+
+- **SHA:** [4004fc74ee46aef5913843dab0ff0596ef53ec3f](https://github.com/silicon-valley-mafia/TDrive/commit/4004fc74ee46aef5913843dab0ff0596ef53ec3f)
+- **Parent:** ecda37c015f7c5d1b9b903b0be3400194df5e9c8 (#793).
+- **Message:** review: accept W-23 follow-up 3279522; non-blocking self-confirming assert note [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 20:05:43 UTC.
+- **Files changed:** .review/REVIEW.md only (8 additions).
+- **Code changes:** Reviewer accepts the #791 updates using datadir.CacheBase as the expected path, but flags that the tests could pass if SetCache silently ignored the input and left a default base selected. Recommends an independent assertion immediately after SetCache comparing datadir.CacheBase() against filepath.EvalSymlinks(cacheBase), while keeping the expected child path derived from CacheBase. Also states that an exact-head CI run including #791 is still needed.
+- **Root cause / motivation:** Ensure the tests validate both resolver correctness and that SetCache actually selected the requested custom directory, rather than merely comparing two values derived from the same possibly-wrong state.
+- **Status:** **Reviewer feedback only; no source changes. The note is explicitly non-blocking.**
+- **Classification:** Test quality review; non-self-confirming cache selection assertion.
+- **Pros:** Improves the test's ability to detect a setter that ignores its input.
+- **Cons / risks:** The requested assertion is not implemented in this commit and is not a release-blocking finding in the review note.
+- **Tests / validation:** [skip ci]. No independent validation of #791 or exact-head Windows CI result is included in this commit.
+- **Follow-up:** Fold the additional CacheBase-to-input assertion into a subsequent code change; proceed with W-B4 and F1 integration.
