@@ -7627,3 +7627,78 @@ No commit has been documented yet. The section will be populated only after the 
 - **Tests/validation:** Adds “keeps the existing immediate data-URI import path when that Settings mode is selected”. [skip ci] as the first code commit in the next four-code batch. No exact-SHA check-runs returned.
 - **Follow-up:** The original C-U3-7 test batch still requires a run that actually reaches Vitest; after confirming red results, implement the shared review session/preference/Settings behavior. Add URL-list-always-review test under immediate mode.
 
+
+## Commit #581 — keep pasted URL lists in review mode and append them to an existing review
+
+- **SHA:** [9444d5a61a8d8063174339aa64c8538ac85c5c9c](https://github.com/silicon-valley-mafia/TDrive/commit/9444d5a61a8d8063174339aa64c8538ac85c5c9c)
+- **Message:** C-U3-7: test URL review mode and second URL append [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 13:08:07 UTC.
+- **Files changed:** frontend/src/modules/transfers.dom.test.ts (tests); .review/AGENT-LOG.md (review state).
+- **Code changes:** Adds two DOM regression tests. The first sets the dropped/pasted-file preference key to immediate, pastes a URL list, waits for the URL-import review modal to open, and asserts that the direct URL import API is not invoked. This encodes the boundary that the file-drop preference must not silently bypass the URL-list review step. The second holds the first review modal open, submits another URL list, and asserts that the existing review receives the additional items through appendURLImportReviewItems rather than opening a second modal. It also asserts that no URL is acquired before confirmation.
+- **Root cause / motivation:** The owner-defined C-U3-7 acceptance contract distinguishes the new File/data-URI immediate-import preference from pasted URL-list behavior. URL lists are still expected to be reviewed, and repeated pastes should join the active review session. Motivation is recorded in the agent log and test names; this commit itself does not change the production routing.
+- **Status:** **Test coverage added; runtime behavior not fixed by this commit.** These tests describe the intended behavior but require the later implementation and execution of the suite to establish that the application complies.
+- **Classification:** Regression tests; browser URL-list review; active-modal append behavior; review-process log.
+- **Pros:** Prevents an unrelated preference from unintentionally changing URL-list safety semantics; protects a single-review-session interaction and guards against premature acquisition.
+- **Cons / risks:** The second test relies on the modal promise remaining pending while append is observed; later modal lifecycle changes must preserve that contract. Since this is test-only, a failing test remains possible until the implementation lands.
+- **Tests / validation:** The commit is marked [skip ci]. No exact-SHA workflow result is available. The following test-first batch's run is recorded later in #583 and must not be attributed to this commit as a passing result.
+- **Follow-up:** #582 adds the positive confirmation path for staged browser Files; #583 starts the preference/Settings implementation. The review modal's full shared-session lifecycle remains to be audited in later commits.
+
+## Commit #582 — verify that browser File acquisition starts only after review confirmation
+
+- **SHA:** [f7e4cd8785004bb9c3892027eb87b8d74a3fa802](https://github.com/silicon-valley-mafia/TDrive/commit/f7e4cd8785004bb9c3892027eb87b8d74a3fa802)
+- **Message:** C-U3-7: test confirmation starts staged browser import
+- **Author/date:** Deepesh J — 2026-12-09 13:09:12 UTC.
+- **Files changed:** frontend/src/modules/transfers.dom.test.ts; .review/AGENT-LOG.md.
+- **Code changes:** Extends the test module's hoisted mock surface with takeBrowserFileReviewStage and wires that mock into the browser-file-import module mock. Adds a DOM test that creates a browser File, stages it under an explicit review-stage handle, leaves the review modal unresolved, and confirms importBrowserFile has not yet been called. The test then resolves the modal with the staged item, makes takeBrowserFileReviewStage return the original File, and asserts that importBrowserFile is called once with that File, the expected destination/encryption/ordering/batch arguments and a progress callback. The agent log records this as the fourth code commit in the test-first batch and summarizes the acceptance cases already covered.
+- **Root cause / motivation:** The new browser-drop flow must separate temporary staging from acquisition/upload. Merely dropping or pasting a File must not start the upload; only the user's confirmation of the staged review item may transfer it into the existing importer.
+- **Status:** **Test-only acceptance coverage added.** No production transfer implementation is changed in this commit. It establishes an expected contract, not proof that the contract passes.
+- **Classification:** Regression test; browser File staging; confirmation-gated import; mock API extension.
+- **Pros:** Checks the critical positive transition (confirm → take staged payload → invoke existing importer), complementing the negative no-acquisition-before-confirmation and cancel/removal tests. The test checks arguments passed into the existing import path rather than inventing another uploader.
+- **Cons / risks:** The test uses a mocked stage handle and mocked retrieval of the File; it does not by itself validate the native/browser byte staging implementation, persistence, or cleanup of real staged payloads. Those require separate tests and later implementation review.
+- **Tests / validation:** The commit is not marked [skip ci] and was the batch's CI-triggering push according to its review log. The later #583 log reports run 48309172243 on this #582 head: frontend typecheck/lint passed and Vitest ran 2,528 tests, with 2,519 passing and nine C-U3-7 behavior failures expected before the product implementation. This result is attributed to the agent log included by #583; it is not a green test suite and was not independently retrieved from Actions in this audit. Other jobs were still running or queued at the recorded checkpoint.
+- **Follow-up:** #583 implements the persistent mode preference and Settings selector. The remaining failing review-session behaviors are implementation work, not resolved by the test-only commit.
+
+## Commit #583 — persist the dropped/pasted-file import mode and expose it in Settings
+
+- **SHA:** [c14c9373d7e3b5297c8e9ecac562a6dae64fac35](https://github.com/silicon-valley-mafia/TDrive/commit/c14c9373d7e3b5297c8e9ecac562a6dae64fac35)
+- **Message:** C-U3-7: persist dropped-file import mode in Settings [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 13:16:55 UTC.
+- **Files changed:** frontend/src/modules/drop-import-preferences.ts (new); frontend/src/ui/settings/SettingsWindow.svelte; .review/AGENT-LOG.md.
+- **Code changes:** Introduces a Svelte writable preference with a narrow DroppedPasteMode union of review and immediate and the storage key tdrive.dropped-paste-mode.v1. Initial loading reads localStorage defensively: only the exact immediate value selects immediate mode; missing, malformed, or inaccessible storage falls back to review. The setter updates the in-memory store first and then attempts to persist the selected value; storage exceptions are swallowed so the current-session choice still works. SettingsWindow imports the store and setter and adds a “Dropped and pasted files” selector with explanatory text and the two options “Review before importing” and “Import immediately”. The change is localized to the Settings branch shown in the patch; it does not yet wire the preference into drop/paste routing.
+- **Root cause / motivation:** C-U3-7 requires a user-visible, persistent choice between the safe review-first experience and immediate import for dropped/pasted browser files. The preceding test-first batch documented the expected default, persistence/remount, cancellation and confirmation contracts. The commit log records run 48309172243 on parent/test head #582 as a red baseline: 2,519 of 2,528 Vitest tests passed, with nine expected missing-behavior failures; typecheck and lint passed. That is evidence for the pre-implementation gap, not verification of this commit.
+- **Status:** **Preference storage and Settings control implemented; end-to-end behavior only partially addressed.** The new preference is available and defaults safely to review, but this commit does not itself change the importer to honor it, stage browser payloads, implement confirmation/cancel lifecycle, or prove persistence through an executed test run.
+- **Classification:** New Settings feature; persisted frontend preference; safe-default behavior; UI configuration.
+- **Pros:** Explicit union type narrows supported values; fail-closed default prevents a missing/corrupt storage value from unexpectedly enabling immediate acquisition; storage exceptions do not disable current-session selection; user-facing description clarifies the choice.
+- **Cons / risks:** Persistence is best-effort: a storage write failure leaves the in-memory value changed but not durable across restart. The code shown does not subscribe to cross-tab storage events, so another window's preference change may not synchronize automatically. Most importantly, the option is only configuration until later transfer code consumes it; marking the complete C-U3-7 feature fixed at this point would overstate the diff.
+- **Tests / validation:** [skip ci]. No new test file is changed in this commit. The review log cites the earlier red baseline on #582; the current SHA has no workflow-run object in the Actions query performed for this audit. No local tests were run.
+- **Follow-up:** Later commits must wire the preference into browser File/data-URI routing, preserve URL-list review semantics, stage bytes safely, share one review modal, and correctly take/discard staged data. Recheck whether localStorage write failure and multi-window synchronization are covered.
+
+## Commit #584 — restore datadir test-harness overrides using the expected base path
+
+- **SHA:** [78483b4b23de3098ce8e8d7282ac7ddd16b1eda8](https://github.com/silicon-valley-mafia/TDrive/commit/78483b4b23de3098ce8e8d7282ac7ddd16b1eda8)
+- **Message:** test: restore write-path harness datadir overrides [skip ci] — commit body explains the correction.
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 13:17:51 UTC; GitHub committer is web-flow.
+- **Files changed:** backend/datadir/writepaths_test.go; .review/AGENT-LOG.md.
+- **Code changes:** In runWritePathScenario, the harness had saved the result of datadir.Dir(), which is the TDrive application directory itself, and later passed that value to datadir.Set(), whose contract expects the parent base directory. The old t.Cleanup callback therefore restored the wrong path shape and deferred restoration until test cleanup. The commit replaces that callback with a synchronous defer and restores using filepath.Dir(priorDataDir), while restoring the separately saved cache base unchanged. It adds TestWritePathHarnessRestoresDatadirOverrides: configure distinct temporary data/cache bases, record the effective data directory and cache base, run a no-op scenario through the harness, then assert both values are exactly restored.
+- **Root cause / motivation:** Phase W's filesystem write-path harness mutates package-level datadir overrides to isolate test scenarios. It confused the app directory returned by Dir() with the parent base expected by Set(), potentially leaking an incorrect global directory into subsequent tests.
+- **Status:** **Test-harness defect corrected in source.** The patch addresses both the incorrect path level and restoration timing. It does not change production cache or data-directory behavior.
+- **Classification:** Test infrastructure bug fix; global test-state restoration; regression test.
+- **Pros:** Prevents a polluted package-global path from contaminating later scenarios; the added regression checks both data and cache configuration, and synchronous defer restoration gives a clear scope boundary around the scenario helper.
+- **Cons / risks:** The harness still relies on package-level mutable state; scenarios must remain serialized or otherwise isolate concurrent access. The new test checks the normal return path; panic/unwind behavior is covered by defer semantics but there is no explicit panic-path assertion in this diff.
+- **Tests / validation:** [skip ci]. The agent log reports run 48308381057 on earlier code SHA 300b37e1, not this commit: nine jobs passed, Darwin Wails and WebKit were cancelled, and Windows Store was skipped. Those results do not validate #584. No exact-SHA run is available, and no local tests were run.
+- **Follow-up:** Subsequent write-path scenarios should use the corrected harness and ensure global overrides are restored for every test path. This is infrastructure supporting the selected-cache write inventory, not a product feature.
+
+## Commit #585 — record W-B1 session recovery and the previous CI matrix
+
+- **SHA:** [fefbeeb0f588f5beeae934d6e26a517b8321955b](https://github.com/silicon-valley-mafia/TDrive/commit/fefbeeb0f588f5beeae934d6e26a517b8321955b)
+- **Message:** W-B1: record session recovery and CI ledger [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 13:54:54 UTC.
+- **Files changed:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a handover record stating that the configurable-cache-location branch was fetched and rebased without changes, records the recovered review state and lists the project guidance files checked. It records run 48308381057 (workflow run 372) on code SHA 300b37e1 as nine PASS, two CANCELLED and one SKIPPED; explicitly notes that the overall workflow concluded failure because Darwin Wails and WebKit were cancelled even though no job failed. It also distinguishes commit #584, the test-harness restoration change, from that earlier CI result and records the next intended W-B1 step: inspect video-thumbnail workspace placement and add a test-first regression.
+- **Root cause / motivation:** Preserve session continuity and prevent the previous CI status from being lost or misrepresented during a handover. The commit message and changed file show process/evidence tracking, not a runtime defect or implementation requirement.
+- **Status:** **Documentation/handover update complete; no product issue fixed.** The CI result described is historical evidence for SHA 300b37e1 and must not be treated as validation of #584 or #585.
+- **Classification:** Review documentation; CI evidence correction; session handover.
+- **Pros:** Preserves branch and review state, records platform-specific cancellation separately from job failures, and gives a concrete next inspection step. It avoids claiming a cancelled workflow was fully green.
+- **Cons / risks:** The record is tied to the transient .review workflow and can become stale after subsequent commits; later branch history must be checked before relying on it. Documentation alone does not execute the W-B1 tests or implement cache workspace changes.
+- **Tests / validation:** [skip ci]; no product or test code changed. The referenced run is not for this commit. Exact-SHA check-runs for #585 returned no workflow runs in this audit.
+- **Follow-up:** #586 is the next source commit in the verified sequence and should be audited against its actual diff. The session-handover note must be treated as chronology, not as a feature completion claim.
