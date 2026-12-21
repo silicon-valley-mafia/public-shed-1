@@ -7560,3 +7560,70 @@ No commit has been documented yet. The section will be populated only after the 
 - **Tests/validation:** Adds two DOM tests. Code commit 2/4 of the C-U3-7 test-only batch, [skip ci]. No local Vitest execution claimed; exact-SHA check-runs returned zero.
 - **Follow-up:** #576 tests selection removal and append-to-open-review; #577 tests the persisted Settings mode; #580 covers immediate data URI import.
 
+
+
+## Commit #576 — test URL selection removal and append a later File drop to the open review
+
+- **SHA:** [7399730c1299703ef3be786cbd3ba981a077b157](https://github.com/silicon-valley-mafia/TDrive/commit/7399730c1299703ef3be786cbd3ba981a077b157)
+- **Message/date:** C-U3-7: test review selection and second-drop append [skip ci] — Deepesh J, 2026-12-09 12:59:30 UTC.
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts; 48 additions.
+- **Code changes:** Adds a test that calls the URL review entrypoint with two URLs, has the modal resolve with only the first selected row, then asserts exactly one App.ImportURLToDriveFS call for the retained URL and no acquisition call for the removed URL. Adds a second integration test where an initial URL list opens the review modal and remains pending; while open, a second browser File drop is staged and must call appendURLImportReviewItems rather than create another modal or start an immediate File/URL import. The test later resolves the original review promise.
+- **Root cause/motivation:** Owner C-U3-7 requires that removed review rows are never acquired and a later browser drop joins the already-open review list rather than showing another modal or bypassing confirmation.
+- **Status:** **Test-first only; implementation is not changed.** These cases pin two more owner-ruling requirements.
+- **Classification:** Review-list selection; multi-drop session aggregation; staged File lifecycle; DOM integration.
+- **Pros/cons:** Verifies selected row controls actual backend acquisition and second-drop append occurs into the same review session. The second-drop test checks that no immediate import happens before confirmation, but its final resolver uses an empty selected array and does not yet assert physical backend cleanup for all appended rows. The stage cleanup mock remains necessary for Go-level resource lifecycle proof.
+- **Tests/validation:** Adds “does not acquire a URL removed from the review selection before confirmation” and “appends a second dropped File to the open review instead of opening another modal”. This is code commit 3/4 of the test-only C-U3-7 batch and [skip ci]. Exact-SHA check-runs returned zero; no local Vitest execution claimed.
+- **Follow-up:** #577 adds Settings default/persistence; #578 fixes its remount test compile error. #579 is another PR #2 code push and should not be confused with C-U3-7 tests.
+
+## Commit #577 — test the Settings default and persistence for dropped/pasted import mode
+
+- **SHA:** [a06f04501e2dcc2f58b42f4087deee02e219d419](https://github.com/silicon-valley-mafia/TDrive/commit/a06f04501e2dcc2f58b42f4087deee02e219d419)
+- **Message/date:** C-U3-7: test dropped-file Settings default and persistence — Deepesh J, 2026-12-09 13:00:31 UTC.
+- **Files:** .review/AGENT-LOG.md; frontend/src/ui/settings/settings-window.dom.test.ts; 39 additions.
+- **Code changes:** Adds a SettingsWindow DOM test using localStorage key tdrive.dropped-paste-mode.v1. It clears the key and mounts Settings, opens Account settings and locates select #dropped-paste-mode; requires the default value review and exact option values ['review','immediate']. It changes the select to immediate, dispatches change, asserts localStorage persists immediate, unmounts and removes the Settings modal host, remounts a fresh component, then asserts the restored select remains immediate.
+- **Root cause/motivation:** Owner C-U3-7 explicitly requires that the chosen behavior is persisted across application restart/remount, with review as the default.
+- **Status:** **Test-first Settings acceptance case added; production Settings control and preference store have not yet been implemented at this point.**
+- **Classification:** Settings UI; default preference; localStorage persistence; DOM regression.
+- **Pros/cons:** Tests default, available choices, persistence and component remount instead of only asserting a local setting in one mounted component. The first version queries a module-scoped nullable host after it has been reset to null; TypeScript control-flow narrows it to never. #578 corrects the test lookup using the document ID of the newly-mounted modal.
+- **Tests/validation:** Adds “defaults dropped and pasted files to review and persists Import immediately across remounts”. It is code commit 4/4 for the owner-required C-U3-7 test-first batch and is intended to trigger its one workflow. Run 48307613860 failed frontend typecheck before Vitest due to the nullable host query; no behavioural test baseline was obtained. Exact-SHA check-runs for #577 returned zero.
+- **Follow-up:** #578 fixes the test-only TypeScript error; #579 triggers a later separate PR #2 W-harness workflow. The consolidated C-U3-7 tests still need an executed baseline before product implementation.
+
+## Commit #578 — fix the Settings remount test's nullable host lookup
+
+- **SHA:** [8e21cc5d652b4855d49f0b34bfa27bce733ab61f](https://github.com/silicon-valley-mafia/TDrive/commit/8e21cc5d652b4855d49f0b34bfa27bce733ab61f)
+- **Message/date:** C-U3-7: fix Settings remount test host lookup [skip ci] — Deepesh J, 2026-12-09 13:04:02 UTC.
+- **Files:** .review/AGENT-LOG.md; frontend/src/ui/settings/settings-window.dom.test.ts; 11 additions and one deletion.
+- **Code changes:** Replaces host?.querySelector after the test explicitly reset the module-scoped host variable to null and remounted Settings. The test now obtains the remounted element via document.getElementById('settings-modal') into a new restoredHost constant, then queries #dropped-paste-mode from that DOM node. Adds an agent-log state noting run 48307613860 on #577 failed only frontend typecheck due TypeScript narrowing of the mutable host variable to null/never; Vitest did not run, so no behavior-level test baseline is available yet.
+- **Root cause/motivation:** TypeScript's control-flow analysis treats the test module's explicit host = null as the current type at the later query, despite setup remounting the DOM; the test must re-find the rendered node through the document.
+- **Status:** **Test-only TypeScript correction.** Production code unchanged. The consolidated C-U3-7 suite still needs a new run to establish the intended failing product behaviors.
+- **Classification:** TypeScript test compile fix; Settings remount DOM lookup.
+- **Pros/cons:** Uses the actual remounted DOM rather than a mutable nullable test fixture variable and removes the false type narrowing. It does not change the test intent or preference semantics.
+- **Tests/validation:** Changes one SettingsWindow test line and adds one local const. Run 48307613860 on #577 failed typecheck before running Vitest; #578 is [skip ci] within the next four-code batch. Exact-SHA check-runs returned zero.
+- **Follow-up:** Ensure the next scheduled C-U3-7 CI run executes Vitest and records its red baseline; do not claim any of the six behavior requirements have passed yet.
+
+## Commit #579 — create a reusable cache write-path inventory harness and initial default/custom smoke test
+
+- **SHA:** [300b37e1fb40cc9317bb811f2ffd43b451956626](https://github.com/silicon-valley-mafia/TDrive/commit/300b37e1fb40cc9317bb811f2ffd43b451956626)
+- **Message/date:** test: add cache write-path inventory harness — svm-mcp-reserve bot, 2026-12-09 13:04:50 UTC.
+- **Files:** .review/AGENT-LOG.md; new backend/datadir/writepaths_test.go; 503 additions.
+- **Code changes:** Adds a reusable external-package test harness for future PR #2 Phase W scenarios. It allocates isolated fake HOME, XDG_CACHE_HOME, XDG_CONFIG_HOME, TMPDIR, LOCALAPPDATA, APPDATA, TEMP, TMP and USERPROFILE roots under a parent temp directory; sets TDRIVE_CACHE_TRACE; saves/restores datadir global directory/cache settings; discovers default and optional custom cache directories; and snapshots those trees plus persistent data, OS temp, OS cache and OS config locations before and after a scenario. A small synchronized log buffer captures staging-write telemetry. A 5 ms ticker samples current file sizes to estimate per-category peak bytes during the scenario. The harness parses structured log events, classifies known temp prefixes/components (upload ciphertext/parts, encryption ciphertext, renditions, WebDAV buffers, download files, folder workspaces, video thumbnail/poster/MPV temp, archive import, mountdav resume, mount staging, thumbnail cache, preferences, cleanup journal, marker, analytics, etc.), diffs created/changed/removed files, and reports unknown paths. The initial test runs one upload-ciphertext temp through datadir.CreateCacheTemp under both default and custom cache selection; writes a 23-byte payload, logs it as upload-ciphertext, safely removes it, and asserts selected cache containment, zero residual created files, no pre-existing file removed, one telemetry event, no unknown paths and expected peak bytes.
+- **Root cause/motivation:** Phase W requires empirical identification of every filesystem write under default/custom cache across many operations, rather than relying on static call-graph review alone. A generic harness is needed to isolate environment roots and classify observed before/after filesystem deltas plus staging telemetry.
+- **Status:** **Harness foundation plus one narrow smoke scenario.** It does not yet exercise the W-01..W-24 operation matrix or all W-B1..W-B6 unresolved write categories.
+- **Classification:** Filesystem write inventory; cache placement; telemetry; test harness; peak storage measurement.
+- **Pros/cons:** Provides isolated environment roots and before/after file deltas, categorized event capture, peak byte samples and fail-closed unknown-path detection. The first test is only a single upload-temp scenario; it cannot yet prove that every other writer stays inside the selected cache. It snapshots overlapping root trees with absolute-path dedup and WalkDir (which does not follow directory symlinks), so path aliases/junctions may require further coverage on Windows. The category mapping has explicit default-to-unknown behavior and should be extended intentionally as new temp prefixes are discovered. The 5 ms peak sampler may miss very short-lived transient writes; log telemetry is needed for exact staging-byte peaks.
+- **Tests/validation:** Adds TestWritePathHarnessMeasuresDefaultAndCustomCacheTemp with default and custom subtests. The commit body says this is code commit 4/4 in the owner's budgeted batch and triggers the sole workflow for the combined D-R4-4 test/fix and Phase W harness. No run result is included in this commit; exact-SHA check-runs returned zero.
+- **Follow-up:** Verify the single batch run includes both D-R4-4 waiter tests, TestWritePathHarnessMeasuresDefaultAndCustomCacheTemp and Static. Expand the harness one scenario at a time to the W-01..W-24 list; handle W-B1..W-B6 explicitly rather than silently classifying them as ordinary cache. Phase W is not complete after this smoke test.
+
+## Commit #580 — test immediate data-URI import when the preference is set to Import immediately
+
+- **SHA:** [9ca28109dce7bcdf8b9826c922a21b83846f2848](https://github.com/silicon-valley-mafia/TDrive/commit/9ca28109dce7bcdf8b9826c922a21b83846f2848)
+- **Message/date:** C-U3-7: test immediate data URI behavior [skip ci] — Deepesh J, 2026-12-09 13:07:24 UTC.
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts; 22 additions.
+- **Code changes:** Adds a DOM test that sets tdrive.dropped-paste-mode.v1 to immediate, constructs a valid PNG data URI, supplies the decoded name/size via inspectBrowserDataURI, invokes importDataURLForCurrentFolder and requires importBrowserDataURI to be called once. It asserts no review modal and no review-stage creation occur.
+- **Root cause/motivation:** Complete the immediate-mode half of the owner ruling for pasted image data; #575 only protected immediate File drops.
+- **Status:** **Test-only acceptance coverage.** Together with #574–#578 it completes the named review-first/immediate-mode test themes; production behavior remains unchanged, and the earlier four-code batch CI did not reach Vitest because of the TypeScript error fixed in #578.
+- **Classification:** Data-URI paste; Settings immediate preference; DOM acceptance test.
+- **Pros/cons:** Confirms immediate mode applies to both Files and data URI media. It uses the same preference key and display metadata helper as other tests. URL-list paste remains explicitly review-first and needs its own regression when the immediate preference is set.
+- **Tests/validation:** Adds “keeps the existing immediate data-URI import path when that Settings mode is selected”. [skip ci] as the first code commit in the next four-code batch. No exact-SHA check-runs returned.
+- **Follow-up:** The original C-U3-7 test batch still requires a run that actually reaches Vitest; after confirming red results, implement the shared review session/preference/Settings behavior. Add URL-list-always-review test under immediate mode.
+
