@@ -5966,3 +5966,95 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros/cons:** Prevents accidentally treating blocked/oversized rows as harmless ignored entries and makes the test reflect the all-rows Queue invariant. The text-area edit simulates row removal through list rebuild rather than exercising an explicit row-delete control.
 - **Tests/validation:** E2E expectation changed; no test-run result supplied.
 - **Follow-up:** Keep unit/DOM and E2E Queue gating expectations aligned for unsafe, inaccessible, no-space, too-large and unsupported rows.
+
+
+## Commit #416 — consolidate URL import source, CLI, extras and hardening documentation
+
+- **SHA:** [9d294813d714a18b796d55e19057a71bb374fafc](https://github.com/silicon-valley-mafia/TDrive/commit/9d294813d714a18b796d55e19057a71bb374fafc)
+- **Message/date:** docs: URL import sources, CLI, extras and hardening [skip ci] — svm-mcp-reserve[bot], 2026-12-11 23:08:21 UTC.
+- **Files:** docs/architecture/transfers-and-mounts.md; 54 lines added.
+- **Code changes:** Adds architecture notes covering public Telegram post URLs and native SaveSourceCopies flow; cloud-share URL rewrites for Google Drive/Docs, Dropbox, OneDrive and SharePoint; no-space preflight; YouTube playlist pagination to 2,000 positions; opt-in archive extraction/media extras/source links/persisted queue; CLI options and app-only provider boundaries; partial 206, numeric host, DNS rebinding and filename hardening; server/fuzz/stress/Windows/E2E test inventory.
+- **Root cause/motivation:** Consolidate the accumulated feature work into the architecture guide after multiple separate implementation/documentation commits.
+- **Status:** **Documentation only.** No product code or test changes.
+- **Classification:** Architecture documentation; cross-feature handover.
+- **Pros/cons:** Provides a single guide to the broad URL import workflow and records the hardening/test suites. It states signed/credential-bearing links are never stored, but #406's denylist is heuristic rather than a complete signature detector. It describes the CLI as redacting queries/credentials from its log, which is true for terminal text, but #402's JSON result still serializes the raw URL and can expose signed query values/userinfo.
+- **Tests/validation:** Documentation-only; no CI result claimed.
+- **Follow-up:** Align docs with actual JSON redaction and storage-key coverage; continue keeping aggregate throttling and cache-space concurrency caveats visible.
+
+## Commit #417 — state that the Windows long-path test runs in Windows CI
+
+- **SHA:** [a128febd8ca643305486b4079b53afee4ece3ce5](https://github.com/silicon-valley-mafia/TDrive/commit/a128febd8ca643305486b4079b53afee4ece3ce5)
+- **Message/date:** docs: note where the Windows URL import checks run — svm-mcp-reserve[bot], 2026-12-11 23:12:09 UTC.
+- **Files:** docs/architecture/transfers-and-mounts.md; two additions and one deletion.
+- **Code changes:** Adds the statement that url_download_windows_test.go runs in the Windows CI job, rather than merely being a Windows-only test file.
+- **Root cause/motivation:** Make the documented execution location of the Windows long-path/reserved-name test explicit.
+- **Status:** **Documentation correction.**
+- **Classification:** CI documentation; platform test traceability.
+- **Pros/cons:** Clarifies where to expect the platform-specific test. The commit itself does not include a workflow result or prove a particular run executed the test.
+- **Tests/validation:** Documentation-only; no new CI evidence.
+- **Follow-up:** Check a subsequent exact workflow if a claim about the test passing is required.
+
+## Commit #418 — declare every URL preflight state in one Go const block
+
+- **SHA:** [867dda090fa0fc9c3a10c1ca0f2284fc58f6bb8b](https://github.com/silicon-valley-mafia/TDrive/commit/867dda090fa0fc9c3a10c1ca0f2284fc58f6bb8b)
+- **Message/date:** URL import: declare every preflight state in one block so generated bindings are deterministic [skip ci] — svm-mcp-reserve[bot], 2026-12-12 00:37:39 UTC.
+- **Files:** backend/services/file/url_archive.go, url_download.go and url_media.go.
+- **Code changes:** Removes URLImportPreflightArchive from the URL Archive source file and moves Platform, ToolMissing, Unavailable, Playlist and Archive state values into the single URLImportPreflightState const block in url_download.go. Other archive/media constants remain in their existing files.
+- **Root cause/motivation:** The Wails binding generator collects enum members declared across multiple files in nondeterministic order, producing flaky generated-bindings diffs. Consolidating all values for this enum into one declaration block gives it a deterministic source order.
+- **Status:** **Source declaration/build-generation determinism fix.**
+- **Classification:** Generated-code stability; enum organization.
+- **Pros/cons:** Establishes one source of truth for the enum ordering. It is a source-layout fix rather than runtime behavior.
+- **Tests/validation:** No test changes or workflow result supplied.
+- **Follow-up:** #419 moves the generator-order note to the type declaration so it does not attach to an individual generated enum member; #420–#421 align generated output.
+
+## Commit #419 — move the generator-order explanation out of generated enum member documentation
+
+- **SHA:** [586445a18ecb19421aa5dfeb4a228c285ea41dca](https://github.com/silicon-valley-mafia/TDrive/commit/586445a18ecb19421aa5dfeb4a228c285ea41dca)
+- **Message/date:** URL import: keep the ordering note out of the generated enum docs [skip ci] — svm-mcp-reserve[bot], 2026-12-12 00:38:02 UTC.
+- **Files:** backend/services/file/url_download.go.
+- **Code changes:** Moves the explanation that all URLImportPreflightState values belong in one block from inside the const list to a comment immediately above the block/type declaration. Keeps the Telegram enum member's own comment attached to that member.
+- **Root cause/motivation:** Prevent the generator-order explanation from being emitted as documentation for the first enum member rather than as a note about the enum declaration as a whole.
+- **Status:** **Source comment/documentation correction.**
+- **Classification:** Generated documentation cleanup; source organization.
+- **Pros/cons:** Preserves accurate generated member documentation and keeps the generator rationale at declaration scope. No runtime change.
+- **Tests/validation:** No test change or CI result supplied.
+- **Follow-up:** #420 reorders generated members to match the now-consolidated source declaration; #421 fixes the generated comment attachment.
+
+## Commit #420 — align generated enum member order with the consolidated Go declaration
+
+- **SHA:** [37fecc66cfb3a1bce72b8fe20f4a2f6b54051d51](https://github.com/silicon-valley-mafia/TDrive/commit/37fecc66cfb3a1bce72b8fe20f4a2f6b54051d51)
+- **Message/date:** bindings: preflight states in their single declaration order — svm-mcp-reserve[bot], 2026-12-12 00:38:13 UTC.
+- **Files:** frontend/bindings/TDrive/backend/services/file/models.ts.
+- **Code changes:** Moves URLImportPreflightArchive from immediately after the generated zero-value entry to the end of the generated enum, after Playlist, matching the declaration order consolidated in #418.
+- **Root cause/motivation:** Remove generated binding drift after the source enum moved into a single block.
+- **Status:** **Generated binding order correction.**
+- **Classification:** Wails generated-code synchronization.
+- **Pros/cons:** Aligns enum values with the source declaration; no runtime behavior change. The subsequent #421 is still needed to make the generated comment placement match generator output.
+- **Tests/validation:** Generated file only; no test or generator execution result included.
+- **Follow-up:** #421 applies the exact generated comment/order output.
+
+## Commit #421 — match the generated URL preflight enum comment output
+
+- **SHA:** [7c34ae191c3bcf945a80a91be1033a966411efe6](https://github.com/silicon-valley-mafia/TDrive/commit/7c34ae191c3bcf945a80a91be1033a966411efe6)
+- **Message/date:** bindings: match generator output for URLImportPreflightState — svm-mcp-reserve[bot], 2026-12-12 00:47:59 UTC.
+- **Files:** frontend/bindings/TDrive/backend/services/file/models.ts.
+- **Code changes:** Adds the single-block/generator-order explanation as documentation on URLImportPreflightState and removes the extra blank line before the Platform/ToolMissing/Unavailable members so the generated TypeScript enum follows the Go source comments/order.
+- **Root cause/motivation:** Complete the generated-bindings correction after consolidating source constants and moving the explanatory comment in #419.
+- **Status:** **Generated binding correction.**
+- **Classification:** Wails binding generator determinism; generated documentation.
+- **Pros/cons:** Brings the committed generated file into line with the intended generator output and avoids repeated enum reorder/comment churn.
+- **Tests/validation:** Generated bindings only; no workflow result attached.
+- **Follow-up:** Future URLImportPreflightState values must be declared in the single Go const block and regenerated, not hand-appended in a different order.
+
+## Commit #422 — upgrade Go networking and related modules for GO-2026-7051 and GO-2026-7052
+
+- **SHA:** [e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a](https://github.com/silicon-valley-mafia/TDrive/commit/e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a)
+- **Message/date:** deps: fix GO-2026-7051 and GO-2026-7052 (x/net v0.64.0) — svm-mcp-reserve[bot], 2026-12-12 11:42:38 UTC.
+- **Files:** go.mod and go.sum; 24 additions and 24 deletions.
+- **Code changes:** Upgrades golang.org/x/net from v0.60.0 to v0.64.0; x/crypto v0.57.0 to v0.60.0; x/sync v0.23.0 to v0.25.0; x/sys v0.48.0 to v0.50.0; x/term v0.46.0 to v0.48.0; x/text v0.42.0 to v0.44.0; and indirect x/mod v0.41.0 to v0.42.0 and x/tools v0.49.0 to v0.52.0. Updates matching go.sum checksums.
+- **Root cause/motivation:** The commit cites two Go vulnerability reports. GO-2026-7051 (CVE-2026-97044) is excessive CPU consumption in IDNA processing for long invalid Unicode hostnames; the report lists affected standard-library net/http releases before Go 1.26.12 and golang.org/x/net before v0.64.0. GO-2026-7052 (CVE-2026-97047) is excessive CPU consumption in ReverseProxy trailer handling; its report lists affected net/http/httputil before Go 1.26.12 and golang.org/x/net/http2 before v0.64.0. See [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) and [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052).
+- **Status:** **Dependency security update at the PR head.** The repository had already raised its Go toolchain directive to 1.26.12 in #361; this final dependency commit updates x/net to the reported fixed v0.64.0 and refreshes related x/* dependencies.
+- **Classification:** Security dependency update; vulnerability remediation; module maintenance.
+- **Pros/cons:** Updates both x/net components identified by the reports and brings the earlier Go directive/toolchain baseline together with the corrected module versions. It also updates several related modules, so the broader compatibility effect should still be covered by repository CI and platform builds.
+- **Tests/validation:** go.mod/go.sum only; no test changes and no exact workflow result is included in the commit. The advisory version ranges support the motivation but do not prove that builds/tests passed.
+- **Follow-up:** Verify the final PR head against the full CI matrix, including Windows URL hardening tests and generated bindings. The source PR history ends at this commit; do not infer approval or merge readiness from the final dependency update.
