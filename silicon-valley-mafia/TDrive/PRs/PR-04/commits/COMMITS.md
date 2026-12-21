@@ -14336,3 +14336,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Redaction is only as complete as redactImportURL's URL parser and credential/query handling rules; new provider token patterns should continue to be reviewed. Consumers of the JSON result no longer receive a directly reusable signed URL, by design.
 - **Tests / validation:** Adds TestImportResultJSONRedactsLink checking that password and signature values are absent from marshalled JSON; no local Go/CLI test was run in this documentation task.
 - **Follow-up:** Continue with #999, the documentation update for encrypted writes in tdrive mount help.
+
+## Commit #999 — describe encrypted-write behavior accurately in tdrive mount help
+
+- **SHA:** [935eecdbe061e0b382f3734dd3bc7165408fc30a](https://github.com/silicon-valley-mafia/TDrive/commit/935eecdbe061e0b382f3734dd3bc7165408fc30a)
+- **Parent:** 2ef5b2e02d5d31bd1f259d56cb46ce76cabd6fc4 (#998).
+- **Message:** docs: describe encrypted writes in tdrive mount help
+- **Author/date:** silicon-valley-mafia — 2026-12-14 22:59:16 UTC.
+- **Files changed:** cmd/tdrive/help.go and help_test.go.
+- **Code changes:** Updates tdrive mount start help to say personal drives, including unlocked encrypted drives, use read/write mode when the installed backend supports safe writes. Clarifies that shared drives remain read-only. On encrypted mounts, new files are encrypted unless Settings > Mount > Encrypt new files saved to the mounted drive is off; the choice applies to the next mount, and an encrypted file is never overwritten by an unencrypted copy. Adds a help test that rejects the old “personal plaintext drives only” and “encrypted drives read-only” wording and requires the new setting text.
+- **Root cause / motivation:** The CLI help still described the former behavior where encrypted drives mounted read-only, even though #987 added encrypted personal-drive write support and the new-file encryption preference.
+- **Status:** **CLI help/documentation correction plus test.**
+- **Classification:** Mount CLI documentation; encrypted write behavior.
+- **Pros:** Makes the CLI's supported write mode and per-mount new-file preference explicit, including the encrypted-target non-downgrade guarantee.
+- **Cons / risks:** Help describes capability conditional on the installed backend and live unlocked vault; it must not imply that every encrypted or shared drive is writable.
+- **Tests / validation:** Adds a command-help assertion; no local Go/CLI test was run in this documentation task.
+- **Follow-up:** #1000 adds tests for URL import Encrypt defaults and corrects the typed cache-location mock.
+
+## Commit #1000 — test import encryption defaults and update the cache mock type
+
+- **SHA:** [96f3067bf54e33d6dd2048a99335cfa5ca1b9985](https://github.com/silicon-valley-mafia/TDrive/commit/96f3067bf54e33d6dd2048a99335cfa5ca1b9985)
+- **Parent:** 935eecdbe061e0b382f3734dd3bc7165408fc30a (#999).
+- **Message:** test: cover import encryption defaults and type the cache mock
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:04:31 UTC.
+- **Files changed:** frontend/src/ui/modals/url-import-modal.dom.test.ts; frontend/src/ui/settings/settings-window.dom.test.ts (116 additions, 2 deletions).
+- **Code changes:** Adds URL modal DOM tests proving the per-batch Encrypt checkbox starts from the Settings default for My Drive, toggling it changes only the current review payload (not the stored default), and shared-drive destination forces it unchecked/disabled with the shared-drive encryption-unavailable explanation. Adds Imports Settings DOM coverage for toggling “Encrypt new uploads and imports by default”, persisting true/false to localStorage, and explaining that shared-drive encryption is unavailable. Updates the cache-location mock's return type to include the optional pending_restart field while allowing its default fixture to omit the optional property.
+- **Root cause / motivation:** #977 wired the encryption choice across uploads/imports and the Settings preference; those behaviors need tests at the actual URL review component and Settings boundary.
+- **Status:** **Frontend test-only coverage and mock typing adjustment; no production code changed.**
+- **Classification:** Import encryption default; per-batch override; shared-drive capability UI; Settings persistence tests.
+- **Pros:** Verifies the distinction between persistent default and per-batch override, and that shared-drive UI cannot opt into an unavailable encryption hook.
+- **Cons / risks:** Tests use mocked destinations and capability state; they do not validate a real vault unlock, encrypted upload, or future shared-drive key provider.
+- **Tests / validation:** DOM tests were added but not run locally in this documentation task.
+- **Follow-up:** #1001 adds a mobile Transfers badge for failed Copy operations.
+
+## Commit #1001 — badge the phone Transfers tab for failed Copy operations
+
+- **SHA:** [b1b3fa27cb4f98e8be01912db3161b44771a530f](https://github.com/silicon-valley-mafia/TDrive/commit/b1b3fa27cb4f98e8be01912db3161b44771a530f)
+- **Parent:** 96f3067bf54e33d6dd2048a99335cfa5ca1b9985 (#1000).
+- **Message:** fix: badge the phone Transfers tab for failed copies
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:04:40 UTC.
+- **Files changed:** New frontend/src/modules/copy-operation-store.ts; frontend/src/modules/source-copies.ts; frontend/src/ui/mobile/mobile-shell-store.ts; shell-signals.test.ts.
+- **Code changes:** Extracts the shared copyOperations Svelte store into a small standalone module so the mobile shell can observe operation summaries without importing the larger source-copy flow and its drive dependencies. The derived Transfers attention count now includes Copy operations that failed outright or completed with failed files after the user last viewed the tab. Successful, canceled, currently uploading and unfinished copies do not initially contribute to the badge. Adds signal tests for these cases and for clearing the attention count after Transfers is marked seen.
+- **Root cause / motivation:** Mobile Transfers already badges failed transfers and actionable resumable uploads, but newly added Copy operations could fail without drawing attention when the user was elsewhere.
+- **Status:** **Production mobile navigation/badge integration plus tests.**
+- **Classification:** Mobile Transfers attention; copy-operation store separation; failed Copy badge.
+- **Pros:** Gives failed/partially failed Copy operations the same attention affordance as other failed transfer work while keeping the mobile shell's dependency surface small.
+- **Cons / risks:** At this stage the badge uses finishedAt only; a stranded operation without a finish timestamp is not yet counted. #1003 extends the timestamp fallback to createdAt.
+- **Tests / validation:** Adds shell signal tests; no local Vitest run was performed in this documentation task.
+- **Follow-up:** #1002 makes in-process My Drive saves count as running during Copy-list status settlement.
+
+## Commit #1002 — count in-process My Drive source saves as running operations
+
+- **SHA:** [0574a26a709cf7aa408623f759ddbe260997877a](https://github.com/silicon-valley-mafia/TDrive/commit/0574a26a709cf7aa408623f759ddbe260997877a)
+- **Parent:** b1b3fa27cb4f98e8be01912db3161b44771a530f (#1001).
+- **Message:** fix: count running My Drive saves as running in copy lists
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:09:29 UTC.
+- **Files changed:** internal/app/copy_runner.go and copy_runner_test.go; internal/app/source_copy.go; internal/app/source_copy_work.go.
+- **Code changes:** Extends sourceCopyWork with a reference-counted saving map for legacy SaveSourceCopies batches that run in the caller's goroutine instead of the asynchronous operation runner. trackSave increments the batch count and returns a sync.OnceFunc release callback; isRunning now reports true for either a background operation runner or a tracked direct save. SaveSourceCopies defers the track/release callback around the operation. Tests cover overlapping saves sharing one batch ID, idempotent release, remaining-running behavior until the final save exits, and ignoring an empty batch ID.
+- **Root cause / motivation:** The settled Copy-list view added in #989 interprets pending jobs with no active worker as stranded/failed. Legacy My Drive save calls run synchronously and were not represented in the background running map, so they could be misclassified while still executing.
+- **Status:** **Production App operation-lifecycle correction plus tests.**
+- **Classification:** Copy running-state accounting; synchronous source-copy batch tracking.
+- **Pros:** Makes operation-list settlement account for both asynchronous Copy runners and synchronous My Drive source saves, including overlapping calls with the same batch ID.
+- **Cons / risks:** The reference-counted save map is process-local and keyed by batch ID; all exit paths must release the count. The sync.OnceFunc ensures a given callback cannot double-decrement.
+- **Tests / validation:** Adds a focused Copy runner tracking test; no local Go or race test was run in this documentation task.
+- **Follow-up:** #1003 badges stranded failed copies by their creation timestamp when no finish timestamp was recorded.
+
+## Commit #1003 — badge stranded Copy operations using their start time
+
+- **SHA:** [23c8d6222bd7ea36d02c68442ac3329ce69f6070](https://github.com/silicon-valley-mafia/TDrive/commit/23c8d6222bd7ea36d02c68442ac3329ce69f6070)
+- **Parent:** 0574a26a709cf7aa408623f759ddbe260997877a (#1002).
+- **Message:** fix: badge stranded copies by their start time
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:09:40 UTC.
+- **Files changed:** frontend/src/ui/mobile/mobile-shell-store.ts and shell-signals.test.ts.
+- **Code changes:** Changes the failed-copy attention timestamp from finishedAt only to finishedAt || createdAt. A stranded failed operation with pending files and no recorded finish time can therefore still badge the mobile Transfers tab if it started after the last viewed timestamp. Adds a test that such an operation is counted until the user marks the tab seen.
+- **Root cause / motivation:** #1001 introduced the Copy failure badge, but a stranded operation may have been settled as failed without a finish timestamp; relying only on finishedAt left it invisible.
+- **Status:** **Mobile badge logic correction plus regression test.**
+- **Classification:** Copy attention badge; stranded-operation timestamp fallback.
+- **Pros:** Uses the operation's creation time as a fallback so an unfinished/stranded failure still attracts attention.
+- **Cons / risks:** The fallback uses the persisted Unix-second timestamps; a missing/zero createdAt still produces no badge, by design.
+- **Tests / validation:** Updates mobile shell signal tests; no local Vitest run was performed in this documentation task.
+- **Follow-up:** #1004 prevents a large-temporary-files folder from being placed inside a saved cache directory that will become active after restart.
+
+## Commit #1004 — reject a large-temporary-files folder inside the saved, not-yet-active cache
+
+- **SHA:** [0bdaeabe921d9fe9090a54c17cfb1179da916ef5](https://github.com/silicon-valley-mafia/TDrive/commit/0bdaeabe921d9fe9090a54c17cfb1179da916ef5)
+- **Parent:** 23c8d6222bd7ea36d02c68442ac3329ce69f6070 (#1003).
+- **Message:** fix: refuse a temporary files folder inside a saved cache folder
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:09:50 UTC.
+- **Files changed:** backend/datadir/staging.go and cache_maintenance_test.go.
+- **Code changes:** PrepareStagingBase now checks the currently active cache cleanup target and the saved custom-cache preference, which may only become active on the next TDrive restart. It computes the candidate TDrive temporary-files child and rejects overlap against either cache root. Adds savedCacheDirectory to read the saved cache preference through the existing bounded regular-file reader and derive its future TDrive directory. Tests save a not-yet-active cache preference, verify staging inside that future cache is rejected, and verify a sibling staging directory remains acceptable.
+- **Root cause / motivation:** #995 already rejected staging/cache overlap against the active cache, but a user could have selected a new cache that requires restart and then place staging inside that future cache. After restart, cache cleanup could then count/delete staging files as cache content.
+- **Status:** **Production staging/cache path-safety extension plus test.**
+- **Classification:** Saved cache preference; future-root overlap prevention; staging folder validation.
+- **Pros:** Checks both the current and pending cache directory before accepting a large-temporary-files folder.
+- **Cons / risks:** If the saved cache preference is malformed/unreadable, savedCacheDirectory returns empty; that prevents false rejection but leaves the saved setting itself to be reported through its own error path. Canonical path comparison and volume replacement must remain consistent with cache-location identity checks.
+- **Tests / validation:** Adds a regression for saved cache overlap and sibling acceptance; no local Go/filesystem test was run in this documentation task.
+- **Follow-up:** #1005 updates the Archive import transfer test mock to unlock the vault when encryption is requested.
+
+## Commit #1005 — make encrypted Archive transfer tests explicitly unlock the vault
+
+- **SHA:** [d1f5161dfbad745fe3e02a012df2f140e31c7eda](https://github.com/silicon-valley-mafia/TDrive/commit/d1f5161dfbad745fe3e02a012df2f140e31c7eda)
+- **Parent:** 0bdaeabe921d9fe9090a54c17cfb1179da916ef5 (#1004).
+- **Message:** test: unlock the vault in encrypted link review tests
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:22:57 UTC.
+- **Files changed:** frontend/src/modules/transfers.archive.dom.test.ts (new mock and 21 additions).
+- **Code changes:** Adds a requireEncryptionPassword mock to the transfer test's encryption module and verifies it is called once for an encrypted Archive batch. Adds a test that when the password prompt resolves false, ImportArchiveFileToDriveFS is never called. The mock resolves true for ordinary test paths so the existing encrypted review scenarios continue past the pre-queue unlock gate.
+- **Root cause / motivation:** #990 moved vault unlock before starting encrypted immediate imports; the Archive transfer DOM tests needed to model the same precondition rather than assuming an already unlocked key.
+- **Status:** **Test-only correction/coverage; no production behavior changed.**
+- **Classification:** Archive transfer; encrypted import unlock gate; mocked password prompt.
+- **Pros:** Ensures encrypted Archive batches do not reach the import API when the user cancels the vault password prompt.
+- **Cons / risks:** The test uses a mock; it does not validate real vault unlock, key lifetime or encrypted Archive upload behavior.
+- **Tests / validation:** Adds Archive transfer DOM assertions; no local Vitest run was performed in this documentation task.
+- **Follow-up:** #1006 refuses a mounted-file Move that would replace an encrypted target with a plaintext temporary file.
+
+## Commit #1006 — prevent plaintext temporary-file moves from replacing encrypted mounted files
+
+- **SHA:** [548df6cda605bb8062d01bc05d03332b021849f4](https://github.com/silicon-valley-mafia/TDrive/commit/548df6cda605bb8062d01bc05d03332b021849f4)
+- **Parent:** d1f5161dfbad745fe3e02a012df2f140e31c7eda (#1005).
+- **Message:** fix: refuse a mount move that swaps plaintext over an encrypted file
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:28:36 UTC.
+- **Files changed:** README.md; backend/datadir/mount_preferences.go; backend/mountadapter/session.go and session_test.go; cmd/tdrive/help.go; docs/architecture/encryption.md and transfers-and-mounts.md; generated App bindings; MountEncryptionSetting.svelte; internal/app/mount_encryption.go.
+- **Code changes:** Adds replacesEncryptedWithPlaintext, and the Move operation returns ErrWriteForbidden before calling the underlying mount writer when plaintextNewFiles is enabled, the destination is already encrypted and the source file is plaintext. This closes a common editor save pattern where an app writes a new plaintext temp file then renames it over the encrypted original. Tests verify plaintext-over-encrypted is refused before an engine operation, while encrypted-over-encrypted, plaintext-over-plaintext and plaintext-to-a-free-name remain allowed. UI/help/architecture wording changes from “replacing an encrypted file keeps it encrypted” to the more accurate “an encrypted file is never overwritten by an unencrypted copy”, and the Settings description warns that apps using temp-file replacement may report a save failure while plaintext-new-files is enabled.
+- **Root cause / motivation:** The previous PUT guard preserved encryption on direct PUT replacement, but an app that saves by writing a new file and then using DAV MOVE to overwrite the existing file could still replace an encrypted target with a plaintext staged file.
+- **Status:** **Production mount encryption safety fix plus tests and user-facing documentation/UI clarification.**
+- **Classification:** Mounted filesystem mutation policy; encrypted-target protection; atomic-save compatibility.
+- **Pros:** Refuses a downgrade before the remote engine is called, while retaining normal move behavior for compatible encryption states and free names.
+- **Cons / risks:** Apps relying on atomic temp-file replacement will receive a write-forbidden/save failure rather than a transparent save when plaintext-new-files is enabled and the target is encrypted. This is an intentional safety trade-off; users may need to re-enable encrypted new files to edit those existing encrypted files through such applications.
+- **Tests / validation:** Adds mountadapter tests for allowed/refused Move combinations; no local Go, mount or OS DAV test was run in this documentation task.
+- **Follow-up:** #1007 extracts and tests the mount controller's one-time read of the saved encryption preference.
+
+## Commit #1007 — test that the mount writer reads the saved encryption preference once per mount
+
+- **SHA:** [5711142e15c4b723e1b21bf98a7e17a07ae48587](https://github.com/silicon-valley-mafia/TDrive/commit/5711142e15c4b723e1b21bf98a7e17a07ae48587)
+- **Parent:** 548df6cda605bb8062d01bc05d03332b021849f4 (#1006).
+- **Message:** test: cover the mount writer reading the encryption preference
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:30:25 UTC.
+- **Files changed:** backend/mountcontroller/writer.go and writer_adapter_test.go.
+- **Code changes:** Extracts mountPlaintextNewFiles(driveID) to read MountPreferences. If the preference cannot be read, it logs a warning and returns false, preserving encrypted writes as the safe default. Writer construction uses the helper once per mount session and passes the resolved choice to mountadapter. Tests cover no saved preference => encrypt, saved PlaintextNewFiles true => plaintext for new files, malformed JSON => return false/safe encrypt.
+- **Root cause / motivation:** Make the one-time per-mount preference read independently testable and explicitly verify the safe default when the local preference file is unreadable.
+- **Status:** **Mount writer helper/test refactor; no intended runtime behavior change beyond making the fallback explicit and tested.**
+- **Classification:** Mount preference load; safe encryption default; writer initialization.
+- **Pros:** Keeps setting changes scoped to the next mount and fails closed to encryption when the preference is missing/malformed.
+- **Cons / risks:** The preference is intentionally snapshotted at mount creation, so changing Settings does not alter a live mounted session.
+- **Tests / validation:** Adds writer-adapter tests; no local Go or mount test was run in this documentation task.
+- **Follow-up:** #1008 refuses a new cache location when its existing TDrive child already contains files without a prior volume marker.
+
+## Commit #1008 — refuse adopting a non-empty, unmarked TDrive folder as a new cache
+
+- **SHA:** [212654000f2f11486e3e0242ce2b0464d9bde799](https://github.com/silicon-valley-mafia/TDrive/commit/212654000f2f11486e3e0242ce2b0464d9bde799)
+- **Parent:** 5711142e15c4b723e1b21bf98a7e17a07ae48587 (#1007).
+- **Message:** fix: refuse a cache location whose TDrive folder holds other files
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:42:56 UTC.
+- **Files changed:** internal/app/cache_location.go and cache_location_test.go.
+- **Code changes:** Adds foreignCacheDirectory. When validating a candidate cache base, if an existing TDrive child has no CacheVolumeMarkerName marker, the code inspects the directory and refuses to adopt it if it contains any entries, returning a user-facing message to choose another folder or rename/empty the existing TDrive folder. An empty TDrive child may be adopted. A previously used cache base that has the volume marker is recognized as TDrive-owned and remains eligible. The check uses Lstat for the volume marker and a directory read of the candidate TDrive child. Tests cover an empty folder, a foreign user file that must remain untouched, and re-adoption of a folder with a valid TDrive volume marker.
+- **Root cause / motivation:** Cache switching and eventual cache cleanup can recursively remove the TDrive child of the selected base. Adopting a folder named TDrive that already contains unrelated user files but lacks TDrive's volume marker could therefore cause those files to be mistaken for TDrive cache data and removed on later move/reset/logout.
+- **Status:** **Production cache-selection safety correction plus regression test.**
+- **Classification:** Cache folder ownership; foreign-data protection; volume marker validation.
+- **Pros:** Refuses a potentially destructive adoption while allowing a harmless empty folder and a previously TDrive-owned cache volume.
+- **Cons / risks:** The check treats any unmarked non-empty TDrive directory as foreign, even when its contents might actually be TDrive data from a version that predates the marker. The user must explicitly move/empty such a folder or restore a valid marker/owned state. The directory inspection should continue to be reviewed for path replacement and symlink races within the existing cache selection root model.
+- **Tests / validation:** Adds regression coverage for empty, foreign non-empty and marked prior-cache folders; no local Go or filesystem test was run in this documentation task.
+- **Follow-up:** Continue at #1009 with Android folder-upload cancellation handling and subsequent localization/import-state fixes.
