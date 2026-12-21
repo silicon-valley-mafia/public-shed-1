@@ -5842,3 +5842,127 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros/cons:** Tracks pending URL work and removes the marker in finally; avoids persisting data URI/browser File bytes. The new import is incomplete at this exact head: transfers.ts imports ./import-extras, but the frontend/src/modules tree at this SHA contains no import-extras module or index, so this is a concrete TypeScript build blocker unless a later commit adds it. FeatureLayer.svelte at this SHA does not call offerPendingImports(); I found no other call site in the inspected source, so startup notification wiring remains unproven. Wails request DTO generation predates Extract/MediaExtras and the new ListURLImportPlaylistPage App method also needs binding synchronization. offerPendingImports clears the pending set before it knows importURLsForCurrentFolder can open a review, so missing active destination/virtual-view rejection could lose the recovery list. Pending recovery preserves URLs only; it does not prove preservation of playlist variant, rename, encryption, destination or other item options.
 - **Tests/validation:** No new tests or CI results. Exact-SHA tree listing confirmed no import-extras module under frontend/src/modules; FeatureLayer.svelte at the same SHA did not invoke offerPendingImports().
 - **Follow-up:** Add and test import-extras store/preferences, hook pending review recovery into startup activation, preserve the pending list if review open fails, regenerate Wails bindings and add tests for restart, duplicate pending URLs, source-link persistence and missing destination.
+
+
+## Commit #406 — add the optional import extras, source-link and pending-queue store
+
+- **SHA:** [01abb481a8924e96c643aae8072610c39407baab](https://github.com/silicon-valley-mafia/TDrive/commit/01abb481a8924e96c643aae8072610c39407baab)
+- **Message/date:** url import: optional extras store (unpack, media extras, source links, resumable queue) [skip ci] — 2026-12-11 22:51:57 UTC.
+- **Files:** Adds frontend/src/modules/import-extras.ts (209 lines).
+- **Code changes:** Adds local Settings flags for unpack archives, embed media extras, remember source links and persist unfinished queue. Adds shareableSourceURL to reject non-HTTP(S), credentials, URLs over 2,048 chars and common signed/expiring query keys, while stripping fragments. Stores at most 2,000 source mappings keyed by drive/file identity. Stores at most 100 pending URL rows with generated IDs and timestamps; pending entries are removed when finished, de-duplicated when read for the recovery offer, and cleared when the option is disabled.
+- **Root cause/motivation:** Supplies the missing module imported by #405 and centralizes the optional local-only state behind Settings.
+- **Status:** **Resolves the missing-module build blocker observed at #405.** The actual startup notification wiring and Settings/context-menu UI are supplied in #407; tests follow in #408.
+- **Classification:** Frontend persistence; local preferences; source provenance; restart recovery.
+- **Pros/cons:** Bounds localStorage data, rejects common credential/signed query forms, makes all options opt-in, and keeps state on-device. Signed-query detection is heuristic; uncommon provider keys (for example provider-specific access/resource keys not listed in SIGNED_QUERY_KEY) may still be stored. Queue rows store only URL, not media variant, rename, encryption, target folder or other review options, so a restart reopens a simplified review rather than restoring the exact original queued operation.
+- **Tests/validation:** No test in this commit. #408 adds coverage for signed/credential rejection, source cap, queue cap/finish and corrupted storage.
+- **Follow-up:** Ensure the recovery offer is called on application startup; test failed review reopen behavior and query-key coverage for cloud providers.
+
+## Commit #407 — add Settings toggles, Copy source link and unfinished-import notification
+
+- **SHA:** [3dec002f14443d52d8cf962c6f6ea4bbaa6e57ca](https://github.com/silicon-valley-mafia/TDrive/commit/3dec002f14443d52d8cf962c6f6ea4bbaa6e57ca)
+- **Message/date:** url import: Settings toggles, Copy source link, unfinished-import offer [skip ci] — 2026-12-11 22:52:01 UTC.
+- **Files:** frontend/src/modules/auth.ts, context-menu.ts and ui/settings/SettingsWindow.svelte.
+- **Code changes:** Adds four Settings switches for archive unpacking, media extras, source-link remembering and unfinished-import persistence. Adds Copy source link to a file context menu when a stored source mapping is available; copies via navigator.clipboard and shows success/warning notification. After dashboard restoration and confirmation that the active personal-drive flow is still current, auth.ts lazily imports transfers and calls offerPendingImports().
+- **Root cause/motivation:** Complete the UI/startup side of #406; #405 had added the pending offer function but no observed call site.
+- **Status:** **Completes the missing UI/startup wiring for the #405 flow.**
+- **Classification:** Settings integration; context-menu action; startup recovery notification.
+- **Pros/cons:** Lazy import avoids pulling the transfer module into the auth startup bundle; the offer runs after place restoration and current-flow checks. The recovery action still clears the persisted URLs before trying to open the review; if importURLsForCurrentFolder refuses because destination/view state is unsuitable, the stored list may be lost. A clipboard-copy failure shows the sanitized stored URL in a warning body, which is acceptable because the store filters many credentials but remains heuristic.
+- **Tests/validation:** No tests in this commit; #408 adds module persistence tests and #411 adds E2E coverage for the review flow. No CI pass claimed.
+- **Follow-up:** Add an integration test that sign-in/restoration triggers the offer and that a rejected review open does not discard the saved links.
+
+## Commit #408 — test import extras storage, source redaction and unfinished queue
+
+- **SHA:** [766ef9251d0865511040bc98d5f634b6352997f6](https://github.com/silicon-valley-mafia/TDrive/commit/766ef9251d0865511040bc98d5f634b6352997f6)
+- **Message/date:** url import: tests for import extras [skip ci] — 2026-12-11 22:52:26 UTC.
+- **Files:** Adds frontend/src/modules/import-extras.dom.test.ts (88 lines).
+- **Tests:** Verifies non-HTTP, credential-bearing, long and common signed URL forms are not persisted; ordinary shareable URLs lose fragments. Verifies source remembering only works when enabled, stops and clears when disabled, and caps at 2,000 entries. Verifies unfinished URLs are not recorded while disabled, are retained while enabled, deduplicate when exposed, disappear when their individual IDs finish, are cleared manually/when disabled, and survive corrupted localStorage safely.
+- **Motivation/status:** Add direct regression coverage for #406's local storage helpers. Test-only change.
+- **Classification:** Frontend storage tests; privacy/redaction; recovery state.
+- **Pros/cons:** Covers the principal option gates, bounds, cleanup and corruption behavior. The signature-key list itself is only tested against representative AWS/GCS/Azure/CloudFront/generic token examples; unlisted provider parameters are not guaranteed to be caught.
+- **Tests/validation:** Five Vitest tests added; no local or CI pass result attached to the commit.
+- **Follow-up:** Add an end-to-end startup offer test and expand signed-query fixtures for provider-specific resource/access keys.
+
+## Commit #409 — gofmt URL import tests
+
+- **SHA:** [9aba1e384de7113ba67d637c1f82bbd6b18cfbf7](https://github.com/silicon-valley-mafia/TDrive/commit/9aba1e384de7113ba67d637c1f82bbd6b18cfbf7)
+- **Message/date:** gofmt url import tests [skip ci] — 2026-12-11 22:52:44 UTC.
+- **Files/code:** Formatting-only changes in url_download_windows_test.go and url_hardening_test.go; aligns composite-literal spacing and columns.
+- **Motivation/status:** Normalize the newly added test files. No intended semantic change.
+- **Classification:** Go formatting.
+- **Pros/cons:** Consistent formatting; adds diff noise only.
+- **Tests/validation:** No tests changed and no formatter execution result is independently claimed.
+- **Follow-up:** None beyond keeping later Go diffs formatted.
+
+## Commit #410 — preserve the literal OneDrive share-token prefix
+
+- **SHA:** [ba0334fefa96af76f87f40242529c2bd403af428](https://github.com/silicon-valley-mafia/TDrive/commit/ba0334fefa96af76f87f40242529c2bd403af428)
+- **Message/date:** url import: keep OneDrive share token unescaped [skip ci] — 2026-12-11 22:52:47 UTC.
+- **Files/code:** backend/services/file/url_cloud_share.go; constructs a sharePath and sets both Path and RawPath so the documented u! prefix remains literal instead of becoming %21 in URL.String().
+- **Root cause/motivation:** OneDrive shares API token format expects the literal u! prefix. Go URL serialization escaped the exclamation mark in the generated path.
+- **Status:** **Provider rewrite correctness fix.**
+- **Classification:** URL serialization; OneDrive integration.
+- **Pros/cons:** Preserves the provider's documented token representation. RawPath must remain a valid escaped form of Path if the URL encoding logic changes.
+- **Tests/validation:** No test file change in this commit; existing cloud-share table case should assert the serialized URL exactly.
+- **Follow-up:** Verify OneDrive share resolution against a live public share and keep the raw-path expectation in tests.
+
+## Commit #411 — add E2E journeys for URL review, Telegram posts and playlist pagination
+
+- **SHA:** [0d9485f2770e7d8b5665aa06f6b8218144a6b32b](https://github.com/silicon-valley-mafia/TDrive/commit/0d9485f2770e7d8b5665aa06f6b8218144a6b32b)
+- **Message/date:** e2e: URL import review journeys [skip ci] — 2026-12-11 22:54:20 UTC.
+- **Files:** Adds frontend/e2e/url-import.spec.ts (114 lines).
+- **Tests:** First E2E scenario boots the Wails mock, opens URL import, enters valid, cloud-share, unsafe and no-space links, checks provider/error rows and that the Queue count reflects the two eligible links; it then confirms import calls only include the valid/cloud rows. Second scenario verifies a Telegram post is shown as a Telegram row with “nothing is re-uploaded” copy and queues it. Third scenario loads a YouTube playlist with 50 rows, clicks Load 50 more, expects 70 rows and confirms the page API call uses start 51 and the current review/destination IDs.
+- **Motivation/status:** Add full user-flow tests for the new provider and review behaviors. Initial E2E tests added; #412 corrects their runtime mock/type setup and #415 changes the blocked-row Queue expectation.
+- **Classification:** Playwright/Wails E2E; URL review; Telegram routing; playlist pagination.
+- **Pros/cons:** Tests visible modal behavior and Wails method calls rather than only pure models. The initial first test assumes blocked/no-space rows can coexist with queueing the eligible subset; #415 later changes the contract so such rows disable Queue until removed. Thus this commit's queue assertion is superseded by #415.
+- **Tests/validation:** Adds three E2E scenarios; no workflow result in this commit.
+- **Follow-up:** #412 fixes mock/type issues; #415 updates the expected Queue-gating semantics and regression.
+
+## Commit #412 — fix transfer send() return typing and clipboard mock
+
+- **SHA:** [42c9824719f63ed565a486ade42e91811dde421d](https://github.com/silicon-valley-mafia/TDrive/commit/42c9824719f63ed565a486ade42e91811dde421d)
+- **Message/date:** URL import: fix send() type and e2e mock for clipboard read [skip ci] — 2026-12-11 22:58:28 UTC.
+- **Files:** frontend/e2e/wails-mock.ts and frontend/src/modules/transfers.ts.
+- **Code changes:** Adds SetURLImportSpeedLimit to default Wails E2E mock methods and returns an empty value for the Wails Clipboard.Text object/method used by URL review. Changes the local send helper return type from Promise<UploadResult> to ReturnType<typeof importURLToDriveFs>, matching the actual binding contract.
+- **Root cause/motivation:** The previous E2E boot failed when the app applied its saved speed preference and read clipboard text; TypeScript also rejected the manually specified Promise type for the dynamic API helper.
+- **Status:** **Test harness and type correction.** No product logic change.
+- **Classification:** Wails mock completeness; TypeScript typing.
+- **Pros/cons:** Keeps tests aligned with actual runtime calls and uses the API helper's declared return type. The clipboard mock returns empty text, so it does not exercise populated clipboard behavior.
+- **Tests/validation:** No new test file; updates the Wails E2E harness. No CI result claimed.
+- **Follow-up:** Ensure the E2E suite still tests opt-in clipboard handling separately.
+
+## Commit #413 — regenerate Wails bindings for playlist paging, no-space and import options
+
+- **SHA:** [020b9ce4e3ea1b83f016ced91e159589496d2655](https://github.com/silicon-valley-mafia/TDrive/commit/020b9ce4e3ea1b83f016ced91e159589496d2655)
+- **Message/date:** URL import: regenerate bindings [skip ci] — 2026-12-11 22:58:53 UTC.
+- **Files:** Generated backend file models, App API and App model bindings.
+- **Code changes:** Adds playlist Start/NextStart, provider and insufficient_space fields, no-space and Telegram preflight enum states, ListURLImportPlaylistPage App export/call ID, and Extract/MediaExtras fields on URLImportRequest.
+- **Motivation/status:** Bring generated TypeScript types and Wails App exports into sync with #395, #398, #399 and #404.
+- **Classification:** Generated binding synchronization.
+- **Pros/cons:** Corrects the API/type drift introduced by multiple backend additions. Generated enum order is still a known source of churn and is stabilized by #418–#421.
+- **Tests/validation:** Generated code only; no direct generator or workflow result in this commit.
+- **Follow-up:** Verify the official generator produces the same enum order consistently after #418's source consolidation.
+
+## Commit #414 — key remembered source links by Telegram/drive message ID
+
+- **SHA:** [665b2657ea6ff40635d5c7890efac8beec0cb242](https://github.com/silicon-valley-mafia/TDrive/commit/665b2657ea6ff40635d5c7890efac8beec0cb242)
+- **Message/date:** URL import: remember sources by message id [skip ci] — 2026-12-11 23:05:50 UTC.
+- **Files/code:** frontend/src/modules/transfers.ts; changes rememberImportSource from file.id to file.msgId.
+- **Root cause/motivation:** The context-menu source lookup is keyed to the file row's message identity, not the unrelated file ID. Using file.id caused Copy source link not to find the stored mapping.
+- **Status:** **Source provenance key correction.**
+- **Classification:** Frontend identity/key consistency.
+- **Pros/cons:** Aligns the writer key with the message identity used by the file context menu. The code still depends on msgId being present and unique within the drive.
+- **Tests/validation:** One-line correction; no new test or CI result.
+- **Follow-up:** Add an integration test from URL import result through the file context menu and verify the correct source link is offered.
+
+## Commit #415 — hold the whole review until blocked rows are removed
+
+- **SHA:** [103d66d4bd043e843d5af8275feb3dbb39bbd92b](https://github.com/silicon-valley-mafia/TDrive/commit/103d66d4bd043e843d5af8275feb3dbb39bbd92b)
+- **Message/date:** e2e: blocked rows hold the queue until removed [skip ci] — 2026-12-11 23:07:35 UTC.
+- **Files:** frontend/e2e/url-import.spec.ts; adds four lines.
+- **Code changes:** In the first URL import E2E, asserts Queue is disabled while unsafe/no-space rows remain, removes those rows by editing the URL text area down to the valid and cloud URLs, then asserts Queue becomes enabled and reflects count two.
+- **Root cause/motivation:** The initial #411 E2E incorrectly expected the user to queue a valid subset while leaving blocked rows visible. The actual modal contract is stricter: every row in the review must have an allowed/queueable state, or the user must remove the blocked row.
+- **Status:** **E2E contract correction.** Production modal code is unchanged in this commit; #395/#384 already supply the gate.
+- **Classification:** E2E assertion fix; confirmation gating.
+- **Pros/cons:** Prevents accidentally treating blocked/oversized rows as harmless ignored entries and makes the test reflect the all-rows Queue invariant. The text-area edit simulates row removal through list rebuild rather than exercising an explicit row-delete control.
+- **Tests/validation:** E2E expectation changed; no test-run result supplied.
+- **Follow-up:** Keep unit/DOM and E2E Queue gating expectations aligned for unsafe, inaccessible, no-space, too-large and unsupported rows.
