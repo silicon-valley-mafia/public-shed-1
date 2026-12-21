@@ -7784,3 +7784,78 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Browser File review has a 2 GB stage limit in this commit, so it does not yet match the PR-level claim that browser-dropped files can reach the 40 GiB picked-file limit; this requires later verification/follow-up. The stage map is process-local memory, not crash-persistent, and its 20-source cap may interact with concurrently staged items before they are attached to the single review session. The fallback token generator uses timestamp plus a module sequence when crypto.randomUUID is unavailable; collision resistance is weaker than the randomUUID path. The UI reuses copy that describes the cap as “20 URLs” even though the unified list can also contain browser Files/data URIs. Manual WKWebView/WebKitGTK non-file drop delivery is explicitly not claimed in the adjacent session log.
 - **Tests / validation:** The commit adds two source-ownership tests. Exact-SHA workflow lookup for #590 returned no workflow runs in this audit; the next log entry must be checked for any later CI result, and no green run is claimed here. No local frontend tests were run.
 - **Follow-up:** #591 records the mixed browser-review implementation state; subsequent C-U3-7 commits should be checked for test failures, source-cap corrections, cancellation/race handling, and exact-head CI. W-B1 work also continues in parallel; N-W-B1-1 from #589 remains pending until a code diff removes the extra blank line and Static/gofmt passes.
+
+## Commit #591 — record the mixed browser-review implementation and queued CI handover
+
+- **SHA:** [015f2111defca87a4ef18711eba24a07aaf321b3](https://github.com/silicon-valley-mafia/TDrive/commit/015f2111defca87a4ef18711eba24a07aaf321b3)
+- **Message:** U3: record mixed browser review implementation state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:15:49 UTC.
+- **Files changed:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a C-U3-7 implementation checkpoint describing #590's mixed review model: File and data-URI source references are held in a bounded in-memory map until confirmation; URL/File/data-URI entries share one appendable modal; selected entries use the existing browser upload queue and Activity; immediate mode applies to File/data-URI while URL lists remain review-first. It records focused tests for File reference ownership/take-once and data-URI cancellation without backend staging, and states that the broader DOM tests cover review, confirmation, cancel, removal, immediate mode and repeated-drop behavior. It records CI run 48321415193 as queued on the exact #590 code head and says not to add another code commit until that run is inspected.
+- **Root cause / motivation:** Preserve implementation and CI-batch state after the large C-U3-7 integration change, including the remaining manual platform-verification boundary for WKWebView/WebKitGTK non-file drop delivery.
+- **Status:** **Documentation/handover only; no product issue fixed.** The commit documents the implementation and a queued workflow state; it does not change or validate code.
+- **Classification:** Review documentation; implementation checkpoint; CI-batch handover.
+- **Pros:** Captures the actual feature boundary and the test coverage claimed at that point, while explicitly avoiding a manual native non-file-drop claim. Records the next concrete CI inspection step.
+- **Cons / risks:** The queue status is time-sensitive. The workflow ID cited in the log could not be retrieved through the current Actions connector during this audit, so this status remains an attributed handover statement rather than independently confirmed run metadata.
+- **Tests / validation:** [skip ci]. No code changed. The agent log cites run 48321415193 on #590; a direct Actions lookup returned 404 in this audit, so no independent result is claimed.
+- **Follow-up:** #592 contains the immediate progress-event type correction prompted by the #590 frontend typecheck. #593 records that failure and correction; #594 adds mounted-modal DOM coverage.
+
+## Commit #592 — normalize URL-import progress event fields before invoking the numeric progress callback
+
+- **SHA:** [953cdafe981e7b7fc65d28777ec2654253b35cab](https://github.com/silicon-valley-mafia/TDrive/commit/953cdafe981e7b7fc65d28777ec2654253b35cab)
+- **Message:** C-U3-7: normalize browser URL progress event bytes [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:17:42 UTC.
+- **Files changed:** frontend/src/modules/transfers.ts; one callback change.
+- **Code changes:** In browserReviewItemToUpload's URL-backed branch, changes the url_import_progress event listener from forwarding received/total directly into the BrowserImportProgress callback to normalizing both values with Math.max(0, Number(value) || 0). This converts numeric strings and other Number-compatible payloads to numbers, maps NaN/undefined/zero-like invalid values to zero, and clamps negative values to zero before the typed callback is invoked.
+- **Root cause / motivation:** The Wails/runtime event payload types are declared unknown, while BrowserImportProgress expects numeric received/total values. The exact #590 CI handover identifies a TypeScript failure at transfers.ts:775 caused by passing unknown values directly to the numeric callback.
+- **Status:** **TypeScript boundary correction implemented.** The diff resolves the known static type mismatch by making the conversion explicit. It does not itself demonstrate that the full C-U3-7 behavioral tests pass or that all runtime event payloads are valid.
+- **Classification:** Bug fix; runtime-event input normalization; TypeScript correctness.
+- **Pros:** Establishes a typed numeric boundary and prevents negative or nonnumeric values from reaching the progress callback as-is.
+- **Cons / risks:** Number(value) || 0 handles NaN and falsy numeric values, but Math.max(0, Infinity) remains Infinity; the conversion does not explicitly use Number.isFinite. Whether infinite progress values can arise from the Wails event source remains unverified and should be checked if the event contract permits arbitrary data.
+- **Tests / validation:** [skip ci]. No test file changes. The agent log in #593 attributes the correction to run 48321415193's TypeScript error. The current Actions connector returned 404 for that run ID, so the failure/result is attributed to the commit log, not independently verified here. No exact-SHA workflow run was returned for #592.
+- **Follow-up:** #593 records the typecheck failure and notes the correction. The next CI-triggering batch should verify frontend typecheck and then reach Vitest; the rest of the mixed-review behavior remains under test.
+
+## Commit #593 — record the C-U3-7 progress-event typecheck failure and corrective commit
+
+- **SHA:** [69ea5bacce59485ab69d6c7eeefc371966cedbec](https://github.com/silicon-valley-mafia/TDrive/commit/69ea5bacce59485ab69d6c7eeefc371966cedbec)
+- **Message:** U3: record progress event typecheck correction [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:18:19 UTC.
+- **Files changed:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a CI failure/correction checkpoint. It attributes run 48321415193 on #590 to a frontend typecheck failure at transfers.ts:775 because the url_import_progress event values were unknown; Vitest did not run and frontend build plus Go tests/vet were skipped. The log says Generated bindings passed while Android, race, WebKit, Static, Windows, Browser and Linux were still running and Darwin/iOS were queued at that snapshot. It then records #592 as the correction: normalize received/total with nonnegative numeric conversion before invoking the typed progress callback. It marks #592 as code commit 1/4 of the next CI batch and records the current branch head.
+- **Root cause / motivation:** Preserve the failing diagnostic and explain why #592 changes the event callback; distinguish an early typecheck stop from behavioral test results that were never obtained in run 48321415193.
+- **Status:** **Documentation/CI correction only; no product issue fixed by #593.** The actual type fix is #592. This entry does not rerun or validate that fix.
+- **Classification:** CI failure record; test-evidence attribution; session handover.
+- **Pros:** Prevents the missing Vitest run from being described as a product-test pass or failure. Connects the specific TypeScript diagnostic to the exact corrective source commit.
+- **Cons / risks:** The job matrix is a point-in-time agent-log report. The workflow run itself was not independently retrieved: the current Actions connector returned 404 for run 48321415193. Later status changes, including any queued or cancelled lanes, must be checked separately.
+- **Tests / validation:** [skip ci]. No product or test file changed. No exact-SHA workflow exists for this documentation commit in the query performed; the cited run belongs to #590, not #593.
+- **Follow-up:** #594 adds direct DOM coverage for mixed modal contents, append, remove, confirm and Cancel. Continue to track run 48321415193 as historical, attributed evidence only, and verify a later workflow on the corrected head.
+
+## Commit #594 — add mounted DOM tests for mixed URL/File/data-URI modal behavior
+
+- **SHA:** [d4a9914d16b5054989f5b7f826b32d0463df8644](https://github.com/silicon-valley-mafia/TDrive/commit/d4a9914d16b5054989f5b7f826b32d0463df8644)
+- **Message:** C-U3-7: test mixed URL import review modal [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:20:49 UTC.
+- **Files changed:** frontend/src/ui/modals/url-import-modal.dom.test.ts (new, 96 lines).
+- **Code changes:** Adds a mounted Svelte DOM test harness for UrlImportModal. The first scenario constructs a staged File row and a URL row, opens the modal with both, and checks that both names and the combined review count render. It calls appendURLImportReviewItems with a staged data-URI row and confirms that the new row appears and the count increases. It then clicks the URL's Remove URL button, checks that the URL disappears and the count decreases, clicks Queue, and asserts that onConfirm receives only the remaining File and data-URI rows. The second scenario opens the modal with a staged File, clicks Cancel, and asserts that onCancel fires once while onConfirm is not called. Setup and teardown mount/unmount the Svelte component and close the shared modal store.
+- **Root cause / motivation:** #590 changed the modal from URL-only review to a mixed list of pasted URLs and staged browser sources. Unit tests for source ownership do not verify that the actual Svelte component renders the union, updates when new items append, removes the correct entry, and passes the remaining selection to its callback.
+- **Status:** **Focused modal DOM coverage added; not an implementation fix.** This commit tests the modal's view/state contract but does not change production behavior and does not exercise the full transfer/session queue.
+- **Classification:** Regression tests; mounted Svelte DOM coverage; mixed-source review; modal append/remove/confirm/cancel.
+- **Pros:** Exercises the actual mounted UI rather than testing only a pure model; checks mixed File/URL/data-URI rows and the end-user interaction sequence; confirms that removing a URL leaves the other two item types selected.
+- **Cons / risks:** The test calls appendURLImportReviewItems directly and starts from a pre-populated modal store, so it does not prove that successive real browser drop/paste events are correctly captured by BrowserImportReviewSession. The Cancel assertion checks callback routing but not that transfers.ts releases every retained source reference. It also does not cover the 20-item limit or source-map capacity.
+- **Tests / validation:** [skip ci]. Adds two DOM test cases. No exact-SHA workflow result was available in this audit, and no local Vitest run was performed.
+- **Follow-up:** #595 records that this is code commit 2/4 in the next CI batch and calls for source-map ownership/capacity regressions. Verify that the later workflow reaches and passes the new mounted DOM tests.
+
+## Commit #595 — record mounted mixed-review coverage and current C-U3-7 CI-batch state
+
+- **SHA:** [cd53df9e961a2b94e2a19967b0bbd796ce12e803](https://github.com/silicon-valley-mafia/TDrive/commit/cd53df9e961a2b94e2a19967b0bbd796ce12e803)
+- **Message:** U3: record mounted mixed review tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:21:14 UTC.
+- **Files changed:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a C-U3-7 mounted-review checkpoint describing the new mixed-modal tests in #594: File, URL and data-URI entries render together; a later source appends; one URL can be removed; confirmation receives only remaining entries; Cancel invokes the cancel callback. It records #592 and #594 as code commits 1/4 and 2/4 in the current CI batch, excluding log-only commits from that count. It also preserves the prior run 48321415193 diagnostic (TypeScript line 775, fixed in #592) and lists which workflow lanes were reported passing or still not final at the preceding snapshot. The next planned step is to add source-map capacity/ownership regressions and inspect the remaining jobs before the fourth code commit triggers the next workflow.
+- **Root cause / motivation:** Preserve the acceptance-test inventory and four-code-commit workflow budget after the test-first correction and mounted UI coverage were added.
+- **Status:** **Documentation/handover only; no behavior fixed.** The commit records the test suite and CI state but changes no application or test code.
+- **Classification:** Review documentation; test inventory; CI-batch planning.
+- **Pros:** Preserves an exact code-commit count and prevents a log-only commit from being mistaken for a code change. It identifies remaining test gaps around stage-map ownership/capacity and records that browser-engine manual verification is still outstanding.
+- **Cons / risks:** CI results are a snapshot copied from the agent log; the Actions connector returned 404 for run 48321415193 during this audit. The entry does not establish that the #592 fix passed typecheck or that #594's new DOM tests passed.
+- **Tests / validation:** [skip ci]. No test or production code changed. The cited workflow's full conclusion was not independently available, so the reported per-lane outcomes remain attributed rather than verified.
+- **Follow-up:** #596 is the next source commit in the verified sequence. Inspect it for the promised source-map capacity/ownership regression tests, then continue the C-U3-7/W-B1 fixes and record the next exact-head CI result.
