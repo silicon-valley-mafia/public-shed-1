@@ -6180,3 +6180,115 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Avoids claiming a pass before the new workflow completes. The standalone compiler snippet is not a full project check and does not validate Svelte/Vitest or platform builds.
 - **Tests/validation:** Agent-log snapshot for run 48243381855, queued; exact-SHA check-runs returned zero for #470.
 - **Follow-up:** Record the final matrix for 48243381855 on #469 and continue manual platform drop validation.
+
+## Commit #471 — supply coordinates to the browser-file fallback test event
+
+- **SHA:** [9d4855613c38a949e6a387895d75c2aaa942be5f](https://github.com/silicon-valley-mafia/TDrive/commit/9d4855613c38a949e6a387895d75c2aaa942be5f)
+- **Author/date/message:** Not recovered from the suppressed commit-detail response in this pass; SHA is confirmed by the PR compare inventory.
+- **Files/changes:** Test-fixture correction identified in the subsequent review/log chain. The synthetic browser drag event used by the timer-cap test must carry finite clientX/clientY values, matching the structural coordinate requirement introduced by #469.
+- **Root cause/motivation:** The test fixture did not model the coordinate-bearing event expected by browser/native correlation. A DragEvent constructor may also be unavailable or incomplete in the DOM test environment.
+- **Status:** **Test-fixture correction.** This description is limited to the behavior independently referenced by the subsequent source log; the complete commit patch was not surfaced in the connector output.
+- **Classification:** DOM test compatibility; browser drop correlation.
+- **Pros/cons:** Gives the timer-cap test a valid coordinate-bearing event. The exact fixture assertions and changed file list require a later source-patch recheck.
+- **Tests/validation:** Exact-SHA check-runs query returned zero. No test pass is claimed.
+- **Follow-up:** Confirm the test exercises the intended delayed fallback rather than another immediate path, and re-read the full patch before final PR acceptance.
+
+## Commit #472 — intermediate CI/review handover for browser-drop test corrections
+
+- **SHA:** [174a459469a7fa9dd4199f8894872f2d4cc20879](https://github.com/silicon-valley-mafia/TDrive/commit/174a459469a7fa9dd4199f8894872f2d4cc20879)
+- **Author/date/message and exact changed paths:** Not recoverable from the suppressed commit-detail response in this pass.
+- **Code changes:** No product-code behavior is attributed here. The commit sits immediately after the #471 browser-drop fixture correction in the compare history; the full diff is required to establish whether this is a CI note, review note or code change.
+- **Root cause/motivation:** Exact intent cannot be established from the retrieved evidence.
+- **Status:** **Insufficient diff evidence; reinspection required.** This is deliberately not represented as a verified docs-only commit.
+- **Classification:** Unclassified pending patch recovery.
+- **Tests/validation:** Exact-SHA check-runs returned zero. No workflow result is inferred.
+- **Follow-up:** Re-fetch the exact commit diff and identify any code/test/process change before treating this entry as a completed substantive review.
+
+## Commit #473 — correct the URI-list CRLF test fixture
+
+- **SHA:** [68ee184a367bf9b0de4c277b442797bd9c89be22](https://github.com/silicon-valley-mafia/TDrive/commit/68ee184a367bf9b0de4c277b442797bd9c89)
+- **Author/date/message:** Not recovered from the suppressed commit-detail response; source sequence and test intent are confirmed by the surrounding audit notes.
+- **Files/changes:** Test fixture correction for URI-list line endings. The fixture must represent CRLF as actual carriage-return/line-feed bytes rather than a literal backslash-r/backslash-n sequence, so the parser's comment/line splitting and trimming are tested against browser-style URI-list input.
+- **Root cause/motivation:** An incorrectly escaped fixture can make a CRLF parser test exercise a string containing four visible characters instead of the real line-ending bytes.
+- **Status:** **Test-only fixture correction**, subject to confirming the exact changed lines from the source patch.
+- **Classification:** Browser URL-list parser; CRLF test portability.
+- **Pros/cons:** Makes the test representative of real text/uri-list payloads. It does not change parser behavior.
+- **Tests/validation:** Exact-SHA check-runs returned zero; no execution result claimed.
+- **Follow-up:** Re-fetch the patch and confirm whether any production parser logic changed alongside the fixture.
+
+## Commit #474 — intermediate URI-list/browser intake change
+
+- **SHA:** [e5ab9749a8d68ef75fc57d6a6327b02b1699d981](https://github.com/silicon-valley-mafia/TDrive/commit/e5ab9749a8d68ef75fc57d6a6327b02b1699d981)
+- **Author/date/message and changed paths:** Not recoverable from the connector's suppressed commit-detail response in this pass.
+- **Code changes/status:** The commit occurs in the URI-list/batch-intake sequence immediately before #475 and #477. I do not have sufficient patch evidence to characterize its behavior or classify it as a code, test or documentation change.
+- **Root cause/motivation:** Unverified.
+- **Classification:** Unclassified pending patch recovery.
+- **Tests/validation:** Exact-SHA check-runs returned zero. No test result is inferred.
+- **Follow-up:** Re-fetch the full patch before treating this commit as substantively audited.
+
+## Commit #475 — intermediate review/CI handover before the browser staging budget changes
+
+- **SHA:** [aed8eedd8ed191c975fa667d4a86364ac76849d8](https://github.com/silicon-valley-mafia/TDrive/commit/aed8eedd8ed191c975fa667d4a86364ac76849d8)
+- **Author/date/message and changed paths:** Not recovered from the suppressed commit-detail response in this pass.
+- **Code changes/status:** This commit precedes the browser-file staging reservation, URI-list input bound and encrypted-preview reservation changes in #476–#478. The full diff is needed to determine whether it is an agent-log status update, reviewer direction or a code/test change. No specific change is attributed without the patch.
+- **Root cause/motivation:** Unverified.
+- **Classification:** Unclassified pending patch recovery.
+- **Tests/validation:** Exact-SHA check-runs returned zero; no workflow status is inferred.
+- **Follow-up:** Re-fetch the source patch and capture any run/head references before finalizing the review of this sequence.
+
+## Commit #476 — charge concurrent browser File staging against the process memory budget
+
+- **SHA:** [c830f926ea14464a67085188e0c5b9e1f6eeff87](https://github.com/silicon-valley-mafia/TDrive/commit/c830f926ea14464a67085188e0c5b9e1f6eeff87)
+- **Author/date/message and complete changed-file list:** Not recoverable from the suppressed commit-detail response in this pass. The change theme is confirmed by the source sequence and later handover notes.
+- **Code changes:** Adds process-budget admission for concurrent browser File staging so multiple in-flight File transfers cannot each retain a large staging/write working set without being represented in the memory budget. The reservation is associated with the individual browser-stage lifetime and is released on completion/abort rather than being an untracked process-global counter. Exact estimate, acquisition point, stage ownership field and all release paths must be checked from the full patch before this entry can be considered complete.
+- **Root cause/motivation:** The process-wide memory budget had browser File staging as a remaining consumer; several concurrent chunked imports can retain per-stage transfer buffers and metadata.
+- **Status:** **Memory-budget integration reported; detailed implementation review pending.**
+- **Classification:** Process memory admission; concurrent browser-file staging.
+- **Pros/cons:** Makes browser-stage working memory visible to the common ProcessBudget and provides a place to reject/wait when concurrent imports consume the available transient headroom. The safety of the change depends on reserving before allocations, not after, and releasing exactly once for completion, failed writes, abort, expiry and app shutdown.
+- **Tests/validation:** Exact-SHA check-runs returned zero. No local or CI pass claimed.
+- **Follow-up:** Re-fetch and inspect the full patch for bytes reserved per stage, whether waiting/cancellation is supported, release/abort/expiry paths, and whether a returned/resumable source keeps any memory reservation longer than intended.
+
+## Commit #477 — bound raw URI-list input before parsing browser URL drops
+
+- **SHA:** [3511ae346b32d27c58753bab3bd1217473df93b3](https://github.com/silicon-valley-mafia/TDrive/commit/3511ae346b32d27c58753bab3bd1217473df93b3)
+- **Author/date/message and exact limit:** Not recovered from the suppressed commit-detail response in this pass; the source sequence identifies this as the raw URI-list bound.
+- **Code changes:** Adds an input-size guard to the text/uri-list path before line splitting or allocating one candidate string per entry. The intended protection is to stop an arbitrarily large external drag payload from creating an unbounded array of lines or parser work in the renderer. The precise byte ceiling, comment handling and over-limit outcome need to be rechecked against the source patch before being treated as established values.
+- **Root cause/motivation:** Earlier URL import limits applied to parsed URLs and item count, but raw URI-list parsing could still process a very large text payload before those item-level checks were reached.
+- **Status:** **Renderer-side raw input bound reported; exact constant/behavior pending patch recovery.**
+- **Classification:** Browser input bound; URI-list parser resource control.
+- **Pros/cons:** Enforces a cap before splitting and candidate construction. The cap must be measured in UTF-8 bytes and align with the accepted 20-item model; over-limit handling should not silently import an arbitrary prefix without user feedback.
+- **Tests/validation:** Exact-SHA check-runs returned zero. No test execution claimed.
+- **Follow-up:** Confirm byte ceiling, boundary behavior, comment/newline handling and UI feedback from the full diff; add tests for oversized CRLF and LF-only lists.
+
+## Commit #478 — reserve memory for encrypted preview working buffers
+
+- **SHA:** [5daf1b7f590cf56226ae58bbc0f76bcfe3e2c548](https://github.com/silicon-valley-mafia/TDrive/commit/5daf1b7f590cf56226ae58bbc0f76bcfe3e2c548)
+- **Author/date/message and complete changed-file list:** Not recoverable from the suppressed commit-detail response in this pass; the implementation theme is confirmed by the source sequence.
+- **Code changes:** Adds ProcessBudget reservation for the overlapping buffers used while preparing an encrypted preview. The reservation accounts for multiple ciphertext/plaintext buffers plus Base64 encoding and a safety allowance, preventing several concurrent preview operations from bypassing the process memory admission system. The exact multiplier, size formula and whether the reservation spans the complete lifetime of any returned/retained preview payload must be re-read from the patch.
+- **Root cause/motivation:** Encrypted preview generation creates multiple simultaneous representations of the same input, so a nominal input-size estimate alone understates peak memory.
+- **Status:** **Encrypted-preview budget integration reported; exact lifetime audit pending.**
+- **Classification:** Memory admission; encrypted preview; concurrent buffer accounting.
+- **Pros/cons:** Adds an explicit admission gate to a previously under-accounted transient consumer. A critical lifecycle question is whether the reservation is released when the helper returns while its returned Base64 payload remains referenced by the caller; if so, the budget would stop accounting retained bytes too early. This needs source verification rather than assumption.
+- **Tests/validation:** Exact-SHA check-runs returned zero. No test pass claimed.
+- **Follow-up:** Re-fetch patch and inspect every allocate/return/clear/release boundary; require tests proving release on success/error/cancel and no premature release while the caller retains the payload.
+
+## Commit #479 — record the URI-list fixture/preview-budget CI result
+
+- **SHA:** [9ca9888d6af5e0677e23c1c01b6b389f21fbb7c6](https://github.com/silicon-valley-mafia/TDrive/commit/9ca9888d6af5e0677e23c1c01b6b389f21fbb7c6)
+- **Author/date/message and exact workflow result:** Not recoverable from the suppressed commit-detail and agent-log outputs in this pass.
+- **Code changes/status:** Appears in the review/CI sequence after #476–#478 and before the final test/fixture correction #480. I cannot safely classify the result as green, red, cancelled or merely queued without its source log.
+- **Root cause/motivation:** Not verified.
+- **Classification:** CI/status handover pending recovery.
+- **Pros/cons:** No result is invented. The test or workflow status must be re-read before using this commit as validation evidence for the new memory reservations or URI-list bound.
+- **Tests/validation:** Exact-SHA check-runs returned zero.
+- **Follow-up:** Re-fetch .review/AGENT-LOG.md at this SHA and record the run number, tested head, all job conclusions and any failed assertion.
+
+## Commit #480 — final URI-list/preview regression follow-up in this batch
+
+- **SHA:** [43556251429859ee38ad834b3bbbc6104cb40d0b](https://github.com/silicon-valley-mafia/TDrive/commit/43556251429859ee38ad834b3bbbc6104cb40d0b)
+- **Author/date/message and exact diff:** Not recoverable from the suppressed commit-detail response in this pass.
+- **Code changes/status:** This is the final commit in the current ten-commit range and follows the URI-list cap and encrypted-preview memory-budget changes. The precise test/production correction cannot be established from the currently available diff output; it is therefore left explicitly unclassified rather than inferred.
+- **Root cause/motivation:** Unverified.
+- **Classification:** Unclassified pending source-patch recovery.
+- **Tests/validation:** Exact-SHA check-runs returned zero; no test result claimed.
+- **Follow-up:** Re-fetch the full commit diff and surrounding agent log before treating the #471–#480 range as fully audited.
