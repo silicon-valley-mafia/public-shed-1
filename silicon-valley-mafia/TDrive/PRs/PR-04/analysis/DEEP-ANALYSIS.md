@@ -6,8 +6,8 @@
 - **Base:** master — d1f8b257f2aecebbbc2da542b2f4d17df86d3c24
 - **Head at this checkpoint:** integration/pr2-pr3 — aa116db5aac68eb72e04f0a2c99f4c89200811dd
 - **Live PR metadata:** 1,079 commits; 663 changed files; +90,198 / −2,458; open, unmerged, not draft, and reported mergeable.
-- **Audit status:** In progress. The destination ledger is documented through #898. Last inspected source commit: #898, ff5c0f9661d9f630706da97009007fa49eb0f524. Next source commit #899: 4d58656496fac000e28a4310253ba89978a87bd6. There are 181 commits remaining against the recorded 1,079-commit inventory.
-- **Count qualification:** The exact base-to-head compare for the recorded base and head returned `ahead_by=1079`, `total_commits=1079`, and a merge base equal to the exact base SHA. The 1,079 commit inventory count is therefore verified for this head. Re-run the compare if the PR head moves. Earlier commit entries were present before this session or covered by previous checkpoints; they have not all been independently re-audited in this session.
+- **Audit status:** In progress. The destination ledger now contains 1,078 contiguous, uniquely SHA-labelled numbered records (#1–#1078), with #1078 equal to the live head SHA. The GitHub compare reports 1,079 commits ahead, so one compare-list SHA remains unmatched to the numbered ledger. No #1079 entry is being invented while that identity is unresolved.
+- **Count qualification:** The exact base-to-head compare for the recorded base and head returned `ahead_by=1079`, `total_commits=1079`, and a merge base equal to the exact base SHA. The compare count is verified for this head, but a full source/ledger SHA-set reconciliation is still needed before claiming 1,079/1,079 documentation. Re-run the compare if the PR head moves. Earlier commit entries were present before this session or covered by previous checkpoints; they have not all been independently re-audited in this session.
 
 ## Objective and scope
 
@@ -93,7 +93,7 @@ These 40 commits continue the same three cross-cutting audit streams:
 - **Disk-full encrypted upload (#720):** W-19 injects an ENOSPC-style error through WriteCiphertextTemp after confirming the selected custom cache. It asserts the encrypted upload stops before Telegram send and leaves source and pre-existing files untouched. This is an injected hook failure, not a physically full filesystem or quota test.
 - **CI evidence quality:** Source-log snapshots attribute run 48362189885 to the pre-fix #710 head and report the W-08/W-12 assertion failures corrected in #711. Run 48364679105 on #714 is reported with compile/test failures from a missing bytes import corrected in #715. Run 48366084536 was only active on #719 at the last recorded poll. These are historical handover claims, not independently retrieved terminal results for #720. No local Go/Vitest/build tests were run during this audit.
 
-## Additional patterns from commits #721–#898
+## Additional patterns from commits #721–#1078
 
 - **Cache-path identity and cleanup ownership (#721–#760, #831, #834–#838, #843, #851, #863, #865–#866):** The history separates Windows 8.3 alias test defects from a real CacheDir spelling inconsistency. SetCache/SetCustomCache canonicalization, alias-aware same-directory comparison and symlink-preserving Lstat-first handling address path stability without erasing fail-closed checks. Tests cover default/custom restart transitions, marker mismatch/replacement volumes, missing/read-only/non-directory cache children, foreign directories with owned-looking temp names and owned-only cleanup. #851 adds bounded Windows retries for root-relative cache-workspace removal and bumps Go to 1.26.12. Several test-only path/gofmt follow-ups exist; do not infer Windows validation from a run that stopped before updater/file-service tests.
 - **U3 drag/drop and transfer ownership (#721–#784):** Private row MIME markers become authoritative over generic Files/text payload types in both dragover and drop; external text/plain URL drags remain accepted when the private marker is absent. Wails runtime itself calls preventDefault for Files payloads, which is why those tests assert the captured Wails stack rather than treating defaultPrevented as app consumption. Tests cover contenteditable inheritance, clipboard FileList and item-only File paste, selective URL/File/data-URI confirmation, and discard-versus-acquire semantics for removed staging rows. Native OS/WebView drag transport remains distinct from synthetic DOM coverage.
@@ -134,9 +134,10 @@ No local Go, frontend, race, build or platform tests were run as part of this do
 
 ## Continuation checkpoint
 
-- **Documented through:** commit #898, ff5c0f9661d9f630706da97009007fa49eb0f524.
-- **Next source commit:** #899, 4d58656496fac000e28a4310253ba89978a87bd6.
-- **Remaining by verified compare count:** 181 commits after #898 at the recorded 1,079-commit head; rerun the compare if the PR head moves.
-- **Next action:** inspect #899's full metadata/diff and continue in bounded chronological batches. Reconcile exact-head CI for the URL-import hardening, playlist/prefetch, Archive and cache-storage features before describing them as validated.
+- **Documented through:** numbered commit #1078, SHA aa116db5aac68eb72e04f0a2c99f4c89200811dd (the live PR head).
+- **Numbered ledger:** 1,078 contiguous entries, 1,078 distinct SHA labels, no numbered gaps or duplicates.
+- **Compare discrepancy:** GitHub's base-to-head compare reports 1,079 commits ahead. One compare-list SHA remains unmatched to the numbered ledger. Identify it before adding a supplemental numbered record or declaring the audit complete.
+- **PR state at last check (2026-12-21):** open, unmerged, not draft, reported mergeable; 663 changed files, +90,198 / −2,458.
+- **Validation:** No local Go, frontend, race, build, Android or Wails-generation tests were run during this documentation pass. No terminal all-platform CI result for the exact head was independently established.
 
 See ../commits/COMMITS.md for the chronological commit ledger, ../../PROJECT-TRACKER.md for project status, and ../README.md / ../../METHODOLOGY.md for scope and documentation rules.
