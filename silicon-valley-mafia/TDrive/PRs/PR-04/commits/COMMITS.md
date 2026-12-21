@@ -10051,3 +10051,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The helper currently has a void signature while call sites negate its result. Until the signature returns a boolean (or the call sites are restructured), this test file will not compile. The changed assertions also need exact-head Windows and cross-platform verification.
 - **Tests / validation:** [skip ci]. The source log records run 399 (48366084536) as failing three W-14/W-15/W-16 assertions on Windows because of short/long path spelling. No validation result for #730 is available in the inspected source log; no local Go test was run in this documentation task.
 - **Follow-up:** Inspect #731 for the helper-signature correction and subsequent W-21 logout cleanup work. Do not treat the W-18 Windows test correction as validated until a later exact-head run passes.
+
+## Commit #731 — return a boolean from the daemon directory-identity test helper
+
+- **SHA:** [41e8df447e7e06d886e552053bd4bd0234f6289f](https://github.com/silicon-valley-mafia/TDrive/commit/41e8df447e7e06d886e552053bd4bd0234f6289f)
+- **Parent:** 62054e68d0ffd4bab00a6e5450e919a2aadb173b (#730).
+- **Message:** W-18: return directory identity result from test helper
+- **Author/date:** Deepesh J — 2026-12-09 18:15:39 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/daemon/cache_location_test.go (12 additions, 11 deletions).
+- **Code changes:** Renames the helper to sameDirectory and changes its signature to return bool. It Stats both paths, verifies both resolve to directories, returns false after fatal diagnostics for invalid/stat-error cases, and returns os.SameFile for the final identity comparison. All seven call sites are changed to use the boolean helper. The SPEC-MATRIX updates the W-18 note to say the assertions use boolean os.SameFile checks.
+- **Root cause / motivation:** #730 introduced a test-helper compile defect: it declared a void function but its callers used the result with logical negation. This follow-up repairs that mismatch while retaining the Windows short-name-safe comparison.
+- **Status:** **Test-only compile correction; no production cache code changed.**
+- **Classification:** Go test compile repair; Windows path identity portability.
+- **Pros:** The helper now has a type-compatible contract and tests the identity of existing directories rather than comparing path spellings.
+- **Cons / risks:** The os.SameFile change only makes the tests portable; the later reviewer finding in #739 shows the production CacheDir() string itself can change across preference reload.
+- **Tests / validation:** No [skip ci] marker; source AGENT-LOG says this is code commit 4/4 and the CI trigger for W-18/W-19/W-20. Run 399 (48366084536) is reported as having failed Windows on the earlier test assertions, with core status elsewhere recorded as passing/in progress/queued. No terminal result for the #731 head was independently retrieved and no local Go test was run here.
+- **Follow-up:** #738 adjusts the analogous W-20 post-restart assertion; #739 then elevates the path-spelling difference to a production consistency issue.
+
+## Commit #732 — assert external File-drop bubbling by payload types, not defaultPrevented
+
+- **SHA:** [0bc9eabae03248e6a08492db18426f9c9dbd295f](https://github.com/silicon-valley-mafia/TDrive/commit/0bc9eabae03248e6a08492db18426f9c9dbd295f)
+- **Parent:** f3a4f4298d6df81869495d58c07c1a4222781a5d (#729); U3 drag/drop correction branch.
+- **Message:** U3: assert external File drops still bubble past row handling [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:17:55 UTC.
+- **Files changed:** frontend/src/modules/file-list.desktop.dom.test.ts (7 additions, 3 deletions).
+- **Code changes:** Replaces the folder-row File-drop test's assertion that each synthetic drop event must have defaultPrevented=false. The window-level listener now records the DataTransfer MIME types for each bubbled drop. The test asserts both external payloads reach window with their original types, while canDropOnFolder and performDropMove remain uncalled.
+- **Root cause / motivation:** Run 48370213039 showed that a host/browser drag path may set defaultPrevented before the event reaches the row handler, even though the event still bubbles. That flag cannot distinguish row-handler consumption from upstream host behavior.
+- **Status:** **Test oracle correction; no production drag/drop code changed.**
+- **Classification:** Frontend DOM test correction; external File propagation.
+- **Pros:** Tests the actual contract (bubbling and absence of internal folder-move side effects) instead of inferring ownership from a browser-controlled cancellation flag.
+- **Cons / risks:** The synthetic event still does not prove the native OS/WebView event route; it only makes the DOM test assertion more robust.
+- **Tests / validation:** [skip ci]. Source AGENT-LOG attributes the original assertion failure to run 48370213039: 2,563 tests passed and one folder-row assertion failed; TypeScript typecheck and lint passed. This audit did not run Vitest.
+- **Follow-up:** #733 records the corrected failure analysis; #734 adds unsupported plain-text feedback coverage.
+
+## Commit #733 — record the external File-drop test-oracle correction
+
+- **SHA:** [177dc355c684ff29aca336a2b135525de836f88e](https://github.com/silicon-valley-mafia/TDrive/commit/177dc355c684ff29aca336a2b135525de836f88e)
+- **Parent:** 0bc9eabae03248e6a08492db18426f9c9dbd295f (#732).
+- **Message:** U3: record external File folder-drop test oracle fix [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:18:25 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (18 additions, 1 deletion).
+- **Code changes:** Updates the agent log with the run 48370213039 frontend result and #732's correction. It records that the File drop was defaultPrevented by host/browser handling but still reached the window listener, so the corrected test observes bubbled MIME types and verifies that no internal folder-drop callbacks are used. The log also records other jobs as Browser, Android, Generated bindings, targeted race and Static/security success; Linux and Windows were in progress at the poll, with Darwin/iOS/WebKit queued.
+- **Root cause / motivation:** Preserve the true failing assertion and the evidence-based correction without treating upstream defaultPrevented as proof of TDrive row-handler consumption.
+- **Status:** **Agent-log/handover only; no test or production behavior changed.**
+- **Classification:** CI failure analysis; test-oracle handover.
+- **Pros:** Explicitly separates the frontend coverage failure from the jobs already reported successful or still running.
+- **Cons / risks:** Run status is a source-log snapshot; it does not prove all platform lanes completed or the corrected head is green.
+- **Tests / validation:** [skip ci]. No local test command was run in this documentation audit.
+- **Follow-up:** #734 and #735 add adversarial text/plain and mixed Files/private-marker cases before the next production classifier correction.
+
+## Commit #734 — test unsupported plain-text feedback when internal drag state is stale
+
+- **SHA:** [76aa94d2e64c52945f83b16948a37b8a597074d0](https://github.com/silicon-valley-mafia/TDrive/commit/76aa94d2e64c52945f83b16948a37b8a597074d0)
+- **Parent:** 177dc355c684ff29aca336a2b135525de836f88e (#733).
+- **Message:** U3: cover unsupported plain-text drops with stale drag state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:19:47 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (26 additions).
+- **Code changes:** Adds a DOM test with stale internal dragState and a text/plain payload containing a non-URL string. It requires dragover to be accepted, the browser overlay to become visible, and drop to produce the explicit warning “Browser item cannot be imported” with guidance to drop a direct HTTP/HTTPS file link or image/video. It also asserts the URL importer is not called.
+- **Root cause / motivation:** Accepting text/plain as an external payload must not be limited to valid URLs. Unsupported plain text should reach the drop handler and receive explicit feedback, rather than be silently rejected by the stale-state guard.
+- **Status:** **Test-only regression coverage; no production handler changed.**
+- **Classification:** Frontend DOM test; unsupported external text feedback; stale drag-state handling.
+- **Pros:** Tests both dragover acceptance and the correct unsupported-payload UX response.
+- **Cons / risks:** The test exercises a synthetic DOM DataTransfer; real browser/native delivery remains a separate validation requirement.
+- **Tests / validation:** [skip ci]. No local Vitest run or exact-head CI result for #734 was independently obtained.
+- **Follow-up:** #735 adds the Files-plus-private-marker inverse case; #736 changes the production classifier to make the private marker authoritative.
+
+## Commit #735 — keep marker-bearing Files drags out of the browser import overlay
+
+- **SHA:** [badccebc8ff804eb85bca26b61ae4d8721b9e3e4](https://github.com/silicon-valley-mafia/TDrive/commit/badccebc8ff804eb85bca26b61ae4d8721b9e3e4)
+- **Parent:** 76aa94d2e64c52945f83b16948a37b8a597074d0 (#734).
+- **Message:** U3: keep marker-bearing Files drags out of the browser overlay [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:20:37 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (24 additions).
+- **Code changes:** Adds an adversarial test with dragState cleared and a DataTransfer advertising Files, text/plain=tdrive-move and the private application/x-tdrive-row-move marker. It expects dragover and drop not to be captured, the browser overlay to remain hidden, and no browser File, URL, data-URL or notification callbacks to execute.
+- **Root cause / motivation:** A generic Files MIME type must not override TDrive's private internal row-move protocol when a native host exposes both kinds of data on the same DataTransfer.
+- **Status:** **Test-first adversarial coverage; no production code changed in this commit.**
+- **Classification:** Drag/drop negative regression; private marker precedence over generic MIME types.
+- **Pros:** Covers the mixed Files + private marker case after transient dragState has been cleared.
+- **Cons / risks:** Relies on synthetic payload construction; actual host/browser custom MIME preservation still needs platform verification.
+- **Tests / validation:** [skip ci]. The test-first change has no independent local or exact-head CI result in this audit.
+- **Follow-up:** #736 changes both drag classification paths to reject any payload carrying the private marker before considering generic external MIME types.
+
+## Commit #736 — make the private row marker authoritative over generic external MIME types
+
+- **SHA:** [971a08ea58417c0f3e874c5649cf86db7989480a](https://github.com/silicon-valley-mafia/TDrive/commit/971a08ea58417c0f3e874c5649cf86db7989480a)
+- **Parent:** badccebc8ff804eb85bca26b61ae4d8721b9e3e4 (#735).
+- **Message:** U3: make the private row marker override external MIME types
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:21:18 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.ts (7 additions, 7 deletions).
+- **Code changes:** Moves the internal marker check ahead of the generic external MIME-type test in both hasExternalDropPayload and isSupportedDrag. If application/x-tdrive-row-move is present, the event is immediately classified as internal/unsupported by the browser overlay, even when Files or another external type is also offered. Otherwise the classifier continues to recognize generic external types and text/plain. This makes the private marker take precedence over the generic Files type in the mixed payload case.
+- **Root cause / motivation:** The #727 classifier accepted a payload containing Files before checking whether the private row-move marker was also present. A mixed payload could therefore flash or enter the browser import overlay after dragState cleared.
+- **Status:** **Production frontend classifier correction backed by the #734/#735 regression tests.**
+- **Classification:** Browser drag/drop control flow; private row-marker precedence.
+- **Pros:** Makes the private marker authoritative across both supported-drag and stale-state checks, rather than relying on text/plain values or the transient dragState.
+- **Cons / risks:** The behavior depends on the native host retaining the private MIME marker. If a platform strips it, generic Files handling can still misclassify an internal drag; real OS/WebView coverage remains important.
+- **Tests / validation:** No [skip ci] marker. Source AGENT-LOG later attributes run 48372808062 to this exact head, initially queued; the terminal result was not independently retrieved here. No local Vitest run was performed.
+- **Follow-up:** #737 records the U3 batch and new run; #738 fixes the W-20 test's Windows short/long path comparison.
+
+## Commit #737 — record the private-marker precedence regression batch and CI trigger
+
+- **SHA:** [b5dc1691e5ba2c84aabd7d08416078c7fc974269](https://github.com/silicon-valley-mafia/TDrive/commit/b5dc1691e5ba2c84aabd7d08416078c7fc974269)
+- **Parent:** 971a08ea58417c0f3e874c5649cf86db7989480a (#736).
+- **Message:** U3: record marker precedence regression batch [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:22:11 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Records the completed U3 correction batch: #732 changes the external File-drop test to assert bubbling and no internal move rather than defaultPrevented=false; #734 tests unsupported text/plain feedback; #735 tests Files plus private marker; #736 makes the private marker override generic external MIME types. It records exact-head run 48372808062 created on #736 and queued at the first poll. It also says the working tree and diff check were clean.
+- **Root cause / motivation:** Preserve the four-commit code grouping and exact CI-triggering head after correcting the prior coverage failure and strengthening marker precedence.
+- **Status:** **Agent-log/CI handover only; no behavior changed.**
+- **Classification:** U3 batch checkpoint; CI handover.
+- **Pros:** Records the corrected test oracle and the intended test matrix for the mixed Files/private-marker case.
+- **Cons / risks:** The workflow had only been seen queued at first poll; this does not prove the batch passed, and native WebView drag delivery remains owner-manual.
+- **Tests / validation:** [skip ci]. No local frontend test was run during this audit.
+- **Follow-up:** Retrieve terminal results for run 48372808062 before treating U3 as validated; continue the W-20 Windows test correction in #738.
+
+## Commit #738 — compare the post-restart W-20 cache path by directory identity
+
+- **SHA:** [5e8b6121d66b6381f5e32bca39744dfbd580c3e6](https://github.com/silicon-valley-mafia/TDrive/commit/5e8b6121d66b6381f5e32bca39744dfbd580c3e6)
+- **Parent:** 41e8df447e7e06d886e552053bd4bd0234f6289f (#731); parallel W-20 cache-test branch.
+- **Message:** W-20: compare restarted cache root by directory identity [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 18:22:12 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (7 additions, 3 deletions).
+- **Code changes:** Replaces the W-20 test's post-restart filepath.Clean string comparison with os.Stat of both the selected-after-restart path and the harness's expected cache path, checks both are directories, and compares them using os.SameFile. Diagnostics now include both stat errors and the original CacheDir error. The SPEC-MATRIX records the same Windows 8.3 alias issue and the identity-based test correction.
+- **Root cause / motivation:** Run 401 (48371667802) on #731's head reportedly failed Windows only in TestWritePathHarnessCrashRestartCleansOnlyOwnedCacheTemps because the canonical long path after reload and the harness's short TempDir spelling named the same directory but differed as strings.
+- **Status:** **Test-only Windows portability correction; no production CacheDir behavior changed.**
+- **Classification:** Restart test portability; filesystem path identity.
+- **Pros:** Corrects the same class of path-string comparison that #731 fixes in daemon tests.
+- **Cons / risks:** This test-side identity check masks the fact that the product returns inconsistent path spellings across the pre-reload and post-reload selection routes; the reviewer explicitly identifies that as a separate production defect in #739.
+- **Tests / validation:** [skip ci]. Source AGENT-LOG attributes run 48371667802 to #731 and reports Tests/frontend, Static, Generated bindings and Android passed, while Windows failed at this W-20 assertion; other jobs remained active/queued at the logged poll. No local Go test or exact-head result for #738 was obtained here.
+- **Follow-up:** #739 raises the CacheDir spelling difference as a product-level defect and requests canonicalization plus a cleanup-alias safety audit.
+
+## Commit #739 — identify inconsistent CacheDir path spelling as a product-level defect
+
+- **SHA:** [618a12fc24e7e6f44e81524a6532a024aee018f8](https://github.com/silicon-valley-mafia/TDrive/commit/618a12fc24e7e6f44e81524a6532a024aee018f8)
+- **Parent:** 5e8b6121d66b6381f5e32bca39744dfbd580c3e6 (#738).
+- **Message:** review: W-18 follow-up - CacheDir() spelling differs before/after restart (product) [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 18:22:51 UTC.
+- **Files changed:** .review/REVIEW.md only (19 additions).
+- **Code changes:** Adds a reviewer finding based on run 48371667802. The daemon path-identity correction made backend/daemon green, but W-20 still failed because the product's own CacheDir() value differed before and after reload: initial SetCache/SetCustomCache preserved the caller's 8.3 path spelling, while LoadCustomCacheLocation canonicalized via filepath.EvalSymlinks. The reviewer asks to canonicalize the base consistently in SetCache/SetCustomCache, audit product cleanup/root overlap comparisons for mixed aliases, and add a Windows-meaningful regression verifying CacheDir() spelling stability and that a pending cleanup entry for an active cache cannot delete it.
+- **Root cause / motivation:** The failed W-20 assertion was not merely a faulty expected path: the test's initial h.selectedCache value came from the product's CacheDir() before simulated restart, and a later CacheDir() after persisted reload returned a different spelling for the same physical directory. This exposes a real API consistency defect.
+- **Status:** **Reviewer finding only; no source code changed. Product-level issue remains open at this commit.**
+- **Classification:** Product defect; cache path canonicalization; cleanup overlap safety; Windows-only reproducibility.
+- **Pros:** Correctly distinguishes the daemon test's resolved short-name issue from the separate product behavior difference and points to potential cleanup safety consequences.
+- **Cons / risks:** If pending-cache-cleanup records and active cache roots are compared as raw strings, two aliases for the same directory could be treated as distinct; a previous-cache cleanup operation could then remove data in the active cache. The review note requests code and regression coverage, not just a test oracle change.
+- **Tests / validation:** [skip ci]. Reviewer attributes the W-20 failure to run 48371667802 on #731 and notes backend/daemon was green after #731; Windows still failed in backend/datadir. The CI run was not independently retrieved terminally.
+- **Follow-up:** #740 records this priority change. Inspect subsequent commits for production canonicalization and path-overlap tests before closing W-18/W-20.
+
+## Commit #740 — record the CacheDir path-spelling defect and reprioritize the cache workstream
+
+- **SHA:** [7c063b76868a90fb8cd77b1b178181d325231af4](https://github.com/silicon-valley-mafia/TDrive/commit/7c063b76868a90fb8cd77b1b178181d325231af4)
+- **Parent:** 618a12fc24e7e6f44e81524a6532a024aee018f8 (#739).
+- **Message:** W-18: record cache path spelling defect [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:27:08 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions).
+- **Code changes:** Records the reviewer finding from #739 as the current highest-priority defect. The log states that the W-20 test-only identity adjustment does not remove the production inconsistency: SetCache/SetCustomCache preserve caller spelling while LoadCustomCacheLocation canonicalizes via EvalSymlinks. It reports run 48371667802 on #731 with frontend/static/bindings/Android success and Windows failure at W-20 path equality; other lanes were still running or queued at the last poll. It directs the next work to canonicalize cache base selection, audit cache-root equality/overlap cleanup logic, and add a Windows regression proving stable CacheDir spelling and protection of the active cache from pending cleanup.
+- **Root cause / motivation:** Keep the high-priority product finding ahead of the planned W-21/W-22 scenarios and prevent the team from closing the issue with test-only path identity work.
+- **Status:** **Agent-log handover only; no runtime or test code changed.**
+- **Classification:** Defect prioritization; cache path identity/canonicalization handover.
+- **Pros:** Correctly elevates the path spelling difference from a portability nuisance to a potential cleanup-safety concern.
+- **Cons / risks:** The issue is documented but not yet fixed by the commits through #740.
+- **Tests / validation:** [skip ci]. It references prior run 48371667802 as source-log evidence, not a terminal result independently obtained here. No local Go test was run in this documentation task.
+- **Follow-up:** #741 should be checked for the first corrective action on CacheDir/SetCache/SetCustomCache canonicalization and pending-cache cleanup alias handling.
