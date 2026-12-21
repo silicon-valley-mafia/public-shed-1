@@ -4626,3 +4626,65 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Exact concurrency equality relies on the test server's timed overlap; implementation must handle cancellation and preserve a result for every input when individual preflights fail.
 - **Tests / validation:** This is code commit 4/4 and omits [skip ci], triggering the F1 red-baseline workflow. No passing test result claimed.
 - **Follow-up:** Inspect the exact-head CI failures from the deliberately incomplete Resolve/ResolveMany stubs; implement preflight using existing pinned URL dialing/redirect validation and a bounded four-worker scheduler in the next batch.
+
+
+## Commit #319 — record F1 session recovery and red-baseline CI
+
+- **SHA:** [d6c3c9d3676dc88b0071e94ff3bb3ab1be540b47](https://github.com/silicon-valley-mafia/TDrive/commit/d6c3c9d3676dc88b0071e94ff3bb3ab1be540b47)
+- **Message:** F1: record session-start recovery state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:54:20 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the F1 test-first batch as 4/4 code commits: #314 preflight result states and HEAD/Range/SSRF tests, #315 the 10-second timeout field, #316 unknown-size/DNS/deadline tests, and #318 the four-concurrent ResolveMany requirement. Records run 48390911292 on #318 as in progress across frontend, Browser, race, bindings, static, Android, Linux and Windows, with Darwin/iOS/WebKit queued. It also records that the prior U3 run 48386121416 had completed the non-Apple core lanes.
+- **Root cause / motivation:** Recover the branch/workflow context at the point the deliberately incomplete preflight scaffold was pushed.
+- **Status:** **Documentation only.** Resolver and batch scheduler are still stubs in the test-first baseline.
+- **Classification:** Session recovery; CI handover; test-first batch status.
+- **Pros:** Distinguishes the F1 red baseline from a working feature and records which lanes were still running.
+- **Cons / risks:** It reports only a point-in-time run state; no local Go/frontend pass is claimed.
+- **Tests / validation:** [skip ci]. Run 48390911292 is tied to #318; later log entries #320/#321 explain the expected red result.
+- **Follow-up:** #320 records the implementation and source push context; #322 implements the shared pinned transport and metadata resolver.
+
+## Commit #320 — record backend preflight implementation batch and test-first CI findings
+
+- **SHA:** [ada6982d5714d9d909bf8d07df0bc7e235d9a759](https://github.com/silicon-valley-mafia/TDrive/commit/ada6982d5714d9d909bf8d07df0bc7e235d9a759)
+- **Message:** F1: record backend preflight batch state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:09:08 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records a local backend implementation batch that extracts one shared pinned/redirect-validating HTTP client for Download and Resolve; implements HEAD and ranged GET fallback; classifies preflight outcomes; caps ResolveMany at four workers while preserving input order; adds a cancellable batch context that does not consume normal item/byte quota; and adds the App.ResolveURLImports bridge with destination and 20-item checks. It states frontend adapter, review modal integration, state display and confirm gating are still outstanding. It records run 48390911292 on the test-first head as failing only the expected Resolve/ResolveMany scaffold cases in Linux, Windows, frontend and race jobs; generated bindings, static/vulnerability, Android and Browser contracts passed. Darwin/iOS/WebKit remained queued.
+- **Root cause / motivation:** Hand over the implementation state and explain why the intentionally incomplete scaffold run was red before moving into the production implementation batch.
+- **Status:** **Documentation only.** Describes local implementation work and pending push; it does not itself contain code. F1 remains incomplete because frontend integration is still missing.
+- **Classification:** Implementation handover; CI failure analysis; API integration planning.
+- **Pros:** Enumerates the backend responsibilities and clarifies that preflight uses a separate batch context without consuming normal transfer quota.
+- **Cons / risks:** The implementation is described as locally committed/awaiting push in this log; do not treat the claims as tested until the rebased code head receives CI. Frontend state display and confirmation gating are not implemented yet.
+- **Tests / validation:** [skip ci]. Run 48390911292: expected scaffold assertions fail; Browser, Android, generated bindings and static/vulnerability pass; other listed core jobs fail on the expected preflight scaffold tests; Apple lanes queued.
+- **Follow-up:** #321 corrects SHA references after rebase; #322 contains the shared transport and resolver production diff; subsequent commits expose the backend bridge to the frontend.
+
+## Commit #321 — correct rebased backend batch SHA references
+
+- **SHA:** [f06b1445ed24692a3a0d976682ae160d61bec69c](https://github.com/silicon-valley-mafia/TDrive/commit/f06b1445ed24692a3a0d976682ae160d61bec69c)
+- **Message:** F1: correct rebased backend batch SHAs [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:09:45 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Corrects the four backend implementation commit identifiers after rebase. It states that the actual authoritative code sequence is now 73c47e46 (shared transport + Resolve), bd7bfc4 (four-worker ResolveMany), eb0ca54 (batch context + quota test), and 17e91a8 (App bridge). The previous log entry's pre-rebase identifiers are superseded.
+- **Root cause / motivation:** Preserve reproducible commit references after the implementation batch was rebased onto the latest state-log commit.
+- **Status:** **Documentation only.** No application code changed.
+- **Classification:** Rebase bookkeeping; provenance correction.
+- **Pros:** Prevents stale pre-rebase SHAs from being used in later CI/audit handovers.
+- **Cons / risks:** The log's four implementation commits are described by short SHAs; later source commit #322 includes the first implementation and should be traced against the full commit history.
+- **Tests / validation:** [skip ci]. No tests changed; this is a record correction.
+- **Follow-up:** #322 contains the pushed shared-client/Resolve implementation. Later run evidence must attach to the rebased exact head, not the pre-rebase scaffold.
+
+## Commit #322 — implement metadata preflight using the shared pinned URL HTTP client
+
+- **SHA:** [e97ebc3ef47d5b46a715350107d9e3ef2fd65eb5](https://github.com/silicon-valley-mafia/TDrive/commit/e97ebc3ef47d5b46a715350107d9e3ef2fd65eb5)
+- **Message:** F1: share pinned URL transport and resolve metadata [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:12:18 UTC
+- **Files:** backend/services/file/url_download.go only.
+- **Code changes:** Replaces the invalid Resolve stub with metadata-only HTTP preflight. It trims and validates URLs, enforces the URL length bound, accepts only HTTP/HTTPS, rejects credentials/opaque/hostless URLs and direct private IP literals, applies a per-URL timeout, and issues HEAD first. If HEAD returns 405/501, it falls back to GET with Range bytes=0-0. It classifies inaccessible HTTP/network errors, blocked/too-many-redirects as unsafe, known oversized objects as too-large, absent size as unknown-size, and otherwise valid. It extracts a safe filename from Content-Disposition/URL and content type from headers. A ranged response parses total representation size from Content-Range rather than mistaking the one-byte Content-Length for the full size.
+- **Shared transport:** Refactors Download to use a newHTTPClient helper also used by Resolve. The transport disables proxies and compression, resolves DNS through the configured resolver, rejects the entire DNS answer set if any IP is not public, dials the vetted IPs directly, validates redirects before following, caps redirects, strips credentials on redirect, and closes idle connections via a returned cleanup function.
+- **Root cause / motivation:** Implements the Phase F1 backend preflight contract while ensuring metadata inspection and actual download share the same SSRF-resistant dial/redirect policy. Prevents policy drift between validation and subsequent acquisition.
+- **Status:** **Production backend preflight implemented.** Multi-URL worker scheduling, batch context and app bridge are recorded in the following implementation commits/rebase logs; frontend state/confirm wiring remains incomplete.
+- **Classification:** Backend feature; SSRF hardening; HTTP transport refactor; metadata resolver.
+- **Pros:** Reuses the pinned DNS/redirect transport instead of inventing a second network policy; HEAD avoids body acquisition; bounded Range fallback obtains total size; private redirect targets are revalidated before the next dial; result states distinguish unknown size from zero.
+- **Cons / risks:** Preflight remains subject to server variability: servers can misreport Content-Length/Content-Range or change metadata between preflight and download. A ranged fallback must be carefully closed without downloading more than necessary. The helper still relies on transport policy and configured resolver correctness. This commit does not implement the frontend review UI or its confirm gating.
+- **Tests / validation:** [skip ci]. Implements the HEAD/Range, private DNS/redirect, classification and timeout contracts introduced in #314–#316. The preceding run 48390911292 tested only the deliberate stubs and is not evidence for this production implementation.
+- **Follow-up:** Verify the rebased implementation with the next exact-head CI run; audit the four-worker ResolveMany scheduler, per-batch cancellation/quota behavior and App bridge in their own commits; then wire preflight to initial, typed and appended URL rows in the frontend.
