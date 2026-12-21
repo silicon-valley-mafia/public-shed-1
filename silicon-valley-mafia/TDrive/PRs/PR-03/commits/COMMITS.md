@@ -3823,3 +3823,214 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** This fixes compile-time inference only; it does not demonstrate the full exact-head test/CI suite passed after the change.
 - **Tests / validation:** [skip ci], beginning of the next code batch after #263's CI trigger. The commit message records the first run finding; no independent local test execution claimed.
 - **Follow-up:** Inspect the post-#265 CI record in later commits; ensure the original marker tests, dragover bubbling and drop bubbling all pass.
+
+
+## Commit #266 — record TypeScript fixture correction and first marker-run failure
+
+- **SHA:** [4df822fafadb1472329039a08fe3bdbdb6a9a13d](https://github.com/silicon-valley-mafia/TDrive/commit/4df822fafadb1472329039a08fe3bdbdb6a9a13d)
+- **Message:** U3: record frontend fixture typecheck correction [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:11:02 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records that run 48357535634 on #263 failed only at frontend Typecheck with TS2345 in the new mixed payload arrays (lines 240 and 662); bindings passed and other core jobs were still active at the poll. It records #265 as a type-only correction and starts a new 1/4 code batch.
+- **Root cause / motivation:** The CI trigger on the private marker implementation exposed widened optional undefined properties in the newly added test fixture arrays.
+- **Status:** **Documentation only.** The TypeScript failure is pinned to #263; #265 fixes the two arrays from the preceding batch. No application code changed here.
+- **Classification:** CI failure handover; test-fixture correction tracking.
+- **Pros:** Identifies the failure as a test typecheck issue rather than a production regression and records exact source lines.
+- **Cons / risks:** The run was still partly in progress in this entry; final core results are captured later in #269.
+- **Tests / validation:** [skip ci]. No product tests changed.
+- **Follow-up:** #267 adds negative marker tests; #268 extends sentinel-only hover and File-only external drop coverage; #270 is the next exact-head trigger after the four code commits.
+
+## Commit #267 — reject incomplete or forged private row-drag markers
+
+- **SHA:** [bb64ffe07a5fc1c5434ca620248addd775b28df1](https://github.com/silicon-valley-mafia/TDrive/commit/bb64ffe07a5fc1c5434ca620248addd775b28df1)
+- **Message:** U3: reject incomplete private row-drag markers [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:11:42 UTC
+- **Files:** frontend/src/modules/file-list.desktop.dom.test.ts only.
+- **Code changes:** Adds folder-drop cases for (1) private MIME marker only, (2) text/plain tdrive-move sentinel only, and (3) both types but with a forged private marker value. Each must remain unprevented and bubble to the window, without folder permission or move calls.
+- **Root cause / motivation:** Ensures the new private MIME marker and existing text sentinel are jointly required; neither one alone nor a forged marker value should claim an internal move.
+- **Status:** **Regression tests added.** The production predicate in #263 already requires both, but there is no new implementation in this commit.
+- **Classification:** Negative security/robustness tests; internal drag marker validation.
+- **Pros:** Tests the incomplete marker combinations explicitly and checks event bubbling, not just the move callback.
+- **Cons / risks:** These are synthetic DataTransfer tests; native bridge filtering remains a manual platform concern.
+- **Tests / validation:** [skip ci], code commit 2/4 in the correction batch after #263's run. No local test output claimed.
+- **Follow-up:** #268 expands dragover and File-only drop payloads; #270 updates the drop-overlay internal-move fixture to satisfy both markers.
+
+## Commit #268 — cover sentinel-only hover and File-only folder drops
+
+- **SHA:** [ad4129ae0fc178f4a9c13b39e5858925c1c36a69](https://github.com/silicon-valley-mafia/TDrive/commit/ad4129ae0fc178f4a9c13b39e5858925c1c36a69)
+- **Message:** U3: cover sentinel-only hover and File-only folder drops [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:13:16 UTC
+- **Files:** frontend/src/modules/file-list.desktop.dom.test.ts only.
+- **Code changes:** Adds a text/plain-only tdrive-move dragover payload to the external hover matrix; it must not highlight or invoke folder permission checks without the private MIME marker. Expands external folder drop tests to include a Files-only payload with no text/plain metadata, alongside Files plus preview URL metadata; both must bubble to the browser importer.
+- **Root cause / motivation:** Covers two edge cases in the row-move discrimination contract: a plain-text sentinel cannot prove internal origin, and native File payloads may contain no text/plain field at all.
+- **Status:** **Regression coverage added.** No production code changed.
+- **Classification:** Drag event boundary tests; external File intake.
+- **Pros:** Prevents overfitting to a specific browser DataTransfer shape; covers sentinel-only and Files-only cases.
+- **Cons / risks:** File event behavior still requires native OS/WebView smoke tests; the test helper represents synthetic payloads.
+- **Tests / validation:** [skip ci], code commit 3/4. No local test result claimed.
+- **Follow-up:** #270 updates the remaining drop-overlay internal row-move fixture and triggers CI as code commit 4/4.
+
+## Commit #269 — record private marker correction batch and CI state
+
+- **SHA:** [ba4bc7bde16737391a01d51e17f2b29378d67f81](https://github.com/silicon-valley-mafia/TDrive/commit/ba4bc7bde16737391a01d51e17f2b29378d67f81)
+- **Message:** U3: record private marker test batch correction [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:14:25 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #265 as the TS2345 fix and #267/#268 as new marker negative/edge-case tests, with code count 3/4. Records run 48357535634 on #263 as frontend Typecheck-only failure; generated bindings, static/vulnerability, race and Android succeeded; Browser, Linux and Windows were active; Apple jobs queued.
+- **Root cause / motivation:** Track the correction batch and identify the required final fixture update before the next CI trigger.
+- **Status:** **Documentation only.**
+- **Classification:** CI handover; regression inventory; batch tracking.
+- **Pros:** Preserves the precise failure category and the distinction between passed, active and queued lanes.
+- **Cons / risks:** The run is not yet fully terminal in this point-in-time note; later #271 records the terminal core status.
+- **Tests / validation:** [skip ci]. No product tests changed.
+- **Follow-up:** #270 updates drop-overlay tests to carry both private marker and text sentinel; #271 records the next exact-head run.
+
+## Commit #270 — preserve the internal row-move marker in drop-overlay tests
+
+- **SHA:** [4a9559dcdfe92a1e6089d0dfd7020b086c362b8a](https://github.com/silicon-valley-mafia/TDrive/commit/4a9559dcdfe92a1e6089d0dfd7020b086c362b8a)
+- **Message:** U3: preserve row-move sentinel through drop overlay
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:18:15 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Updates the internal row-move dragover and drop fixtures to include both text/plain: tdrive-move and application/x-tdrive-row-move: 1. This keeps the overlay-level tests aligned with the new row-drag protocol.
+- **Root cause / motivation:** #263 requires the private marker in the file-list handlers, but the existing drop-overlay internal-move test fixture only carried the old text/plain sentinel. The new fixture shape represents the complete internal drag payload.
+- **Status:** **Test-only compatibility correction.** It completes code commit 4/4 after #265/#267/#268 and triggers run 48359974356 on this exact SHA.
+- **Classification:** Regression-fixture update; cross-module drag protocol alignment.
+- **Pros:** Keeps the overlay from mistakenly treating internal row drags as browser imports and aligns the test contract across file-list and drop-overlay.
+- **Cons / risks:** This only updates the synthetic fixture; actual platform DataTransfer behavior with custom MIME types still needs manual testing.
+- **Tests / validation:** No [skip ci] marker; exact-head run 48359974356 was triggered. Its later terminal result appears in #272/#274, where frontend Typecheck failed due to two other untyped arrays.
+- **Follow-up:** #271 records initial run; #272 reports the failure; #273 fixes the remaining fixture arrays.
+
+## Commit #271 — record exact-head private marker CI handover
+
+- **SHA:** [f8512f4ff330f98240644cc81f2028493b7e48df](https://github.com/silicon-valley-mafia/TDrive/commit/f8512f4ff330f98240644cc81f2028493b7e48df)
+- **Message:** U3: record exact-head private marker CI handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:19:01 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the corrected batch as #265, #267, #268 and #270, with run 48359974356 triggered on exact #270 SHA. Initial poll showed frontend, Browser, race, Linux, Windows, Android, bindings and static checks running, with iOS/Darwin/WebKit queued.
+- **Root cause / motivation:** Maintain a clean exact-head CI handover for the private MIME marker correction.
+- **Status:** **Documentation only.** The initial no-failure poll was not terminal and is superseded by the reviewer finding in #272.
+- **Classification:** CI handover; process record.
+- **Pros:** Pins the run to exact SHA and states clearly that the job set is newly started.
+- **Cons / risks:** Initial poll could not establish final status; #272 later corrects that snapshot.
+- **Tests / validation:** [skip ci]. No product code or tests changed.
+- **Follow-up:** #272 records the typecheck failure; #273 applies the fix; #274 records the corrected state and next work item.
+
+## Commit #272 — reviewer reports second TS2345 failure in mixed drag fixtures
+
+- **SHA:** [18398bed4a18ff9787383a10b34709122688bb2e](https://github.com/silicon-valley-mafia/TDrive/commit/18398bed4a18ff9787383a10b34709122688bb2e)
+- **Message:** review: CI red on 4a9559d - TS2345 in new drag fixtures (lines 644/693) [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 17:45:02 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Adds reviewer feedback that run 48359974356 on #270 failed frontend Typecheck with TS2345 at file-list.desktop.dom.test.ts lines 644 and 693. Both remaining mixed payload arrays widened absent values to optional undefined, incompatible with Record<string,string>. Reviewer notes other jobs in that run were green, including Linux AppImage, and asks to annotate all remaining arrays consistently before pushing.
+- **Root cause / motivation:** The previous TS fix #265 covered the two arrays present in the earlier diff but missed two arrays introduced in #267/#268.
+- **Status:** **Review note only; #273 applies the exact test-only fix.**
+- **Classification:** Reviewer CI feedback; TypeScript test fixture compile defect.
+- **Pros:** Identifies precise lines, diagnostic, and the repeated inference cause; it distinguishes the frontend failure from the successful Linux AppImage lane.
+- **Cons / risks:** The failure demonstrates that the #265 correction was incomplete; repeated compile errors wasted another workflow cycle.
+- **Tests / validation:** [skip ci]. The recorded CI result is run 48359974356: frontend Typecheck failed; other jobs green, per reviewer note.
+- **Follow-up:** #273 annotates the two remaining arrays; #274 records the new status. Search all mixed fixture arrays to avoid a third occurrence.
+
+## Commit #273 — type the remaining external folder-drop test payload arrays
+
+- **SHA:** [3f87463c241fa5d6caa17d906cfb7a305d610f78](https://github.com/silicon-valley-mafia/TDrive/commit/3f87463c241fa5d6caa17d906cfb7a305d610f78)
+- **Message:** U3: type external folder-drop test payloads [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:02:52 UTC
+- **Files:** frontend/src/modules/file-list.desktop.dom.test.ts only.
+- **Code changes:** Adds the explicit { types: string[]; values: Record<string, string> }[] type annotation to the remaining two mixed payload arrays: the external File drop test and incomplete private marker test.
+- **Root cause / motivation:** Resolves the exact TS2345 errors from #272. Empty/missing values records must be typed consistently rather than inferred as object unions with optional undefined fields.
+- **Status:** **Test-only typecheck correction.** Production DnD code is unchanged.
+- **Classification:** TypeScript fixture fix; CI repair.
+- **Pros:** Fixes both reported locations and makes payload representation consistent with the other typed fixtures.
+- **Cons / risks:** No local typecheck is reported; exact workflow confirmation is deferred to the next log update.
+- **Tests / validation:** [skip ci], first code commit in the new correction batch after #270's run. No local test result claimed.
+- **Follow-up:** #274 records run 48359974356 terminal state; #275 begins the next stale text/plain URL test.
+
+## Commit #274 — record second typecheck correction and next U3 test scope
+
+- **SHA:** [ea5031836dc9c74c4329530b89808916c04e1da9](https://github.com/silicon-valley-mafia/TDrive/commit/ea5031836dc9c74c4329530b89808916c04e1da9)
+- **Message:** U3: record typecheck fixture correction [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:03:28 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #273 as correction batch code commit 1/4 and identifies run 48359974356's terminal core result: frontend failed only Typecheck due TS2345, while Browser, race, generated bindings, static/vulnerability, Android, Linux and Windows succeeded; Darwin/iOS/WebKit were queued/not run. Confirms the AppImage Dockerfile remains identical to master and unchanged. Next scope is reviewing stale drag/paste handling.
+- **Root cause / motivation:** Pin the corrected typecheck status and avoid claiming all of U3 is complete before the next focused regression is handled.
+- **Status:** **Documentation only.** The #273 fix is outside the failed run; no post-fix CI result is supplied here.
+- **Classification:** CI evidence; process handover.
+- **Pros:** Accurately separates the exact frontend compile failure from the green platform lanes and names remaining unverified platforms.
+- **Cons / risks:** The next batch has not yet run; no local TypeScript/Vitest command was run in this GitHub-only session.
+- **Tests / validation:** [skip ci]. No product tests changed.
+- **Follow-up:** #275 adds a stale-state plain-text URL dragover regression; #277 implements the external text/plain classification.
+
+## Commit #275 — test plain-text-only URL dragovers with stale internal state
+
+- **SHA:** [ace50625110afe663bfaf801b4f0b21772f39f44](https://github.com/silicon-valley-mafia/TDrive/commit/ace50625110afe663bfaf801b4f0b21772f39f44)
+- **Message:** U3: cover stale plain-text URL dragover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:05:54 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds a regression with stale TDrive row dragState and a DataTransfer offering only text/plain containing an HTTPS URL. Dragover must be prevented so the browser delivers the subsequent drop; drop must import the URL through importURLsForCurrentFolder and must not show unsupported feedback.
+- **Root cause / motivation:** Some browsers expose address-bar/direct URL drags only as text/plain. The existing stale-state bypass only recognized Files, URI-list, Mozilla URL and HTML payload types, so it discarded this legitimate external URL before the importer.
+- **Status:** **Test-first regression.** Production EXTERNAL_DROP_TYPES does not yet include external plain text; #277 changes the classification.
+- **Classification:** Browser interoperability regression; URL drag-and-drop.
+- **Pros:** Covers both dragover acceptance and final URL-import routing, not just event cancellation.
+- **Cons / risks:** Accepting generic text/plain requires careful exclusion of internal TDrive row moves; #277 uses the private MIME marker to distinguish them without reading protected drag data.
+- **Tests / validation:** [skip ci], code commit 2/4 in the batch after #270 CI. No local DOM/Vitest output claimed.
+- **Follow-up:** #277 treats text/plain as external only when the private row marker is absent; #278 covers cleared internal drag state; #279 records the exact-head CI run 48370213039.
+
+## Commit #276 — record stale plain-text URL regression and CI context
+
+- **SHA:** [98311d23e052f02a2ec5327f5d9c0c590960da1a](https://github.com/silicon-valley-mafia/TDrive/commit/98311d23e052f02a2ec5327f5d9c0c590960da1a)
+- **Message:** U3: record stale plain-text URL drag regression [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:06:16 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #273 as the TS fixture correction, #275 as the test-first plain-text URL drag regression, and the exact run 48359974356 failure/success split. Records Typecheck as the only frontend failure, with Browser, race, bindings, static/vulnerability, Android, Linux and Windows successful; Apple jobs queued. It also notes the AppImage Dockerfile remains upstream-identical.
+- **Root cause / motivation:** Keep the new regression batch and reviewer feedback in the rolling audit state.
+- **Status:** **Documentation only.** The log marks the new batch as code 2/4 and states the next implementation task.
+- **Classification:** CI handover; regression tracking.
+- **Pros:** Associates CI results with correct head and preserves the pending production change.
+- **Cons / risks:** No new implementation or validation; CI result remains frontend typecheck red on #270.
+- **Tests / validation:** [skip ci]. No tests changed.
+- **Follow-up:** #277 distinguishes external plain text from internal row moves using MIME types only; #278 ensures cleared internal rows stay out of browser import.
+
+## Commit #277 — classify plain-text URL drags separately from internal row moves
+
+- **SHA:** [e7dbf8ffece6b4438eef6dd2b5b5e75a7e01e3ad](https://github.com/silicon-valley-mafia/TDrive/commit/e7dbf8ffece6b4438eef6dd2b5b5e75a7e01e3ad)
+- **Message:** U3: distinguish plain-text URL drags from row moves [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:07:05 UTC
+- **Files:** frontend/src/modules/drop-overlay.ts only.
+- **Code changes:** Normalizes DataTransfer type names to lowercase; adds the private row MIME type constant. hasExternalDropPayload now treats text/plain as an external payload only when the private row type is absent. isSupportedDrag likewise accepts text/plain only when the private marker is absent and the target is a supported non-editable File-list surface. It explicitly avoids getData during dragover, because drag data is protected then. The shared external type set now uses the normalized lowercase 'files' key.
+- **Root cause / motivation:** Fixes #275 without reintroducing interception of TDrive row moves, including when dragState is stale.
+- **Status:** **Production fix implemented; test coverage follows in #278.**
+- **Classification:** Bug fix; browser drag payload classification; internal/external event separation.
+- **Pros:** Handles browsers that expose URL drags only as plain text, normalizes MIME casing, and distinguishes internal row moves by private type without reading protected payload bytes on dragover.
+- **Cons / risks:** Any non-internal plain-text drag on the non-editable list may enter the overlay and later receive unsupported feedback if it is not a valid URL; this is an intentional tradeoff so the browser can deliver the drop. The private MIME marker still requires platform/WebView verification.
+- **Tests / validation:** [skip ci], code commit 3/4. #275 is the test-first URL case; no local test run claimed.
+- **Follow-up:** #278 asserts marker-bearing row drags are excluded after dragState clears; #279 triggers CI on that completed four-commit batch.
+
+## Commit #278 — keep cleared internal row drags out of browser import
+
+- **SHA:** [b5f9495ece25ef442434bb15d60df396c3154256](https://github.com/silicon-valley-mafia/TDrive/commit/b5f9495ece25ef442434bb15d60df396c3154256)
+- **Message:** U3: keep cleared row drags out of the import overlay
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:08:28 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds a regression with dragState already cleared but DataTransfer still offering both private row marker and text/plain sentinel. Dragover must not be prevented and the overlay must remain hidden; drop must not be captured/imported as File, URL or data URI and must not show notification.
+- **Root cause / motivation:** Completes the inverse case to #275: accepting plain text as external when stale state exists must not accidentally turn a still-marked internal row drag into a browser import after app drag state is cleared.
+- **Status:** **Regression coverage added; implementation in #277 is the behavior under test.**
+- **Classification:** Regression test; stale state lifecycle; internal/external drag boundary.
+- **Pros:** Covers lifecycle after app state clears and asserts all three importer branches stay unused.
+- **Cons / risks:** Synthetic DOM does not model every native drag lifecycle and DataTransfer marker persistence across WebView boundaries.
+- **Tests / validation:** Fourth code commit in this batch; no [skip ci] marker. Intended to trigger run 48370213039 on the exact SHA. No local test result claimed.
+- **Follow-up:** #279 records the exact-head workflow; later entries should provide final job status before closing the defect.
+
+## Commit #279 — record plain-text URL and private-marker batch CI handover
+
+- **SHA:** [f3a4f4298d6df81869495d58c07c1a4222781a5d](https://github.com/silicon-valley-mafia/TDrive/commit/f3a4f4298d6df81869495d58c07c1a4222781a5d)
+- **Message:** U3: record plain-text URL and private-marker batch [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:09:31 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the 4/4 correction batch as #273 (fix remaining TypeScript payload fixture arrays), #275 (test stale-state plain-text URL), #277 (treat plain text as external unless private row marker is present), and #278 (marker-bearing internal drag remains excluded after dragState clears). Records exact-head run 48370213039 created on #278, initially queued. It records the prior 48359974356 terminal core split: frontend typecheck failed on two arrays; Browser, race, bindings, static/vulnerability, Android, Linux and Windows succeeded; Apple/WebKit lanes were queued/cancelled.
+- **Root cause / motivation:** Preserve exact-head CI association and hand over final verification of the stale text/plain URL fix.
+- **Status:** **Documentation only.** Run 48370213039 was only queued at this poll; no success claim is made.
+- **Classification:** CI handover; batch completion log.
+- **Pros:** Explicitly pins new workflow to #278 and separates its state from the previous typecheck failure.
+- **Cons / risks:** Does not record eventual results for 48370213039; platform-native drag behavior remains manual.
+- **Tests / validation:** [skip ci]. No product tests changed.
+- **Follow-up:** Inspect subsequent source log entries for the final #278 workflow result; only then close the stale text/plain URL regression.
