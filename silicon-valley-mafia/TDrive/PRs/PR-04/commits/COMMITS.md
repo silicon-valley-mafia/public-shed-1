@@ -14176,3 +14176,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Fakes verify App orchestration rather than actual Telegram Saved Messages delivery or biometric platform integration. These tests also do not change the underlying temporary nature/security limitation of the reset mechanism.
 - **Tests / validation:** Added Go App and Vitest DOM tests, but no local Go, Vitest or browser run was performed in this documentation task.
 - **Follow-up:** Continue at #989, starting with the Copy operation retry and cancellation fixes that follow this batch.
+
+## Commit #989 — show Retry for copy operations left with pending jobs but no active worker
+
+- **SHA:** [829170426b95e03ce6b9596d54fd1ed1e5cd3c5d](https://github.com/silicon-valley-mafia/TDrive/commit/829170426b95e03ce6b9596d54fd1ed1e5cd3c5d)
+- **Parent:** 9e39afd8775e65998f01e3aaf30121d0f3d7c941 (#988).
+- **Message:** fix: offer Retry for copies left with jobs that nothing runs
+- **Author/date:** silicon-valley-mafia — 2026-12-14 22:22:46 UTC.
+- **Files changed:** docs/architecture/storage-and-sync.md; internal/app/copy_runner.go and copy_runner_test.go; internal/app/copy_to.go.
+- **Code changes:** Adds isRunning and settleIdleCopyOperation helpers. An operation with pending jobs is left at its current stage only while this App process still has a worker registered; an operation with no pending work keeps its terminal stage. Pending jobs with no live worker are surfaced as failed, or canceled when the journal has a cancel request, so Activity exposes Retry rather than showing a permanently queued/uploading operation. StartCopy, ListCopies and GetCopyOperation use this settled view. The background runner accepts an after callback that runs after the operation is no longer counted as running; the App uses it to emit a final settled operation event. The architecture guide clarifies that Copy operations are not automatically resumed after restart.
+- **Root cause / motivation:** A worker can stop early, a vault can lock during a transformed copy, or the app can restart while the journal still contains pending jobs. The persisted stage could remain “in progress” even though no process would resume it.
+- **Status:** **Production App/Activity operation-state correction, with tests and architecture documentation.**
+- **Classification:** Copy operation lifecycle; stranded-job recovery; Activity Retry availability.
+- **Pros:** Distinguishes a genuinely active worker from an operation with persisted but unowned work, and makes retry the explicit recovery action rather than implying automatic resume.
+- **Cons / risks:** “Failed” is a presentation state for an operation with unowned pending jobs; the journal may still contain pending rows until Retry clones/resumes them. The running registry is process-local, so restart handling depends on the App exposing the correct settled view.
+- **Tests / validation:** Adds table-driven settled-stage tests and verifies the after callback runs only after the operation leaves the running set. No local Go or Activity test was run in this documentation task.
+- **Follow-up:** #990 unlocks the vault before encrypted immediate drops and removes canceled URLs from the unfinished-import list.
+
+## Commit #990 — require vault unlock before encrypted immediate imports and forget canceled links
+
+- **SHA:** [034cc2de3f0467a74b68061947a3e6b29123024f](https://github.com/silicon-valley-mafia/TDrive/commit/034cc2de3f0467a74b68061947a3e6b29123024f)
+- **Parent:** 829170426b95e03ce6b9596d54fd1ed1e5cd3c5d (#989).
+- **Message:** fix: unlock before encrypted drops and forget cancelled links
+- **Author/date:** silicon-valley-mafia — 2026-12-14 22:22:52 UTC.
+- **Files changed:** docs/architecture/encryption.md; frontend/src/modules/transfers.ts and transfers.dom.test.ts.
+- **Code changes:** Immediate browser-file and link imports now check the effective encryption choice before creating the upload queue. When encryption is enabled and the vault password is not remembered/unlocked, the flow calls requireEncryptionPassword first. If the user unlocks, the batch is queued with encryption; if the prompt is dismissed, no import batch is started and pending-link records are discarded so they are not offered again after restart. BrowserImportItem gains a discard callback, invoked when an item is canceled before its upload starts. The import flow therefore removes a deliberately canceled link from persisted unfinished-import state. Tests cover an encrypted drop prompting and then importing with encryption, a dismissed unlock prompt importing nothing, and a canceled link not being retained for the next startup.
+- **Root cause / motivation:** The review path already handled encryption gating, but the new immediate drop/paste/link-only-search path could skip the password prompt and enqueue items that all failed when the backend could not access the vault key. Separately, a link deliberately canceled by the user should not remain classified as unfinished work.
+- **Status:** **Production frontend import-gating/cancellation correction with DOM tests and an encryption architecture update.**
+- **Classification:** Vault unlock gate; encrypted immediate imports; pending-link lifecycle.
+- **Pros:** Moves vault unlock before quota/batch queueing, avoids a batch of predictable encryption failures, and distinguishes user-canceled links from interrupted unfinished imports.
+- **Cons / risks:** The unlock state must still be bound to the destination/session after the asynchronous prompt; a destination change during the prompt must not queue to a stale target. The pending-link store is best-effort localStorage and remains distinct from upload journal persistence.
+- **Tests / validation:** Adds transfer DOM tests for prompt success, dismissal and canceled-link cleanup. No local TypeScript/Vitest/browser test was run in this documentation task.
+- **Follow-up:** #991 retains a staged payload when the ownership check cannot determine whether an unfinished upload still references it.
+
+## Commit #991 — retain a staged link-import workspace when the upload-owner check fails
+
+- **SHA:** [3837a4c6493ac4b0134f57418036dbcafd366022](https://github.com/silicon-valley-mafia/TDrive/commit/3837a4c6493ac4b0134f57418036dbcafd366022)
+- **Parent:** 034cc2de3f0467a74b68061947a3e6b29123024f (#990).
+- **Message:** fix: keep a link import payload when its owner check fails
+- **Author/date:** silicon-valley-mafia — 2026-12-14 22:22:59 UTC.
+- **Files changed:** internal/app/app.go (3 additions).
+- **Code changes:** In the URL import workspace cleanup path, when StagedSourceReferenced returns an error, the App now logs the ownership-check failure and writes a retained-workspace marker for the containing workspace instead of returning with the workspace unmarked. The startup retained-workspace sweep can later check the upload journal and remove the workspace if no pending upload references it.
+- **Root cause / motivation:** If the ownership query fails, the App cannot safely conclude that the staged bytes are unused. Deleting or allowing age cleanup to remove the payload could break a paused/resumable upload.
+- **Status:** **Production conservative-cleanup correction; no new test file is added in this commit.**
+- **Classification:** Resumable upload staging; ownership uncertainty; retained-workspace safety.
+- **Pros:** Chooses preservation when ownership is unknown and delegates final cleanup to the journal-aware startup sweep.
+- **Cons / risks:** Repeated ownership-query failures can retain workspaces and consume disk until a later successful startup sweep; retained-marker writes and the sweep must continue to be reliable.
+- **Tests / validation:** No tests were added in this commit, and no local Go/filesystem test was run in this documentation task.
+- **Follow-up:** #992 makes the pending-restart state for a saved cache-folder choice visible whenever Settings is reopened.
+
+## Commit #992 — keep the cache-folder restart prompt visible after reopening Settings
+
+- **SHA:** [afef531a1a9a6834b9d20ae7af0b8decb26758e3](https://github.com/silicon-valley-mafia/TDrive/commit/afef531a1a9a6834b9d20ae7af0b8decb26758e3)
+- **Parent:** 3837a4c6493ac4b0134f57418036dbcafd366022 (#991).
+- **Message:** fix: keep offering a restart for a saved cache folder
+- **Author/date:** silicon-valley-mafia — 2026-12-14 22:28:31 UTC.
+- **Files changed:** frontend/bindings/TDrive/internal/app/models.ts; frontend/src/ui/settings/SettingsWindow.svelte and settings-window.dom.test.ts; internal/app/cache_location.go and cache_location_test.go.
+- **Code changes:** Adds PendingRestart to the CacheLocation App DTO and generated Wails model. The App compares the saved cache preference with the cache path captured by the running process; platform overrides such as Android's runtime cache override do not report a pending restart. Settings now restores the “Restart TDrive to use the new location” status when it opens and GetCacheLocation reports a saved path different from the active path. Adds App and Settings DOM tests for default/no-pending, saved-but-not-active, active-matches-preference and reset-to-default while the old custom cache remains active.
+- **Root cause / motivation:** The Settings screen previously displayed the restart status only during the selection interaction. Closing and reopening Settings lost that transient notice even though the saved preference still differed from the current process cache.
+- **Status:** **Production cache-location status DTO and Settings persistence of restart-required feedback, with tests and generated model update.**
+- **Classification:** Cache preference lifecycle; restart-required state; Wails DTO.
+- **Pros:** Derives restart status from persisted-versus-active cache identity rather than relying on UI transient state, and accounts for platform runtime overrides.
+- **Cons / risks:** The helper reads the saved cache preference to compare it with the active path; malformed/unreadable preferences return no pending-restart warning. That behavior should not be interpreted as proof the saved preference is valid or active.
+- **Tests / validation:** Adds Go cache-location and frontend DOM tests; no local Go, TypeScript or Vitest run was performed in this documentation task.
+- **Follow-up:** #993 ensures Activity does not label a partially canceled/unfinished copy as successfully copied.
+
+## Commit #993 — avoid the “Copied to drive” success label for canceled or pending files
+
+- **SHA:** [9f5b3ef6981a9b0abaf2725635032f3dc97ef0e4](https://github.com/silicon-valley-mafia/TDrive/commit/9f5b3ef6981a9b0abaf2725635032f3dc97ef0e4)
+- **Parent:** afef531a1a9a6834b9d20ae7af0b8decb26758e3 (#992).
+- **Message:** fix: stop calling partly cancelled copies copied
+- **Author/date:** silicon-valley-mafia — 2026-12-14 22:28:39 UTC.
+- **Files changed:** frontend/src/ui/notifications/activity-model.ts and activity-model.test.ts.
+- **Code changes:** Tightens the “Copied to {drive}” label condition. A completed operation uses the destination-specific success label only when filesFailed, filesCanceled and filesPending are all zero. Otherwise the summary uses the ordinary stage label and file count, even if some files were successfully copied.
+- **Root cause / motivation:** A folder operation can finish with some successful files and some canceled or still-pending files. The Activity summary must not describe that partial result as a fully completed copy to the drive.
+- **Status:** **Frontend Activity wording correction plus unit test.**
+- **Classification:** Copy operation summary; partial success/cancellation semantics.
+- **Pros:** Prevents a misleading success message while preserving the count of successfully completed files.
+- **Cons / risks:** The label uses the operation counts supplied by the backend; incomplete or stale summary counts could still misrepresent the state and must be handled by the operation-view calculation.
+- **Tests / validation:** Adds model tests for canceled and pending files; no local Vitest run was performed in this documentation task.
+- **Follow-up:** #994 updates the default cache API mock to include the new PendingRestart field.
+
+## Commit #994 — type the default cache-location mock with PendingRestart
+
+- **SHA:** [b34601d15fc2b8f19e9420bbaad9153d1ec93072](https://github.com/silicon-valley-mafia/TDrive/commit/b34601d15fc2b8f19e9420bbaad9153d1ec93072)
+- **Parent:** 9f5b3ef6981a9b0abaf2725635032f3dc97ef0e4 (#993).
+- **Message:** test: type the default cache location mock with pending_restart
+- **Author/date:** silicon-valley-mafia — 2026-12-14 22:48:15 UTC.
+- **Files changed:** frontend/src/ui/settings/settings-window.dom.test.ts (1 addition, 1 deletion).
+- **Code changes:** Updates the default mocked GetCacheLocation response to include pending_restart: false, matching the newly generated CacheLocation DTO.
+- **Root cause / motivation:** The type/schema change in #992 made the mock incomplete; explicitly supplying the false default keeps Settings DOM tests aligned with the App response model.
+- **Status:** **Test fixture typing correction only; no production behavior changed.**
+- **Classification:** Wails DTO mock; Settings test fixture maintenance.
+- **Pros:** Makes the mock accurately represent the normal active/default cache state.
+- **Cons / risks:** No functional test scenario is added; this only keeps the default mock structurally correct.
+- **Tests / validation:** No local TypeScript or Vitest run was performed in this documentation task.
+- **Follow-up:** #995 prevents the cache directory and separate large-temporary-files directory from overlapping, and counts the latter in Storage usage.
+
+## Commit #995 — keep the large-temporary-files folder separate from cache and include it in Storage usage
+
+- **SHA:** [6d3c83d2930b56c562e5d16616bc49024909b40e](https://github.com/silicon-valley-mafia/TDrive/commit/6d3c83d2930b56c562e5d16616bc49024909b40e)
+- **Parent:** b34601d15fc2b8f19e9420bbaad9153d1ec93072 (#994).
+- **Message:** fix: keep the large temporary files folder apart from the cache
+- **Author/date:** silicon-valley-mafia — 2026-12-14 22:55:11 UTC.
+- **Files changed:** backend/datadir/cache_maintenance.go and cache_maintenance_test.go; staging.go; docs/architecture/cache-storage.md; internal/app/cache_location.go.
+- **Code changes:** Cache usage measurement now opens the selected staging root and adds its owned temporary-file entries into the Temporary files category and aggregate totals. It does not count unrelated files in that folder as TDrive-owned temporary data. PrepareStagingBase rejects a staging folder whose TDrive child overlaps the current cache directory, because that path would otherwise be counted/removed as cache content when a cache location is switched. StagingOverlapsCacheDirectory checks both the active and saved large-temp paths; selecting a cache directory that overlaps the staging location is rejected in the App cache selector. Tests cover the cache itself and a nested staging path being refused, a valid sibling staging path, reverse overlap (cache contains the saved staging folder), temporary category accounting and exclusion of unrelated staging files.
+- **Root cause / motivation:** The separate staging folder is cleaned alongside cache temporary files, but if it lives inside the cache directory its contents can be swept or removed with an old cache during location changes. Also, Storage usage previously showed only cache-root temporary data and omitted large files staged on the separate disk.
+- **Status:** **Production cache/staging path-safety and Storage accounting correction with tests and documentation.**
+- **Classification:** Cache/staging directory non-overlap; temporary usage accounting; storage cleanup scope.
+- **Pros:** Prevents a staging root from being accidentally nested under or included within cache cleanup, and makes the Storage Temporary files row include the selected external staging folder.
+- **Cons / risks:** The overlap helpers compare active and saved paths, so path canonicalization and volume changes still matter. Usage totals now combine two roots; truncation/permission failures in either root should remain visible rather than silently implying a complete scan.
+- **Tests / validation:** Adds cache/staging overlap and usage tests; no local Go or filesystem test was run in this documentation task.
+- **Follow-up:** #996 releases live-workspace tracking when URL download/prefetch workspaces are removed on early failure or discard.
+
+## Commit #996 — release live-workspace records when URL import staging is removed early
+
+- **SHA:** [fe4dcae229327859701ee3ec345aedf5baecd40a](https://github.com/silicon-valley-mafia/TDrive/commit/fe4dcae229327859701ee3ec345aedf5baecd40a)
+- **Parent:** 6d3c83d2930b56c562e5d16616bc49024909b40e (#995).
+- **Message:** fix: release link import workspaces removed early
+- **Author/date:** silicon-valley-mafia — 2026-12-14 22:55:21 UTC.
+- **Files changed:** backend/services/file/url_download.go and url_download_test.go; internal/app/url_import_prefetch.go and prefetch tests.
+- **Code changes:** Replaces direct ignored os.RemoveAll calls for a URL import workspace created during early failure with removeAllQuiet, which removes the private workspace and releases its live-import tracking record. When a prefetched URL item is explicitly discarded, discardURLPrefetchStaging now captures the containing workspace, calls releaseImportWorkspace and then removes the workspace. Adds tests that force a download to fail while the batch quota is consumed and verifies the stale workspace can subsequently be removed by age cleanup, and tests that discard a prefetched workspace then verify a stale directory reusing its name is not incorrectly protected as live.
+- **Root cause / motivation:** #956 added a live/retained-workspace registry, but early URL download failure and prefetch discard still removed the directory without releasing its registry record. A later stale workspace that reused that name could then be incorrectly protected as live.
+- **Status:** **Production workspace-lifecycle leak correction with download and prefetch regression tests.**
+- **Classification:** URL staging cleanup; live registry release; failed download and discarded prefetch lifecycle.
+- **Pros:** Couples physical workspace deletion with registry release and tests the basename-reuse case that could otherwise leave stale data undeletable.
+- **Cons / risks:** The live registry is still process-local and keyed by workspace basename, so cross-root basename collisions remain a design constraint. All other early deletion paths must also release the record.
+- **Tests / validation:** Adds quota-failure and prefetch-discard cleanup tests; no local Go or filesystem test was run in this documentation task.
+- **Follow-up:** #997 identifies whether the no-space warning refers to the cache folder or the separate large-temporary-files folder.
+
+## Commit #997 — name the large-temporary-files folder in URL no-space warnings
+
+- **SHA:** [e62312fc9e46e07f5bee6b9d07976a4b1c91be71](https://github.com/silicon-valley-mafia/TDrive/commit/e62312fc9e46e07f5bee6b9d07976a4b1c91be71)
+- **Parent:** fe4dcae229327859701ee3ec345aedf5baecd40a (#996).
+- **Message:** fix: name the large temporary files folder in link space warnings
+- **Author/date:** silicon-valley-mafia — 2026-12-14 22:55:30 UTC.
+- **Files changed:** backend/services/file/url_import_space.go and url_import_space_test.go.
+- **Code changes:** AnnotateURLImportSpace now checks whether the directory supplied to the preflight space calculation is the active large-temporary-files directory. For a no-space row it explains the size, available capacity and fixed 1 GiB reserve specifically in the large-temporary-files folder, and directs the user to change that folder in Settings. When the active staging path is the cache, it retains the cache-specific wording. Adds a test that asserts the correct message for both selected staging and cache roots.
+- **Root cause / motivation:** After #942 routed large URL payloads to the separate staging folder, the earlier no-space warning still described the cache folder, directing users to the wrong Settings control.
+- **Status:** **Production preflight message correction plus unit test.**
+- **Classification:** URL preflight free-space diagnostics; selected staging root.
+- **Pros:** Makes the remedy match the actual directory where the file will be staged.
+- **Cons / risks:** The free-space check is still a snapshot and does not reserve capacity. The user-facing distinction depends on correct identification of the active staging directory.
+- **Tests / validation:** Adds a focused message test for cache versus large-temp roots; no local Go test was run in this documentation task.
+- **Follow-up:** #998 redacts credentials and query-string signatures from tdrive import machine-readable JSON results.
+
+## Commit #998 — redact signed and credential-bearing URLs from tdrive import JSON output
+
+- **SHA:** [2ef5b2e02d5d31bd1f259d56cb46ce76cabd6fc4](https://github.com/silicon-valley-mafia/TDrive/commit/2ef5b2e02d5d31bd1f259d56cb46ce76cabd6fc4)
+- **Parent:** e62312fc9e46e07f5bee6b9d07976a4b1c91be71 (#997).
+- **Message:** fix: redact links in tdrive import JSON results
+- **Author/date:** silicon-valley-mafia — 2026-12-14 22:59:08 UTC.
+- **Files changed:** cmd/tdrive/import.go and import_test.go.
+- **Code changes:** Both successful/staged and failed URL import results now initialize their URL field through newImportResult, which calls the existing redactImportURL helper. Machine-readable JSON therefore no longer echoes URL userinfo, signed query parameters or fragments. The import result still includes the staged filename/size, success/error status and other per-file fields.
+- **Root cause / motivation:** The CLI already redacted links in terminal text, but JSON mode returned the raw URL, which could leak credentials or presigned query tokens into logs, scripts or collected diagnostic artifacts.
+- **Status:** **Production CLI output privacy correction plus regression test.**
+- **Classification:** CLI JSON result redaction; signed URL and credential hygiene.
+- **Pros:** Applies the same URL redaction policy to machine-readable output as terminal/log output.
+- **Cons / risks:** Redaction is only as complete as redactImportURL's URL parser and credential/query handling rules; new provider token patterns should continue to be reviewed. Consumers of the JSON result no longer receive a directly reusable signed URL, by design.
+- **Tests / validation:** Adds TestImportResultJSONRedactsLink checking that password and signature values are absent from marshalled JSON; no local Go/CLI test was run in this documentation task.
+- **Follow-up:** Continue with #999, the documentation update for encrypted writes in tdrive mount help.
