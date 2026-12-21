@@ -5069,3 +5069,153 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** vi.waitFor can still time out if the production state transition is genuinely broken; it should not be used to mask a missing render. No new user-visible behavior is added.
 - **Tests / validation:** [skip ci]. Six categories of status rendering assertions now wait for the expected result; no local test execution claimed.
 - **Follow-up:** Inspect subsequent CI results and code commits after #347; note that .review was deleted in #345, so branch-local directive and CI log evidence no longer advance after that point.
+
+## Commit #348 — extend downloader for platform metadata, aria2c and resumable HTTP
+
+- **SHA:** [815b11d3d2a44e09381cc7f2b9548f025acf3f3c](https://github.com/silicon-valley-mafia/TDrive/commit/815b11d3d2a44e09381cc7f2b9548f025acf3f3c)
+- **Message:** feat: route URL import through platform resolvers, aria2c and resumable Go HTTP [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:18:32 UTC
+- **Files:** backend/services/file/url_download.go.
+- **Code changes:** Extends URLImportPreflightResult with platform, media and message fields. Adds controls for aria2c threshold/disable switch, X syndication disable switch and test-only endpoints/work directories. Resolve recognizes X/Twitter and YouTube URL shapes and routes platform URLs to a platform resolver. A direct page with text/html or XHTML can also be offered to yt-dlp when available. Refactors newHTTPClient to use the shared policyDialer. Download now uses private staging-directory creation, optionally hands large range-capable files with validators to aria2c, rejects HTML output and reports final size/progress. Go HTTP download attempts Range + If-Range resume after transient interruption when the source advertises ranges and a validator; it allows up to three resume attempts and one full restart if the representation changes, with length checks, idle timeout, byte cap, sync and cleanup.
+- **Root cause / motivation:** Expand direct-file URL import into a common acquisition framework that can use platform resolution, parallel download tools and resilient HTTP streaming while preserving the existing public-address dial policy.
+- **Status:** **Major production implementation, initially untested in this commit.** Platform resolvers and tool execution arrive in #349; focused tests are added in #351; subsequent commits harden the egress proxy, tool lifecycle and byte accounting.
+- **Classification:** Backend feature; download reliability; platform routing; SSRF policy reuse.
+- **Pros:** Direct download and preflight now share the pinned policy dialer; resumes avoid restarting large downloads after short network drops; changed representations restart rather than blindly append; aria2c only takes ownership when the server supplies range support and a validator.
+- **Cons / risks:** An aria2c failure currently fails the item rather than transparently falling back to Go HTTP; this may reduce robustness. The Last-Modified-only resume path deserves a close validator comparison audit in addition to ETag verification, because If-Range behavior is ultimately server-enforced. Platform and aria2c paths materially expand the threat surface and need explicit tool/network tests. The UI's F1-only direct-file preflight still lacks platform-media selection at this point.
+- **Tests / validation:** [skip ci]. No tests changed here. #351 adds resume and platform resolver tests; do not infer that this large implementation passed before those tests ran.
+- **Follow-up:** #349 adds platform resolvers, external acquisition owners and authenticated policy proxy; #351 adds tests for resumability, X/YouTube parsing and proxy policy.
+
+## Commit #349 — add platform resolvers, helper tools, egress proxy and acquisition owners
+
+- **SHA:** [41e1f4ad4c8e5c7c8f3afeb232ee531cf9096d13](https://github.com/silicon-valley-mafia/TDrive/commit/41e1f4ad4c8e5c7c8f3afeb232ee531cf9096d13)
+- **Message:** feat: platform URL resolvers, policy egress proxy and external acquisition owners [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:19:09 UTC
+- **Files:** Adds backend/services/file/url_acquire.go (700 lines), url_egress_proxy.go (334), url_media.go (1,005), url_tools.go (383), url_tools_unix.go and url_tools_windows.go.
+- **Code changes:** Implements X/Twitter status recognition and an unofficial X syndication resolver; accepts only HTTPS media hosted under twimg.com, parses photos and MP4 variants, and falls back to yt-dlp when syndication data is unavailable. Adds yt-dlp metadata parsing for YouTube and generic pages, normalizes muxed/separate video+audio/audio-only variants, excludes DRM/storyboards/live/upcoming streams, and marks merge-required formats unavailable when FFmpeg is absent. Re-resolves the page at acquisition time and selects a media/format by opaque IDs; signed CDN URLs are not exposed to the frontend. Adds three acquisition owners: TDrive Go HTTP, aria2c for qualifying large direct files, and yt-dlp for platform streams. Adds an authenticated loopback HTTP/CONNECT proxy whose outbound dials reuse the same public-IP policy; external tool environment strips ambient proxy variables and passes proxy credentials through private config files. Tool discovery checks explicit TDRIVE_*_PATH overrides, PATH and known install directories, probes versions, caches results, caps tool concurrency at three, bounds stdout/stderr, and uses argument vectors rather than a shell. Adds private temporary workspaces, watchdog checks for staging size/cache headroom/batch budget, FFmpeg processing, progress/stage events, output filename checks, and platform-specific process-tree termination.
+- **Root cause / motivation:** Supply first-class media extraction for web pages rather than only direct file URLs, while ensuring third-party tools cannot independently bypass the application's DNS/public-address policy.
+- **Status:** **Large feature implementation; no tests in this commit.** #351 supplies focused tests. Frontend controls are added in #353. Documentation is in #357.
+- **Classification:** Platform integration; external process orchestration; SSRF/egress control; media processing; cross-platform process lifecycle.
+- **Pros:** Uses a single acquisition owner per media item; page is resolved again so short-lived CDN URLs are refreshed; signed media URLs remain backend-only; HTTP proxy applies public-address/redirect policy to helper-tool network requests; process concurrency, output, environment and temporary config are bounded; Windows and Unix process cleanup are both considered.
+- **Cons / risks:** This is a very large 2,479-line production addition with no tests in the same commit. X syndication is unofficial and brittle; yt-dlp/FFmpeg/aria2c availability and upstream format changes add operational variability. The proxy applies public-address screening but does not implement the separate WHATWG bad-port and HTTPS-downgrade policy described for Phase F9 at this stage. The earlier retained directive explicitly excluded platform/yt-dlp resolution, aria2c/resumable acquisition and FFmpeg from this PR; this commit brings all of those topics into the branch, a substantial scope change requiring owner acceptance. Native helper behavior also requires platform testing.
+- **Tests / validation:** [skip ci]. No tests included. #351 later tests resume behavior, X/YouTube parsing, egress authentication, private destination blocking and public tunneling; #363 adds further process/proxy tests.
+- **Follow-up:** Inspect #351 and #363 security hardening; verify helper traffic remains inside the policy proxy and process trees die on cancellation. Confirm the scope expansion is intentional.
+
+## Commit #350 — route selected platform media through shared import/upload ownership
+
+- **SHA:** [ea68a3ab009ae2154e0763696fe9f8c987061492](https://github.com/silicon-valley-mafia/TDrive/commit/ea68a3ab009ae2154e0763696fe9f8c987061492)
+- **Message:** feat: import selected platform media through the shared URL import path [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:19:56 UTC
+- **Files:** internal/app/app.go only.
+- **Code changes:** Refactors ImportURLToDriveFS to use a shared importURLSource closure, with the direct/data-URI choice supplied as an acquirer. Adds ImportURLMediaToDriveFS(pageURL, mediaID, variantID, ...) which calls AcquireMedia and emits URL acquisition stages. Adds URLImportTools() for optional helper status. The shared helper retains active-drive validation, upload batch budget/cancellation, private cache staging, progress callbacks and the final upload path.
+- **Root cause / motivation:** Reuse the existing batch, destination and Telegram upload ownership for platform-selected media instead of creating a second transfer pipeline.
+- **Status:** **App integration added.** Frontend selection and generated bindings follow later.
+- **Classification:** Backend App bridge; acquisition ownership; transfer integration.
+- **Pros:** Direct URLs and platform-selected media use the same destination, cancellation, byte-budget, staging and upload handoff; helper tool availability can be surfaced to Settings.
+- **Cons / risks:** Stage events add another asynchronous signal channel; frontend must subscribe/unsubscribe per item and not let a late event update another row. The App bridge depends on generated Wails bindings that must remain synchronized.
+- **Tests / validation:** [skip ci]. No tests changed in this commit.
+- **Follow-up:** #351 tests acquisition primitives; #353 wires media selection and stage display; #362 regenerates bindings for the new methods and DTOs.
+
+## Commit #351 — add tests for resumable downloads, platform normalization and egress proxy
+
+- **SHA:** [c6edb0fa00bc1a3e0668acab771f9a684bf29921](https://github.com/silicon-valley-mafia/TDrive/commit/c6edb0fa00bc1a3e0668acab771f9a684bf29921)
+- **Message:** test(url-import): cover platform resolution, egress proxy and resume [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:22:31 UTC
+- **Files:** Adds backend/services/file/url_acquire_test.go (218 lines) and url_media_test.go (383).
+- **Code changes:** Tests resumable Go downloads after a cut connection, a source representation changing during resume, absence of resume without a validator, Content-Range parsing, resume validator requirements, safe media filenames, ignoring yt-dlp partial files, and rejecting merged variants when FFmpeg is unavailable. Platform tests cover X/YouTube URL shape recognition, JS-radix token formatting, X syndication parsing into photo/video media, tombstones/unavailable posts, yt-dlp normalization for muxed/audio/video pairs, multi-video expansion, live-stream rejection, default variant selection and unavailable error classification. Egress proxy tests require credentials, block private destinations without dialing, and permit public destinations through an injected dial path.
+- **Root cause / motivation:** Add deterministic test coverage for the substantial #348–#350 downloader/resolver/proxy implementation.
+- **Status:** **Test coverage added.** This commit does not alter production logic.
+- **Classification:** Backend regression tests; security tests; platform format parser tests; download reliability.
+- **Pros:** Exercises key SSRF boundaries, source changes during resume and the distinction between missing validators and resumable resources; verifies that the X parser discards a media URL on an unrelated host.
+- **Cons / risks:** Tests use synthetic servers, injected dialers, and representative resolver JSON; they do not prove the live X syndication endpoint, YouTube extractor compatibility, actual installed helper binaries, native process cleanup on all OSes or the policy proxy against all protocol variants. X token tests check deterministic format rather than a live known-good service token.
+- **Tests / validation:** [skip ci]. Adds 601 lines of Go tests; no passing CI result claimed by this commit.
+- **Follow-up:** #363 adds tests for protocol filtering, hop-by-hop headers, process-tree cleanup and tool discovery edge cases.
+
+## Commit #352 — preserve original yt-dlp playlist positions when entries are unavailable
+
+- **SHA:** [99bf916174de3c72c1fe45c8ba7cb85b7de8ccb7](https://github.com/silicon-valley-mafia/TDrive/commit/99bf916174de3c72c1fe45c8ba7cb85b7de8ccb7)
+- **Message:** fix(url-import): keep yt-dlp playlist positions across unavailable entries [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:25:00 UTC
+- **Files:** backend/services/file/url_media.go only.
+- **Code changes:** Keeps a parallel positions array with each non-null yt-dlp playlist entry's original 1-based index. playlistIndex is now taken from that original position, rather than the compressed index of available entries.
+- **Root cause / motivation:** yt-dlp can return null/unavailable entries in a playlist. Filtering them first shifted later items, but acquisition uses --playlist-items against the original positions, so it could acquire the wrong video.
+- **Status:** **Production bug fix.**
+- **Classification:** Playlist indexing correctness; selected-media acquisition.
+- **Pros:** Keeps user-selected media IDs aligned with the original playlist position even when earlier entries are unavailable.
+- **Cons / risks:** If yt-dlp changes its playlist/entry indexing conventions, the 1-based original position assumption needs to be rechecked; this logic depends on preserving null positions in the metadata JSON.
+- **Tests / validation:** [skip ci]. No new test is added in this change; broader playlist parsing tests were added in #351.
+- **Follow-up:** Check playlist selection through a live resolver and confirm the backend acquisition command selects the same original entry.
+
+## Commit #353 — add platform media and format selection to the review dialog
+
+- **SHA:** [deef2f43d3d9c764d610e085c5e4a7801b11b928](https://github.com/silicon-valley-mafia/TDrive/commit/deef2f43d3d9c764d610e085c5e4a7801b11b928)
+- **Message:** feat(url-import): platform media and format selection in the review dialog [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:30:16 UTC
+- **Files:** frontend/src/api/files.ts; frontend/src/api/runtime.ts; frontend/src/modules/transfers.ts; frontend/src/modules/url-import-model.ts; frontend/src/ui/modals/UrlImportModal.svelte; frontend/src/ui/modals/url-import-modal.dom.test.ts.
+- **Code changes:** Adds typed URLImportMedia/Variant/Owner DTOs and platform/tool-missing/unavailable preflight states. Frontend API normalization bounds text, media count and variants, validates kind/owner/variant IDs and size values, discards malformed objects and falls back to a real available default variant. Adds a pure model helper to choose a default available variant and expand each selected platform media into an individual URLImportItem while keeping page URL and opaque media/variant IDs (not signed CDN URLs). The modal renders a checkbox per media item, format selector, size/bitrate/container/dimensions labels and unavailable/needs-FFmpeg states. Queue count reflects expanded selected media, and Queue is blocked when all media are deselected or selection expands beyond the 20-item limit. Transfer routing sends media items to ImportURLMediaToDriveFS. Adds url_import_stage events and maps resolving/acquiring/processing to Activity progress labels; standard upload events continue to represent uploading.
+- **Root cause / motivation:** Complete the user-visible platform review contract after backend resolvers and acquisition owners were added.
+- **Status:** **UI implementation added.** Tests are expanded in #354; generated Wails bindings are regenerated in #362.
+- **Classification:** Frontend feature; media-selection UX; input normalization; activity-stage reporting.
+- **Pros:** User chooses which post media to import and which variant; default choices are only available formats; signed CDN URLs remain server-side and are refreshed at acquisition; the UI enforces a 20-item expanded-queue cap.
+- **Cons / risks:** The frontend's 12-variant cap is looser than backend's ten-variant resolver cap but still bounded. User-facing strings such as “needs FFmpeg”, media kinds, and new status messages require localization. Platform media can expand one URL row into multiple queue items and must preserve stable activity IDs across those expanded rows. The UI relies on normalized backend variants and opaque IDs; backend must reject stale or changed variants at acquisition.
+- **Tests / validation:** [skip ci]. Adds modal tests for listing media, changing a variant, selecting/deselecting media and blocking Queue when all media are deselected; #354 adds API normalization and media-import bridge tests.
+- **Follow-up:** #354 validates malformed backend media results and selected media API calls; #355 formats affected Go files; #362 updates generated Wails bindings.
+
+## Commit #354 — test platform media result normalization and media import API
+
+- **SHA:** [e33aed06b79f826189c35c0d9bdef8cf2991984b](https://github.com/silicon-valley-mafia/TDrive/commit/e33aed06b79f826189c35c0d9bdef8cf2991984b)
+- **Message:** test(url-import): cover platform preflight normalization and media import API [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:30:36 UTC
+- **Files:** frontend/src/api.media.test.ts only.
+- **Code changes:** Adds mocked Wails binding tests for platform result normalization: valid variants are retained, unknown owners and invalid media kinds are dropped, default variant falls back to an available option, empty platform pages are downgraded to unavailable with an explanatory message, and tool-missing status passes through. Tests ImportURLMediaToDriveFS argument order and sanitization of URLImportTools status entries.
+- **Root cause / motivation:** Defend the new frontend boundary against malformed/unexpected backend DTO contents and verify the new media acquisition API wrapper.
+- **Status:** **Regression tests added.**
+- **Classification:** Frontend API contract tests; untrusted backend data normalization.
+- **Pros:** Checks bounded/sanitized model output and the bridge call signature; confirms empty platform results are not shown as selectable media.
+- **Cons / risks:** Uses mocked bindings and representative JSON; does not validate live resolver output or generated App binding behavior.
+- **Tests / validation:** [skip ci]. No test results claimed.
+- **Follow-up:** #355 applies gofmt; #362 regenerates actual bindings; verify the UI and backend stay in sync.
+
+## Commit #355 — gofmt URL-import backend files and adjacent touched code
+
+- **SHA:** [e129c9a0304de2e8b798ea9e78f69ff043a0a523](https://github.com/silicon-valley-mafia/TDrive/commit/e129c9a0304de2e8b798ea9e78f69ff043a0a523)
+- **Message:** style(url-import): gofmt [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:33:23 UTC
+- **Files:** backend/services/file/url_acquire.go, url_download.go, url_download_test.go, url_media.go and internal/app/app.go.
+- **Code changes:** Applies Go formatting: alignment of constants/struct fields, whitespace and blank-line removal, spacing around expressions and composite literals. No intended logic change is visible.
+- **Root cause / motivation:** Normalize formatting after the large backend implementation and test additions.
+- **Status:** **Formatting only.**
+- **Classification:** Code style; gofmt.
+- **Pros:** Consistent Go formatting across new resolver/downloader code and tests.
+- **Cons / risks:** Broad formatting noise makes later diffs larger to read; it should not be interpreted as semantic validation.
+- **Tests / validation:** [skip ci]. Formatting diff only; no local formatting command independently claimed.
+- **Follow-up:** #356 updates the Go toolchain; #362 regenerates bindings.
+
+## Commit #356 — explain platform media unavailability reasons to users
+
+- **SHA:** [4800e4d660df28381e977ebb7feee2b53c04fed3](https://github.com/silicon-valley-mafia/TDrive/commit/4800e4d660df28381e977ebb7feee2b53c04fed3)
+- **Message:** fix(url-import): report why platform media is unavailable (bot check, sign-in, private) [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:33:54 UTC
+- **Files:** backend/services/file/url_media.go only.
+- **Code changes:** Adds a reason-carrying error type wrapping ErrURLMediaUnavailable, a default private/deleted/unavailable message and ordered yt-dlp stderr marker groups for bot verification, private video, members-only, age restriction, sign-in/authentication, no media found and suspended accounts. The resolver surfaces the specific reason rather than a single generic unavailable message.
+- **Root cause / motivation:** Help the user distinguish inaccessible content from bot checks, sign-in requirements, private/deleted posts and pages with no downloadable media.
+- **Status:** **Error classification/UX improvement.**
+- **Classification:** Error taxonomy; user feedback; yt-dlp diagnostic parsing.
+- **Pros:** Specific reasons make failures actionable and ordered matching puts precise conditions before generic ones.
+- **Cons / risks:** Classification is based on upstream stderr text and can drift with yt-dlp/extractor changes; broad phrase matches such as sign-in markers require refinement, which happens in #366.
+- **Tests / validation:** [skip ci]. #359 adds test cases for selected reasons; no passing workflow claimed here.
+- **Follow-up:** #359 tests specific reasons; #366 narrows false-positive markers and separates site HTTP errors from policy refusals.
+
+## Commit #357 — document platform resolution, helper tools, resume and processing architecture
+
+- **SHA:** [1b158dc02c2becc5bdac28ab5d2bceb68bb255dd](https://github.com/silicon-valley-mafia/TDrive/commit/1b158dc02c2becc5bdac28ab5d2bceb68bb255dd)
+- **Message:** docs(url-import): platform resolution, helper tools, resume and processing [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:40:40 UTC
+- **Files:** docs/architecture/transfers-and-mounts.md only.
+- **Code changes:** Documents X and YouTube page resolution; X syndication and yt-dlp fallback; media/variant limits; signed URL isolation; acquisition owner selection; optional helper discovery; bounded tools and private config; authenticated policy proxy; aria2c direct-file eligibility; Go HTTP resume/restart; yt-dlp caps; staging watchdog; FFmpeg processing stage; and non-durable, session-only acquisition behavior.
+- **Root cause / motivation:** Bring architecture documentation in line with the substantial new platform and helper-tool implementation.
+- **Status:** **Documentation updated.** Does not test or complete remaining URL import phases.
+- **Classification:** Architecture documentation; implementation handover.
+- **Pros:** Documents the intended threat model and operational assumptions, including proxy-only network access by helpers and no durable resume journal.
+- **Cons / risks:** Documentation describes behavior with platform/dependency assumptions (X syndication, yt-dlp, deno, FFmpeg) that can change independently of TDrive. The new platform/tool/resume/FFmpeg scope directly conflicts with the earlier retained directive's “not in this PR” exclusions, and no approval/change to that directive exists because .review was deleted at #345.
+- **Tests / validation:** [skip ci]. Documentation only.
+- **Follow-up:** Validate documented claims against later test/CI evidence; confirm the scope expansion was accepted by the PR owner. Keep platform/API errors, media format support and helper installation behavior localized.
