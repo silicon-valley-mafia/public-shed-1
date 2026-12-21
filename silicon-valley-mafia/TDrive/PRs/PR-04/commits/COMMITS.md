@@ -3678,3 +3678,135 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Makes the missing validation explicit and preserves the rule against hand-editing generated bindings. It still requires the implementation agent to apply the exact CI-generated diff, rather than guessing call IDs or DTO shapes.
 - **Tests/validation:** Review-only; no CI run triggered by this commit.
 - **Follow-up:** Next code push must add the binding diff and trigger CI; exact current head result is required before calling the R1/U1 foundation verified.
+
+
+## Commit #281 — align idle-timeout and cancellation tests with filename validation
+
+- **SHA:** [2f0a3a1fcbef4a4ee837a3563b43e60ff4a44a07](https://github.com/silicon-valley-mafia/TDrive/commit/2f0a3a1fcbef4a4ee837a3563b43e60ff4a44a07)
+- **Message/date:** U1: align URL acquisition tests with filename validation — Deepesh J, 2026-12-08 13:23:54 UTC.
+- **Files:** backend/services/file/url_download_test.go and .review/AGENT-LOG.md; 18 additions and 2 deletions.
+- **Code changes:** Changes the idle-timeout and already-cancelled-context test URLs to include /slow.bin. The downloader requires a safe filename from Content-Disposition or the URL path before reading the body, so a host-only URL returned “file name could not be determined” before reaching the timeout/cancellation behavior the tests intended to exercise. The log also records the exact U1 run-48065363282 failures and notes iOS was still queued at that point.
+- **Root cause/motivation:** Test URLs without a path basename were failing at the filename-validation gate, masking the timeout/cancellation branch and producing misleading test failures.
+- **Status:** **Test fixture correction and CI diagnosis.** No production download behavior changes.
+- **Classification:** Go test fixture; timeout/cancellation path coverage; CI evidence.
+- **Pros/cons:** Makes the tests reach the intended body timeout/cancel code. It does not alter production filename validation, and it does not establish that the U1 package passes.
+- **Tests/validation:** Changes two test URLs. The source log updates run 48065363282: generated bindings/frontend build failures were due the missing URL export; Go package failures included host-only size/timeout URLs and Windows Unix-mode expectations. These are recorded from AGENT-LOG; no new check run is attached to #281.
+- **Follow-up:** #282 supplies the generated ImportURLToDriveFS method; #283 relocates it to the generator-required position; #285 records the next U1 workflow result.
+
+## Commit #282 — add the generated ImportURLToDriveFS Wails export
+
+- **SHA:** [5556ec3fac9c4e6b831104888d045046353ecf0e](https://github.com/silicon-valley-mafia/TDrive/commit/5556ec3fac9c4e6b831104888d045046353ecf0e)
+- **Message/date:** U1: apply generated binding from job 147489057599 — Deepesh J, 2026-12-08 13:28:31 UTC.
+- **Files:** frontend/bindings/TDrive/internal/app/app.ts and .review/AGENT-LOG.md; 17 additions.
+- **Code changes:** Adds generated ImportURLToDriveFS(rawURL, parentID, encrypt, expectedChannelID), returning a cancellable UploadResult promise and bound to method ID 1051156902. The log attributes the one-file diff to Wails Generated bindings job 147489057599 and records that no other generated files changed in that job.
+- **Root cause/motivation:** #262 imported the URL method from the generated App module, but the generated app.ts did not yet export it. #279's namespace/Reflect lookup allowed the initial frontend build to reach the Wails generator; this commit applies the emitted method.
+- **Status:** **Generated binding added, but its placement is not yet generator-canonical.** #283 moves the same export to the position emitted by the generator.
+- **Classification:** Wails generated code; App method export; frontend/backend API contract.
+- **Pros/cons:** Closes the missing URL-import export and avoids inventing a call ID or signature manually. At this commit the function is inserted just before UploadToDriveFS, which the subsequent generated-bindings job reports as the wrong order.
+- **Tests/validation:** Generated-only App binding plus review-log evidence. The log says frontend build/typecheck passed before the binding-generation stage on #281, but this commit's exact-SHA check-runs query was not recorded as a pass.
+- **Follow-up:** #283 relocates the binding immediately after ImportPathsWithRetryForDrive, as required by Wails beta.22; #286–#290 record subsequent generator/test verification.
+
+## Commit #283 — relocate ImportURLToDriveFS to the exact generated binding position
+
+- **SHA:** [18fa4ceacbd743f371693f1409473b43e5e017eb](https://github.com/silicon-valley-mafia/TDrive/commit/18fa4ceacbd743f371693f1409473b43e5e017eb)
+- **Message/date:** U1: relocate generated binding from job 147492012090 — Deepesh J, 2026-12-08 13:32:10 UTC.
+- **Files:** frontend/bindings/TDrive/internal/app/app.ts and .review/AGENT-LOG.md; 14 additions and 9 deletions.
+- **Code changes:** Moves the generated ImportURLToDriveFS function, documentation, signature and method ID 1051156902 from below UnmountDrive/above UploadToDriveFS to immediately after ImportPathsWithRetryForDrive. No runtime behavior changes.
+- **Root cause/motivation:** The Generated bindings job for run 48070568217 emitted a placement-only diff, requiring the method to appear directly after ImportPathsWithRetryForDrive.
+- **Status:** **Generated binding order correction.** The follow-up run #280 subsequently reports the bindings freshness job passed with no diff.
+- **Classification:** Wails generated-code synchronization; ordering correction.
+- **Pros/cons:** Makes source app.ts match the pinned generator's deterministic ordering rather than treating a semantically equivalent manual placement as acceptable. The change is confined to the generated file.
+- **Tests/validation:** Source AGENT-LOG attributes the position correction to job 147492012090; run 48071231822 on this head reports Generated bindings passed. That run is recorded in #286; exact-SHA check-runs for #283 were not separately recorded.
+- **Follow-up:** #285 records the earlier red U1 run; #286 records run 48071231822 and the remaining lint failure; #287 removes the unused import.
+
+## Commit #284 — record U3 browser-drop requirements and native WebView delivery research
+
+- **SHA:** [6febc2ad54ca505c7894790af4412426147595cc](https://github.com/silicon-valley-mafia/TDrive/commit/6febc2ad54ca505c7894790af4412426147595cc)
+- **Message/date:** U3: document research delta and platform drop delivery [skip ci] — Deepesh J, 2026-12-08 13:36:04 UTC.
+- **Files:** .review/AGENT-LOG.md; 20 additions.
+- **Code changes:** Records direct reading of the proposal's security/reliability, verification-matrix and browser intake/drop/clipboard documents. Summarizes U1 coverage (HTTP(S)-only, userinfo rejection, public-IP resolution/pinned dial, redirect revalidation and cross-origin sensitive-header stripping, byte cap, timeouts, filename sanitation, private staging, cancellation, HTML landing-page rejection and use of the existing uploader). States phase-one deferrals: yt-dlp/platform resolution, aria2c, FFmpeg, media variants, HTTP Range resume, validators/206 checks and restart journal. Records missing U3 payloads: DataTransfer.files, clipboardData.items, URL-only webpage drags and data URI. Sets the intended priority: native OS paths; real File bytes; text/uri-list, text/x-moz-url or img/video URL from text/html; bounded data URI decoded in Go; finally visible unsupported feedback for blob-only/no-payload. Proposes 32 MiB cap for data URI payloads.
+- **Native delivery findings:** Wails beta.22 WebView2 global drop listeners return early for drags without Files, suggesting non-file DOM drops are not consumed by Wails; WKWebView uses a native overlay that accepts only NSFilenamesPboardType, leaving URL-only webpage drag delivery uncertain; GTK3 WebKitGTK intercepts text/uri-list as a native file drop and may consume HTTP(S) URI lists before DOM sees them.
+- **Root cause/motivation:** Preserve the direct research evidence needed for the later browser-file/URL-drop phase and expose native-platform interception risks before implementing U3.
+- **Status:** **Research and review documentation only.** No product code or tests changed.
+- **Classification:** Requirements traceability; browser/webview behavior research; U3 acceptance contract.
+- **Pros/cons:** Provides a platform-specific payload priority and identifies the two unresolved native interception cases. Wails source inspection alone does not prove real-world drag payloads from every browser/site; explicit WebView2, WKWebView and GTK3 manual tests remain required.
+- **Tests/validation:** Review-only [skip ci]; no product tests changed. No real OS/browser drag tests are reported as executed.
+- **Follow-up:** Later U3 work must preserve native file upload, add bounded File/data-URI staging, process URL-only webpage image/video payloads through the same SSRF-safe backend, and provide unsupported feedback for blob-only cases.
+
+## Commit #285 — record the red U1 workflow 48070568217
+
+- **SHA:** [2314c78cc3c50294609129b5504cd1548194272d](https://github.com/silicon-valley-mafia/TDrive/commit/2314c78cc3c50294609129b5504cd1548194272d)
+- **Message/date:** U1: record CI run 48070568217 results [skip ci] — Deepesh J, 2026-12-08 13:40:27 UTC.
+- **Files:** .review/AGENT-LOG.md; 20 additions.
+- **Code changes:** Adds the exact run-48070568217 job matrix for #282. It records Browser frontend, Linux Wails/AppImage, static/vulnerability, Android, targeted race and Windows Wails as passing; Tests/frontend failed at lint on the unused MAX_URL_IMPORT_ITEMS import; Generated bindings failed with a placement-only diff for ImportURLToDriveFS; WebKit media, Darwin Wails and iOS were queued/not started.
+- **Root cause/motivation:** Capture the result of the first workflow after the binding bootstrap, and distinguish product/test failures from generated ordering and not-yet-started platforms.
+- **Status:** **Review/evidence log only; this run is not green.** The generated-binding diff is applied in #283 and the lint import is removed in #287.
+- **Classification:** CI evidence; generated-binding position; lint diagnostic.
+- **Pros/cons:** Reports each job class separately and does not count queued platform jobs as passes. It is a timestamped snapshot, not an outcome for later commits.
+- **Tests/validation:** Source AGENT-LOG attributes these results to run 48070568217; no product tests changed. Do not describe this run as all-green.
+- **Follow-up:** #286 records the next run after relocation; #287 removes the unused import identified here.
+
+## Commit #286 — record run 48071231822 after generated binding relocation
+
+- **SHA:** [692e540c2c44113ff5b1ccc64bfa9254261b03e0](https://github.com/silicon-valley-mafia/TDrive/commit/692e540c2c44113ff5b1ccc64bfa9254261b03e0)
+- **Message/date:** U1: record CI run 48071231822 results [skip ci] — Deepesh J, 2026-12-08 13:43:04 UTC.
+- **Files:** .review/AGENT-LOG.md; 20 additions.
+- **Code changes:** Records run 48071231822 on #283. Generated bindings freshness passed with no diff; Browser contracts, static/vulnerability, Android, race, Linux Wails and Windows Wails passed. Tests/frontend reached and passed typecheck but failed lint because UrlImportModal.svelte imported MAX_URL_IMPORT_ITEMS without using it. Darwin Wails, iOS and WebKit were still queued/not started.
+- **Root cause/motivation:** Verify the exact generator position after #283 and identify the remaining single frontend lint issue before continuing.
+- **Status:** **Review/evidence log only; the run is red due to lint.** The generated binding discrepancy is cleared, but frontend coverage/build and main Go test/vet steps were skipped because lint stopped the job.
+- **Classification:** CI evidence; lint diagnostic; generated-binding status.
+- **Pros/cons:** Confirms the method is now in generator-canonical order and pinpoints a trivial lint failure. It does not establish the full frontend/test suite or the queued macOS/iOS/WebKit jobs.
+- **Tests/validation:** Outcomes attributed to the source AGENT-LOG for run 48071231822; no product changes.
+- **Follow-up:** #287 removes the unused constant import; #290 records the next workflow after mock fixes.
+
+## Commit #287 — remove the unused URL-item limit import
+
+- **SHA:** [e5d7cf71040bda7abd0c63f6aa289f170552a1a5](https://github.com/silicon-valley-mafia/TDrive/commit/e5d7cf71040bda7abd0c63f6aa289f170552a1a5)
+- **Message/date:** U1: remove unused URL limit import [skip ci] — Deepesh J, 2026-12-08 13:45:18 UTC.
+- **Files:** frontend/src/ui/modals/UrlImportModal.svelte and .review/AGENT-LOG.md; 7 additions and 1 deletion.
+- **Code changes:** Removes MAX_URL_IMPORT_ITEMS from the UrlImportModal import; the UI already renders and gates on parsed.exceededLimit produced by parseURLImportList, so it did not need the constant directly. The log records this as the sole started-job failure from run 48071231822.
+- **Root cause/motivation:** Satisfy the unused-import lint failure reported in #286 without changing list cap behavior.
+- **Status:** **One-line lint correction.** No functional behavior change.
+- **Classification:** Frontend lint; unused import cleanup.
+- **Pros/cons:** Removes dead import and leaves the actual 20-item cap owned by the parser. The fix itself was not included in the preceding run, so a later workflow is needed to verify lint and full frontend tests.
+- **Tests/validation:** No new test. #286 records the lint finding; no post-fix green run is claimed here.
+- **Follow-up:** #288 records the next active workflow; #289 adds missing mock exports discovered by that run.
+
+## Commit #288 — record the Vitest mock-export failure in run 48073624908
+
+- **SHA:** [a7a332642aeccbad9bc8550f55c8679b1eb39ad6](https://github.com/silicon-valley-mafia/TDrive/commit/a7a332642aeccbad9bc8550f55c8679b1eb39ad6)
+- **Message/date:** U1: record active CI progress [skip ci] — Deepesh J, 2026-12-08 13:56:58 UTC.
+- **Files:** .review/AGENT-LOG.md; 6 additions.
+- **Code changes:** Records the progress snapshot for run 48073624908: Generated bindings, Browser contracts, race, static/vulnerability, Android and Windows Wails/installer passed; Linux Wails had built and was still in AppImage smoke testing; Darwin Wails, iOS and WebKit were queued. Tests/frontend had passed typecheck and lint but failed Vitest coverage because eight test mock factories did not expose the new ImportURLToDriveFS App binding. The log states 2,297 tests passed and 48 failed before assertions due to Vitest's strict mock-export check.
+- **Root cause/motivation:** Identify that the production binding has been added but older test module mocks still mirror the old generated App export set.
+- **Status:** **CI progress/evidence log only; Vitest job still fails.** It is not a product implementation change.
+- **Classification:** Vitest mock contract; CI status accounting.
+- **Pros/cons:** Separates the new test harness issue from URL importer runtime behavior. The 13:56 entry is a snapshot; later status can differ as queued jobs complete.
+- **Tests/validation:** Job outcomes are attributed to AGENT-LOG for run 48073624908. No code/tests changed by this log commit.
+- **Follow-up:** #289 adds ImportURLToDriveFS no-op stubs to the eight affected mocks; #290 records the next full test run.
+
+## Commit #289 — add ImportURLToDriveFS to eight Vitest Wails mock factories
+
+- **SHA:** [e74c613fe13cca1ea650956ca5a8b2d1df2073fd](https://github.com/silicon-valley-mafia/TDrive/commit/e74c613fe13cca1ea650956ca5a8b2d1df2073fd)
+- **Message/date:** U1: add URL import export to Vitest binding mocks — Deepesh J, 2026-12-08 13:59:40 UTC.
+- **Files:** Eight frontend test files; 18 additions and 1 deletion.
+- **Code changes:** Adds a no-op ImportURLToDriveFS: vi.fn() export to the mocked App binding in api.media.test.ts, transfers.android-folder.dom.test.ts, transfers.dom.test.ts, modals/delete.dom.test.ts, main.dom.test.ts, transfers.download-destination.dom.test.ts, transfers.download.dom.test.ts and updates.dom.test.ts. No production module implementation changes.
+- **Root cause/motivation:** Vitest mock factories are explicit module surfaces; once transfers.ts imports the generated ImportURLToDriveFS symbol, any test that imports that module with a partial App mock must include the export or Vitest fails before running the test body.
+- **Status:** **Test-harness compatibility fix.** Adds only no-op bindings; none of these eight test paths is intended to invoke URL import.
+- **Classification:** Vitest mock completeness; generated App API compatibility.
+- **Pros/cons:** Removes the strict missing-export failure without changing logic under test in those suites. A no-op stub is valid only while those tests do not exercise URL import; an actual URL-import behavior test needs a meaningful resolved/rejected mock.
+- **Tests/validation:** Eight mock factories updated; the source log attributes the failure to run 48073624908 and says the stubs were checked in all eight blobs. The test suite had not yet been rerun at the time of the commit.
+- **Follow-up:** #290 records run 48076234809 after the mock update; overall workflow remains failed only because macOS and iOS jobs were cancelled, while nine executed groups passed.
+
+## Commit #290 — record run 48076234809 after the Vitest mock update
+
+- **SHA:** [6fc494c9827371a23a869508f80f81ce76e526aa](https://github.com/silicon-valley-mafia/TDrive/commit/6fc494c9827371a23a869508f80f81ce76e526aa)
+- **Message/date:** U1: record run 48076234809 results [skip ci] — Deepesh J, 2026-12-08 14:33:36 UTC.
+- **Files:** .review/AGENT-LOG.md; 24 additions.
+- **Code changes:** Adds the timestamp correction for the baseline/design headings (actual writing time 12:15:52 UTC, not 13:00 UTC) and records run 48076234809 on #289. Generated bindings, WebKit media contracts, static/vulnerability analysis, Tests/frontend and coverage, Browser contracts, targeted race detector, Windows Wails, Linux Wails/AppImage and Android all passed. Darwin Wails and iOS were cancelled; Windows Store was skipped. GitHub reported overall workflow failure because of those cancelled platform jobs; the nine executed job groups passed.
+- **Root cause/motivation:** Preserve the next U1 verification result after the eight mock exports were added, and correct the earlier timestamp annotation without rewriting append-only history.
+- **Status:** **CI evidence log only.** U1's exercised build/test path is green on the run's head, but the workflow conclusion is still failure due to cancelled Darwin/iOS jobs; no macOS/iOS result is claimed.
+- **Classification:** CI evidence; test-suite validation; append-only audit correction.
+- **Pros/cons:** Distinguishes completed green jobs from cancelled/skipped platform jobs and avoids calling a cancelled matrix fully green. The result belongs to #289's head and is not evidence for later commits.
+- **Tests/validation:** Source AGENT-LOG attributes these results to run 48076234809. No product code/tests changed.
+- **Follow-up:** Continue with #291 onward; retain the U1 platform limitation in the broader PR review and keep U3 manual drag/paste acceptance separate from direct URL import.
