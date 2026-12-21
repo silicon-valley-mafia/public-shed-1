@@ -13696,3 +13696,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The registry is keyed by basename, so targeted basename assertions still inherit that identity model; tests using identical workspace basenames across distinct roots should avoid running concurrently or should exercise the collision case explicitly.
 - **Tests / validation:** No local Go or race test was run in this documentation task.
 - **Follow-up:** Continue at #959 and inspect the subsequent integration branch changes against the recorded PR #4 head.
+
+## Commit #959 — add portable folder naming, live posting-right metadata and write-forbidden errors
+
+- **SHA:** [49b84ff3ddebbfc1538016134b0ad33433049531](https://github.com/silicon-valley-mafia/TDrive/commit/49b84ff3ddebbfc1538016134b0ad33433049531)
+- **Parent:** 3e1bcb9f7da3d2ca1b94edcf18cff77977e28994 (#958).
+- **Message:** Copy to: folder names, drive post rights and write-forbidden errors
+- **Author/date:** silicon-valley-mafia — 2026-12-14 14:15:05 UTC.
+- **Files changed:** backend/projection/namespace.go and namespace_test.go; backend/tgclient/client.go, fake.go, fake_test.go, gotd.go, personal_drive.go, personal_drive_test.go, resend_media.go, resend_media_test.go, upload_media_retry.go; new backend/tgclient/write_forbidden.go (226 additions, 16 deletions).
+- **Code changes:** Adds PortableFolderName, which normalizes external folder names and appends numbered collision suffixes without treating dots as file extensions. The tests cover dotted folder names, separators, reserved device names, empty/trimmed names and suffix truncation under the portable-name byte limit. JoinedBroadcastChannel gains CanPostMedia. The Telegram client derives the flag from creator/admin/post rights for broadcast channels and from membership, own banned rights and default banned rights for supergroups. The fake Telegram client can deny a drive's media-post permission per channel. Adds ErrWriteForbidden and classifies explicit Telegram RPC refusals including CHAT_WRITE_FORBIDDEN, CHAT_SEND_MEDIA_FORBIDDEN, CHAT_SEND_DOCS_FORBIDDEN, CHANNEL_PRIVATE and USER_BANNED_IN_CHANNEL. The original RPC error remains in the error chain. Classification is added to control sends, media resend definite-rejection handling and upload-media retry paths.
+- **Root cause / motivation:** Prepare the source-copy subsystem to target shared drives, where destination folder names may collide and Telegram posting rights can be revoked or differ between broadcast channels and supergroups. A definite permission refusal should not be confused with an ambiguous upload acceptance.
+- **Status:** **Groundwork commit for the Copy to shared-drive expansion; no new Copy destination UI or operation workflow is exposed yet.**
+- **Classification:** Portable folder naming; Telegram posting-right discovery; explicit write-forbidden error classification.
+- **Pros:** Distinguishes permission refusals from ambiguous send outcomes, keeps the low-level RPC error available to callers and provides deterministic folder-name collision handling.
+- **Cons / risks:** The posting-right snapshot may become stale after listing; actual copy start and subsequent sends must recheck it. Supergroup default/own ban semantics are subtle and should remain covered by native Telegram-client tests. The Fake's per-drive permission toggle is test infrastructure, not a substitute for live rights checks.
+- **Tests / validation:** Adds folder-name, Fake post-right, Telegram capability and resend classification tests. No local Go or Telegram integration test was run in this documentation task.
+- **Follow-up:** #960 adds durable operation/stage/progress records to the existing source-copy journal.
+
+## Commit #960 — persist Copy to operations, copy stages, progress and retry/cancel metadata
+
+- **SHA:** [32b9bdbffbc308388469cff5155fa8617f200f7b](https://github.com/silicon-valley-mafia/TDrive/commit/32b9bdbffbc308388469cff5155fa8617f200f7b)
+- **Parent:** 49b84ff3ddebbfc1538016134b0ad33433049531 (#959).
+- **Message:** Copy to: record copy stages in the source copy journal
+- **Author/date:** silicon-valley-mafia — 2026-12-14 14:15:17 UTC.
+- **Files changed:** backend/services/file/source_copy.go, source_copy_history_test.go, source_copy_journal.go, source_copy_legacy_test.go and source_copy_run.go (397 changed lines: 366 additions, 31 deletions).
+- **Code changes:** Extends SourceCopyResult with operation_id, drive_id, stage, bytes_done, bytes_total and encrypted. Adds copy stages such as queued, resolving, verifying and terminal done/failed/canceled; rows from older journal versions infer a stage from their existing status. Job records gain transformation, destination encryption, plaintext/content hash, body generation, staged path/checksum/size, progress, cancellation and retry metadata. ensureSourceCopyJournal upgrades existing SQLite databases additively and idempotently, including columns for the new fields, an open-jobs index, and new copy_operations and copy_folders tables. Operation records contain destination, parent/root name, encryption choice, creation/finish timestamps, cancellation flag and aggregate file/folder/byte counts. Folder records retain source and destination folder IDs, hierarchy, collision retry state and status. The worker now records resolving/verifying stages and status changes through a helper, while journal updates emit copy_job_changed. Tests upgrade both an earlier first-release schema and legacy rows without destroying history.
+- **Root cause / motivation:** The earlier single-file source-copy path records one result per copy, but a multi-file/folder Copy to workflow needs durable operation identity, visible progress, retries/cancellation and a migration path for users with existing copy history.
+- **Status:** **Production journal/schema and Copy operation model foundation.** Folder execution, cancel/retry orchestration and Activity event summaries arrive in subsequent commits.
+- **Classification:** SQLite journal migration; operation grouping; progress/stage model; retry/cancel persistence.
+- **Pros:** Upgrades old journals in place, keeps older records readable, and creates operation/folder structures before multi-file workflows begin.
+- **Cons / risks:** Journal migrations touch user-local persistent state. They must remain additive/idempotent and tolerate existing versions and rows. Stage inference for legacy records is necessarily approximate. The operation/folder tables need transactionally consistent updates as later commits create and retry folders/jobs.
+- **Tests / validation:** Adds first-release and legacy-schema migration tests; no local SQLite/Go tests or migration run was performed in this documentation task.
+- **Follow-up:** #961 regenerates the TypeScript SourceCopyResult model; #962 extends source-copy validation and publication to shared-drive destinations and drive-backed sources.
+
+## Commit #961 — regenerate the SourceCopyResult Wails model for operation progress
+
+- **SHA:** [c7d2a1303a4140e987177f52d5e49d24e010542a](https://github.com/silicon-valley-mafia/TDrive/commit/c7d2a1303a4140e987177f52d5e49d24e010542a)
+- **Parent:** 32b9bdbffbc308388469cff5155fa8617f200f7b (#960).
+- **Message:** Copy to: regenerate bindings for the extended SourceCopyResult
+- **Author/date:** silicon-valley-mafia — 2026-12-14 14:30:28 UTC.
+- **Files changed:** frontend/bindings/TDrive/backend/services/file/models.ts (18 additions).
+- **Code changes:** Adds generated SourceCopyResult properties operation_id, drive_id, stage, bytes_done, bytes_total and encrypted, with the generated comments for operation ID, destination channel and whether the destination body is TDE1.
+- **Root cause / motivation:** Keep the TypeScript Wails DTO synchronized with the extended backend source-copy journal result from #960, before exposing the richer Copy operation model to the frontend.
+- **Status:** **Generated binding change only; no runtime behavior changed.**
+- **Classification:** Wails DTO generation; source-copy progress model.
+- **Pros:** Makes the new operation/stage/progress/encryption fields available to frontend consumers as typed properties.
+- **Cons / risks:** This updates the row result model only; operation summary/list/cancel/retry API bindings are introduced later. Generated output still requires generator consistency checks.
+- **Tests / validation:** No local Wails generation or generated-bindings CI check was run in this documentation task.
+- **Follow-up:** #962 broadens the backend source-copy engine to My Drive and shared-drive sources/destinations.
+
+## Commit #962 — support shared-drive destinations and copy sources from My Drive or shared drives
+
+- **SHA:** [d52bf2e215791e98895daf0c5bee1f58aa99aa52](https://github.com/silicon-valley-mafia/TDrive/commit/d52bf2e215791e98895daf0c5bee1f58aa99aa52)
+- **Parent:** c7d2a1303a4140e987177f52d5e49d24e010542a (#961).
+- **Message:** Copy to: shared drive destinations and drive sources
+- **Author/date:** silicon-valley-mafia — 2026-12-14 14:30:41 UTC.
+- **Files changed:** backend/services/file/service.go; shared_copy.go and shared_copy_test.go; source_copy.go, source_copy_body.go, source_copy_commit.go, source_copy_destination_test.go, source_copy_journal.go, source_copy_run.go (580 changed lines: 505 additions, 75 deletions).
+- **Code changes:** Introduces DriveCopyPeerKind for managed file sources in any projected drive, while retaining SharedCopyPeerKind for shared-drive loose/raw documents. The source parser now accepts managed files from My Drive or shared drives, but loose raw-message identities remain restricted to the shared-drive form. Source validation checks projection kind and enforces that a DriveCopyPeerKind personal source is the currently active My Drive. Destination scope now accepts either My Drive or a shared drive. A shared-drive destination must still be joined, have a matching live Telegram peer identity and allow media posting; explicit write-forbidden RPC errors map to a user-facing destination-permission failure. The worker caches a shared-drive postability check for at most 60 seconds, rechecking before a send when the cache expires. Copy publication now targets the selected destination peer rather than assuming My Drive; verification, sync, cleanup and pending-receipt messages are generalized from My Drive to destination drive. The shared-copy resolver is expanded to read managed files from My Drive as well as shared drives, while raw shared-drive message selections remain supported. Tests cover a successful shared-supergroup copy, an unjoined/non-postable destination refusal before Telegram writes, a Telegram-side write-forbidden response, rights revoked between files after the cached-check interval, and drive-source revision/identity behavior.
+- **Root cause / motivation:** The original Copy-to-My-Drive source-copy path was hardwired to the personal drive. A useful Copy to workflow must accept media from My Drive or a shared drive and target a joined shared drive where the current account can actually post.
+- **Status:** **Major production backend source-copy generalization plus tests.** The multi-folder operation layer and public App API are added in #966–#967.
+- **Classification:** Drive-to-drive copy; Telegram postability checks; managed/raw source identity; destination-bound journal and verification.
+- **Pros:** Checks live destination rights rather than trusting the UI listing, rechecks after a bounded 60-second cache window, retains account/destination identity checks, and verifies that the committed media appears in the selected destination.
+- **Cons / risks:** The 60-second post-right cache creates a bounded revocation window; sends still receive explicit Telegram error classification so a revoked right can fail definitively. Fake peer-kind behavior required follow-up in #963. Raw message copies are deliberately limited to shared-drive sources; this must not be broadened without an identity/permission model.
+- **Tests / validation:** Adds source/destination tests including preflight refusal without body/commit writes, remote write denial, rights revocation between copies, and successful supergroup copy. No local Go or Telegram integration test was run in this documentation task.
+- **Follow-up:** #963 updates ResendMedia/Fake behavior for supergroup destinations; #964 adds optional encrypt/decrypt transforms.
+
+## Commit #963 — allow existing media resend into supergroup shared drives
+
+- **SHA:** [f3459c9de3a1baf6f9c4abe419ffa97dd2b2f0fc](https://github.com/silicon-valley-mafia/TDrive/commit/f3459c9de3a1baf6f9c4abe419ffa97dd2b2f0fc)
+- **Parent:** d52bf2e215791e98895daf0c5bee1f58aa99aa52 (#962).
+- **Message:** Copy to: resend media into supergroup shared drives
+- **Author/date:** silicon-valley-mafia — 2026-12-14 14:49:59 UTC.
+- **Files changed:** backend/services/file/source_copy_test.go (1 addition, 1 deletion); backend/tgclient/fake_resend_media.go (1 addition, 1 deletion); backend/tgclient/resend_media.go (3 additions, 1 deletion).
+- **Code changes:** Broadens ResendMedia's destination validation from broadcast PeerChannel only to both PeerChannel and PeerSupergroup; Telegram uses the same InputPeerChannel wire structure for these channel-backed peer types. The Fake also accepts both types. The source-copy test double now records PeerKind on sent history messages so verification reads back shared-supergroup copies using the same peer kind as production.
+- **Root cause / motivation:** Shared drives may be supergroups. The earlier existing-media resend helper rejected non-broadcast destinations even though a shared supergroup is a valid channel-backed InputPeerChannel destination.
+- **Status:** **Production Telegram resend compatibility fix plus Fake/test alignment.**
+- **Classification:** Telegram peer-kind compatibility; resend-media destination validation.
+- **Pros:** Enables existing-media resend into both broadcast and supergroup shared drives and makes the Fake preserve peer identity for tests.
+- **Cons / risks:** Both peer types share the InputPeerChannel structure, but Telegram permissions and channel-specific restrictions remain distinct; the caller must still perform CanPostMedia checks and classify remote refusals.
+- **Tests / validation:** Updates the source-copy test double and Fake implementation; no local Go or Telegram test was run in this documentation task.
+- **Follow-up:** #964 adds optional encryption/decryption transformation during copy, with shared-drive encryption explicitly delegated to an upstream integration hook.
