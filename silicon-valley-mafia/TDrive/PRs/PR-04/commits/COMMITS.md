@@ -2892,3 +2892,136 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Prevents lost concurrent appends within a process and serializes cleanup consumption against scheduling. The sync.Mutex is process-local; it does not provide cross-process exclusion. The comment states GUI and CLI daemon cannot own the data directory simultaneously, but that invariant must remain true for users who launch a standalone daemon while the GUI is running. If concurrent processes can share the same APPDATA/config root, an OS-level file lock or shared data-dir lock is still needed.
 - **Tests/validation:** Adds TestScheduleCacheCleanupPreservesConcurrentAppends with eight writers. Exact-SHA check-runs query returned zero.
 
+
+
+## Commit #221 — document the F5-2 cleanup-journal follow-up and CI accounting
+
+- **SHA:** [d19920799446f6fce06ebe97d61ab3e34494e7b0](https://github.com/silicon-valley-mafia/TDrive/commit/d19920799446f6fce06ebe97d61ab3e34494e7b0)
+- **Message/date:** docs: record F5-2 follow-up and CI accounting [skip ci] — Deepesh J, 2026-12-08 09:54:04 UTC.
+- **Files:** .review/AGENT-LOG.md; 32 additions.
+- **Code changes:** Records the three F5-2 cleanup-journal changes: exact cache child directory persisted in the target/journal (F5-2a); invalid/corrupt journals quarantined so startup can continue (F5-2b); and process-local mutex serialization of schedule/consume read-modify-write (F5-2c). It explains the GUI/daemon process lock as the reason the mutex need not be cross-process, and records tests for the profile-specific Windows cache directory, invalid-journal quarantine and eight concurrent appends. It also documents the accidental CI triggers on the first two code commits (runs 266/267) and distinguishes completed jobs from pending/cancelled ones.
+- **Root cause/motivation:** Maintain a factual reviewer/agent record for a batch that fixed a cross-profile cache deletion risk, journal corruption recovery and concurrent appends, while disclosing CI-budget mistakes instead of treating partial runs as proof.
+- **Status:** **Review log only.** It explicitly says Phase A is not yet VERIFIED/DONE because run 267 is incomplete, F5-2c is not on that run's head, and macOS/iOS/WebKit remain unverified.
+- **Classification:** Review evidence; journal reliability; CI budget accounting; cross-process ownership rationale.
+- **Pros/cons:** Gives traceable implementation/test references and is explicit about process violations and pending jobs. The process-lock proof depends on GUI and CLI continuing to share the same per-profile data directory and retain their exclusive process lock for their full lifetime.
+- **Tests/validation:** [skip ci], no product tests changed. Run/job states are attributed to the AGENT-LOG, not independently reproduced here. The log reports run 265 attempt 2 cancelled; run 266 cancelled before successful jobs; run 267 partial (generated bindings green, remaining work queued/in progress at that checkpoint).
+- **Follow-up:** #222 records a more detailed run-267 job snapshot; #223 changes the directive to WAIT and triggers a reviewer-owned run on the full head.
+
+## Commit #222 — record the partial run-267 job matrix and retain WAIT conditions
+
+- **SHA:** [b252bb82283939ac3024e4408bee9f354d92fd17](https://github.com/silicon-valley-mafia/TDrive/commit/b252bb82283939ac3024e4408bee9f354d92fd17)
+- **Message/date:** docs: record run 267 partial results [skip ci] — Deepesh J, 2026-12-08 10:00:47 UTC.
+- **Files:** .review/AGENT-LOG.md; 31 additions.
+- **Code changes:** Adds a timestamped checkpoint confirming the directive remained GO at the preceding head, and records run 48033342526 (head 8decd1f0, containing F5-2a and F5-2b but not F5-2c) with exact job outcomes at 10:00 UTC: generated bindings, Android, static/vulnerability, tests/frontend build, race, browser, Windows Wails and Linux Wails succeeded; iOS remained in progress; macOS Wails and WebKit remained queued. It notes there were no visible failures but the run was still queued/incomplete and cannot validate F5-2c.
+- **Root cause/motivation:** Avoid reporting queued jobs as passing and make the CI evidence precise about the commit head it actually covers.
+- **Status:** **Progress-log only; Phase A remains unverified.**
+- **Classification:** CI job-state accounting; reviewer/agent protocol.
+- **Pros/cons:** Correctly separates a successful subset from an incomplete overall run and states which code commits the run excludes. The run snapshot is time-specific and must not be reused as the final-head result.
+- **Tests/validation:** [skip ci], no product changes. All run outcomes are copied from the source AGENT-LOG; no new workflow is triggered by this commit.
+- **Follow-up:** #223 moves the directive to WAIT and uses a reviewer-triggered full-head workflow to include F5-2c.
+
+## Commit #223 — set reviewer WAIT state and intentionally trigger full-head CI
+
+- **SHA:** [74c636da1337b62ed0609bc7a02afe1c07987449](https://github.com/silicon-valley-mafia/TDrive/commit/74c636da1337b62ed0609bc7a02afe1c07987449)
+- **Message/date:** review: check 10:01 UTC, batch ec2324c5..d1992079; reviewer CI trigger on full head (no skip ci, intentional) — Deepesh J, 2026-12-08 10:02:04 UTC.
+- **Files:** .review/DIRECTIVE.md and .review/REVIEW.md; 34 additions and 17 deletions.
+- **Code changes:** Reviewer changes State from GO to WAIT and declares F5-2a, F5-2b and F5-2c FIXED/code accepted. Directs the agent to push nothing while WAIT. The reviewer deliberately omits [skip ci] from this reviewer-owned commit to launch one workflow on the full head, superseding the incomplete run 267; the directive explicitly says the agent must not copy this behavior. Review.md records the evidence for the exact-child cleanup, malformed-journal quarantine and in-process scheduling mutex, and states that the GUI and CLI daemon are mutually exclusive through processlock.
+- **Root cause/motivation:** Run 267 did not contain F5-2c and platform work was pending. A final reviewer-controlled run on the complete batch was needed before marking Phase A verified.
+- **Status:** **Reviewer WAIT + exact-head CI trigger.** The reviewer accepted the code but did not yet claim the phase verified in this commit.
+- **Classification:** Review disposition; CI control; STOP/WAIT governance; F5-2 acceptance evidence.
+- **Pros/cons:** Keeps the implementation agent from advancing while verification is pending, and creates one exact-head run containing all three F5-2 fixes. The commit's own review note corrects the prior timeline: a later header/text says “10:40 UTC” for a reviewer rerun, but the actual rerun action was at 10:19 UTC; #228 records that correction.
+- **Tests/validation:** No product tests changed. The source REVIEW.md records the reviewer-triggered run 48035496248 on full head 74c636da. The commit intentionally triggers the workflow as reviewer action, not as an agent CI-budget violation.
+- **Follow-up:** #224 acknowledges WAIT; #226 records run 48035496248; #228 records the 9/11 job verification and changes the directive back to GO.
+
+## Commit #224 — acknowledge reviewer WAIT without changing code
+
+- **SHA:** [33ceb45aa346c9bae9e8f10b159436d5a0743125](https://github.com/silicon-valley-mafia/TDrive/commit/33ceb45aa346c9bae9e8f10b159436d5a0743125)
+- **Message/date:** docs: acknowledge reviewer wait directive [skip ci] — Deepesh J, 2026-12-08 10:05:46 UTC.
+- **Files:** .review/AGENT-LOG.md; 7 additions.
+- **Code changes:** Records that the agent re-read the directive and review file at head 74c636da, acknowledges State WAIT, and will not push code, heartbeat commits, trigger CI, or begin Phase B/C until a later reviewer-owned GO instruction.
+- **Root cause/motivation:** Make the work stoppage explicit after the reviewer changed the branch directive.
+- **Status:** **Protocol acknowledgement only.**
+- **Classification:** Review log; WAIT-state compliance.
+- **Pros/cons:** Avoids unauthorized changes while full-head CI is pending. No product functionality is added.
+- **Tests/validation:** [skip ci]; no tests changed. No additional CI run.
+- **Follow-up:** #225 relays an owner-requested handover; #227 later confirms the prolonged WAIT state.
+
+## Commit #225 — record the owner's request for another task while WAIT remains active
+
+- **SHA:** [cd22b4651290ae2225e62a621b2b5760652d271b](https://github.com/silicon-valley-mafia/TDrive/commit/cd22b4651290ae2225e62a621b2b5760652d271b)
+- **Message/date:** docs: relay owner request for next task [skip ci] — Deepesh J, 2026-12-08 10:12:46 UTC.
+- **Files:** .review/AGENT-LOG.md; 7 additions.
+- **Code changes:** Records the owner's message that the agent is idle and requests a new task, while still acknowledging that Phase A verification and a new reviewer GO directive are required before resuming. The note explicitly says this handover does not lift State WAIT.
+- **Root cause/motivation:** Preserve the owner’s request and avoid treating it as implicit permission to start the next phase.
+- **Status:** **Communication/log entry only.**
+- **Classification:** Owner handover; review-state traceability.
+- **Pros/cons:** Prevents ambiguity about whether a general “give me a task” message overrides a reviewer-controlled WAIT directive. Does not advance the implementation.
+- **Tests/validation:** [skip ci]; no product tests changed.
+- **Follow-up:** #226 records the reviewer-run CI matrix and #228 is the explicit GO authorization.
+
+## Commit #226 — record the reviewer-triggered full-head CI results
+
+- **SHA:** [5695a1d9987750f98e89e2be1484bf719ad7e7fb](https://github.com/silicon-valley-mafia/TDrive/commit/5695a1d9987750f98e89e2be1484bf719ad7e7fb)
+- **Message/date:** review: CI on full head 74c636da (run 48035496248) [skip ci] — svm-mcp-reserve[bot], 2026-12-08 10:19:17 UTC.
+- **Files:** .review/REVIEW.md; 6 additions.
+- **Code changes:** Records that the full-head run was green for macOS Wails (first green macOS Wails run on this PR), Windows Wails (including datadir tests for F5-2a/b/c), Linux Wails, tests/frontend build, race, static/vulnerability analysis, generated bindings, browser contracts and Android. iOS and WebKit media contracts were cancelled/not run for runner availability; Windows Store was skipped. It notes the reviewer restarted the two cancelled jobs at 10:19 UTC and that the agent remained in WAIT.
+- **Root cause/motivation:** Capture full-head CI evidence for the three F5-2 changes and clarify the remaining platform gaps.
+- **Status:** **Reviewer CI report; Phase A was not yet marked VERIFIED here.** The two final-head gaps were still pending/cancelled at this point.
+- **Classification:** Review verification; CI evidence; platform availability.
+- **Pros/cons:** Separates code-related pass states from runner-availability cancellations and confirms Windows datadir tests ran. A subsequent correction notes that the earlier wording “10:40 UTC” in the review note was a timestamp error; actual rerun time was 10:19 UTC.
+- **Tests/validation:** No code/tests changed. Job states are attributed to reviewer REVIEW.md for run 48035496248; do not call iOS or WebKit green on this head.
+- **Follow-up:** #227 acknowledges the continuing WAIT; #228 makes the phase-verification/GO decision while retaining the iOS/WebKit limitation.
+
+## Commit #227 — acknowledge the extended WAIT state and record no development work
+
+- **SHA:** [07d6066ff6abb4baca4b1d42246ea82d3ef7c242](https://github.com/silicon-valley-mafia/TDrive/commit/07d6066ff6abb4baca4b1d42246ea82d3ef7c242)
+- **Message/date:** docs: acknowledge reviewer wait directive [skip ci] — Deepesh J, 2026-12-08 15:56:00 UTC.
+- **Files:** .review/AGENT-LOG.md; 9 additions.
+- **Code changes:** Confirms at 15:56 UTC that the directive is still State WAIT; the agent made no code, heartbeat, Phase B/C or CI changes. Records run 48035496248's state as nine successful jobs, iOS and WebKit queued, Windows Store skipped, and reiterates that the reviewer owns final VERIFIED status.
+- **Root cause/motivation:** Keep a long idle interval auditable without treating the absence of failures as permission to proceed.
+- **Status:** **WAIT acknowledgement only.**
+- **Classification:** Process log; CI status relay; owner/reviewer authority.
+- **Pros/cons:** Preserves the distinction between a green subset and incomplete platform coverage. The note depends on run state captured at that timestamp and should not be presented as a later refreshed workflow status.
+- **Tests/validation:** [skip ci]; no code/test changes and no workflow trigger.
+- **Follow-up:** #228 supplies the only explicit change back to GO and authorizes Phase B/C.
+
+## Commit #228 — mark Phase A VERIFIED and authorize Phase B/C
+
+- **SHA:** [67fa4e7049b1dd1afe28cc616af2e2a7a83a0734](https://github.com/silicon-valley-mafia/TDrive/commit/67fa4e7049b1dd1afe28cc616af2e2a7a83a0734)
+- **Message/date:** review: Phase A VERIFIED (code + 9/11 platform jobs); GO Phase B+C under the standing loop [skip ci] — svm-mcp-reserve[bot], 2026-12-08 10:25:33 UTC.
+- **Files:** .review/DIRECTIVE.md and .review/REVIEW.md; 41 additions and 13 deletions.
+- **Code changes:** Changes State from WAIT to GO; declares Phase A VERIFIED; authorizes the agent to continue through remaining items without waiting for a per-commit review unless STOP/WAIT or a new DEFECT appears. Reasserts the develop→verify→test→bug-hunt→fix loop, demands regression tests and explicit self-review/edge cases for each item, forbids hand-edited Wails bindings and U+FFFD in frontend/src, reinstates one workflow per four code commits, and orders Phase B translations, whole-Phase-A bug sweep and Phase C wrap-up (F7 split proposal, T1–T5, proposed PR-body text and READY FOR REVIEWER marker).
+- **Verification basis:** The reviewer marks Phase A verified with 9/11 jobs green: macOS Wails, Windows Wails, Linux Wails, tests/frontend build, race, static/vuln, generated bindings, browser contracts and Android succeeded; Windows Store was skipped. iOS and WebKit remained queued/cancelled on the final head, with iOS previously green on run 267 before F5-2c and WebKit not needed for this backend-only batch. These remaining gaps were accepted as non-blocking at this review step, not silently recorded as passes. #228 also corrects #226's mistaken 10:40 timestamp: the reviewer restart happened at 10:19 UTC.
+- **Root cause/motivation:** The owner directed the agent to take end-to-end responsibility for the remaining PR work; the reviewer moves from per-commit implementation review to steering and defect findings.
+- **Status:** **Phase A VERIFIED by reviewer; Phase B/C explicitly GO.** This is a phase gate, not PR approval or merge authorization.
+- **Classification:** Phase acceptance; reviewer directive; test/bug-hunt standard; next-phase scope.
+- **Pros/cons:** Provides a concrete operating procedure and explicit priority queue. It accepts two final-head platform jobs as not blocking, which should remain visible in any later compliance claim.
+- **Tests/validation:** Review-only [skip ci]. Nine successful job groups are attributed to REVIEW.md for run 48035496248. iOS/WebKit are not counted as green on that final head.
+- **Follow-up:** #229 reinforces owner-only merge/status authority; #230 begins the authorized localization work.
+
+## Commit #229 — restate that only the repository owner controls PR merge/status actions
+
+- **SHA:** [41112613d13d9e6fca71925acb7cda22702585ff](https://github.com/silicon-valley-mafia/TDrive/commit/41112613d13d9e6fca71925acb7cda22702585ff)
+- **Message/date:** review: directive note on merge ownership [skip ci] — svm-mcp-reserve[bot], 2026-12-08 10:34:14 UTC.
+- **Files:** .review/DIRECTIVE.md; 5 additions.
+- **Code changes:** Adds an explicit rule that no agent/reviewer may merge, squash/rebase-merge, close, approve, mark ready for review or retarget PR #2 or any other PR. It clarifies that status words such as VERIFIED/FIXED/accepted describe one review step only and do not mean PR approval; the agent's commit messages should describe changes, with status recorded in AGENT-LOG.
+- **Root cause/motivation:** Prevent phase-level reviewer status from being mistaken for merge/approval authority, especially after #228 says Phase A VERIFIED.
+- **Status:** **Governance clarification only.**
+- **Classification:** Repository ownership; merge governance; status semantics.
+- **Pros/cons:** Removes ambiguity about who can perform repository-level PR actions. It is process text rather than an automated permission control; actual owner-only enforcement still depends on repository permissions and contributor discipline.
+- **Tests/validation:** Review-only [skip ci]; no product changes and no CI trigger.
+- **Follow-up:** #230 executes the first explicitly authorized translation tasks; no PR status/merge action is authorized by this commit.
+
+## Commit #230 — localize cache-location notices and Settings controls across desktop locales
+
+- **SHA:** [8cf78e1e7b13f718aac36baf2db21c8e3492f20b](https://github.com/silicon-valley-mafia/TDrive/commit/8cf78e1e7b13f718aac36baf2db21c8e3492f20b)
+- **Message/date:** i18n: localize cache location controls [skip ci] — Deepesh J, 2026-12-08 11:01:05 UTC.
+- **Files:** frontend/src/ui/app/AppRoot.svelte; frontend/src/ui/settings/SettingsWindow.svelte; desktop-copy.test.ts; 24 desktop locale catalogs; 294 additions and 40 deletions.
+- **Code changes:** Routes the cache-unavailable notice title/message, folder-specific message with `{folder}` interpolation, dismiss aria-label, Details summary and Open Settings button through desktopText. Localizes the Settings Storage row for cache unavailable, cache location, current path fallback, `(default)`, Change…, Use default location / Use default, Open folder and restart confirmation text. Adds 10 new string keys to all 24 desktop catalog files. Adds a desktop-copy test iterating all locale options: it requires a translation outside English, passes a path containing drive syntax, Japanese text, 180 characters and literal `{literal}` braces, and asserts the interpolated folder remains intact without a leftover `{folder}` placeholder.
+- **Root cause/motivation:** Phase B/F6b/F2a-i18n from #228: cache-location notice and Storage controls were visible but used hard-coded English; locale completeness and placeholder correctness needed explicit coverage.
+- **Status:** **Localization implementation plus catalog interpolation test.** The cache-location feature is now localized in the relevant notice and Storage UI paths.
+- **Classification:** Frontend internationalization; accessibility copy; settings UX; localization regression test.
+- **Pros:** Covers both notice and Settings controls, including aria-label and the variable cache-folder path. The all-locale test checks that long/non-ASCII paths and literal braces survive placeholder substitution. Locale values are UTF-8-safe; the immediately preceding #163 separately restored the 11 accidental U+FFFD corruptions introduced by #160.
+- **Cons / risks:** The test verifies key presence/interpolation, not translation quality or UI fit in every script/direction. The implementation uses desktopText, so future cache-location strings added elsewhere must use the same path rather than bypassing the catalog. The cache-folder value itself is diagnostic filesystem text and remains unlocalized by design.
+- **Tests/validation:** Adds one desktop-copy test for every locale; no exact workflow pass is claimed for this [skip ci] commit. #228's 9/11 result relates to Phase A and predates this localization batch.
+- **Follow-up:** Continue with commit #231 and inspect the next Phase B/whole-PR bug-hunt instructions; keep F7/T1–T5 wrap-up distinct from implementation and never treat Phase A verification as PR merge approval.
