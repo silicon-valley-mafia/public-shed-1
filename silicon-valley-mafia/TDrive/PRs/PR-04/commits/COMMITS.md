@@ -14496,3 +14496,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The check treats any unmarked non-empty TDrive directory as foreign, even when its contents might actually be TDrive data from a version that predates the marker. The user must explicitly move/empty such a folder or restore a valid marker/owned state. The directory inspection should continue to be reviewed for path replacement and symlink races within the existing cache selection root model.
 - **Tests / validation:** Adds regression coverage for empty, foreign non-empty and marked prior-cache folders; no local Go or filesystem test was run in this documentation task.
 - **Follow-up:** Continue at #1009 with Android folder-upload cancellation handling and subsequent localization/import-state fixes.
+
+## Commit #1009 — upload every Android folder file despite shrinking cancellation counts
+
+- **SHA:** [4670a0ac808b64c9aa559f63e876c97dc0cede48](https://github.com/silicon-valley-mafia/TDrive/commit/4670a0ac808b64c9aa559f63e876c97dc0cede48)
+- **Parent:** 212654000f2f11486e3e0242ce2b0464d9bde799 (#1008).
+- **Message:** fix: upload every file of an Android folder after rows are cancelled
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:43:04 UTC.
+- **Files changed:** frontend/src/modules/transfers.ts (3 additions, 1 deletion).
+- **Code changes:** Changes the Android folder upload window loop bound from the mutable totalFiles count to the immutable files array length. The displayed/remaining total can shrink as individual rows are canceled, but the original file array remains the source of iteration. The loop still checks the batch cancellation state before advancing and continues to validate the destination/drive.
+- **Root cause / motivation:** Canceling a row decremented totalFiles. Using that changing count as the loop upper bound could stop iteration early and skip later files that had not been canceled.
+- **Status:** **Production Android folder-import iteration correction.**
+- **Classification:** Android folder queue; mutable progress count versus immutable work list.
+- **Pros:** Prevents cancellation of earlier rows from shortening the loop and silently omitting later, still-selected files.
+- **Cons / risks:** The loop still relies on each slice and per-row state to skip canceled entries; its cancellation boundary must remain coordinated with the upload-window scheduler.
+- **Tests / validation:** No test file is changed in this commit; no local Android/frontend test was run in this documentation task.
+- **Follow-up:** #1010 restores several desktop locale strings that had been replaced by English.
+
+## Commit #1010 — restore translated desktop catalogue strings
+
+- **SHA:** [ad7cffcf86a5ade92db54222395bb595f01a9bb5](https://github.com/silicon-valley-mafia/TDrive/commit/ad7cffcf86a5ade92db54222395bb595f01a9bb5)
+- **Parent:** 4670a0ac808b64c9aa559f63e876c97dc0cede48 (#1009).
+- **Message:** fix: restore translations replaced by English text
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:43:14 UTC.
+- **Files changed:** frontend/src/ui/i18n/catalogs/desktop/fa.json, he.json, ko.json, pl.json and uk.json (9 additions, 9 deletions).
+- **Code changes:** Restores Persian translations for the chat-list search explanatory text and failed text request message; Hebrew translation for Enter fullscreen; Korean Retry started; Polish Shared · Read only and empty-file warning; and Ukrainian Direct message, Opening image, and connection-restored text.
+- **Root cause / motivation:** Several desktop locale entries had been accidentally replaced with their English source strings, leaving untranslated English copy in otherwise localized UI.
+- **Status:** **Localization-only correction; no runtime behavior changed.**
+- **Classification:** Desktop locale catalogue restoration.
+- **Pros:** Restores the intended translations in five affected locales without changing source keys or behavior.
+- **Cons / risks:** This is a small set of corrected entries; it does not imply a full translation audit of those catalogues or verification by native speakers.
+- **Tests / validation:** No localization build or UI test was run in this documentation task.
+- **Follow-up:** #1011 fixes rename identity so a removed URL row cannot transfer its rename to a different link.
+
+## Commit #1011 — key URL-import rename state by link identity rather than row position
+
+- **SHA:** [336836cbe745fb149c794e19f5657ed444b34b72](https://github.com/silicon-valley-mafia/TDrive/commit/336836cbe745fb149c794e19f5657ed444b34b72)
+- **Parent:** ad7cffcf86a5ade92db54222395bb595f01a9bb5 (#1010).
+- **Message:** fix: keep link renames on their link when a row is removed
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:43:22 UTC.
+- **Files changed:** frontend/src/ui/modals/UrlImportModal.svelte (23 additions, 11 deletions).
+- **Code changes:** Replaces row-ID-based rename storage with stable link keys. A direct URL rename is stored by URL; a platform media rename is stored by the combination of URL and media ID. The modal tracks the active rename key separately from the row's presentation ID and resolves display/expanded item names through the stable key.
+- **Root cause / motivation:** URL review row IDs can be position-derived and change when an earlier row is removed. Persisting a rename under the old position-based ID could cause that name to appear on a different link after rows shift.
+- **Status:** **Production URL-import review state correction.**
+- **Classification:** URL review rename identity; stable row-to-link association.
+- **Pros:** Keeps renamed names attached to the source link/media item even when the review list is re-ordered or rows are removed.
+- **Cons / risks:** URL string is the identity for direct rows, so two repeated entries with the exact same URL intentionally share the same rename value. Platform IDs are scoped by URL to avoid collisions between pages.
+- **Tests / validation:** No test file is changed in this commit; no local Vitest run was performed in this documentation task.
+- **Follow-up:** #1012 strengthens the shared range-cache key so two different documents in the same Telegram message cannot share cached blocks.
+
+## Commit #1012 — identify shared media range-cache blocks by full document identity
+
+- **SHA:** [64dc5bb290b9c22318d836fc200cd40430616818](https://github.com/silicon-valley-mafia/TDrive/commit/64dc5bb290b9c22318d836fc200cd40430616818)
+- **Parent:** 336836cbe745fb149c794e19f5657ed444b34b72 (#1011).
+- **Message:** fix: key shared media cache blocks by document, not only message
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:43:30 UTC.
+- **Files changed:** backend/media/range_reader.go (6 additions, 2 deletions); range_reader_test.go (21 additions).
+- **Code changes:** Expands docKey from channel ID plus message ID to include peer kind, peer/channel ID, message ID, document ID, size and photo-size type. The block cache is shared across sessions, so identity now distinguishes replaced media, multiple documents in one message, media with different sizes/photo variants, and a user peer from a channel peer with the same numeric ID. File reference and access hash remain excluded so refreshed references can reuse the same content blocks.
+- **Root cause / motivation:** The old cache key named only the Telegram message. If the media in that message was replaced or two different documents/variants shared the same message, cached blocks from one object could be returned for another.
+- **Status:** **Production shared-media range-cache correctness fix plus regression tests.**
+- **Classification:** Media range cache; document identity; cross-session cache isolation.
+- **Pros:** Separates cache entries by content-bearing document attributes while preserving reuse across refreshed file references.
+- **Cons / risks:** The identity tuple must stay aligned with all Telegram media variants. If future document types introduce additional identity fields that affect bytes, they may need to be incorporated.
+- **Tests / validation:** Adds tests for same-message document ID, size, photo-size and peer-kind separation, plus stable identity across access-hash/file-reference refresh. No local Go or race test was run in this documentation task.
+- **Follow-up:** #1013 preserves Archive member selections made while collection metadata is loading.
+
+## Commit #1013 — preserve Archive member choices made while collection entries load
+
+- **SHA:** [2e6ef73fd8705a2fc1d451f7e61c2b1a3901b500](https://github.com/silicon-valley-mafia/TDrive/commit/2e6ef73fd8705a2fc1d451f7e61c2b1a3901b500)
+- **Parent:** 64dc5bb290b9c22318d836fc200cd40430616818 (#1012).
+- **Message:** fix: keep archive picks made while collection members load
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:56:40 UTC.
+- **Files changed:** frontend/src/ui/modals/ArchiveImportPicker.svelte (5 additions, 1 deletion).
+- **Code changes:** Removes the collection member loader's stale selection snapshot. After each batch of up to three Archive item-resolution promises completes, it now starts from the current selection state, rather than the state captured when loading began. It adds a resolved source only if that member is still in chosenMembers; if the user unticked the member while the request was in flight, the result is not re-added.
+- **Root cause / motivation:** Users could select/deselect collection members while details for other members were loading. The async resolver later committed an outdated selection object and overwrote choices made during the wait.
+- **Status:** **Frontend Archive picker race correction.**
+- **Classification:** Archive collection selection; asynchronous state merge; stale-response guard.
+- **Pros:** Preserves user choices made during the asynchronous load and does not resurrect a member the user has since deselected.
+- **Cons / risks:** The resolver still processes only three member lookups concurrently; selection state needs continued care if new asynchronous picker actions are introduced.
+- **Tests / validation:** No test file is changed in this commit; no local Vitest/browser test was run in this documentation task.
+- **Follow-up:** #1014 moves the mpv IPC socket out of excessively deep cache paths on Unix.
+
+## Commit #1014 — keep mpv video-thumbnail IPC sockets within Unix path limits
+
+- **SHA:** [c55e084cd390923be59c098ff576f2130e422101](https://github.com/silicon-valley-mafia/TDrive/commit/c55e084cd390923be59c098ff576f2130e422101)
+- **Parent:** 2e6ef73fd8705a2fc1d451f7e61c2b1a3901b500 (#1013).
+- **Message:** fix: keep video thumbnails working under a deep cache folder
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:56:49 UTC.
+- **Files changed:** backend/media/mpv_thumbnail_session_unix.go (39 additions, 1 deletion); new mpv_socket_path_unix_test.go (35 additions).
+- **Code changes:** Adds an mpvSocketPath helper with a conservative 100-byte socket path limit, below the documented macOS/Linux Unix-domain socket limits including the terminating NUL. When the thumbnail session workspace path is short, mpv.sock remains inside it. When a deep custom cache path would exceed the limit, the helper creates a short private temporary directory (mode 0700) and places mpv.sock there instead. The session tracks the secondary socketDir and removes it when process startup fails, IPC connection setup fails, or the thumbnail session closes.
+- **Root cause / motivation:** Configurable cache locations can have deep folder paths. mpv's Unix-domain socket then exceeds the OS path-length limit, causing video thumbnail generation to fail even though the cache path itself is valid.
+- **Status:** **Production Unix video-thumbnail compatibility fix plus tests.**
+- **Classification:** mpv IPC; Unix socket path length; private temporary socket directory.
+- **Pros:** Keeps ordinary short workspaces unchanged, uses a private short path only when necessary and removes the extra socket directory on startup failure and normal close.
+- **Cons / risks:** The limit is deliberately conservative and the extra temporary folder is created under the system temp location rather than the configured cache. Cleanup must continue on every process/IPC failure path.
+- **Tests / validation:** Adds non-Windows tests for short and deep workspace paths, private directory mode and cleanup. No local Unix/macOS test was run in this documentation task.
+- **Follow-up:** #1015 journals sensitive logout cache folders that could not be removed because the custom cache volume was unavailable.
+
+## Commit #1015 — defer selected logout cache deletion until an unplugged cache volume returns
+
+- **SHA:** [6a41aff71e0b666dfcf0b79ddac867286ec82bc4](https://github.com/silicon-valley-mafia/TDrive/commit/6a41aff71e0b666dfcf0b79ddac867286ec82bc4)
+- **Parent:** c55e084cd390923be59c098ff576f2130e422101 (#1014).
+- **Message:** fix: finish logout cache cleanup when an unplugged cache drive returns
+- **Author/date:** silicon-valley-mafia — 2026-12-14 23:57:01 UTC.
+- **Files changed:** backend/auth/logout.go and logout_test.go; backend/datadir/cache_location.go; new logout_cache_wipe.go and logout_cache_wipe_test.go.
+- **Code changes:** During full logout, thumbnails, photo-backup-stage and photo-backup-desktop are removed immediately when the cache is available. If one of these folders cannot be removed (commonly because the user unplugged the selected custom cache volume), the folder name is added to an allow-listed pending-logout-cache-wipe.json record in the persistent data folder. On later startup, when the selected cache location becomes available, RunPendingLogoutCacheWipe retries those whitelisted directories; failures remain in the journal for another attempt, and the journal is removed after all selected folders are cleared. The allowlist is intentionally limited to thumbnails and photo-backup staging. Mount-write staging is deliberately excluded because a new account may have staged fresh mount writes before the old cache volume reconnects. The logout test verifies mandatory account/session data deletion completes despite the unavailable cache volume, and that a deferred wipe journal remains.
+- **Root cause / motivation:** A full logout must remove old-account cache and photo-backup artifacts, which may contain plaintext, even when the selected removable/cache drive is temporarily disconnected. Previously the best-effort cleanup logged the failure and never retried those sensitive folders.
+- **Status:** **Production logout/cache cleanup lifecycle feature plus tests.**
+- **Classification:** Full logout; deferred cache wipe journal; custom-volume reconnection cleanup.
+- **Pros:** Completes mandatory account-data logout independently of cache availability, while retaining a bounded allowlist of cache folders to clean when the volume returns. It avoids deleting mount staging that could belong to a newer session.
+- **Cons / risks:** The journal stores directory names in the persistent data directory and uses bounded parsing/atomic file replacement. If the journal is malformed, the implementation discards it and logs a warning rather than guessing deletion targets; an unreadable record can therefore leave old cache contents until manual cleanup or another logout. Its allowlist and per-root cleanup should remain constrained to TDrive-owned folders.
+- **Tests / validation:** Adds tests for one-time deferred cleanup and for ignoring empty/irrelevant work; updates logout test to verify journal creation on unavailable volume. No local Go/filesystem test was run in this documentation task.
+- **Follow-up:** #1016 lets queued uploads continue while the URL import review is open, when the review cannot switch drives.
+
+## Commit #1016 — allow queued uploads to continue behind the URL import review
+
+- **SHA:** [1b63a36de2c998478222322de3a4896e8abd2b10](https://github.com/silicon-valley-mafia/TDrive/commit/1b63a36de2c998478222322de3a4896e8abd2b10)
+- **Parent:** 6a41aff71e0b666dfcf0b79ddac867286ec82bc4 (#1015).
+- **Message:** fix: let queued uploads run while the import review is open
+- **Author/date:** silicon-valley-mafia — 2026-12-15 00:08:48 UTC.
+- **Files changed:** frontend/src/modules/transfers.ts (19 additions, 4 deletions).
+- **Code changes:** Adds reviewWindowOpen state around the URL-import review dialog. The upload queue's canRun check now allows previously queued uploads to proceed while selectionBusy is true only when this review is open. For the normal review path (which cannot switch drives), the queue is explicitly woken before waiting for the review result, and the flag is cleared in finally. The destination-picker review path remains blocking because it can change the active drive/destination. Transfer surface teardown also resets the flag.
+- **Root cause / motivation:** A URL review can remain open for minutes while the user checks sources or selection. The old shared selectionBusy gate blocked uploads already queued behind that review, even though the review could not change their destination.
+- **Status:** **Production frontend queue scheduling correction.**
+- **Classification:** Transfer concurrency; URL review; upload queue wake/gating.
+- **Pros:** Allows queued work to progress during a non-destination-switching review without weakening the destination picker safety gate.
+- **Cons / risks:** The permission to run behind the modal is deliberately limited to the regular review path; future review variants that can change drive/folder must not reuse this flag without re-evaluating the destination invariants.
+- **Tests / validation:** No test file is changed in this commit; no local Vitest/browser test was run in this documentation task.
+- **Follow-up:** #1017 moves the ResolveArchiveItem comment to the correct Go method and generated binding.
+
+## Commit #1017 — attach the generated comment to ResolveArchiveItem itself
+
+- **SHA:** [954dbd1eae6c1c2278aea27a7f66f5fc247ef676](https://github.com/silicon-valley-mafia/TDrive/commit/954dbd1eae6c1c2278aea27a7f66f5fc247ef676)
+- **Parent:** 1b63a36de2c998478222322de3a4896e8abd2b10 (#1016).
+- **Message:** docs: put the archive item comment on ResolveArchiveItem
+- **Author/date:** silicon-valley-mafia — 2026-12-15 00:08:56 UTC.
+- **Files changed:** frontend/bindings/TDrive/internal/app/app.ts (4 additions, 2 deletions); internal/app/url_archive_import.go (2 additions, 2 deletions).
+- **Code changes:** Moves the two-line ResolveArchiveItem description from immediately before ListURLImportPlaylistPage to above ResolveArchiveItem in both the Go App source and generated TypeScript binding. The comment no longer describes the playlist-page method; the exported API signatures and runtime behavior remain unchanged.
+- **Root cause / motivation:** An earlier method insertion left the Archive item comment attached to the wrong function, causing misleading generated API documentation.
+- **Status:** **Documentation/comment placement correction only; no behavior changed.**
+- **Classification:** Wails API documentation; method comment ownership.
+- **Pros:** Keeps generated API documentation attached to the correct exported method.
+- **Cons / risks:** Future generated-binding runs must preserve the updated comment placement.
+- **Tests / validation:** No tests apply to this comment-only correction. No local Wails generation was run in this documentation task.
+- **Follow-up:** #1018 makes Android thumbnail memory reservations reflect whether the decoder actually samples the source.
+
+## Commit #1018 — charge Android image decoding at sampled rather than full-raster dimensions when supported
+
+- **SHA:** [b67e7c16e63120196cf538f673a36fc06ab18152](https://github.com/silicon-valley-mafia/TDrive/commit/b67e7c16e63120196cf538f673a36fc06ab18152)
+- **Parent:** 954dbd1eae6c1c2278aea27a7f66f5fc247ef676 (#1017).
+- **Message:** fix: charge sampled Android photo decodes at thumbnail size
+- **Author/date:** silicon-valley-mafia — 2026-12-15 00:09:04 UTC.
+- **Files changed:** backend/thumbnail/local_android.c and local_android.go; build/android/app/src/main/java/com/wails/app/GalleryImage.java (30 additions, 17 deletions).
+- **Code changes:** Extends the native Android image-dimensions JNI result from width/height to width/height/sampled. Java's metadata probe returns sampled=1 only for image/jpeg, image/heif, image/heic and image/webp formats whose BitmapFactory decoder honours inSampleSize. Go propagates the flag through nativeAndroidDimensionsResult, allowing the thumbnail-memory accounting to charge the sampled surface for those supported formats rather than the full source raster. Unsupported/unknown formats remain marked unsampled and retain the conservative source-pixel reservation/12-megapixel guard. The MIME classification helper is shared by metadata probe and actual thumbnail decode so the reservation policy matches decoder behavior.
+- **Root cause / motivation:** Android thumbnail memory budgeting was reserving the entire source raster even when the actual decoder used inSampleSize and produced only a thumbnail-sized bitmap, causing avoidable admission failures for large JPEG/HEIF/WebP photos. The reservation must still remain conservative for formats whose decoder may ignore sampling.
+- **Status:** **Production Android thumbnail memory-accounting correction.**
+- **Classification:** Android bitmap sampling; thumbnail pixel reservation; native JNI metadata.
+- **Pros:** Charges memory based on the decoder's actual sampled output only for recognized MIME formats and keeps a conservative full-source path for unknown formats.
+- **Cons / risks:** The supported MIME list is explicit; new Android decoders or formats that honor sampling must be added consistently. Device/vendor decoder behavior can vary, so Android testing remains important.
+- **Tests / validation:** No test file is changed in this commit; no local Android/Go test was run in this documentation task.
+- **Follow-up:** Continue at #1019, keeping the source history's chronological and parent relationships intact.
