@@ -15456,3 +15456,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Browser File and pasted-data sources are still session-bound, not durable after process restart; the next commit extends retry across phone selections, Android folders and restart recovery for supported source types. Uncertain sends remain inherently ambiguous and can still duplicate when the user explicitly confirms “Upload again anyway”.
 - **Tests / validation:** Adds a regression proving files already marked uploaded are not resent when the overall upload call fails, and retains the unconfirmed-only resend test. No local Go, Vitest, Svelte or E2E run was performed.
 - **Follow-up:** #1069 adds durable failure reports and retry for phone picks, Android folders, folder imports and app restarts.
+
+## Commit #1069 — persist bounded failed-upload reports and extend retry to phone picks and Android folder imports
+
+- **SHA:** [8cb9642aa6049f01759d0bc70a64bbbb6f462a3f](https://github.com/silicon-valley-mafia/TDrive/commit/8cb9642aa6049f01759d0bc70a64bbbb6f462a3f)
+- **Parent:** b60dc9950a940c945e39517029893beab314e7e6 (#1068).
+- **Message:** fix: retry for phone picks, Android folders and folder imports, and after restart
+- **Author/date:** silicon-valley-mafia — 2026-12-16 18:39:21 UTC.
+- **Files changed:** transfer architecture documentation; failed-upload-history E2E; new Android, restart and general retry DOM test suites; frontend/src/modules/transfers.ts; mobile Transfers row/tab; FailedUploadsModal.
+- **Code changes:** Adds a separate account-scoped failed-upload report store in localStorage, distinct from the persisted Activity summary. The store is bounded to 20 reports, seven days, 10,000 failed-file entries per report and a 1.5 MB serialized snapshot. Reports preserve the upload destination, folder, encryption choice, file names, source paths and/or selection-relative import metadata plus bounded failure details, so the user can reopen a failed batch after a restart and retry the retained paths. Android folder retry retains the native document-tree generation and file IDs, preventing IDs from an older folder selection from resolving against a later pick. Phone large-file selections keep their staged copies long enough for an in-session retry. Folder-import failure notices gain a Review failed files action. The mobile Transfers tab adds a Details action for failed upload batches, opening the relevant Activity record where its retry is available. Adds dedicated tests for Android folder retry, browser/desktop retry after restart and ordinary retry/report lifecycle.
+- **Root cause / motivation:** The retry support in #1066–#1068 covered desktop in-session browser/link retry, but phone picks and Android folder imports had distinct source lifetimes; desktop Activity could show failed details after restart but did not yet restore the retry action.
+- **Status:** **Major production failed-upload recovery expansion across desktop, phone and Android, including bounded persisted retry reports.**
+- **Classification:** Failed-upload report persistence; desktop restart retry; Android folder document-tree retry; phone staged-file retry; mobile Activity navigation.
+- **Pros:** Keeps retry state separate from notification history, imposes storage and age bounds, supports failed retries after desktop restart, and preserves the source identity needed by Android folder retries. Mobile Transfers now gives a route to the complete failure details rather than merely showing a generic failed row.
+- **Cons / risks:** The report store deliberately persists local source paths in per-account localStorage to make desktop retry possible; these are sensitive device-local paths and are not cloud-synced. The following commit (#1070) redacts local paths from saved error messages and removes the persisted reports on any logout. Android document IDs are valid only for the folder-pick generation that created them, and phone staged copies still need cleanup after completion, cancellation and logout.
+- **Tests / validation:** Adds desktop restart retry, Android folder retry and mobile Details DOM tests, and expands the restart E2E to verify that a retry action is restored until Activity history is cleared. No local Vitest, Android build or Playwright run was performed in this documentation task.
+- **Follow-up:** #1070 redacts local/capability locations from saved failure text and removes saved retry reports from disk on both soft and full logout.
+
+## Commit #1070 — redact saved failure diagnostics and remove retry reports from disk on logout
+
+- **SHA:** [c730da513476ee0a47b1a25abf2ae98a929b9832](https://github.com/silicon-valley-mafia/TDrive/commit/c730da513476ee0a47b1a25abf2ae98a929b9832)
+- **Parent:** 8cb9642aa6049f01759d0bc70a64bbbb6f462a3f (#1069).
+- **Message:** fix: redact saved failed-upload messages and drop saved paths at any logout
+- **Author/date:** silicon-valley-mafia — 2026-12-16 19:38:58 UTC.
+- **Files changed:** frontend/src/modules/modals/logout.ts; transfers.ts; failed-upload-report-history.dom.test.ts; failed-upload-report-history.ts; failed-upload-history.ts.
+- **Code changes:** Adds safeUploadError to the saved retry-report model. It removes local absolute paths, home-directory paths, drive-letter paths, URL/capability locations and similar location-bearing substrings before saving or restoring failure and import-retry messages; it also routes remaining text through the existing operation-error redaction/classification. The persisted report now carries any import interruption in this sanitized form. Adds forgetSavedFailedUploadReportsOnDisk, which removes the retry-report localStorage keys for every account on any logout mode. The currently loaded in-memory report list is retained for the remainder of the current app process, but its localStorage copy is removed; full logout also uses the existing full clear path.
+- **Root cause / motivation:** #1069 made restart retry possible by persisting failure details and local source paths. Those diagnostics can contain private filesystem locations or capability URLs, and keeping a local-path retry report on disk after sign-out could expose the previous account's device paths to a later session.
+- **Status:** **Production local-data privacy correction for persisted failed-upload retry reports.**
+- **Classification:** Local path redaction; capability URL redaction; per-account retry-report logout cleanup.
+- **Pros:** Preserves useful diagnostic wording while stripping locations, and removes retry-report snapshots from disk on soft as well as full logout.
+- **Cons / risks:** A regex-based location detector cannot guarantee removal of every custom path or token format; error classification provides a second layer but future error-message shapes should be tested. In-memory reports intentionally survive a soft logout until the process exits, while the disk copy does not.
+- **Tests / validation:** Adds tests for path/capability redaction and disk deletion on logout; no local Vitest or logout UI test was run in this documentation task.
+- **Follow-up:** #1071 translates the new retry, review and duplicate-warning strings across all desktop languages.
+
+## Commit #1071 — translate failed-upload retry and review strings in every desktop locale
+
+- **SHA:** [697ba6f4799dd659f9aabf5d9bfe13b0caec7bb3](https://github.com/silicon-valley-mafia/TDrive/commit/697ba6f4799dd659f9aabf5d9bfe13b0caec7bb3)
+- **Parent:** c730da513476ee0a47b1a25abf2ae98a929b9832 (#1070).
+- **Message:** i18n: translate upload retry strings in every desktop language
+- **Author/date:** silicon-valley-mafia — 2026-12-16 20:27:44 UTC.
+- **Files changed:** All 24 desktop locale JSON catalogues: Arabic, Bengali, German, Spanish, Persian, French, Hebrew, Hindi, Indonesian, Italian, Japanese, Korean, Dutch, Polish, Brazilian and European Portuguese, Russian, Thai, Turkish, Ukrainian, Urdu, Vietnamese, Simplified Chinese and Traditional Chinese.
+- **Code changes:** Adds translations for the failed-file retry, unconfirmed-file retry, review-failed-files and duplicate-risk confirmation copy introduced by #1066–#1069. The new strings are added consistently to each desktop language catalogue rather than leaving a mix of translated and English controls.
+- **Root cause / motivation:** The retry/report feature now adds additional actions and warnings to Activity and failure notifications; those strings need to be available in all currently supported desktop locales.
+- **Status:** **Localization-only change; no upload or retry logic changed.**
+- **Classification:** Desktop i18n; failed upload retry; confirmation and review messaging.
+- **Pros:** Avoids untranslated retry controls in supported desktop locales and keeps the same action inventory across catalogues.
+- **Cons / risks:** Catalogue presence does not establish translation quality, correct plural forms or layout fit. Right-to-left and long-string visual review remains necessary, particularly for the two-step unconfirmed resend action.
+- **Tests / validation:** Adds six entries per locale; no local translation consistency, Svelte or locale screenshot test was run in this documentation task.
+- **Follow-up:** #1072 fixes Copy to cancellation, link-import/CLI behavior, cache settings feedback, password-reset freshness and logout cleanup.
+
+## Commit #1072 — fix Copy to, link import, CLI, cache, password reset and logout integration bugs
+
+- **SHA:** [433987b463e2fb440a965d819592cd9e5bacc101](https://github.com/silicon-valley-mafia/TDrive/commit/433987b463e2fb440a965d819592cd9e5bacc101)
+- **Parent:** 697ba6f4799dd659f9aabf5d9bfe13b0caec7bb3 (#1071).
+- **Message:** fix: Copy to cancel, link import, CLI, cache, reset and logout bugs
+- **Author/date:** silicon-valley-mafia — 2026-12-16 21:15:07 UTC.
+- **Files changed:** Auth logout; daemon client/context tests; encryption password-reset service/tests; file source-copy folder/operations/run/transform and cancellation tests; Telegram client/send-ID tests; CLI import/help/tests; transfer architecture and frontend transfer tests; CacheStoragePanel/Settings tests; App cache-location, URL-import budget/prefetch and tests.
+- **Code changes:** Copy to: cancellation now reconciles a copy whose commit was never accepted by Telegram and removes hidden body parts already accepted during canceled encrypt/decrypt work; folder-copy resume updates operation file/byte totals from the current manifest, cancellation stops before publishing more folders and the verification pass observes cancellation. Password reset now refreshes the personal-channel vault config before deciding between rewrapping the current key and creating a new vault; this prevents a stale local config from overwriting a newer vault written by another device. CLI: adds UploadInDriveContext and streamContext, which close the daemon socket when the caller context is canceled, allowing Ctrl-C to stop a running upload; --dest is resolved/validated before the download starts; machine JSON writes an explicit ok:false envelope when one or more links fail instead of returning a successful-command envelope with embedded failures. Link import: failed prefetches caused by transient per-item conditions (such as space or connection failures) are downloaded again when the item reaches its turn, using the slot already reserved in the batch budget; batch-limit/refusal errors are not retried. Retried link items re-register as pending imports until their retry completes, so a restart can still offer them again. Cache Settings restores the previously saved maintenance value into the control if a save fails, rather than leaving an unsaved choice visible. Portable mode now contributes to the pending-restart comparison when a saved custom cache preference would override the portable path on next startup. Full logout removes tdrive.db-wal and tdrive.db-shm in addition to the main database, configuration and other user data.
+- **Root cause / motivation:** The new large URL-import, Copy to, persistent retry, portable cache and temporary password-reset features added more asynchronous and cross-process boundaries. This commit corrects several integration cases that could otherwise leave hidden copy bodies pending, lose a retried link, continue a canceled CLI upload, display an unsaved cache preference, or make a reset overwrite a vault another device had replaced.
+- **Status:** **Large production integration bug-fix batch spanning backend, App, frontend, CLI and lifecycle code.**
+- **Classification:** Copy cancellation and receipt cleanup; URL prefetch retry; link pending-state persistence; CLI cancellation/JSON/destination checks; cache preference state; portable restart state; password-reset freshness; SQLite logout sidecars.
+- **Pros:** Reconciles remote copy-body cleanup, makes CLI cancellation reach the daemon, preserves link retry registration, and avoids a dangerous stale-vault reset decision.
+- **Cons / risks:** The commit changes several critical lifecycles in one batch. Copy cleanup must keep the uncertain remote-commit case pending rather than deleting a body that Telegram may have published. URL refetch must reuse its existing reserved budget slot and not double-charge item count. CLI JSON clients must treat ok:false as a failed command even when per-item results are present. Logout must close database handles before removing WAL/SHM sidecars.
+- **Tests / validation:** Adds source-copy cancellation and transform tests, password-reset refresh tests, daemon context-cancel tests, CLI JSON/cancel/destination tests, URL prefetch/budget tests and cache-setting DOM tests. No local Go, SQLite, CLI, Vitest or browser test was run in this documentation task.
+- **Follow-up:** #1073 fixes verified backend, mobile and frontend defects in authentication, projection, mount DAV, remuxing, rendition caching, sync and Telegram connection lifecycle.
+
+## Commit #1073 — fix verified backend, mobile and frontend lifecycle defects
+
+- **SHA:** [cbc8692236fdf06eaa2960df69e1280b84110673](https://github.com/silicon-valley-mafia/TDrive/commit/cbc8692236fdf06eaa2960df69e1280b84110673)
+- **Parent:** 433987b463e2fb440a965d819592cd9e5bacc101 (#1072).
+- **Message:** fix: verified backend, mobile and frontend bugs
+- **Author/date:** silicon-valley-mafia — 2026-12-16 22:32:45 UTC.
+- **Files changed:** Auth core/daemon; Matroska remux and tests; mount adapter/DAV/write/recovery and tests; projection read; auth/encryption/file services and tests; sync difference/spool and tests; Telegram client pool/CDN scope and tests; Android manifest.
+- **Code changes:** Authentication now assigns a generation to each login attempt, cancels a superseded attempt, and binds code/password/hint callbacks to the generation that created them. A delayed old login therefore cannot consume the next attempt's code or reset the new attempt's state. Projection OrphanedFiles adds a recursive-path cycle guard, cutting a repeated folder chain back to root rather than allowing malformed parent cycles to recurse indefinitely. Mount resolution treats a dirent whose live file row disappears between lookups as not found instead of manufacturing an empty node. Resumable DAV upload preparation copies the existing destination into a new scratch buffer outside the global resume-store mutex; quota reservation and buffer registration are synchronized, and a prepared buffer is discarded if a racing request wins or the store closes. Remux adds Matroska SeekHead/metadata validation and tests for malformed or boundary SeekHead data. Rendition loading carries the lookup function that admitted the request through its post-I/O recheck, so a thumbnail for an item opened from Trash can still be cached using the same lookup semantics instead of rechecking only the live-file table. Sync now records whether every Telegram-deleted message was successfully tombstoned; if one tombstone fails after pts advanced, the deletion-current flag remains false so a later existence reconciliation can still find the missing object. The initial-history spool adds a MIME-type column with an additive migration, and writes/reads MimeType so captionless extensionless media has the same inferred name in a full scan as in incremental sync. Telegram media pool/CDN connections are now bound to the Telegram client run scope: a dial that finishes after its owning scope has ended is closed and rejected rather than being registered in maps that the scope can no longer close. The Android manifest expands the activity's handled configuration changes to include screen layout, smallest screen size, keyboard and navigation changes.
+- **Root cause / motivation:** The prior integration left a collection of timing-sensitive edge cases: overlapping login attempts, corrupt projection cycles, deletion tombstones that failed after pts moved, stale mount dirents, long resume-buffer copies under a shared mutex, and file-pool/CDN connections outliving their owner.
+- **Status:** **Broad production reliability/correctness batch with regression tests across backend, mount and platform integration.**
+- **Classification:** Login attempt isolation; projection cycle guard; mount lookup and resume contention; Matroska parser hardening; Trash rendition cache; deletion reconciliation; history spool migration; Telegram media connection scope; Android configuration handling.
+- **Pros:** Adds explicit generation and ownership boundaries, makes sync remember incomplete deletion work, keeps a full scan's media metadata aligned with incremental sync and ensures late media dials cannot leak past the client scope.
+- **Cons / risks:** The login generation model depends on all callbacks being attempt-bound. The resume-store change now performs potentially large copies outside its mutex but must correctly discard losing prepared buffers and release quota. Tombstone failure handling relies on the reconciliation-current flag being persisted correctly. The additive MIME migration must remain compatible with older local databases. Matroska metadata checks need to reject malformed offsets without rejecting valid files.
+- **Tests / validation:** Adds login supersession, DAV resume, orphan-cycle, Matroska SeekHead, Trash rendition, sync tombstone/spool and media-scope tests. No local Go, SQLite, race, Android or media-remux test was run in this documentation task.
+- **Follow-up:** #1074 completes pending DAV create semantics, hard-delete durability, Android document-tree identity and notification-action delivery, plus stricter channel browser coverage.
+
+## Commit #1074 — fix pending DAV creates, post-commit hard delete, Android picker identity and notification actions
+
+- **SHA:** [05b5435378ec766fadf4dbeae2aba6f14f27396f](https://github.com/silicon-valley-mafia/TDrive/commit/05b5435378ec766fadf4dbeae2aba6a14f27396f)
+- **Parent:** cbc8692236fdf06eaa2960df69e1280b84110673 (#1073).
+- **Message:** fix: pending mount creates, hard delete after commit, Android pick ids and notification actions, strict channels e2e
+- **Author/date:** silicon-valley-mafia — 2026-12-16 22:56:05 UTC.
+- **Files changed:** backend/mountdav pending-create/read/write implementation and tests; backend/mountwrite hard-delete tests/operations; Android MainActivity, WailsForegroundService and WailsNotificationReceiver; frontend/e2e/channels.spec.ts.
+- **Code changes:** DAV empty-file creation becomes a deferred operation with a grace period so an upload client can issue follow-up writes before a zero-byte file is committed. The read side now exposes a pending empty create in PROPFIND/GET metadata while the backend commit is deferred, and a MOVE flushes pending creates at or beneath both source and destination before changing the namespace, waiting for commits already in flight. The pending-create store tracks committing entries separately so the reaper, flush and dependent MOVE cannot duplicate or orphan the commit. After a mount hard-delete mutation is durably committed, the remaining plan-import/body-delete/finalize sequence now runs without the caller cancellation or ordinary maintenance timeout; if a remote step fails, the operation journal remains at its last checkpoint for retry/recovery. Android folder-picker document IDs now include a monotonically increasing pick generation. A later folder pick immediately stops the previous generation from accepting new reads, but previously staged copies keep their own cache, map and persisted URI permission until released; a stale ID cannot accidentally resolve to a file with the same numeric index in the newer selected folder. Android notification buttons that need the app page use an activity PendingIntent and deliver their action only once the WebView page has loaded; notification rows are dismissed only after dispatch succeeds. For Android 12 and later, the receiver no longer tries to start an Activity from a notification broadcast; the action is launched through the Activity PendingIntent path. The browser channel E2E tightens assertions for the relevant channel row/dialog state.
+- **Root cause / motivation:** File pickers may issue an empty-file create before the client sends its body; DAV clients may read/move the entry before the delayed commit; hard-delete can outlive a short request timeout; Android reuses simple picker indices and previously risked mapping an old URI to a new folder; Android 12 restricts receivers that try to launch activities from notification taps.
+- **Status:** **Production mount/DAV, Android lifecycle and notification delivery changes plus regression/E2E tests.**
+- **Classification:** Deferred DAV create/visibility; MOVE ordering; durable hard delete; Android folder picker generation; retained document grants/staging; notification action dispatch; browser channel contract.
+- **Pros:** Makes the deferred empty-file contract observable before commit, prevents MOVE from leaving a pending file at its old path, lets a journaled hard-delete finish after the caller disconnects, and protects Android folder retries from stale document IDs.
+- **Cons / risks:** A DAV MOVE waits for relevant deferred commits and therefore must respect request cancellation while waiting. Hard-delete intentionally continues after caller cancellation once its durable mutation commit exists; this is a correctness choice and the journal must retain resumable checkpoints if a remote delete fails. Android retired picker grants/cache copies need to be released exactly when no staged upload references them. Notification rows remain visible until the app page confirms it received the action, which is safer for reliability but can leave an action pending if app startup never completes.
+- **Tests / validation:** Adds pending-create tests, hard-delete lifecycle tests, Android notification/folder-picker changes and strict channel browser assertions. No local Go, Android build or Playwright run was performed in this documentation task.
+- **Follow-up:** #1075 documents the fork's feature, fix, build/CI and changed-file inventory against upstream master as of this integration point.
+
+## Commit #1075 — add a fork-vs-upstream feature, fix, file and build/CI inventory
+
+- **SHA:** [eb6a9a89316d8f63df0346fa66db8d7d1c2e9194](https://github.com/silicon-valley-mafia/TDrive/commit/eb6a9a89316d8f63df0346fa66db8d7d1c2e9194)
+- **Parent:** 05b5435378ec766fadf4dbeae2aba6f14f27396f (#1074).
+- **Message:** docs: list every change against upstream master in docs/fork-changes
+- **Author/date:** silicon-valley-mafia — 2026-12-16 23:24:03 UTC.
+- **Files changed:** New docs/fork-changes/BUILD-AND-CI.md, FEATURES.md, FILES.md and FIXES.md; docs/fork-changes/README.md.
+- **Code changes:** Adds a structured inventory of the integration branch compared with upstream jeetrex17/TDrive master at base d1f8b257. FEATURES.md groups the user-visible changes into candidate upstream PR-sized feature areas; FIXES.md lists bug fixes by subsystem; FILES.md lists changed paths and classifies them as added or modified, with aggregate counts by code area; BUILD-AND-CI.md records dependency, toolchain, workflows, packaging and documentation changes. README gives the source branch, base and compared head, summary counts, link table and reproducible git-diff commands. This is a documentation snapshot of the source tree at 05b54353 (#1074), reporting 647 changed files, 79,266 additions and 2,458 deletions, 284 added files and 363 modified files, with no deletes/renames reported. The inventory also reports 65 newly added screenshot files in its summary while its FILES.md table categorizes 66 screenshots; the following per-file inventory refers to 66 screenshot files, so that count should be reconciled before being treated as authoritative.
+- **Root cause / motivation:** The integration branch had accumulated several large feature groups and many upstream fixes; reviewers needed a map of the differences from upstream master before deciding how to split or upstream them.
+- **Status:** **Documentation-only change; no runtime or test code changed.**
+- **Classification:** Fork delta inventory; feature catalog; fix catalog; changed-file index; build/CI notes.
+- **Pros:** Gives reviewers both thematic and per-file navigation and records the exact source base/head used for the inventory.
+- **Cons / risks:** Counts are frozen at 05b54353, not the final PR head aa116db5. The documented base/head counts should not be presented as current PR totals. There is also an internal 65-versus-66 screenshot-count discrepancy in the documentation itself.
+- **Tests / validation:** No tests apply. The git diff commands are included for regeneration; no local git diff was run in this documentation task.
+- **Follow-up:** #1076 adds per-file detail pages with each file's reason for change, functions/types/tests, pros and risks.
+
+## Commit #1076 — add per-file change explanations with reasons, APIs, tests, pros and risks
+
+- **SHA:** [8c6e5393a41535a6a1bdc6dd2dd28bfed09a247f](https://github.com/silicon-valley-mafia/TDrive/commit/8c6e5393a41535a6a1bdc6dd2dd28bfed09a247f)
+- **Parent:** eb6a9a89316d8f63df0346fa66db8d7d1c2e9194 (#1075).
+- **Message:** docs: per-file reasons, functions, pros and cons in docs/fork-changes/files
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-16 23:39:30 UTC.
+- **Files changed:** New docs/fork-changes/files/01-root-core-cli-build.md through 10-frontend-ui-docs.md (10 per-area Markdown pages, approximately 9,844 additions).
+- **Code changes:** Adds per-file notes for the 647 paths in the documented upstream diff. Each area page explains why changed files were modified or added, the main functions/types/components/tests affected, the feature or bug fix they support, and the pros and cons/risks. The pages split repository/core/CLI/build, datadir/cache/memory, media/thumbnail/updater, mount/projection/sync, services/Telegram, URL import/Copy to, internal App, bindings/E2E/API/i18n, frontend modules, and frontend UI/docs/screenshots. The screenshot area is represented by a grouped table rather than a separate prose analysis for each binary image.
+- **Root cause / motivation:** The summary lists in #1075 did not explain what changed inside each file or why; maintainers needed per-file reasons and impact notes to audit the broad fork diff.
+- **Status:** **Documentation-only change; no application or test code changed.**
+- **Classification:** Per-file architecture and change inventory; rationale; API/test impact; risk notes.
+- **Pros:** Makes the fork delta auditable at the individual file level and records both useful effects and limitations rather than only listing filenames.
+- **Cons / risks:** The entries describe the snapshot ending at #1074 and may not include source changes introduced by later commits. Any source changed after 05b54353 must be reflected in the next documentation refresh. The screenshot files are grouped by page rather than each image receiving a separate detailed rationale.
+- **Tests / validation:** No tests apply. No independent per-file diff regeneration or count reconciliation was run in this documentation task.
+- **Follow-up:** #1077 indexes the ten per-file pages from the fork-changes README.
+
+## Commit #1077 — index the per-file fork-change documentation pages
+
+- **SHA:** [8dbfdfc0ff83200c75b799e7d4a85e1d219cce59](https://github.com/silicon-valley-mafia/TDrive/commit/8dbfdfc0ff83200c75b799e7d4a85e1d219cce59)
+- **Parent:** 8c6e5393a41535a6a1bdc6dd2dd28bfed09a247f (#1076).
+- **Message:** docs: index the per-file pages in docs/fork-changes/README.md
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-16 23:39:44 UTC.
+- **Files changed:** docs/fork-changes/README.md (19 additions).
+- **Code changes:** Adds a Per-file details section and a ten-row table linking each area page from #1076, identifying its repository area and approximate entry count. States that the ten pages collectively cover 647 files and explains that line counts are relative to d1f8b257…05b54353.
+- **Root cause / motivation:** The new detailed pages were not navigable from the top-level fork-changes README; this commit makes the per-file breakdown discoverable from the main documentation index.
+- **Status:** **Documentation index-only change; no runtime behavior changed.**
+- **Classification:** Fork documentation navigation; per-file inventory index.
+- **Pros:** Provides a single starting point for the feature/fix/file/build summaries and the more detailed per-file analysis pages.
+- **Cons / risks:** The README repeats the 647-file snapshot and line-count range; those values become stale as the branch advances. It records 66 screenshot files in the tenth page description, whereas #1075's introductory summary says 65.
+- **Tests / validation:** No tests apply. No link-check or document count verification was run in this documentation task.
+- **Follow-up:** #1078 records a requested type-to-jump file-list behavior as not implemented, with likely frontend implementation points.
+
+## Commit #1078 — document the requested type-to-jump file-list behavior without implementing it
+
+- **SHA:** [aa116db5aac68eb72e04f0a2c99f4c89200811dd](https://github.com/silicon-valley-mafia/TDrive/commit/aa116db5aac68eb72e04f0a2c99f4c89200811dd)
+- **Parent:** 8dbfdfc0ff83200c75b799e7d4a85e1d219cce59 (#1077).
+- **Message:** docs: note type-to-jump file selection request [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-20 04:06:28 UTC.
+- **Files changed:** New docs/fork-changes/FEATURE-REQUESTS.md (35 additions); docs/fork-changes/README.md (1 addition).
+- **Code changes:** Adds a feature-request entry describing type-to-jump navigation in the file list, modeled on Windows File Explorer. The documented expected behavior includes case-insensitive first-character matching, wraparound, repeated-key cycling and quick multi-character prefix matching, with files and folders following the current sort order. It also specifies that inputs, rename/search fields, dialogs and modified shortcut keys must not be intercepted, and that a matched item becomes the active keyboard row so arrow/Enter/Shift+Arrow continue to work. The note identifies frontend/src/modules/file-list.ts and getInteractiveFileListRows() as likely implementation locations and states explicitly that the feature is not implemented yet. README adds a link to FEATURE-REQUESTS.md.
+- **Root cause / motivation:** Preserve a requested UX behavior and its acceptance criteria without implying it had already been delivered on this branch.
+- **Status:** **Documentation-only feature request; implementation remains outstanding.**
+- **Classification:** Feature request; keyboard type-ahead navigation; acceptance criteria.
+- **Pros:** Captures detailed expected behavior and likely source location, making the request actionable for a future implementation.
+- **Cons / risks:** The document is a specification only; the feature must not be listed as an implemented capability until code and tests land. Exact repeat-key timing and interaction with accessibility/IME input still need implementation decisions.
+- **Tests / validation:** No tests apply. No local frontend typeahead test or implementation exists in this commit.
+- **Follow-up:** Verify the PR #4 head and compare count. If #1078 is indeed the head, close the 1,079-versus-1,078 numbering discrepancy before updating the tracker and deep-analysis checkpoint.
