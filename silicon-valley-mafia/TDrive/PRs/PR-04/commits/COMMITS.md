@@ -2767,3 +2767,65 @@ No commit has been documented yet. The section will be populated only after the 
 - **Tests/validation:** No test file changed in this commit; the pending mount staging and symlink-child regressions were added in #208. Exact-SHA check-runs query returned zero.
 - **Follow-up:** Continue at #211; verify the latest journal implementation against the current reviewer directive, especially profile-hashed OS-default base resolution, duplicate target scheduling, full-logout ordering and native CI evidence.
 
+
+
+## Commit #211 — resolve the actual profile-specific OS-default cache root for cleanup
+
+- **SHA:** [2035a8d319f04f0e2eae27db5d5ebd7eba204c96](https://github.com/silicon-valley-mafia/TDrive/commit/2035a8d319f04f0e2eae27db5d5ebd7eba204c96)
+- **Message/date:** F5-2: resolve profile-specific default cache root [skip ci] — Deepesh J, 2026-12-08 09:08:22 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/datadir/cache_cleanup.go; backend/datadir/datadir_test.go; 44 additions and 3 deletions.
+- **Code changes:** CurrentCacheCleanupTarget no longer assumes the default cache root is os.UserCacheDir(). It calls cacheDirectoryPath("") to resolve the actual effective default TDrive cache directory, then uses its parent as the cleanup base. This respects defaultCachePath's Windows profile-specific path logic when APPDATA is nonstandard but LOCALAPPDATA is shared. Adds TestCurrentCacheCleanupTargetUsesResolvedDefaultCacheBase, setting nonstandard APPDATA/LOCALAPPDATA and verifying the cleanup base matches the parent of the exact resolved default cache path.
+- **Root cause/motivation:** #207's refactored cleanup target used os.UserCacheDir directly. On Windows with a nonstandard APPDATA profile, the active default is a hashed TDrive-profile directory beneath LOCALAPPDATA; cleanup could otherwise target LOCALAPPDATA/TDrive, another profile's cache.
+- **Status:** **Default cleanup base resolution corrected; exact cleanup leaf is handled separately in #218.**
+- **Classification:** Windows profile isolation; cleanup target resolution; default-cache path consistency.
+- **Pros/cons:** Reuses the same resolver that cache creation and ownership classification use, preventing a separate cleanup path from deleting a different profile's cache. At this stage the target still stores only a base and the removal logic assumes the child name is appDir; therefore the hashed leaf is not yet preserved. #218 adds the exact child directory.
+- **Tests/validation:** Adds TestCurrentCacheCleanupTargetUsesResolvedDefaultCacheBase. Exact-SHA check-runs query returned zero runs.
+
+## Commit #212 — deduplicate pending cleanup records by base and marker
+
+- **SHA:** [31f41baf178336238a30482a7c448f8c64655b50](https://github.com/silicon-valley-mafia/TDrive/commit/31f41baf178336238a30482a7c448f8c64655b50)
+- **Message/date:** F5-2: deduplicate pending cache cleanup targets [skip ci] — Deepesh J, 2026-12-08 09:10:23 UTC.
+- **Files:** backend/datadir/cache_cleanup.go; backend/datadir/datadir_test.go; 32 additions.
+- **Code changes:** ScheduleCacheCleanup scans the existing pending records before appending. If a record has the same normalized base path and marker, it returns success without adding another record, preserving the original timestamp and attempt count. Adds TestScheduleCacheCleanupDoesNotDuplicateSameBaseAndMarker, scheduling the same target twice and verifying the journal remains one record with unchanged retry metadata.
+- **Root cause/motivation:** Preference changes can schedule both the process-start root and a previously persisted root, and repeated changes can schedule the same root more than once. Duplicate records could otherwise consume multiple attempts in one startup or produce repeated cleanup work.
+- **Status:** **Duplicate record suppression added.**
+- **Classification:** Cleanup journal integrity; idempotent scheduling.
+- **Pros/cons:** Makes scheduling idempotent for identical base+marker pairs and avoids spending retry budget more than once for the same location. The comparison still relies on normalized path strings (case-insensitive on Windows), not filesystem identity, so two aliases to the same physical directory may still create duplicate records; #218 updates the comparison to include the exact child directory but does not change it to SameFile identity.
+- **Tests/validation:** Adds TestScheduleCacheCleanupDoesNotDuplicateSameBaseAndMarker. Exact-SHA check-runs query returned zero runs.
+
+## Commit #213 — reject relative paths in pending cache-cleanup records
+
+- **SHA:** [bac5ac578432bd14b4ce3fa2c1bf7ec0c2dc23cd](https://github.com/silicon-valley-mafia/TDrive/commit/bac5ac578432bd14b4ce3fa2c1bf7ec0c2dc23cd)
+- **Message/date:** F5-2: reject relative cleanup journal bases — Deepesh J, 2026-12-08 09:11:18 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/datadir/cache_cleanup.go; backend/datadir/datadir_test.go; 18 additions.
+- **Code changes:** normalizeCacheCleanupTarget now requires filepath.IsAbs(target.Base) before storing or resolving a cleanup target. Adds TestScheduleCacheCleanupRejectsRelativeBase, supplying a relative base and checking that the request fails and does not create pending-cache-cleanup.json. The agent log records why this is required for the GUI and CLI daemon: a relative path can resolve differently depending on their working directories.
+- **Root cause/motivation:** A relative cleanup path could cause a later startup process to delete a different directory than the one the original process intended to clean.
+- **Status:** **Absolute-path validation added to the journal API.**
+- **Classification:** Persistent journal input validation; process working-directory independence.
+- **Pros/cons:** Prevents a cleanup record from depending on the future process's working directory. It aligns the cleanup journal with the persisted cache preference's absolute-path requirement.
+- **Tests/validation:** Adds TestScheduleCacheCleanupRejectsRelativeBase. Exact-SHA check-runs query returned zero runs.
+
+## Commit #214 — record run 264's compile failure and the follow-up correction
+
+- **SHA:** [94d2b12c87cc96a5c80c84c2bd6ede9a36e92314](https://github.com/silicon-valley-mafia/TDrive/commit/94d2b12c87cc96a5c80c84c2bd6ede9a36e92314)
+- **Message/date:** docs: record CI run 264 outcomes and corrections [skip ci] — Deepesh J, 2026-12-08 09:12:08 UTC.
+- **Files:** .review/AGENT-LOG.md; 29 additions.
+- **Code changes:** Records run 264 on head f2df4839, overall cancelled by a subsequent PR run. The agent log lists Android, Tests/frontend, Linux Wails, targeted race, Static/vulnerability analysis and Windows Wails as failed; Generated bindings and Browser frontend contracts succeeded; WebKit, Darwin and iOS were cancelled; Windows Store was cancelled. The completed build jobs all failed with the same compile error: cache_cleanup.go passed a *os.File returned by root.Open to hasPendingMountStaging, which now expected *os.Root. It records #210 as the correction: open the child cache directory itself with os.OpenRoot, verify its identity against the parent-root entry and pass that *os.Root to the scanner. It also records the later #211–#213 fixes and run 265 queued on head #213.
+- **Root cause/motivation:** Preserve exact evidence for the compile failure that blocked the cleanup batch and identify the specific type mismatch.
+- **Status:** **CI evidence only; run 264 failed/cancelled on the earlier head, and the source correction was already committed in #210.**
+- **Classification:** CI failure analysis; Go API type correction; run status record.
+- **Pros/cons:** Distinguishes the source compile failure from platform jobs cancelled by concurrency and provides the precise correction. The run details are agent-log evidence; the current audit's exact-SHA check-runs queries return no checks and the direct run API lookup is unavailable.
+- **Tests/validation:** Agent-reported run URL: https://github.com/silicon-valley-mafia/TDrive/actions/runs/48025463126. Compiler error: cache_cleanup.go:361:50, *os.File cannot be used as *os.Root. Exact-SHA check-runs query returned zero.
+
+## Commit #215 — record Phase A status and the run-265 job matrix
+
+- **SHA:** [f1bfb3fea79f3b214149d09011373b74df4e129a](https://github.com/silicon-valley-mafia/TDrive/commit/f1bfb3fea79f3b214149d09011373b74df4e129a)
+- **Message/date:** docs: record Phase A completion and CI run 265 [skip ci] — Deepesh J, 2026-12-08 09:28:19 UTC.
+- **Files:** .review/AGENT-LOG.md; 31 additions.
+- **Code changes:** Records run 265 on head bac5ac57, started 09:11:26 and completed 09:26:31 UTC. The agent log says Generated bindings, Windows Wails, Android, targeted race, Browser, Static/vulnerability analysis, Tests/frontend build and Linux Wails succeeded; WebKit, iOS and Darwin Wails were cancelled; Windows Store was skipped. It records Phase A as done and reiterates the F4-1 compatibility path, F5-2 marker-checked startup cleanup, mount-staging preservation during recovery and full-logout consumption.
+- **Root cause/motivation:** Record the result of the four-code-commit batch and provide a handover before the reviewer independently checks Phase A.
+- **Status:** **Agent marks Phase A done; reviewer does not accept it as verified in #216.**
+- **Classification:** CI evidence; Phase A handover; implementation status.
+- **Pros/cons:** Distinguishes eight reportedly successful jobs from three cancelled platform jobs and the skipped Windows Store package. It does not claim the cancelled jobs passed. The next reviewer directive explicitly says Phase A is not yet verified, so this agent completion marker must not be interpreted as acceptance.
+- **Tests/validation:** Agent-reported run URL: https://github.com/silicon-valley-mafia/TDrive/actions/runs/48026848383. Eight jobs succeeded, three cancelled, one skipped; no failing job was reported. Exact-SHA check-runs query returned zero. The current audit cannot independently retrieve the workflow run.
+
