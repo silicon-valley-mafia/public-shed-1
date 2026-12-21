@@ -156,7 +156,7 @@ Important review findings retained in the ledger:
 - Remaining technical concerns include helper-tool rate shares not forming a strict aggregate bandwidth cap; preflight free-space checks not reserving combined bytes for concurrent prefetch; CLI JSON output serializing raw signed URLs despite terminal redaction; in-memory retry and simplified restart-pending state; and native browser/WebView behavior requiring real-platform verification.
 - No merge, approval, close or ready action was performed.
 
-**Completed audit counts:** PR #1 35/35; PR #2 522/522; PR #3 423/423; PR #6 7/7. PR #4 is in progress at 898/1,079 commits; PRs #5 and #7–#18 remain pending.
+**Completed audit counts (2026-12-22):** PR #1 35/35; #2 522/522; #3 423/423; #4 1,079/1,079 compare SHAs (1,078 numbered + supplemental source-position #698); #5 423/423; #6 7/7; #7 953/953; #8 956/956; PRs #9–#18 each have complete incremental documentation and 1:1 cumulative compare-SHA coverage; #19 2/2. These are documentation inventory counts, not statements of CI success or merge readiness.
 
 ## PR #4 audit update — commits 701–720 (2026-12-21)
 
