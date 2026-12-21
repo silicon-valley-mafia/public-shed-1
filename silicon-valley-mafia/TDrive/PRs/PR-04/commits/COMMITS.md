@@ -6051,3 +6051,68 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Clearly states no frontend assertion tests ran in that job. Prepared fixes are not present in this commit; code head remains #458.
 - **Tests/validation:** Agent-log report for run 48175388970 on #458; exact-SHA check-runs returned zero.
 - **Follow-up:** Inspect subsequent commits for the syntax correction, explicit loop-index cap and native queue TTL/size tests, then require a completed frontend/race/platform matrix.
+
+## Commit #461 — restore the truncated datadir regression suite and preserve recovered review-log records
+
+- **SHA:** [bc5c5037d00c26a4f712ddf07a49a3bc643ba416](https://github.com/silicon-valley-mafia/TDrive/commit/bc5c5037d00c26a4f712ddf07a49a3bc643)
+- **Message/date:** test: restore cache recovery regression coverage — Deepesh J, 2026-12-08 22:27:44 UTC.
+- **Files:** backend/datadir/datadir_test.go; new .review/AGENT-LOG-RECOVERED.md; 1,290 additions and 610 deletions.
+- **Changes:** Restores backend/datadir/datadir_test.go from a complete snapshot and re-applies the intended cache-recovery test coverage. Independent inspection shows the file is back to 90,015 bytes/2,596 lines with 82 Test functions and no “characters cut]” marker, versus #443's 60,031 bytes/1,684 lines with 48 tests and a literal truncation marker. This restores the 35 removed test functions and retains the mount-staging cleanup/recovery regression.
+- **Recovered log:** Adds .review/AGENT-LOG-RECOVERED.md to preserve post-checkpoint records lost from truncated .review/AGENT-LOG.md. It contains upload memory admission, ImageIO preview fixes, Linux GVFS path regression/fix, CI 318 and owner cadence material. The recovered content is in a companion file rather than merged into the main log.
+- **Root cause/motivation:** #443 accidentally committed partial tool-output text into tracked source and review-log content. #452 required restoration from a known-good file and reapplication of the intended recovery test, not manual reconstruction.
+- **Status:** **Datadir test source restored; recovered log material preserved separately.**
+- **Classification:** Source corruption recovery; test coverage restoration; review-log recovery.
+- **Pros/cons:** Restores all 35 deleted datadir tests and removes the source truncation marker. The main AGENT-LOG remains split: reviewers must read AGENT-LOG-RECOVERED.md as well. The large restoration should be compared with the intended #442 state to ensure no legitimate later test additions were lost.
+- **Tests/validation:** Reviewer log reports run 48176650493 on exact head bc5c5037: **all 11 jobs passed**, including iOS, Wails macOS/arm64 and WebKit media contracts, plus Tests/frontend, race, static, bindings, browser, Linux, Windows and Android. This is source reviewer evidence; exact-SHA check-runs returned zero in this audit.
+- **Follow-up:** Keep the recovered log companion indexed; retain all 82 tests and ensure later file reads do not write partial response text into repository files.
+
+## Commit #462 — reviewer notes unresolved drop-payload test syntax failure
+
+- **SHA:** [7ac95500d632e87c475ff4947fc1fda1d9d3e896](https://github.com/silicon-valley-mafia/TDrive/commit/7ac95500d632e87c475ff4947fc1fda1d9d3e896)
+- **Message/date:** review: drop-payload test syntax note [skip ci] — silicon-valley-mafia, 2026-12-09 01:03:34 UTC.
+- **Files:** .review/REVIEW.md; 7 additions.
+- **Changes:** Reviewer reiterates that run 48175388970 on #458 failed Tests/frontend typecheck at drop-payload.test.ts line 57: the new plain-text URL test closed transfer/readDropPayload but omitted the closing parenthesis for expect. Requests one-character correction.
+- **Root cause/status:** A syntax error prevented typecheck, lint and Vitest from running on #458. Reviewer finding only; no code change here.
+- **Classification:** Frontend typecheck blocker; reviewer follow-up.
+- **Pros/cons:** Gives a precise source location and minimal fix. The finding belongs to the tested #458 head and does not itself validate a later correction.
+- **Tests/validation:** Reviewer report for run 48175388970 on #458: race, static, bindings, browser contracts, Linux and Android green; frontend typecheck failed; remaining platform jobs were incomplete/queued in the note. Exact-SHA check-runs returned zero.
+- **Follow-up:** #464 adds the missing parenthesis, explicit DataTransfer loop-index bounds and native marker expiry/cap tests.
+
+## Commit #463 — reviewer reports all CI jobs green after datadir restoration
+
+- **SHA:** [0cf88cfcc36d84b2d2116e6f374b30114a816e0b](https://github.com/silicon-valley-mafia/TDrive/commit/0cf88cfcc36d84b2d2116e6f374b30114a816e0b)
+- **Message/date:** review: all CI jobs green on bc5c503 incl. macOS [skip ci] — silicon-valley-mafia, 2026-12-09 06:03:16 UTC.
+- **Files:** .review/REVIEW.md; 6 additions.
+- **Changes:** Records completed run 48176650493 on head bc5c5037 (#461), with all 11 jobs green. The reviewer highlights iOS, Wails macOS/arm64 (including the native ImageIO 50 MP preview path) and WebKit media contracts as green for the first time on this PR. Tests, race, static analysis, generated bindings, browser contracts, Linux, Windows and Android also passed. datadir_test.go was restored and had no truncation marker.
+- **Root cause/motivation:** Close the previous platform verification gap and confirm the source restoration compiles/tests.
+- **Status:** **Reviewer-reported full CI pass on exact #461 head.** It does not validate later #464–#470 changes.
+- **Classification:** CI evidence; platform completion; source restoration verification.
+- **Pros/cons:** Strong all-platform evidence, including previously failing Mac decode and cancelled WebKit/iOS jobs. Owner retains the merge decision; review status is not merge readiness.
+- **Tests/validation:** Reviewer report for run 48176650493 on bc5c5037, all 11 jobs passed. Exact-SHA check-runs for this documentation commit returned zero.
+- **Follow-up:** Treat #461 as a validated restoration checkpoint; later code changes need their own exact-head validation.
+
+## Commit #464 — fix drop-payload test syntax and bound DataTransfer scans/native marker lifecycle
+
+- **SHA:** [92f70603ee96b1debb9eb286558036ff18988370](https://github.com/silicon-valley-mafia/TDrive/commit/92f70603ee96b1debb9eb286558036ff18988370)
+- **Message/date:** U3: bound transfer scans and native marker lifecycle — Deepesh J, 2026-12-09 06:13:06 UTC.
+- **Files:** frontend/src/modules/drop-payload.test.ts, drop-payload.ts, native-file-drop-state.test.ts and native-file-drop-state.ts; 43 additions and 4 deletions.
+- **Changes:** Fixes the missing closing parenthesis in the plain-text HTTP URL assertion. filesFromList and filesFromItems now bound the loop index itself to MAX_BROWSER_DROP_FILES as well as the number of extracted files, so a DataTransfer with arbitrarily many string items before a File cannot cause an unbounded scan. Adds a test with 21 string-kind items followed by a File and expects the bounded prefix to be scanned with URI-list fallback. Adds native marker expiry coverage after the one-second correlation window and a queue cap test proving the pending native marker queue retains only 20 entries.
+- **Root cause/motivation:** #458 had a syntax error in its new classifier test and had only bounded successful File extraction count, not the number of DataTransfer entries inspected. String-only items could cause unbounded scanning. Native marker TTL/cap lacked direct tests.
+- **Status:** **Frontend test syntax fix and bounded-scan/native-marker tests added.**
+- **Classification:** TypeScript typecheck repair; input scan bound; native event lifecycle; regression tests.
+- **Pros/cons:** Bounds work over DataTransfer entries, not only File objects extracted. The loop intentionally stops after 21 inspected items; later File objects beyond the scan window are ignored by design.
+- **Tests/validation:** Adds the string-prefix bound test, native one-second expiry test and 20-entry marker queue test. Exact-SHA check-runs returned zero. Run 48242007818 later tested this head and found a new typecheck issue in drop-overlay.ts for clientX/clientY on a ClipboardEvent | DragEvent union.
+- **Follow-up:** #466 documents the type issue; #469 narrows coordinates with explicit property guards.
+
+## Commit #465 — record bounded payload/native marker repairs and initial CI state
+
+- **SHA:** [d115b6d0ee931f71db980d37460bdf97d0e9de72](https://github.com/silicon-valley-mafia/TDrive/commit/d115b6d0ee931f71db980d37460bdf97d0e9de72)
+- **Message/date:** U3: record bounded payload and native marker repairs [skip ci] — Deepesh J, 2026-12-09 06:14:11 UTC.
+- **Files:** .review/AGENT-LOG.md; 12 additions.
+- **Changes:** Records #464's syntax fix, 21-entry scan-index cap for FileList/items, a test for string-only entries before a later File, and native marker one-second expiry and 20-entry cap tests. The log says owner state was GO and U3 remained authorized.
+- **CI snapshot:** Run 48242007818 on exact head 92f70603 was queued/in progress at the first poll. Linux had reached daemon/mount/folder-download tests, Windows had started native media contracts, and other jobs were setting up. No result was claimed at this point. A standalone strict TypeScript snippet tested the corrected narrowing/bounded scan concept but was not a full repository check.
+- **Root cause/motivation:** Preserve implementation scope and exact workflow target after the fixes.
+- **Status/classification:** Agent-log handover only; CI checkpoint and DataTransfer bounds.
+- **Pros/cons:** Distinguishes a standalone compiler check from full project tests and avoids claiming queued jobs passed. It also clarifies a prior PR#3 run does not validate this PR.
+- **Tests/validation:** Source-log snapshot for 48242007818 on #464; exact-SHA check-runs for #465 returned zero.
+- **Follow-up:** Correct the event-coordinate union type issue found by the reviewer and await final #464 workflow results.
