@@ -11155,3 +11155,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The bridge that uses this context is added in #800; frontend lifecycle wiring and cancellation on modal close are not yet present in this commit.
 - **Tests / validation:** [skip ci]. No local Go test was run in this documentation task.
 - **Follow-up:** #800 exposes the App.ResolveURLImports API with destination identity and batch item-count checks; frontend adapter and modal state/gating remain the next F1 phase.
+
+## Commit #800 — expose the batch-bound URL preflight bridge in the App API
+
+- **SHA:** [d4bf9defd2c8da99b7429d8721c21b84d43c0496](https://github.com/silicon-valley-mafia/TDrive/commit/d4bf9defd2c8da99b7429d8721c21b84d43c0496)
+- **Parent:** f245ddc2b295c001ae72fcb87dbffced8035feb2 (#799).
+- **Message:** F1: expose batch-bound URL preflight bridge
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:13:06 UTC.
+- **Files changed:** internal/app/app.go (18 additions).
+- **Code changes:** Adds App.ResolveURLImports(rawURLs, expectedChannelID, batchID). It rejects batches exceeding the configured 20-item ceiling, verifies the active channel still matches the captured destination, retrieves the active review batch context without reserving item/byte quota, constructs a URLDownloader, and calls ResolveMany with that cancellable context. Its comment explicitly says EndURLImportBatch cancels outstanding metadata requests when the review is dismissed.
+- **Root cause / motivation:** Provide a native App API to resolve URL metadata while the review session remains open, without prematurely acquiring URLs or consuming actual import quotas.
+- **Status:** **Production App bridge addition.** This completes the four-commit backend F1 implementation sequence (#797–#800).
+- **Classification:** Native bridge; URL preflight orchestration; destination identity; cancellable batch.
+- **Pros:** Enforces destination consistency and 20 URL maximum at the App boundary and binds preflight lifetime to the current review batch.
+- **Cons / risks:** No frontend adapter or modal state machine exists in this commit. The bridge uses a new downloader per call; connection reuse across separate ResolveURLImports invocations is not established by this diff.
+- **Tests / validation:** No [skip ci] marker. Source AGENT-LOG says exact-head run 48395097962 was triggered on this commit; at first poll Linux, Windows, Android, Browser, static/security, frontend tests, race and generated bindings were active, with Apple/WebKit lanes queued. No terminal result was present in the inspected source record.
+- **Follow-up:** #801 records the CI trigger; #807 later records frontend preflight work; #809 begins test-first modal state and Queue gating.
+
+## Commit #801 — record the F1 backend push and exact-head CI trigger
+
+- **SHA:** [08951cf73f6cfc50f35e797ef0d87b35909922a2](https://github.com/silicon-valley-mafia/TDrive/commit/08951cf73f6cfc50f35e797ef0d87b35909922a2)
+- **Parent:** d4bf9defd2c8da99b7429d8721c21b84d43c0496 (#800).
+- **Message:** F1: record backend preflight push and CI state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:14:06 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions).
+- **Code changes:** Records the pushed four-commit backend sequence: shared pinned URL transport and Resolve (#797), four-worker ordered ResolveMany (#798), non-quota cancellable review context (#799), and App.ResolveURLImports destination/20-item bridge (#800). It identifies run 48395097962 as the exact #800 head run. At first poll all 11 jobs existed; Linux, Windows, Android, Browser, Static/security, Tests/frontend, targeted race and generated bindings were in progress; Darwin, iOS and WebKit were queued. No final conclusion was available at this checkpoint.
+- **Root cause / motivation:** Mark the backend implementation pushed and make the exact CI target explicit before beginning the frontend adapter/modal work.
+- **Status:** **Agent-log/CI handover only; no runtime code changed.**
+- **Classification:** F1 backend checkpoint; exact-head CI handover.
+- **Pros:** Preserves the public commit sequence and avoids attributing future frontend tests to the backend-only head.
+- **Cons / risks:** First-poll active/queued statuses are not a successful workflow result. Generated bindings and platform builds remained unresolved.
+- **Tests / validation:** [skip ci]. Run 48395097962 is documented as the exact-head trigger, but its terminal status was not independently verified in this audit.
+- **Follow-up:** #807 records the four-commit frontend/session batch and its separate generated-bindings issue.
+
+## Commit #802 — measure encrypted and folder download cancellation cleanup
+
+- **SHA:** [dcf29995050b886e380e82568c536ad5d51e8fc1](https://github.com/silicon-valley-mafia/TDrive/commit/dcf29995050b886e380e82568c536ad5d51e8fc1)
+- **Parent:** 4004fc74ee46aef5913843dab0ff0596ef53ec3f (#794); W-07 download write-path branch.
+- **Message:** W-07: cover encrypted and folder download cancellation writes [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:15:11 UTC.
+- **Files changed:** .review/AGENT-LOG.md (11 additions); .review/SPEC-MATRIX.md (1 addition, 1 deletion); backend/datadir/writepaths_test.go (239 additions); backend/services/file/service_cache_location_test.go (7 additions); backend/updater/cache_test.go (7 additions).
+- **Code changes:** Adds W-07 encrypted-download cancellation and folder-download cancellation scenarios under both default and custom cache configurations, with cancellation injected at 0%, 50% and 99%. The encrypted case seeds the service's projected download metadata and fake Telegram body, then asserts ciphertext and final-download temporary files are removed, no destination file is published, the supplied encryption key is zeroed, and destination-local write events report exact bytes. The folder case asserts the final tree remains hidden, folder sibling staging and nested per-file download temps are removed, and partial destination-local bytes are measured. Also adds independent assertions in the updater and file-service Windows path tests that datadir.CacheBase matches filepath.EvalSymlinks of the configured SetCache input before using CacheBase to build the expected child path.
+- **Root cause / motivation:** Fill the remaining encrypted/folder variants in W-07 and remove the self-confirming path expectation concern raised by reviewer #794.
+- **Status:** **Test-only write-path coverage and test-quality strengthening; no production download/cache logic changed.**
+- **Classification:** Download cancellation; encrypted key lifecycle; folder staging cleanup; Windows cache-base expectation.
+- **Pros:** Extends the 0/50/99 matrix to encrypted and folder downloads, verifies destination visibility and key zeroing, and directly proves SetCache retained the configured canonical base.
+- **Cons / risks:** The scenarios use deterministic service/fake cancellation hooks, not a physical process kill or a real interrupted disk write. Exact-head Linux/Windows validation is still needed.
+- **Tests / validation:** [skip ci]. The commit is the second code commit in the W-07/W-B4 validation sequence; no local Go test was run during this documentation task.
+- **Follow-up:** #803 adds source-local encrypted multipart staging measurement; #804 triggers the combined batch validation.
+
+## Commit #803 — measure encrypted multipart staging beside the source or in the selected cache
+
+- **SHA:** [eded90404fe3cee0fa63c54d18f1721676c1e3e4](https://github.com/silicon-valley-mafia/TDrive/commit/eded90404fe3cee0fa63c54d18f1721676c1e3e4)
+- **Parent:** dcf29995050b886e380e82568c536ad5d51e8fc1 (#802).
+- **Message:** W-B4: measure source-local encrypted multipart staging [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:22:09 UTC.
+- **Files changed:** .review/AGENT-LOG.md (10 additions); .review/SPEC-MATRIX.md (1 addition, 1 deletion); backend/datadir/writepaths_test.go (208 additions).
+- **Code changes:** Adds TestWritePathHarnessEncryptedMultipartSourceLocalStagingAndCacheOverride. On desktop platforms it creates a source in a separately tracked directory, performs a three-part encrypted multipart upload with a 64 KiB stored-part target, and blocks the first Telegram send after the first staged part exists. In default-cache mode, staging must occur beside the source and be classified as source_local; with explicit cache override, all staging must occur under CacheDir and be classified as tdrive_cache. The test checks all three write-event byte counts against actual uploaded ciphertext metadata, a peak equal to one part, and deletion of all staging artifacts while the source remains unchanged. Android/iOS are skipped because their documented behavior uses the app-private cache rather than source-local staging.
+- **Root cause / motivation:** Complete W-B4's missing measurement of the source-local exception in the multipart writer, including its interaction with explicit cache override.
+- **Status:** **Test/telemetry coverage; no production multipart writer changed.** The first patch accidentally inserted a malformed import fragment, repaired in #804.
+- **Classification:** Encrypted multipart staging; source-local versus selected-cache behavior; peak-byte telemetry.
+- **Pros:** Measures live staged part placement while the upload is blocked and checks exact bytes, peak, cleanup and source preservation for both modes.
+- **Cons / risks:** It uses a controlled blocking Telegram fake and a desktop-only test; mobile deliberately follows a different documented cache policy. The test cannot establish real network timing.
+- **Tests / validation:** [skip ci]. The source log records the test addition but no successful run for this head. No local Go test or formatter was run in this documentation task.
+- **Follow-up:** #804 repairs the import list and triggers CI; #805 removes a later unused test variable reported by the compiler.
+
+## Commit #804 — repair the W-B4 test imports and trigger W-07/W-B4 batch validation
+
+- **SHA:** [4a51cc5eea4a2de5c6b8932649532f017a1a57c7](https://github.com/silicon-valley-mafia/TDrive/commit/4a51cc5eea4a2de5c6b8932649532f017a1a57c7)
+- **Parent:** eded90404fe3cee0fa63c54d18f1721676c1e3e4 (#803).
+- **Message:** W-B4: fix staging test import and trigger batch validation
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:24:19 UTC.
+- **Files changed:** .review/AGENT-LOG.md (10 additions); .review/SPEC-MATRIX.md (1 addition, 1 deletion); backend/datadir/writepaths_test.go (1 deletion).
+- **Code changes:** Removes the malformed duplicate import fragment introduced in #803, leaving one valid runtime and runtime/debug import pair. The agent log records the W-B4 source-local multipart scenario, the W-07 encrypted/folder cancellation additions in #802, the two explicit CacheBase-versus-configured-input assertions, and the exact-head CI trigger. It also records that W-10's earlier vet/format mismatch was already corrected in an earlier commit, not by this change.
+- **Root cause / motivation:** Restore a compilable Go import block after the previous patch insertion and make this the fourth code commit in the planned validation batch.
+- **Status:** **Compile/import repair and status-matrix update; no production behavior changed.** This is the intended CI-triggering commit for the combined #791/#802/#803 test changes.
+- **Classification:** Test compile correction; write-path batch checkpoint; CI trigger.
+- **Pros:** Removes the malformed import token sequence and records the combined scope that needs verification.
+- **Cons / risks:** The subsequent run exposed a separate unused variable in the new test; therefore this commit was not yet a clean compile baseline.
+- **Tests / validation:** No [skip ci] marker. No local Go compile/test was run during this documentation task.
+- **Follow-up:** #805 removes the unused staging variable; verify the exact-head CI after that repair rather than treating the #804 trigger as final.
+
+## Commit #805 — remove an unused variable from the multipart staging test
+
+- **SHA:** [3b364b061b432c43f0b84e7547e06440f3af04e6](https://github.com/silicon-valley-mafia/TDrive/commit/3b364b061b432c43f0b84e7547e06440f3af04e6)
+- **Parent:** 4a51cc5eea4a2de5c6b8932649532f017a1a57c7 (#804).
+- **Message:** W-B4: remove unused staging test variable [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:27:53 UTC.
+- **Files changed:** .review/AGENT-LOG.md (9 additions); .review/SPEC-MATRIX.md (1 addition, 1 deletion); backend/datadir/writepaths_test.go (2 deletions).
+- **Code changes:** Removes an unused wantStorage local from TestWritePathHarnessEncryptedMultipartSourceLocalStagingAndCacheOverride. The agent log records that the first compile/test feedback for #804 exposed the unused variable and that it was removed without changing the test's source-local/custom-cache assertions.
+- **Root cause / motivation:** Fix a Go compile error in the new W-B4 test after the import correction.
+- **Status:** **Test compile cleanup only; no production code changed.**
+- **Classification:** Go test compile fix; W-B4 harness.
+- **Pros:** Removes dead test state without changing the actual staging assertions.
+- **Cons / risks:** The #804 exact-head trigger predates this cleanup; a new run is still needed to validate #805 and the combined batch.
+- **Tests / validation:** [skip ci]. The compile feedback is reported by the source log; no local Go test was run in this audit.
+- **Follow-up:** #806 adds encrypted image-preview coverage; the next combined CI trigger must include the unused-variable fix.
+
+## Commit #806 — verify encrypted image preview remains disk-write free
+
+- **SHA:** [ec977665768ed49859567d60ee3f75aa37357c34](https://github.com/silicon-valley-mafia/TDrive/commit/ec977665768ed49859567d60ee3f75aa37357c34)
+- **Parent:** 3b364b061b432c43f0b84e7547e06440f3af04e6 (#805).
+- **Message:** W-08: cover encrypted image preview without disk writes [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:31:05 UTC.
+- **Files changed:** .review/AGENT-LOG.md (10 additions); .review/SPEC-MATRIX.md (1 addition, 1 deletion); backend/datadir/writepaths_test.go (29 additions).
+- **Code changes:** Extends TestWritePathHarnessImagePreviewAndVideoRangeCacheDoNotWriteDisk with an encrypted-image case. It seeds an encrypted document body and metadata, injects the required decryption key, calls the normal PreviewFile path, and verifies the decoded PNG bytes. It checks that preview creates no disk writes under either default or custom cache, that no temp or cache artifacts remain, and that the supplied key bytes are zeroed after use. W-08's SPEC-MATRIX description is updated to include encrypted preview.
+- **Root cause / motivation:** Existing W-08 only proved the cleartext image-preview path was disk-free; the encrypted path also needs to avoid staging plaintext/ciphertext into temp files and must clear key material.
+- **Status:** **Test-only security and write-path coverage; no production preview implementation changed.**
+- **Classification:** Encrypted image preview; memory-only path; key zeroization.
+- **Pros:** Exercises the normal preview route using encrypted stored content and verifies both exact decoded output and zero disk deltas.
+- **Cons / risks:** Key zeroization is asserted through the injected test slice, and preview decoding remains an in-process test rather than a desktop UI test. Exact-head CI is still necessary.
+- **Tests / validation:** [skip ci]. No local Go test was run in this documentation task.
+- **Follow-up:** #807 records the separate frontend F1 preflight batch; #808 adds W-09 failure cleanup after thumbnail-generation errors.
+
+## Commit #807 — record the frontend F1 preflight batch and generated-bindings blocker
+
+- **SHA:** [e1857549ef2f49c22213565800fe2a0f5217d2e0](https://github.com/silicon-valley-mafia/TDrive/commit/e1857549ef2f49c22213565800fe2a0f5217d2e0)
+- **Parent:** 08951cf73f6cfc50f35e797ef0d87b35909922a2 (#801); parallel F1 frontend/session branch.
+- **Message:** F1: record frontend preflight batch handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:32:59 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (9 additions).
+- **Code changes:** Records a local four-code-commit frontend/session batch: preflight state/gating tests, a typed frontend adapter and API wrapper, an independent cancellable preflight-session manager, and modal preflight for initial, typed and appended URLs in groups of at most four. Queue is intended to be enabled only for valid/unknown-size URL rows; batch cancellation is bound to modal lifetime and destination identity is captured. It records exact-head backend run 48395097962 on #800: frontend, Browser, targeted race, Android, Linux, Windows, and static/security were reported passing; generated bindings failed because Wails emitted a diff for the new preflight DTO/state and ResolveURLImports; Darwin, iOS and WebKit were queued. The frontend batch's local worktree was reported clean, with generated bindings and exact-head verification still outstanding.
+- **Root cause / motivation:** Hand off backend API completion to frontend integration without confusing a local-only completed batch with pushed/validated work.
+- **Status:** **Agent-log/frontend implementation handover only; no frontend runtime code changed in this commit.** The four-code frontend batch described here had not yet been pushed in this checkpoint.
+- **Classification:** F1 frontend plan; review-modal preflight state machine; generated binding handover.
+- **Pros:** Captures the intended initial/typed/appended URL behavior, four-at-a-time limit, modal cancellation and queue eligibility rules.
+- **Cons / risks:** The generated-binding mismatch remains a CI blocker at the prior backend head; the frontend batch's SHAs are not part of this commit and require retrieval from later source history. Native OS drag tests remain separate.
+- **Tests / validation:** [skip ci]. Run 48395097962 is a source-log snapshot at the backend head and not a terminal all-platform result. No local frontend/Go tests were run in this documentation task.
+- **Follow-up:** #809 starts the frontend modal state/Queue gate test-first changes; subsequent commits implement the adapter, session lifecycle and modal integration, with generated Wails bindings to be regenerated rather than hand-edited.
+
+## Commit #808 — verify failed thumbnail generation cleans its workspace
+
+- **SHA:** [8a5033e6fe4ef4c95572ce66e2a61280f7bb37f7](https://github.com/silicon-valley-mafia/TDrive/commit/8a5033e6fe4ef4c95572ce66e2a61280f7bb37f7)
+- **Parent:** ec977665768ed49859567d60ee3f75aa37357c34 (#806); W-09 write-path branch.
+- **Message:** W-09: verify failed thumbnail generation cleans its workspace [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:34:11 UTC.
+- **Files changed:** .review/AGENT-LOG.md (11 additions); .review/SPEC-MATRIX.md (1 addition, 1 deletion); backend/datadir/writepaths_test.go (160 additions).
+- **Code changes:** Adds failure-path coverage for image and video thumbnail generation under default and custom cache roots. It injects image decode failure and video frame-generation failure after thumbnail workspace creation, then asserts the failed operation returns an error, no final thumbnail is published, the private workspace and any intermediate files are removed, and no unexpected OS-temp writes or unclassified path changes occur. The matrix row is updated to include failure cleanup alongside the existing success/cache-hit placement tests.
+- **Root cause / motivation:** Existing W-09 measured successful thumbnail placement and cache reuse, but did not establish cleanup when image decoding or video frame extraction fails after workspace creation.
+- **Status:** **Test-only failure-path coverage; no thumbnail production implementation changed.**
+- **Classification:** Thumbnail workspace; error cleanup; selected-cache write accounting.
+- **Pros:** Covers both image and video failure paths and verifies no partial published thumbnail or leftover workspace.
+- **Cons / risks:** Error injection is deterministic and may not represent every external decoder/tool failure mode. This does not validate native image/video tool availability on every supported desktop.
+- **Tests / validation:** [skip ci]. No local Go test or exact-head result for #808 was independently obtained in this documentation task.
+- **Follow-up:** Continue from #810 and inspect the frontend F1 modal test-first state introduced in #809.
+
+## Commit #809 — specify URL preflight states and Queue eligibility in the import modal
+
+- **SHA:** [c8b1fcb361b2111c545c381faa5a2f36a1483042](https://github.com/silicon-valley-mafia/TDrive/commit/c8b1fcb361b2111c545c381faa5a2f36a1483042)
+- **Parent:** e1857549ef2f49c22213565800fe2a0f5217d2e0 (#807); parallel F1 frontend branch.
+- **Message:** F1: specify URL review preflight states and queue gates [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:34:43 UTC.
+- **Files changed:** frontend/src/ui/modals/url-import-modal-store.ts (2 additions); frontend/src/ui/modals/url-import-modal.dom.test.ts (94 additions, 6 deletions).
+- **Code changes:** Extends the URL import review row model with preflight state/result fields and adds DOM coverage for URL rows before and after metadata resolution. The tests exercise the result-state vocabulary—checking states including pending, valid, unknown-size, invalid, unsupported-scheme, unsafe, inaccessible and too-large—and require Queue/confirmation eligibility only for valid and unknown-size URL rows. They also exercise preflight status presentation and interaction across the import modal. The production change in this commit is limited to the additional store fields; the complete adapter, modal request lifecycle and gate behavior are left for later commits in the frontend batch.
+- **Root cause / motivation:** Translate the backend F1 metadata result contract into user-visible per-URL review states and prevent unsupported/unsafe/invalid rows from being queued for acquisition.
+- **Status:** **Test-first frontend state-model step; not the completed modal preflight implementation.**
+- **Classification:** URL import UX; preflight status model; Queue eligibility.
+- **Pros:** Makes each URL's preflight outcome explicit and defines which states may proceed to acquisition.
+- **Cons / risks:** This commit does not itself implement the complete network request, cancellation or final Queue gate. The DOM tests need the subsequent adapter/modal changes before they should pass.
+- **Tests / validation:** [skip ci]. No exact-head run for #809 or local Vitest run was independently obtained in this documentation task.
+- **Follow-up:** Continue from #810; inspect subsequent commits for typed API adapter, preflight-session cancellation, initial/typed/appended URL resolution, destination binding and generated Wails binding changes.
