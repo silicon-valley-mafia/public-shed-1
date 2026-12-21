@@ -5535,3 +5535,135 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Hides the internal GVFS mount path needed for backend cache-overlap checks while restoring ordinary absolute Linux mount paths. The helper recognizes path forms, not whether a directory currently exists or is actually a live GVFS mount; it relies on the connector's source of location. It handles runtime GVFS and legacy .gvfs forms and rejects similar sibling prefixes.
 - **Tests/validation:** Adds TestIsLinuxGVFSMountPathMatchesOnlyGVFSRoots and retains ordinary path regression coverage. [skip ci]; no exact-SHA check-runs returned. A later exact-head Linux/race job is required to establish the regression is fixed.
 - **Follow-up:** Validate #420 together with #418 in Linux tests and race; still require generated Wails bridge bindings and opened-root browser staging before declaring U3 intake complete.
+
+## Commit #421 — reviewer identifies browser-file binding, data-URI error and HTML fallback defects
+
+- **SHA:** [49af9b97b14a969fbee404a23667d94cdf2c7e64](https://github.com/silicon-valley-mafia/TDrive/commit/49af9b97b14a969fbee404a23667d94cdf2c7e64)
+- **Message/date:** review: check 21:10 UTC [skip ci] — silicon-valley-mafia, 2026-12-08 21:07:09 UTC.
+- **Files:** .review/REVIEW.md; reviewer findings only.
+- **Code changes:** Records the reviewer’s result from run 48159580871 on #418 head 31373e8adbf3e5e35f6452cc8516f00535790540. Static/vulnerability analysis and Android passed; the reviewer cancelled the remaining run to prioritize another PR's Mac runner. Identifies three defects: (1) generated bindings and frontend mocks lack AbortBrowserFileImport, BeginBrowserFileImport, ImportBrowserFileToDriveFS and WriteBrowserFileImportChunk; this produced a generated-bindings failure and 53 frontend failures; (2) the malformed-base64 data-URI test receives a raw base64 decode error instead of ErrURLDataURIInvalid, failing Linux and Windows builds/tests; (3) the HTML media source classifier returns unsupported instead of extracting two img/video src URLs in the non-DOM fallback.
+- **Root cause/motivation:** #418 used Reflect.get to avoid a compile-time generated-binding export dependency, but the runtime wrappers and vi.mock factories had not actually been generated/updated. The decoder leaked a low-level parser error instead of its public sentinel, and the regex fallback was incorrectly escaped.
+- **Status:** **Reviewer defect report; no product code changed.**
+- **Classification:** Wails binding integration; Go error contract; browser HTML parsing regression; CI diagnosis.
+- **Pros/cons:** Gives concrete failing job families and three independent repair targets. The reviewer correctly avoids treating cancelled jobs as platform passes. The binding correction needs both generated exports and all test mocks, not only a renderer type cast.
+- **Tests/validation:** Source reviewer report for run 48159580871 on #418, not #421. Static/vulnerability and Android passed; run cancelled before remaining results. The exact-SHA check-runs query returned zero.
+- **Follow-up:** #426 regenerates the bindings, updates mocks, normalizes the base64 error and adds bounded HTML fallback parsing; #428 corrects the fallback regex escaping.
+
+## Commit #422 — import filepath in GVFS mount path tests
+
+- **SHA:** [6d47ea18d7396986fcfbf41c11c8628d27f492f7](https://github.com/silicon-valley-mafia/TDrive/commit/6d47ea18d7396986fcfbf41c11c8628d27f492f7)
+- **Message/date:** fix: import path helper in mount tests [skip ci] — Deepesh J, 2026-12-08 21:07:15 UTC.
+- **Files:** internal/app/mount_test.go; one import addition and two blank-line deletions.
+- **Code changes:** Adds path/filepath for the new GVFS path-boundary tests and removes excess blank lines before TestIsLinuxGVFSMountPathMatchesOnlyGVFSRoots.
+- **Root cause/motivation:** #420's newly added test uses filepath.Join/Rel semantics but had not imported filepath.
+- **Status:** **Test compile correction and formatting.**
+- **Classification:** Go test import/build fix.
+- **Pros/cons:** Minimal correction, no production behavior change. Confirms #420's initial test file would not compile until this import was added.
+- **Tests/validation:** No new test. Exact-SHA check-runs returned zero.
+- **Follow-up:** #423 formats the production helper; #424 expands path boundary coverage.
+
+## Commit #423 — normalize Linux GVFS helper formatting
+
+- **SHA:** [dd163ae49f4d85396f997739695693ec7d485cf2](https://github.com/silicon-valley-mafia/TDrive/commit/dd163ae49f4d85396f997739695693ec7d485cf2)
+- **Message/date:** style: normalize mount path formatting [skip ci] — Deepesh J, 2026-12-08 21:08:20 UTC.
+- **Files:** internal/app/mount.go; one blank-line deletion.
+- **Code changes:** Removes one excess blank line before isLinuxGVFSMountPath.
+- **Root cause/motivation:** Normalize layout around the helper introduced in #420.
+- **Status:** **Style-only.**
+- **Classification:** Go formatting cleanup.
+- **Pros/cons:** No behavior change; reduces diff noise. No downside.
+- **Tests/validation:** No test change. Exact-SHA check-runs returned zero.
+- **Follow-up:** #424 adds extra path-boundary and Unicode cases.
+
+## Commit #424 — extend GVFS path boundary and Unicode test cases
+
+- **SHA:** [56d6749b2703721e33d418634eb1580f23c165b9](https://github.com/silicon-valley-mafia/TDrive/commit/56d6749b2703721e33d418634eb1580f23c165b9)
+- **Message/date:** test: cover Linux GVFS path boundaries — Deepesh J, 2026-12-08 21:08:44 UTC.
+- **Files:** internal/app/mount_test.go; four additions.
+- **Code changes/tests:** Extends TestIsLinuxGVFSMountPathMatchesOnlyGVFSRoots with a long nested Unicode path under legacy ~/.gvfs, empty path, ordinary path under /run/user but outside gvfs, and normalized traversal using gvfs/../other. The test asserts the nested Unicode path remains a valid GVFS descendant and all the outside/empty cases remain unmasked.
+- **Root cause/motivation:** The display filter must be component-aware across Unicode/long path components and must not mistake other runtime directories or a cleaned traversal outside GVFS as part of the GVFS mount.
+- **Status:** **Regression-test extension only.**
+- **Classification:** Path containment; Unicode/long path; negative boundary tests.
+- **Pros/cons:** Adds coverage for empty, outside, traversal and Unicode paths. This is still a helper-level test; it does not require an actual mounted GVFS daemon or test the Linux connector's mount-spec discovery.
+- **Tests/validation:** Extends the table-driven GVFS path test. Run 48161838268 (#318) is recorded later in #425 on this exact head: generated bindings succeeded; all other jobs were cancelled/not run when the branch advanced. It does not validate these new tests.
+- **Follow-up:** Preserve ordinary absolute path and GVFS-specific UI tests; validate the helper in a later Linux test/race run.
+
+## Commit #425 — record Linux GVFS path regression correction and cancelled run 318
+
+- **SHA:** [ade2ae9059c35b194b7f07da7982a02e4c7fb0da](https://github.com/silicon-valley-mafia/TDrive/commit/ade2ae9059c35b194b7f07da7982a02e4c7fb0da)
+- **Message/date:** docs: record Linux mount-path regression fix [skip ci] — Deepesh J, 2026-12-08 21:09:48 UTC.
+- **Files:** .review/AGENT-LOG.md; 13 additions.
+- **Code changes:** Marks the Linux GVFS mount-path display fix as done after #420/#422–#424. Records that the cache validator continues to use raw controller.Status().Location, while mountView masks only runtime GVFS or legacy ~/.gvfs paths. Summarizes the test matrix for ordinary paths, GVFS roots/descendants, long Unicode paths, non-numeric runtime locations, sibling directories, relative paths and traversal outside the GVFS root. It also records local Go execution was blocked because the available version is 1.23.2 while the repository requires Go 1.26.11.
+- **CI state:** Run 48161838268 (#318) on head 56d6749b2703721e33d418634eb1580f23c165b9 ended cancelled after the branch advanced to this Markdown-only log commit. Generated bindings passed; Tests/frontend, static/vulnerability, Linux Wails, browser contracts, Windows Wails, targeted race and Android were cancelled; Darwin, iOS and WebKit were queued and not run. No test verification of the GVFS helper is claimed.
+- **Root cause/motivation:** Preserve the exact fix scope and distinguish the earlier Linux/race regression from the later cancelled validation attempt.
+- **Status:** **Agent-log handover only.** It records completion of a code correction, not a CI-verified pass.
+- **Classification:** CI bookkeeping; Linux display privacy; path validation; toolchain limitation.
+- **Pros/cons:** Correctly records the exact helper/test scope and refuses to overstate the cancelled workflow. The helper-level Linux tests still need an executed run.
+- **Tests/validation:** Source agent-log report for run 48161838268 on #424; only generated bindings succeeded. Exact-SHA check-runs for #425 returned zero.
+- **Follow-up:** Include the GVFS boundary tests in a completed Linux/race run; do not count run 318 as green.
+
+## Commit #426 — repair browser import bindings, Base64 error classification and bounded HTML media extraction
+
+- **SHA:** [e74e0c09d7c85bf1f4205ccc517df46d484b7bb7](https://github.com/silicon-valley-mafia/TDrive/commit/e74e0c09d7c85bf1f4205ccc517df46d484b7bb7)
+- **Message/date:** U3: repair browser import and drop handling — Deepesh J, 2026-12-08 21:19:50 UTC.
+- **Files:** backend/services/file/data_url_download.go; frontend/bindings/TDrive/internal/app/app.ts; frontend/src/api.media.test.ts, main.dom.test.ts, delete.dom.test.ts, transfers.android-folder.dom.test.ts, transfers.dom.test.ts, transfers.download-destination.dom.test.ts, transfers.download.dom.test.ts and updates.dom.test.ts; frontend/src/modules/drop-payload.ts and drop-payload.test.ts; 114 additions and 5 deletions.
+- **Code changes:** Adds the four missing generated Wails app exports for AbortBrowserFileImport, BeginBrowserFileImport, ImportBrowserFileToDriveFS and WriteBrowserFileImportChunk, with the binding call IDs from the generated API: 1987763953, 4100068756, 743951975 and 1479333715. Updates the identified frontend vi.mock factories so app-module mocks expose the four new functions. In DownloadDataURI, malformed Base64 decode failures are wrapped with ErrURLDataURIInvalid while preserving the underlying text in the error; errors.Is now matches the public sentinel rather than leaking only a low-level base64 error.
+- **HTML fallback:** Adds a 64 KiB raw HTML bound and a maximum of 20 extracted media sources. DOMParser-based parsing slices to 20 results and accepts source values only if non-empty and no longer than 8 KiB. A non-DOM fallback attempts to extract quoted/unquoted src attributes from img/video/source markup and accepts source children only when inside a video element. The initial fallback regex in this commit is over-escaped (literal backslash sequences instead of regex word boundaries/whitespace), so it does not correctly match normal HTML; #428 corrects those patterns.
+- **Root cause/motivation:** #421 found the browser-file bridge had backend methods but no generated Wails wrappers or mock exports, malformed Base64 errors violated the expected sentinel, and the no-DOM HTML extraction fallback did not extract valid media sources.
+- **Status:** **Three reviewer findings addressed in code, with the HTML fallback still defective until #428.** This code commit carries no [skip ci], so it is the next intended CI trigger after the four-commit sequence recorded in the source log.
+- **Classification:** Generated Wails API; frontend mock compatibility; data-URI error contract; bounded HTML parser; U3 browser intake.
+- **Pros/cons:** Restores actual Wails method wrappers and mock surface, gives Base64 errors a consistent errors.Is contract, and bounds DOM/fallback parsing to 64 KiB/20 sources/8 KiB per URL. The generated method IDs must be checked against the matching backend method hash and regenerated binding job; manually committed generated output alone is not verification. The fallback parser is a narrow tag/attribute scanner rather than a full HTML parser, and it needs the #428 regex correction plus edge-case coverage.
+- **Tests/validation:** Adds tests for bounded quoted/unquoted HTML media src extraction and ignored oversized HTML. Updates all listed mocks. The CI findings in #421 came from run 48159580871 on #418, not this commit; no exact-SHA check-runs returned for #426. No pass is claimed.
+- **Follow-up:** #428 fixes the over-escaped fallback patterns; run generated bindings, full frontend tests and Go race/build against a head containing #426/#428.
+
+## Commit #427 — record cancelled run 318 and leave Phase B localization closed
+
+- **SHA:** [91154abea0757e8a14b99b4bfdf52aea4bb05330](https://github.com/silicon-valley-mafia/TDrive/commit/91154abea0757e8a14b99b4bfdf52aea4bb05330)
+- **Message/date:** docs: record cancelled validation run [skip ci] — Deepesh J, 2026-12-08 21:19:52 UTC.
+- **Files:** .review/AGENT-LOG.md; 8 additions.
+- **Code changes:** Appends the final outcome for run 48161838268 (#318) on head 56d6749b2703721e33d418634eb1580f23c165b9: generated bindings succeeded; Tests/frontend, static/vulnerability, Linux Wails, browser contracts, Windows Wails, targeted race and Android were cancelled; Darwin Wails, iOS and WebKit were queued/not run. The workflow ended cancelled after the branch advanced to a Markdown-only log commit. It explicitly states the run provides no test verification for the Linux GVFS display-path fix and does not claim a manual dispatch/rerun. It also notes earlier queued platform work was not passed and Phase B localization was already marked done.
+- **Root cause/motivation:** Close the CI snapshot for run 318 without pretending that the successful generated-binding job validates the code/tests.
+- **Status:** **CI bookkeeping only.** No product code change.
+- **Classification:** CI state; platform verification gap; review handover.
+- **Pros/cons:** Accurate about cancelled vs passed/queued. The run tested #424, not #427 and not #426.
+- **Tests/validation:** Agent-log report for run 48161838268, tested head #424; exact-SHA check-runs for #427 returned zero.
+- **Follow-up:** New code fixes #426/#428 need their own exact-head validation; run 318 is not green evidence.
+
+## Commit #428 — correct escaped regex patterns in the no-DOM HTML media fallback
+
+- **SHA:** [bb18e902795f077482e41e1ff4691ae6b9e8e809](https://github.com/silicon-valley-mafia/TDrive/commit/bb18e902795f077482e41e1ff4691ae6b9e8e809)
+- **Message/date:** U3: correct media drop fallback patterns — Deepesh J, 2026-12-08 21:20:27 UTC.
+- **Files:** frontend/src/modules/drop-payload.ts; two additions and two deletions.
+- **Code changes:** Corrects the no-DOM HTML regexes added in #426 from patterns that matched literal backslashes (over-escaped \\b, \\/video and \\s) to actual JavaScript regex word/whitespace boundaries. The tag pattern now recognizes img/video/source tags and closing video tags, and the attribute pattern recognizes quoted or unquoted src values without accepting whitespace or markup delimiters in an unquoted value.
+- **Root cause/motivation:** #426's fallback string had double-escaped regex boundaries, so normal HTML src attributes were not detected in runtimes without DOMParser; the new test would fail on its intended input.
+- **Status:** **Regex correctness fix.** The bounded DOMParser path remains unchanged.
+- **Classification:** HTML parsing fallback; regex escape correction; U3 media drop.
+- **Pros/cons:** Restores extraction in non-DOM runtimes while preserving the 64 KiB HTML cap, 20-source cap and 8 KiB value cap. It remains a constrained regex-based tag/attribute scanner, not a full HTML parser; quoted attributes containing unusual embedded characters and malformed tag structures still need tests.
+- **Tests/validation:** The tests introduced in #426 cover quoted and unquoted media src plus HTML beyond the raw bound. This commit changes only the regex and adds no separate test. Exact-SHA check-runs returned zero; no test pass is claimed.
+- **Follow-up:** Run frontend Vitest/typecheck and browser contracts on an exact head with #426/#428; ensure browser behavior is consistent where DOMParser exists and where it does not.
+
+## Commit #429 — honor the configured XDG_RUNTIME_DIR when masking GVFS paths
+
+- **SHA:** [fd3b59cc0c1ca28261e090d56c9df23f228eeb79](https://github.com/silicon-valley-mafia/TDrive/commit/fd3b59cc0c1ca28261e090d56c9df23f228eeb79)
+- **Message/date:** fix: honor configured GVFS runtime root [skip ci] — Deepesh J, 2026-12-08 21:20:31 UTC.
+- **Files:** internal/app/mount.go and mount_test.go; 31 additions and 22 deletions.
+- **Code changes:** Replaces the hard-coded Linux /run/user/<numeric uid>/gvfs recognition with roots derived from the actual configured XDG_RUNTIME_DIR. The helper now builds XDG_RUNTIME_DIR/gvfs only when the environment value is non-empty and absolute, then adds HOME/.gvfs as legacy fallback. It classifies a path as GVFS only if filepath.Rel places it at the selected root or a component-bounded descendant. The code no longer assumes the runtime UID is numeric or that XDG_RUNTIME_DIR must be under /run/user. Tests now set XDG_RUNTIME_DIR to a temp path and cover the configured root, descendants, long Unicode nested paths, different runtime root, sibling gvfs-other, outside runtime path, ordinary path and traversal.
+- **Root cause/motivation:** Linux desktop sessions can set XDG_RUNTIME_DIR to a nonstandard absolute location. #420's /run/user/<uid>/gvfs-only rule would fail to recognize a legitimate GVFS mount in those sessions and expose the raw implementation path in MountView.
+- **Status:** **Runtime-root compatibility correction.** The old hard-coded numeric UID restriction is removed; legacy HOME/.gvfs remains recognized.
+- **Classification:** Linux environment/path configuration; mount UI privacy; cross-session compatibility.
+- **Pros/cons:** Uses the same configured runtime root concept as the Linux connector instead of assuming /run/user. It rejects relative XDG_RUNTIME_DIR values and continues with the legacy home fallback. The helper only recognizes path structure and trusts XDG_RUNTIME_DIR/HOME; it does not independently verify that the root is a real GVFS FUSE mount, so correctness depends on the connector returning the internal path only for a resolved GVFS mount.
+- **Tests/validation:** Rewrites TestIsLinuxGVFSMountPathMatchesOnlyGVFSRoots to inject XDG_RUNTIME_DIR and cover the custom root plus fallback path. [skip ci]; exact-SHA check-runs returned zero.
+- **Follow-up:** #430 verifies that legacy HOME/.gvfs remains recognized when XDG_RUNTIME_DIR is unset or relative.
+
+## Commit #430 — test legacy GVFS fallback when XDG_RUNTIME_DIR is unavailable
+
+- **SHA:** [d1add7d7d919a2be910d2d0f8b02370dffd9a67e](https://github.com/silicon-valley-mafia/TDrive/commit/d1add7d7d919a2be910d2d0f8b02370dffd9a67e)
+- **Message/date:** test: cover legacy GVFS runtime fallback [skip ci] — Deepesh J, 2026-12-08 21:21:01 UTC.
+- **Files:** internal/app/mount_test.go; 26 additions.
+- **Code changes/tests:** Adds TestIsLinuxGVFSMountPathFallsBackToLegacyHomeWithoutAbsoluteRuntimeDir. It tests XDG_RUNTIME_DIR unset and set to a relative path, while HOME points at a temporary directory containing the legacy .gvfs mount path. It requires the legacy path to be recognized in both cases and explicitly rejects a standard-looking /run/user/1000/gvfs path when that directory is not the configured runtime root.
+- **Root cause/motivation:** #429 makes XDG_RUNTIME_DIR authoritative when it is absolute; the legacy home fallback must remain functional when the environment variable is absent or invalid.
+- **Status:** **Test-only compatibility coverage.**
+- **Classification:** Linux environment fallback; mount path test.
+- **Pros/cons:** Verifies the intended fallback and prevents regression to globally recognizing a hard-coded /run/user/1000 path. It tests string/path classification with a controlled environment rather than a live GVFS mount.
+- **Tests/validation:** Adds a table with unset and relative XDG_RUNTIME_DIR. Exact-SHA check-runs returned zero; no CI pass is claimed.
+- **Follow-up:** Verify configured and legacy GVFS behavior in an executed Linux test/race run, alongside the browser import fixes from #426/#428.
