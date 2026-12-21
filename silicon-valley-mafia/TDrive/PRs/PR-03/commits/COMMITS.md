@@ -4993,3 +4993,79 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Bindings must come from the generator's recorded diff, not manual edits. Other platform jobs were still in progress/queued; no full workflow result.
 - **Tests / validation:** [skip ci]. Run 48407072354 on #340: TypeScript and svelte-check PASS; ESLint FAIL; generated bindings FAIL due stale generator output. Other lanes not terminal at the poll.
 - **Follow-up:** After the commit-spacing window, #343 should replace requestedURLs with SvelteSet and commit only the exact generated three-file diff from job 148672133288; further preflight failure-state tests and validation follow.
+
+
+## Commit #343 — fix Svelte reactivity lint and regenerate Wails bindings
+
+- **SHA:** [da2a86efa6e3018b19e45e57aeeb94276ec7c2cd](https://github.com/silicon-valley-mafia/TDrive/commit/da2a86efa6e3018b19e45e57aeeb94276ec7c2cd)
+- **Message:** F1: regenerate preflight bindings and fix reactive Set [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:26:04 UTC
+- **Files:** frontend/bindings/TDrive/backend/services/file/index.ts; frontend/bindings/TDrive/backend/services/file/models.ts; frontend/bindings/TDrive/internal/app/app.ts; frontend/src/ui/modals/UrlImportModal.svelte.
+- **Code changes:** Replaces the component's native mutable Set with SvelteSet from svelte/reactivity, resolving the Svelte reactivity lint rule. Applies the exact Wails generator output from run 48407072354: exports URLImportPreflightState and URLImportPreflightResult from backend file bindings and adds BeginURLImportPreflight, EndURLImportPreflight and ResolveURLImports App binding functions with generated call IDs.
+- **Root cause / motivation:** Addresses both exact-head blockers recorded in #342: the new Set must be reactive under Svelte's lint rules, and generated Wails bindings must reflect the backend methods/result DTO.
+- **Status:** **Lint and generated binding corrections applied.** This commit itself does not rerun the workflow; a following exact-head run is needed to verify the diff is current and compile succeeds.
+- **Classification:** Lint correction; generated binding regeneration; F1 CI repair.
+- **Pros:** Uses Svelte's reactive collection rather than disabling the lint rule; generated binding files are updated from the CI generator output rather than manually invented.
+- **Cons / risks:** The generated enum contains a zero-value entry alongside the seven semantic states; frontend state validation intentionally uses the string union model. Future regeneration must preserve generator ordering and comments.
+- **Tests / validation:** [skip ci]. The previous run 48407072354 supplied the generator diff and lint diagnostic; no local generator or lint success claimed here.
+- **Follow-up:** #344 records the correction and remaining test scope; later commits add deterministic async modal assertions and other preflight regressions.
+
+## Commit #344 — record SvelteSet and generated binding correction
+
+- **SHA:** [14132e0f469d0a60a1b0ff280294b9eb10d32dd3](https://github.com/silicon-valley-mafia/TDrive/commit/14132e0f469d0a60a1b0ff280294b9eb10d32dd3)
+- **Message:** F1: record SvelteSet and generated bindings fix [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:27:24 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #343 as the first code commit in the next four-code-commit batch. It states that SvelteSet fixes the ESLint rule and that the exact three-file Wails generator diff from run 48407072354 was applied without unrelated binding changes. It records the earlier run's completed checks: TypeScript/svelte-check, Browser, Windows, Linux, Android, targeted race and static/vulnerability passed; ESLint failed on the Set and generated bindings failed on the three-file diff; Darwin/iOS/WebKit remained queued.
+- **Root cause / motivation:** Preserve the correction provenance and the remaining preflight-state coverage plan.
+- **Status:** **Documentation only.** #343 is not yet validated on a new exact head.
+- **Classification:** CI handover; generated-code provenance; follow-up test plan.
+- **Pros:** Keeps the generated-binding change tied to a specific CI-produced diff and does not claim the correction has passed.
+- **Cons / risks:** The run being described predates #343, so it cannot validate the fix; more invalid/inaccessible UI tests and parser-state semantics remain in scope.
+- **Tests / validation:** [skip ci]. No tests changed.
+- **Follow-up:** Later test commits #346/#347 improve isolation and deterministic rendering; inspect the next workflow/commit sequence for the post-fix result.
+
+## Commit #345 — delete the branch-local review/control directory
+
+- **SHA:** [953e2fd8f4185d6ea46a1ed33eb646aae233a650](https://github.com/silicon-valley-mafia/TDrive/commit/953e2fd8f4185d6ea46a1ed33eb646aae233a650)
+- **Message:** Delete .review directory
+- **Author/date:** Deepesh J — 2026-12-09 21:37:30 UTC
+- **Files:** Removes the entire .review directory, including AGENT-LOG.md, DIRECTIVE.md, PROMPT.md, README.md, REVIEW.md, SPEC-MATRIX.md and START-HERE.md (3,291 lines deleted in total).
+- **Code changes:** No application code changes. The removal deletes the reviewer-owned phase directive, CI/process instructions, append-only reviewer feedback, rolling agent state, requirements/verification matrix and session-start guidance. The last retained directive defined F1–F10 followed by verification, adversarial bug hunt, translations, sweep and Phase Z; F2–F10 and Phase Z were not yet completed at this commit point.
+- **Root cause / motivation:** The commit message states only the cleanup action. The removed README said the whole .review folder should be deleted in a final pre-merge commit, but the retained directive at the time still listed further feature phases and rigorous testing. No additional rationale is present in this diff.
+- **Status:** **Documentation/process artifacts deleted; product status unchanged.** This does not complete the URL import feature or the remaining acceptance phases.
+- **Classification:** Repository cleanup; review traceability deletion; process artifact removal.
+- **Pros:** Removes agent/reviewer scaffolding from the product branch, consistent with the README's stated eventual cleanup requirement.
+- **Cons / risks:** Appears premature relative to the retained directive's own exit criteria: the directive still required F2–F10, verification, bug hunt, translations, and Phase Z. It also removes the branch's source of truth for CI decisions, review findings, requirement statuses and session handovers. Future auditing must rely on preserved commit history and external documentation rather than current .review files.
+- **Tests / validation:** The commit changes only .review documentation and has no [skip ci] marker. No test result or workflow association is supplied in this diff; do not infer product validation from the deletion.
+- **Follow-up:** Preserve the deleted directive/matrix snapshot in the documentation repository (this audit already summarizes its phases and baseline counts); continue auditing feature commits rather than treating cleanup as approval/readiness. Owner-only merge/approval restrictions remain unchanged.
+
+## Commit #346 — reset the preflight resolver mock between modal tests
+
+- **SHA:** [5a0cab74330058dffb0c69cb43dcb441f0334dc2](https://github.com/silicon-valley-mafia/TDrive/commit/5a0cab74330058dffb0c69cb43dcb441f0334dc2)
+- **Message:** test: reset the preflight resolver mock between modal tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:05:35 UTC
+- **Files:** frontend/src/ui/modals/url-import-modal.dom.test.ts only.
+- **Code changes:** Adds apiMocks.resolveURLImports.mockReset() in beforeEach before installing the default valid-result mock implementation.
+- **Root cause / motivation:** A resolver mock implementation or queued one-time response can leak from one modal test into the next, making cases order-dependent or causing an unintended response to be reused.
+- **Status:** **Test isolation correction.** No production code changed.
+- **Classification:** Test hygiene; mock lifecycle.
+- **Pros:** Clears prior calls/implementations/one-shot responses before configuring the known default behavior.
+- **Cons / risks:** Reset must continue to precede the default mock implementation; it does not repair any production behavior.
+- **Tests / validation:** [skip ci]. One-line test setup change; no test execution result included.
+- **Follow-up:** #347 fixes assertions that checked rendered state before Svelte had completed the UI update.
+
+## Commit #347 — wait for Svelte preflight state rendering in DOM tests
+
+- **SHA:** [8d386f540ded20c617ef4e240bb425e1c5da156f](https://github.com/silicon-valley-mafia/TDrive/commit/8d386f540ded20c617ef4e240bb425e1c5da156f)
+- **Message:** test: wait for preflight state to render before asserting it [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:07:35 UTC
+- **Files:** frontend/src/ui/modals/url-import-modal.dom.test.ts only.
+- **Code changes:** Replaces immediate DOM assertions for unsafe, too-large, valid, unknown-size, typed URL, appended URL, stale-response and unsupported-scheme labels with vi.waitFor assertions. The tests already waited for resolveURLImports invocation; this patch also waits for Svelte's asynchronous state update/render before querying data-state text.
+- **Root cause / motivation:** The API mock can be called before the Svelte component has applied the asynchronous result to reactive state and rerendered. Immediate DOM assertions raced that render.
+- **Status:** **Test timing/oracle correction.** Production code unchanged.
+- **Classification:** Async DOM test reliability; Svelte rendering synchronization.
+- **Pros:** Waits on the visible UI contract rather than assuming that API invocation and DOM update happen in the same tick.
+- **Cons / risks:** vi.waitFor can still time out if the production state transition is genuinely broken; it should not be used to mask a missing render. No new user-visible behavior is added.
+- **Tests / validation:** [skip ci]. Six categories of status rendering assertions now wait for the expected result; no local test execution claimed.
+- **Follow-up:** Inspect subsequent CI results and code commits after #347; note that .review was deleted in #345, so branch-local directive and CI log evidence no longer advance after that point.
