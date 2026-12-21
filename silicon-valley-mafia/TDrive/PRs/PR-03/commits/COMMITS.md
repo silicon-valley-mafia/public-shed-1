@@ -3084,7 +3084,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Reviewer directive; CI process correction.
 - **Pros:** Identifies superseded run IDs, the retained exact-head run and the seven-commit overrun; makes the next allowed push timing unambiguous.
 - **Cons / risks:** CI capacity was consumed by redundant workflows and fixes across several suppressed commits remain unvalidated until an allowed run covers them.
-- **Tests / validation:** Documentation-only and [skip ci]. The reviewer says run 48334391111 is retained on #214; #223 later records eight green jobs and three Apple/WebKit jobs queued.
+- **Tests / validation:** Documentation-only and [skip ci]. The reviewer says run 48334391111 is retained on #214; #224 later records eight green jobs and three Apple/WebKit jobs queued.
 - **Follow-up:** #217 audits native File dragover under stale state; continue only after reconciling the #214 run as recorded by the review log.
 
 ## Commit #217 — record native File dragover gap under stale internal drag state
@@ -3099,7 +3099,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Bug-hunt documentation; browser event routing.
 - **Pros:** Finds a distinct remaining case rather than declaring stale drag handling complete after URI tests pass.
 - **Cons / risks:** If unaddressed, native File payloads can fail at dragover and the browser may not deliver the subsequent drop/fallback bytes while a stale row drag state remains.
-- **Tests / validation:** No test changes. The note cites the #214 run as retained; #223 later records eight completed jobs green and iOS/Darwin/WebKit queued.
+- **Tests / validation:** No test changes. The note cites the #214 run as retained; #224 later records eight completed jobs green and iOS/Darwin/WebKit queued.
 - **Follow-up:** #218 adds a stale Files dragover/drop test, #220 includes Files in the shared external type set, #222 extends native-path duplicate suppression.
 
 ## Commit #218 — add a stale-state browser File drop regression
@@ -3145,7 +3145,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Uses one set of external formats across normal support detection and stale-state exception; restores File fallback while preserving internal text sentinel.
 - **Cons / risks:** The external MIME set is now a policy boundary. Adding text/plain broadly would risk capturing TDrive's own move payload. Native path/browser byte precedence still requires an event ordering test.
 - **Tests / validation:** #218 adds the failing-parent regression; #220 is code commit 2 after #214. No CI triggered at this commit.
-- **Follow-up:** #221 records the implementation; #222 extends existing native path suppression coverage; #224 adds target boundary coverage and serves as the fourth code commit/CI trigger.
+- **Follow-up:** #221 records the implementation; #222 extends existing native path suppression coverage; #225 adds target boundary coverage and serves as the fourth code commit/CI trigger.
 
 ## Commit #221 — record external File drag fix and remaining native precedence test
 
@@ -3160,7 +3160,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Keeps native-vs-browser duplicate prevention in scope rather than equating dragover acceptance with end-to-end File drop correctness.
 - **Cons / risks:** Without the paired test, accepting Files might enable the browser fallback without proving native path notification still cancels it.
 - **Tests / validation:** No tests changed. No CI run on this batch yet.
-- **Follow-up:** #222 extends the native path test to stale state; #224 adds nested target, no-drive and virtual-view boundaries before the fourth code commit.
+- **Follow-up:** #222 extends the native path test to stale state; #225 adds nested target, no-drive and virtual-view boundaries before the fourth code commit.
 
 ## Commit #222 — test native path precedence when a File drag starts under stale row state
 
@@ -3174,10 +3174,10 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Regression test; native/browser event precedence; duplicate-upload prevention.
 - **Pros:** Covers accepted dragover plus native path arrival suppressing browser-byte fallback in a single scenario.
 - **Cons / risks:** Test simulates the Wails path notification through application state rather than using an actual OS drag/WebView; manual platform coverage is still needed.
-- **Tests / validation:** [skip ci], code commit 3 of the new batch after #214. Source log #223 records eight CI jobs green on #214, with iOS/Darwin/WebKit queued.
-- **Follow-up:** #223 records this case; #224 is the fourth code commit and adds target boundary coverage to trigger the next CI workflow.
+- **Tests / validation:** [skip ci], code commit 3 of the new batch after #214. Source log #224 records eight CI jobs green on #214, with iOS/Darwin/WebKit queued.
+- **Follow-up:** #224 records this case; #225 is the fourth code commit and adds target boundary coverage to trigger the next CI workflow.
 
-## Commit #223 — record stale File/native-path precedence and exact CI status
+## Commit #224 — record stale File/native-path precedence and exact CI status
 
 - **SHA:** [8444afa4649aae6349203aecec93eab6c246924e](https://github.com/silicon-valley-mafia/TDrive/commit/8444afa4649aae6349203aecec93eab6c246924e)
 - **Message:** U3: record native File precedence regression [skip ci]
@@ -3190,9 +3190,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Keeps native path precedence and stale drag state in one test scenario; preserves the exact SHA-to-run mapping.
 - **Cons / risks:** The source log reports the workflow's last poll, not a fully completed all-platform matrix. Native WebView delivery remains a manual owner check.
 - **Tests / validation:** Source log reports run 48334391111 on #214: eight jobs passed, iOS/Darwin/WebKit queued, no failures at that snapshot. No local test execution claimed.
-- **Follow-up:** #224 adds nested-target, active-drive and virtual-view File boundary coverage and is the fourth code commit triggering the next workflow.
+- **Follow-up:** #225 adds nested-target, active-drive and virtual-view File boundary coverage and is the fourth code commit triggering the next workflow.
 
-## Commit #224 — bound stale File drops to the active real file list
+## Commit #225 — bound stale File drops to the active real file list
 
 - **SHA:** [79606a7a2b9e90ff464896f94d4e7a570b4589f7](https://github.com/silicon-valley-mafia/TDrive/commit/79606a7a2b9e90ff464896f94d4e7a570b4589f7)
 - **Message:** U3: cover File drop target boundaries
@@ -3200,59 +3200,59 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
 - **Code changes:** Adds a DOM test placing a child div inside #file-list and setting stale dragState. A Files dragover/drop on that descendant must be accepted, captured once and, after the 250 ms fallback timer, imported through importBrowserFilesForCurrentFolder. The same test then removes the active channel and checks a Files dragover is not accepted; it then restores the channel, switches to the virtual Photos view and checks dragover is not accepted and neither extra capture nor import occurs.
 - **Root cause / motivation:** Verify the stale-state exception remains bounded by the ordinary import target rules: descendant of real file list, active drive and non-virtual view. The earlier stale Files case only used the list root.
-- **Status:** **Test coverage expanded; first CI run exposed one test expectation that conflated drop consumption with import eligibility.** #226 corrects that assertion.
+- **Status:** **Test coverage expanded; first CI run exposed one test expectation that conflated drop consumption with import eligibility.** #227 corrects that assertion.
 - **Classification:** Regression test; target-boundary behavior; browser File drop.
 - **Pros:** Checks a descendant hit target and ensures stale drag state does not widen import to absent drives or virtual views.
 - **Cons / risks:** The initial no-drive/virtual-view assertions incorrectly expected the synthetic drop itself to remain unprevented; the list's own drop listener can consume an event even when no import is started. The actual eligibility boundary should be asserted on dragover and by checking no new source capture/import.
-- **Tests / validation:** This is the fourth code commit in the batch after #214 and was pushed without [skip ci] to trigger CI 48342261078. Source log #227 records frontend typecheck/lint passed, 2,545 tests passed / 1 failed at the synthetic no-drive drop defaultPrevented assertion; Generated bindings, Static and Android passed, other jobs were in progress/queued. No local suite result.
-- **Follow-up:** #225 records the exact run/batch; #226 changes the test to assert dragover acceptance and no extra import rather than drop.defaultPrevented.
+- **Tests / validation:** This is the fourth code commit in the batch after #214 and was pushed without [skip ci] to trigger CI 48342261078. Source log #228 records frontend typecheck/lint passed, 2,545 tests passed / 1 failed at the synthetic no-drive drop defaultPrevented assertion; Generated bindings, Static and Android passed, other jobs were in progress/queued. No local suite result.
+- **Follow-up:** #226 records the exact run/batch; #227 changes the test to assert dragover acceptance and no extra import rather than drop.defaultPrevented.
 
-## Commit #225 — record the stale File boundary batch and CI trigger
+## Commit #226 — record the stale File boundary batch and CI trigger
 
 - **SHA:** [5a5c38eb8299702ca97fec3054785a8524ad9e8f](https://github.com/silicon-valley-mafia/TDrive/commit/5a5c38eb8299702ca97fec3054785a8524ad9e8f)
 - **Message:** U3: record File drag batch and CI handover [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:55:25 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records exact code head #224 and the four code commits after run 48334391111: #218 stale File drag regression; #220 include Files in EXTERNAL_DROP_TYPES; #222 stale-state native path precedence test; #224 nested file-list/active-drive/virtual-view test. Records the stale File exception and the boundaries it must preserve. Notes run 48334391111 on #214 with eight successful jobs and iOS/Darwin/WebKit queued. Establishes run 48342261078 on #224 as the next CI workflow.
+- **Code changes:** Records exact code head #225 and the four code commits after run 48334391111: #218 stale File drag regression; #220 include Files in EXTERNAL_DROP_TYPES; #222 stale-state native path precedence test; #225 nested file-list/active-drive/virtual-view test. Records the stale File exception and the boundaries it must preserve. Notes run 48334391111 on #214 with eight successful jobs and iOS/Darwin/WebKit queued. Establishes run 48342261078 on #225 as the next CI workflow.
 - **Root cause / motivation:** Mandatory rolling checkpoint and exact four-code-commit accounting.
 - **Status:** **Documentation only; no product behavior changed.**
 - **Classification:** CI evidence; handover; test inventory.
 - **Pros:** Provides a clear commit batch and separates the new run from the previous one.
-- **Cons / risks:** Run 48342261078 was still in progress apart from the frontend failure later captured in #227; other queued jobs are not passes.
+- **Cons / risks:** Run 48342261078 was still in progress apart from the frontend failure later captured in #228; other queued jobs are not passes.
 - **Tests / validation:** No tests changed. Source log identifies the code batch and exact CI workflow.
-- **Follow-up:** #226 repairs the overly strict test expectation; #230 forms the next fourth-code-commit trigger after #224.
+- **Follow-up:** #227 repairs the overly strict test expectation; #231 forms the next fourth-code-commit trigger after #225.
 
-## Commit #226 — assert File target eligibility at dragover, not synthetic drop consumption
+## Commit #227 — assert File target eligibility at dragover, not synthetic drop consumption
 
 - **SHA:** [437cdad7e39f009e0b048d73679d1ecf717c288e](https://github.com/silicon-valley-mafia/TDrive/commit/437cdad7e39f009e0b048d73679d1ecf717c288e)
 - **Message:** U3: assert File dragover boundaries without coupling drop consumption
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:04:34 UTC
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
-- **Code changes:** Updates #224's boundary test. For no active channel and virtual Photos view, it now dispatches a Files dragover and asserts defaultPrevented is false. It then dispatches the synthetic drop but no longer asserts the drop's defaultPrevented state; instead, it asserts the existing browser File capture/import counts remain unchanged. This avoids coupling import eligibility to another list-level drop listener that may consume a synthetic event regardless of whether a backend import is allowed.
+- **Code changes:** Updates #225's boundary test. For no active channel and virtual Photos view, it now dispatches a Files dragover and asserts defaultPrevented is false. It then dispatches the synthetic drop but no longer asserts the drop's defaultPrevented state; instead, it asserts the existing browser File capture/import counts remain unchanged. This avoids coupling import eligibility to another list-level drop listener that may consume a synthetic event regardless of whether a backend import is allowed.
 - **Root cause / motivation:** Run 48342261078 showed the single failed assertion was the no-drive synthetic drop's defaultPrevented value. Review identified that dragover is the app's acceptance gate; the eventual drop may be prevented by another list event handler even when this importer ignores it.
-- **Status:** **Test expectation corrected; production code unchanged.** The run 48342261078 remains red for its pinned #224 head; this correction needs a later CI run.
+- **Status:** **Test expectation corrected; production code unchanged.** The run 48342261078 remains red for its pinned #225 head; this correction needs a later CI run.
 - **Classification:** Test correction; CI failure triage.
 - **Pros:** Asserts the actual product contract (do not accept external drag when there is no real import target) without relying on a global event-consumption side effect.
 - **Cons / risks:** The test should still assert both no capture and no import after the synthetic drop, which it does; actual WebView event routing remains manual.
-- **Tests / validation:** Test-only correction; [skip ci], code commit 1 in the next four-code-commit window. #227 records run 48342261078 as 2,545 passed / one failed; no post-fix test result yet.
-- **Follow-up:** #227 records exact failure; #228 adds outside-file-list File drop coverage; #230 adds the fourth code commit and triggers the next CI run.
+- **Tests / validation:** Test-only correction; [skip ci], code commit 1 in the next four-code-commit window. #228 records run 48342261078 as 2,545 passed / one failed; no post-fix test result yet.
+- **Follow-up:** #228 records exact failure; #229 adds outside-file-list File drop coverage; #231 adds the fourth code commit and triggers the next CI run.
 
-## Commit #227 — record the first File boundary CI failure
+## Commit #228 — record the first File boundary CI failure
 
 - **SHA:** [c61576b7873ee24dc789b641d2f473ae4578e98a](https://github.com/silicon-valley-mafia/TDrive/commit/c61576b7873ee24dc789b641d2f473ae4578e98a)
 - **Message:** U3: record frontend test failure triage [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:05:08 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records run 48342261078 on #224: main frontend job typecheck/lint passed; Vitest had 2,545 pass and one failure at drop-overlay.dom.test.ts line 588, where the no-drive synthetic drop was expected not to be defaultPrevented. Generated bindings, Static/vulnerability and Android passed; Browser/race/Linux/Windows were active; Apple/WebKit queued. It identifies the failure as a test expectation issue because dragover acceptance, not subsequent synthetic drop consumption, is the import eligibility check. Records #226's correction.
+- **Code changes:** Records run 48342261078 on #225: main frontend job typecheck/lint passed; Vitest had 2,545 pass and one failure at drop-overlay.dom.test.ts line 588, where the no-drive synthetic drop was expected not to be defaultPrevented. Generated bindings, Static/vulnerability and Android passed; Browser/race/Linux/Windows were active; Apple/WebKit queued. It identifies the failure as a test expectation issue because dragover acceptance, not subsequent synthetic drop consumption, is the import eligibility check. Records #227's correction.
 - **Root cause / motivation:** Preserve the exact CI failure and its test-only diagnosis before adding more boundary cases.
-- **Status:** **Evidence only; no source change.** The #224 head remains the failed workflow head; #226 corrects the test, not the old checked-out commit.
+- **Status:** **Evidence only; no source change.** The #225 head remains the failed workflow head; #227 corrects the test, not the old checked-out commit.
 - **Classification:** CI evidence; failure triage; handover.
 - **Pros:** Distinguishes one incorrect assertion from production behavior and avoids overclaiming other jobs that were still in progress.
 - **Cons / risks:** The fixed test is not green until a later run. The status of in-progress jobs must not be interpreted as pass.
 - **Tests / validation:** Run 48342261078: 2,545 frontend tests passed, one failed; TypeScript/lint passed; several other jobs passed or were in progress; iOS/Darwin/WebKit queued.
-- **Follow-up:** #228/#229 add remaining File surface boundary tests; #230 tests internal sentinel precedence and is the fourth code commit.
+- **Follow-up:** #229/#230 add remaining File surface boundary tests; #231 tests internal sentinel precedence and is the fourth code commit.
 
-## Commit #228 — test browser File drops outside the import surface
+## Commit #229 — test browser File drops outside the import surface
 
 - **SHA:** [beb72c8dfbe791143c6c5d922c7bf6e4e8f9833e](https://github.com/silicon-valley-mafia/TDrive/commit/beb72c8dfbe791143c6c5d922c7bf6e4e8f9833e)
 - **Message:** U3: test File drops outside import surface [skip ci]
@@ -3265,9 +3265,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Explicitly guards against imports from outside the designated file list.
 - **Cons / risks:** Synthetic target test; does not prove hit testing on real nested UI/webview layers.
 - **Tests / validation:** [skip ci], code commit 2 of the current batch. No local Vitest run.
-- **Follow-up:** #229 adds editable-control exclusion; #230 adds internal sentinel precedence and triggers CI.
+- **Follow-up:** #230 adds editable-control exclusion; #231 adds internal sentinel precedence and triggers CI.
 
-## Commit #229 — test browser File drops on editable controls are ignored
+## Commit #230 — test browser File drops on editable controls are ignored
 
 - **SHA:** [6aac666613cc6e4683ff54b0630bc3a6fddd6e1b](https://github.com/silicon-valley-mafia/TDrive/commit/6aac666613cc6e4683ff54b0630bc3a6fddd6e1b)
 - **Message:** U3: test File drops on editable controls [skip ci]
@@ -3280,9 +3280,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Keeps drag/drop import from interfering with user text input while stale state is present.
 - **Cons / risks:** Adds textarea coverage but the production selector also includes input/select/contenteditable; those remain covered by existing URL/paste tests or need their own cases if verification matrix requires each.
 - **Tests / validation:** [skip ci], code commit 3 of the four-code-commit batch.
-- **Follow-up:** #230 verifies the tdrive-move sentinel wins even if Files is also offered; then inspect the triggered CI.
+- **Follow-up:** #231 verifies the tdrive-move sentinel wins even if Files is also offered; then inspect the triggered CI.
 
-## Commit #230 — keep the internal row-move sentinel authoritative when Files is also offered
+## Commit #231 — keep the internal row-move sentinel authoritative when Files is also offered
 
 - **SHA:** [8ff9fa6f29ad5c744439b4f2de43d6f7c575aa25](https://github.com/silicon-valley-mafia/TDrive/commit/8ff9fa6f29ad5c744439b4f2de43d6f7c575aa25)
 - **Message:** U3: preserve internal row-move sentinel with Files payload
@@ -3290,29 +3290,29 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
 - **Code changes:** Adds a regression with stale dragState and a DataTransfer that offers both Files and text/plain='tdrive-move'. The Files dragover should be accepted so browser/native path handling can proceed, but on drop the explicit internal move sentinel remains authoritative: event.defaultPrevented stays false, no browser File fallback timer/capture is started and no File importer is called.
 - **Root cause / motivation:** Expanding the stale dragover allowlist to Files could inadvertently capture TDrive's own internal row move if a runtime reports both Files and the plain-text sentinel.
-- **Status:** **Test-only precedence regression added; no production code change.** It is the fourth code commit after #224 and is intended to trigger the next CI workflow.
+- **Status:** **Test-only precedence regression added; no production code change.** It is the fourth code commit after #225 and is intended to trigger the next CI workflow.
 - **Classification:** Regression test; internal/external drag precedence.
 - **Pros:** Makes the intended precedence explicit: accept dragover for Files but suppress actual browser import when tdrive-move identifies an internal row move.
 - **Cons / risks:** Uses a synthetic DataTransfer with both types; actual native drag data may differ across platform runtimes. Manual Windows/macOS/Linux drop tests remain necessary.
-- **Tests / validation:** No [skip ci] marker; code commit 4/4 after #224 and intended CI trigger. The run/result is recorded in a subsequent review log, not in this commit.
-- **Follow-up:** Poll the workflow triggered by #230, especially all stale-state File tests and frontend/browser/race/native jobs. Then continue with #231.
+- **Tests / validation:** No [skip ci] marker; code commit 4/4 after #225 and intended CI trigger. The run/result is recorded in a subsequent review log, not in this commit.
+- **Follow-up:** Poll the workflow triggered by #231, especially all stale-state File tests and frontend/browser/race/native jobs. Then continue with #232.
 
-## Commit #231 — record File boundary batch and CI run 48344887976
+## Commit #232 — record File boundary batch and CI run 48344887976
 
 - **SHA:** [605960d72ff8438b5418df372001d434e6595be5](https://github.com/silicon-valley-mafia/TDrive/commit/605960d72ff8438b5418df372001d434e6595be5)
 - **Message:** U3: record File boundary regression batch and CI run [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:08:20 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records the four code commits after run 48334391111: #218 added stale-state File drag, #220 added Files to EXTERNAL_DROP_TYPES, #222 covered native Wails path precedence while stale state is set, and #224 added descendant-target/no-drive/virtual-view cases. Captures run 48342261078 on exact head #224: initial progress poll reported 2,545 passing frontend tests and one failed assertion in the synthetic no-drive drop case; TypeScript and lint passed; Generated bindings, Static and Android passed; Browser, race, Linux and Windows were active; Apple/WebKit queued. A later state in the same log identifies the single test-oracle problem and the final platform status.
+- **Code changes:** Records the four code commits after run 48334391111: #218 added stale-state File drag, #220 added Files to EXTERNAL_DROP_TYPES, #222 covered native Wails path precedence while stale state is set, and #225 added descendant-target/no-drive/virtual-view cases. Captures run 48342261078 on exact head #225: initial progress poll reported 2,545 passing frontend tests and one failed assertion in the synthetic no-drive drop case; TypeScript and lint passed; Generated bindings, Static and Android passed; Browser, race, Linux and Windows were active; Apple/WebKit queued. A later state in the same log identifies the single test-oracle problem and the final platform status.
 - **Root cause / motivation:** Rolling handover for the File boundary test batch and exact CI-head mapping.
-- **Status:** **Documentation only; no code behavior changed.** The run's single frontend assertion is corrected by #226; it was not reported as a production import failure.
+- **Status:** **Documentation only; no code behavior changed.** The run's single frontend assertion is corrected by #227; it was not reported as a production import failure.
 - **Classification:** CI evidence; session handover; regression batch inventory.
-- **Pros:** Distinguishes the exact #224 code head, records the completed vs active lanes and lists the covered scenarios.
+- **Pros:** Distinguishes the exact #225 code head, records the completed vs active lanes and lists the covered scenarios.
 - **Cons / risks:** A first-poll snapshot is not a final run; queued/running lanes must not be represented as passes.
-- **Tests / validation:** Workflow 48342261078 on #224 had TypeScript/lint success, 2,545 tests passing, one frontend test failing; other jobs as above.
-- **Follow-up:** #232/#233 record the failure oracle and final platform states; #234 corrects the test.
+- **Tests / validation:** Workflow 48342261078 on #225 had TypeScript/lint success, 2,545 tests passing, one frontend test failing; other jobs as above.
+- **Follow-up:** #233/#234 record the failure oracle and final platform states; #235 corrects the test.
 
-## Commit #232 — record frontend test-oracle failure in the File boundary suite
+## Commit #233 — record frontend test-oracle failure in the File boundary suite
 
 - **SHA:** [881f4b1a4c711b384b931073673fdf5e2f0138d3](https://github.com/silicon-valley-mafia/TDrive/commit/881f4b1a4c711b384b931073673fdf5e2f0138d3)
 - **Message:** U3: update failing boundary test oracle and CI state [skip ci]
@@ -3320,29 +3320,29 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** .review/AGENT-LOG.md only.
 - **Code changes:** Adds a follow-up state explaining that the four new negative-boundary tests assert defaultPrevented=false on synthetic events. But drop events can be prevented by surrounding list-level drop handling independently of the importer's dragover eligibility. The test should assert dragover acceptance for eligible targets, and for ineligible targets assert that no File capture/import occurs; it should not couple the latter to whether a later synthetic drop was prevented by another listener.
 - **Root cause / motivation:** Run 48342261078 found four assertions failing before the no-import/capture counters ran; the test was checking global event cancellation, not importer eligibility.
-- **Status:** **Test oracle issue documented; no source change.** #234 removes the brittle assertions.
+- **Status:** **Test oracle issue documented; no source change.** #235 removes the brittle assertions.
 - **Classification:** CI/test diagnosis; regression-test quality.
 - **Pros:** Narrows the contract to the behavior owned by this import controller and avoids a brittle assumption about other DOM handlers.
 - **Cons / risks:** The test must still prove no source capture or upload occurred; simply removing all assertions would weaken coverage.
-- **Tests / validation:** Source log records run 48344887976/48342261078 status: frontend typecheck/lint passed; 2,545 existing tests passed and four newly added negative-boundary assertions failed; other jobs had statuses updated in #233.
-- **Follow-up:** #233 reconciles final job states; #234 changes only the four test expectations.
+- **Tests / validation:** Source log records run 48344887976/48342261078 status: frontend typecheck/lint passed; 2,545 existing tests passed and four newly added negative-boundary assertions failed; other jobs had statuses updated in #234.
+- **Follow-up:** #234 reconciles final job states; #235 changes only the four test expectations.
 
-## Commit #233 — reconcile core CI lanes and queued Apple/WebKit jobs
+## Commit #234 — reconcile core CI lanes and queued Apple/WebKit jobs
 
 - **SHA:** [7e5dfdbdf6f07e80530830188e3e95f8057c80e5](https://github.com/silicon-valley-mafia/TDrive/commit/7e5dfdbdf6f07e80530830188e3e95f8057c80e5)
 - **Message:** U3: record core CI results and queued Apple lanes [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:20:55 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Reconciles run 48344887976 on #230's test predecessor/head #230? The run checked code head 8ff9fa6 (the #230 test head in that sequence): passed Windows Wails, Linux Wails/AppImage, targeted race, Android, Static/vulnerability, generated bindings and Browser frontend contracts. The main Tests/frontend job failed only four negative defaultPrevented assertions in the newly added outside/no-drive/virtual/editor/sentinel tests; 2,545 existing tests passed, typecheck/lint passed. Darwin Wails, iOS simulator/device archive and WebKit media tests remained queued with no runners; the workflow itself was still not terminal. Records the proposed fix: remove only brittle negative cancellation assertions and retain side-effect/capture checks plus positive active-file-list dragover assertions.
+- **Code changes:** Reconciles run 48344887976 on #231's test predecessor/head #231? The run checked code head 8ff9fa6 (the #231 test head in that sequence): passed Windows Wails, Linux Wails/AppImage, targeted race, Android, Static/vulnerability, generated bindings and Browser frontend contracts. The main Tests/frontend job failed only four negative defaultPrevented assertions in the newly added outside/no-drive/virtual/editor/sentinel tests; 2,545 existing tests passed, typecheck/lint passed. Darwin Wails, iOS simulator/device archive and WebKit media tests remained queued with no runners; the workflow itself was still not terminal. Records the proposed fix: remove only brittle negative cancellation assertions and retain side-effect/capture checks plus positive active-file-list dragover assertions.
 - **Root cause / motivation:** Record final core test status and separate the one test-oracle error from product behavior, while preserving Apple/WebKit lanes as outstanding.
 - **Status:** **CI evidence only; no code fix.** The core build/test lanes except the specific frontend test assertions passed; the overall run is not all-platform complete because Darwin/iOS/WebKit were queued.
 - **Classification:** CI evidence; review handover.
 - **Pros:** Distinguishes passing native/Linux/Windows/browser/race checks from the one frontend test failure and queued Apple/WebKit validation.
 - **Cons / risks:** The workflow overall was not terminal; queued jobs are not passes. Native non-file browser drag still requires owner-manual platform verification.
 - **Tests / validation:** Run 48344887976: Windows/Linux/Android/Browser/race/Static/bindings passed; frontend suite 2,545 passed plus four failing boundary assertions; Darwin/iOS/WebKit queued.
-- **Follow-up:** #234 removes only the brittle negative defaultPrevented checks; #236/#238 add further positive File metadata/items cases.
+- **Follow-up:** #235 removes only the brittle negative defaultPrevented checks; #237/#239 add further positive File metadata/items cases.
 
-## Commit #234 — assert File import boundaries through side effects rather than incidental drop cancellation
+## Commit #235 — assert File import boundaries through side effects rather than incidental drop cancellation
 
 - **SHA:** [6bbeea7e5824d89ce95c9ac90a75b4c3d65d841c](https://github.com/silicon-valley-mafia/TDrive/commit/6bbeea7e5824d89ce95c9ac90a75b4c3d65d841c)
 - **Message:** U3: assert File drop import boundaries by side effect [skip ci]
@@ -3350,59 +3350,59 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
 - **Code changes:** Removes seven assertions that expected the synthetic dragover/drop event's defaultPrevented=false for no-drive, virtual-view, outside-file-list, editable textarea and internal move boundary cases. Preserves positive active file-list dragover assertions and the negative side-effect checks that the browser File capture timer/importer are not invoked.
 - **Root cause / motivation:** The synthetic drop event can be consumed by a list-level listener even when the browser import handler decides not to accept it. The event cancellation flag is not a reliable test oracle for the importer boundary.
-- **Status:** **Test-only oracle correction implemented; the previous 48344887976 run remains failed on its immutable #230 head.** A future run is required.
+- **Status:** **Test-only oracle correction implemented; the previous 48344887976 run remains failed on its immutable #231 head.** A future run is required.
 - **Classification:** Test correction; regression hardening.
 - **Pros:** Tests the importer contract directly by checking no capture/no upload, while keeping positive dragover acceptance checks where the import overlay owns that behavior.
 - **Cons / risks:** The removed negative cancellation assertions reduce visibility into event propagation itself; other event-contract tests must cover where preventDefault is intentionally required. The side-effect checks remain the primary import gate.
 - **Tests / validation:** Test-only change, [skip ci], code commit 1 in the new batch. No local Vitest run.
-- **Follow-up:** #235 records the correction; #236 verifies File bytes take precedence over text/plain preview metadata.
+- **Follow-up:** #236 records the correction; #237 verifies File bytes take precedence over text/plain preview metadata.
 
-## Commit #235 — record test-oracle correction and reviewer state
+## Commit #236 — record test-oracle correction and reviewer state
 
 - **SHA:** [22f1e2ca78904d35c42d7c429dace789efc82d12](https://github.com/silicon-valley-mafia/TDrive/commit/22f1e2ca78904d35c42d7c429dace789efc82d12)
 - **Message:** U3: record frontend boundary failure triage [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:22:22 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records the exact #234 changes and prior 48344887976 CI state. Confirms #234 changed only tests: removed negative defaultPrevented assertions for no-drive, virtual view, outside list, editable control and internal row-move cases; retained capture/import side-effect checks and the positive active file-list dragover assertions. Re-reads AGENTS.md, CONTRIBUTING.md, START-HERE, DIRECTIVE, README and TESTING/transfer/mounts architecture; reviewer state GO and no newer DEFECT as of its timestamp. Sets next step to inspect parser precedence for simultaneous Files and text/plain metadata and add a regression.
+- **Code changes:** Records the exact #235 changes and prior 48344887976 CI state. Confirms #235 changed only tests: removed negative defaultPrevented assertions for no-drive, virtual view, outside list, editable control and internal row-move cases; retained capture/import side-effect checks and the positive active file-list dragover assertions. Re-reads AGENTS.md, CONTRIBUTING.md, START-HERE, DIRECTIVE, README and TESTING/transfer/mounts architecture; reviewer state GO and no newer DEFECT as of its timestamp. Sets next step to inspect parser precedence for simultaneous Files and text/plain metadata and add a regression.
 - **Root cause / motivation:** Mandatory rolling recovery after the test-oracle correction.
 - **Status:** **Documentation only; no production change.**
 - **Classification:** CI/test handover; process.
 - **Pros:** Maintains the exact test correction and makes the next test-first subcase explicit.
-- **Cons / risks:** The correction remains unverified until a later CI run; the previous run checked the old #230 head.
-- **Tests / validation:** No new test result; run 48344887976 still had four failures on #230 before #234 was committed.
-- **Follow-up:** #236 adds stale File plus text/plain preview metadata; #238 adds DataTransfer.items-only File; next CI-triggering fourth code commit is still to come.
+- **Cons / risks:** The correction remains unverified until a later CI run; the previous run checked the old #231 head.
+- **Tests / validation:** No new test result; run 48344887976 still had four failures on #231 before #235 was committed.
+- **Follow-up:** #237 adds stale File plus text/plain preview metadata; #239 adds DataTransfer.items-only File; next CI-triggering fourth code commit is still to come.
 
-## Commit #236 — prove File bytes win over simultaneous text/plain preview metadata
+## Commit #237 — prove File bytes win over simultaneous text/plain preview metadata
 
 - **SHA:** [dc67479a0b091259ed0442b5f6197017f7ed9fee](https://github.com/silicon-valley-mafia/TDrive/commit/dc67479a0b091259ed0442b5f6197017f7ed9fee)
 - **Message:** U3: cover stale File drops with text metadata [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:23:16 UTC
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
 - **Code changes:** Adds a stale-state browser drop test where DataTransfer offers Files and text/plain, and text/plain contains a URL-like preview string while DataTransfer.files contains the actual image File. The test asserts dragover is accepted, the delayed browser File capture happens once, the File importer receives the original File, and URL import is not called.
-- **Root cause / motivation:** #235 identifies a possible ambiguity: browsers may offer both File bytes and text metadata/preview. Classifier precedence must prefer actual File bytes, rather than accidentally downloading the text URL.
+- **Root cause / motivation:** #236 identifies a possible ambiguity: browsers may offer both File bytes and text metadata/preview. Classifier precedence must prefer actual File bytes, rather than accidentally downloading the text URL.
 - **Status:** **Test-only regression added; current classifier already has FileList-first precedence, now covered through stale-state drop routing.**
 - **Classification:** Regression test; payload precedence; security/data correctness.
 - **Pros:** Demonstrates the actual file bytes remain authoritative when string metadata is also exposed.
-- **Cons / risks:** Covers DataTransfer.files; the separate DataTransfer.items-only path is added in #238.
+- **Cons / risks:** Covers DataTransfer.files; the separate DataTransfer.items-only path is added in #239.
 - **Tests / validation:** [skip ci], code commit 2 in the current four-code batch. No local test run claimed.
-- **Follow-up:** #237 records the new precedence test; #238 tests items-only File payloads with an empty FileList.
+- **Follow-up:** #238 records the new precedence test; #239 tests items-only File payloads with an empty FileList.
 
-## Commit #237 — record File/text metadata precedence regression
+## Commit #238 — record File/text metadata precedence regression
 
 - **SHA:** [523e5f09086eccfa5d3f4990756f2a32b02134f6](https://github.com/silicon-valley-mafia/TDrive/commit/523e5f09086eccfa5d3f4990756f2a32b02134f6)
 - **Message:** U3: record mixed File metadata regression [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:23:46 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Adds rolling state for #236 and records the classifier precedence: FileList is evaluated before URI/Mozilla/HTML/plain-text strings, and the test proves actual File bytes are imported instead of a text/plain preview URL. Records code batch count 2/4 and the next test-first action for an empty FileList with file-kind DataTransfer.items.
+- **Code changes:** Adds rolling state for #237 and records the classifier precedence: FileList is evaluated before URI/Mozilla/HTML/plain-text strings, and the test proves actual File bytes are imported instead of a text/plain preview URL. Records code batch count 2/4 and the next test-first action for an empty FileList with file-kind DataTransfer.items.
 - **Root cause / motivation:** Mandatory session recovery and explicit next action.
 - **Status:** **Documentation only; no product change.**
 - **Classification:** Session handover; regression inventory.
 - **Pros:** Keeps the payload precedence guarantee and code-batch count clear.
 - **Cons / risks:** The test covers FileList but not items-only source payloads; a WebView may expose the latter.
-- **Tests / validation:** No tests changed; no CI result for #234–#236 yet.
-- **Follow-up:** #238 adds item-only File test; next production/test commit before the CI-triggering fourth.
+- **Tests / validation:** No tests changed; no CI result for #235–#237 yet.
+- **Follow-up:** #239 adds item-only File test; next production/test commit before the CI-triggering fourth.
 
-## Commit #238 — test DataTransfer.items-only File import under stale row drag state
+## Commit #239 — test DataTransfer.items-only File import under stale row drag state
 
 - **SHA:** [d2234330335221362bce4d2272efb2d498776912](https://github.com/silicon-valley-mafia/TDrive/commit/d2234330335221362bce4d2272efb2d498776912)
 - **Message:** U3: cover item-only File drops with stale drag state [skip ci]
@@ -3414,25 +3414,25 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Regression test; browser/WebView compatibility.
 - **Pros:** Covers the alternate standards-based File enumeration path and verifies it reaches the delayed File-byte importer.
 - **Cons / risks:** Synthetic getAsFile behavior is not equivalent to every native WebView implementation; manual Wails WebView checks remain necessary.
-- **Tests / validation:** [skip ci], code commit 3 in the batch started after #230; the fourth code commit should trigger CI.
-- **Follow-up:** Continue with #239 and #240; inspect the exact-head CI run after the fourth code commit.
+- **Tests / validation:** [skip ci], code commit 3 in the batch started after #231; the fourth code commit should trigger CI.
+- **Follow-up:** Continue with #240 and #241; inspect the exact-head CI run after the fourth code commit.
 
-## Commit #239 — record FileList/items-only regression and next editable-target case
+## Commit #240 — record FileList/items-only regression and next editable-target case
 
 - **SHA:** [48c05cc89e21a70015f279efb584bc0a48e57fe1](https://github.com/silicon-valley-mafia/TDrive/commit/48c05cc89e21a70015f279efb584bc0a48e57fe1)
 - **Message:** U3: record item-only File drop regression [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:25:16 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records #238's new stale-state File-kind DataTransfer.items test and reiterates classifier precedence: FileList first, then file-kind items, then string metadata. The log records current code commit 3/4 after run 48344887976 and identifies the next case: File drops on input, select and contenteditable surfaces while stale drag state is active.
+- **Code changes:** Records #239's new stale-state File-kind DataTransfer.items test and reiterates classifier precedence: FileList first, then file-kind items, then string metadata. The log records current code commit 3/4 after run 48344887976 and identifies the next case: File drops on input, select and contenteditable surfaces while stale drag state is active.
 - **Root cause / motivation:** Required rolling state and next test-first step after adding items-only File coverage.
 - **Status:** **Documentation only; no production source changed.**
 - **Classification:** Session handover; regression inventory.
 - **Pros:** Preserves FileList/items precedence and the next editable-surface requirement.
 - **Cons / risks:** Items-only tests are synthetic; native WebView behavior still requires manual validation.
-- **Tests / validation:** No tests changed. CI 48344887976 on #230 had the four newly added negative event-cancellation assertions failing; #234 corrects their oracle.
-- **Follow-up:** #240 adds input/select/contenteditable File drop cases.
+- **Tests / validation:** No tests changed. CI 48344887976 on #231 had the four newly added negative event-cancellation assertions failing; #235 corrects their oracle.
+- **Follow-up:** #241 adds input/select/contenteditable File drop cases.
 
-## Commit #240 — test File drops on input, select and contenteditable targets
+## Commit #241 — test File drops on input, select and contenteditable targets
 
 - **SHA:** [998d1318972fcf243eb643846c5daa3621bf2734](https://github.com/silicon-valley-mafia/TDrive/commit/998d1318972fcf243eb643846c5daa3621bf2734)
 - **Message:** U3: cover all editable File drop boundaries
@@ -3443,11 +3443,11 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Status:** **Test-only boundary coverage added; production guard still only explicitly matches contenteditable=true at this point.**
 - **Classification:** Regression test; editor interaction boundaries.
 - **Pros:** Groups three common editable surfaces under a single no-import invariant.
-- **Cons / risks:** Does not yet cover contenteditable empty value, plaintext-only, or nested contenteditable=false islands; #241/#243 add those semantics.
+- **Cons / risks:** Does not yet cover contenteditable empty value, plaintext-only, or nested contenteditable=false islands; #242/#244 add those semantics.
 - **Tests / validation:** No [skip ci] marker was present in the commit subject; source log says it triggered run 48349029697 on this exact head. At first poll, frontend typecheck/lint/coverage/build, generated bindings, Android and static/vulnerability passed; Go/race/Browser/Linux/Windows were active; iOS/Darwin/WebKit queued. No failure reported at that snapshot.
-- **Follow-up:** #241 adds empty and plaintext-only contenteditable tests; #243 adds contenteditable=false island behavior; #244 fixes the production predicate.
+- **Follow-up:** #242 adds empty and plaintext-only contenteditable tests; #244 adds contenteditable=false island behavior; #245 fixes the production predicate.
 
-## Commit #241 — test empty and plaintext-only contenteditable states
+## Commit #242 — test empty and plaintext-only contenteditable states
 
 - **SHA:** [26529173c8405d6a1179df58ce9781f5bd8b4c21](https://github.com/silicon-valley-mafia/TDrive/commit/26529173c8405d6a1179df58ce9781f5bd8b4c21)
 - **Message:** U3: cover non-true editable drop targets [skip ci]
@@ -3455,29 +3455,29 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
 - **Code changes:** Adds test cases for a div with contenteditable="" and another with contenteditable="plaintext-only", both nested in the file list. While stale dragState is set, File dragover/drop on either must not capture or import the File.
 - **Root cause / motivation:** HTML contenteditable is an enumerated attribute; empty and plaintext-only values also enable editing. Existing selector only excluded the literal [contenteditable="true"].
-- **Status:** **Test-first regression added; production code still fails these cases until #244.**
+- **Status:** **Test-first regression added; production code still fails these cases until #245.**
 - **Classification:** Test-first browser interaction regression; editor boundary.
 - **Pros:** Expands coverage beyond the simplest true value and exposes an exact selector gap.
-- **Cons / risks:** The tests do not yet cover inherited contenteditable state or explicit false islands; #243 supplies the latter.
+- **Cons / risks:** The tests do not yet cover inherited contenteditable state or explicit false islands; #244 supplies the latter.
 - **Tests / validation:** [skip ci], code commit 1 in the new editable-boundary batch after run 48349029697. No local Vitest result claimed.
-- **Follow-up:** #242 records the test-first state; #243 tests the nearest false ancestor exception.
+- **Follow-up:** #243 records the test-first state; #244 tests the nearest false ancestor exception.
 
-## Commit #242 — record contenteditable edge-case test-first state
+## Commit #243 — record contenteditable edge-case test-first state
 
 - **SHA:** [2d7f88c2155f022b844527fe06cdfbacae0609b7](https://github.com/silicon-valley-mafia/TDrive/commit/2d7f88c2155f022b844527fe06cdfbacae0609b7)
 - **Message:** U3: record editable contenteditable edge-case regression [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:34:23 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records that #241 adds tests for empty and plaintext-only editable values, while the current isFileListTarget selector matches only input, textarea, select and contenteditable="true". Describes the planned fix: resolve the nearest contenteditable ancestor, interpreting empty/true/plaintext-only as editable and false as a non-editable island.
+- **Code changes:** Records that #242 adds tests for empty and plaintext-only editable values, while the current isFileListTarget selector matches only input, textarea, select and contenteditable="true". Describes the planned fix: resolve the nearest contenteditable ancestor, interpreting empty/true/plaintext-only as editable and false as a non-editable island.
 - **Root cause / motivation:** Rolling state before the last test in the batch and production predicate repair.
 - **Status:** **Documentation only; no product code changed.**
 - **Classification:** Test handover; DOM semantics research.
 - **Pros:** Makes the HTML enumerated-attribute semantics explicit, including the necessary false exception.
 - **Cons / risks:** Incorrectly blocking all descendants of a contenteditable ancestor would also block a nested false island; a nearest-ancestor implementation is needed.
-- **Tests / validation:** No tests changed. Run 48349029697 on #240 had frontend, bindings, Android and static green at the snapshot; Go/race/Browser/Linux/Windows still in progress; Apple lanes queued.
-- **Follow-up:** #243 tests a false island; #244 implements nearest-ancestor semantics.
+- **Tests / validation:** No tests changed. Run 48349029697 on #241 had frontend, bindings, Android and static green at the snapshot; Go/race/Browser/Linux/Windows still in progress; Apple lanes queued.
+- **Follow-up:** #244 tests a false island; #245 implements nearest-ancestor semantics.
 
-## Commit #243 — verify a contenteditable=false island remains a valid drop target
+## Commit #244 — verify a contenteditable=false island remains a valid drop target
 
 - **SHA:** [e67ff76f806e9950bce4e566fcecfa527d163b8e](https://github.com/silicon-valley-mafia/TDrive/commit/e67ff76f806e9950bce4e566fcecfa527d163b8e)
 - **Message:** U3: cover explicit contenteditable=false drop regions [skip ci]
@@ -3485,44 +3485,44 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
 - **Code changes:** Adds an outer contenteditable=true div inside the file list and a nested child with contenteditable=false. With stale dragState, a File dragover on the false island must be prevented/accepted; drop should schedule browser File capture and ultimately invoke the File importer.
 - **Root cause / motivation:** Nearest contenteditable state determines whether a nested region is editable. A selector such as target.closest('[contenteditable]') that rejects every match would incorrectly block the explicitly non-editable island.
-- **Status:** **Test-first regression added; production implementation follows in #244.**
+- **Status:** **Test-first regression added; production implementation follows in #245.**
 - **Classification:** Regression test; nested editor hit-testing semantics.
 - **Pros:** Protects the important exception to broad contenteditable exclusion and forces the production check to inspect the nearest ancestor's actual value.
 - **Cons / risks:** Synthetic DOM only; browser-specific editable inheritance and hit testing need manual validation if this UI pattern is used in production.
 - **Tests / validation:** [skip ci], code commit 2 in the batch. No local Vitest result claimed.
-- **Follow-up:** #244 implements the nearest-ancestor predicate; #245 records batch status.
+- **Follow-up:** #245 implements the nearest-ancestor predicate; #246 records batch status.
 
-## Commit #244 — interpret nearest contenteditable ancestor for File drop eligibility
+## Commit #245 — interpret nearest contenteditable ancestor for File drop eligibility
 
 - **SHA:** [28651b718bb155f6e2adf8ea4408387e100ee7de](https://github.com/silicon-valley-mafia/TDrive/commit/28651b718bb155f6e2adf8ea4408387e100ee7de)
 - **Message:** U3: honor all contenteditable states for File drops [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:35:37 UTC
 - **Files:** frontend/src/modules/drop-overlay.ts.
 - **Code changes:** Adds isEditableSurface(target). Input, textarea and select remain excluded. For contenteditable, it obtains the nearest [contenteditable] ancestor and treats every value except "false" as editable; that covers the empty enumerated value, "true" and "plaintext-only". The nearest false ancestor remains a valid non-editable island inside an editable parent. isFileListTarget now delegates to this helper rather than matching only [contenteditable="true"].
-- **Root cause / motivation:** Fixes the selector gap exposed by #241/#243; the previous literal selector missed two valid editing values and could not model a nested false island.
+- **Root cause / motivation:** Fixes the selector gap exposed by #242/#244; the previous literal selector missed two valid editing values and could not model a nested false island.
 - **Status:** **Source-level predicate fix implemented; validation was pending at the next handover.**
 - **Classification:** Bug fix; HTML editing-state semantics; drop target eligibility.
 - **Pros:** Aligns with the enumerated contenteditable attribute and resolves inheritance by nearest ancestor; keeps standard form controls excluded.
 - **Cons / risks:** Attribute values are normalized to lowercase but are not trimmed; this is consistent with enumerated attribute parsing, but unusual malformed values should remain explicitly tested if needed. The helper is shared by URL/File/data URI intake and therefore alters all drop/paste acceptance checks using isFileListTarget.
-- **Tests / validation:** Tests from #240/#241/#243 exercise input/select/true/empty/plaintext-only/false-island cases. #245 records run 48349029697 on the preceding head #240, not #244; this fix is code commit 3/4 in the batch. No post-fix CI result yet.
-- **Follow-up:** #245 records CI progress and batch count; #246 adds clipboard FileList/items-only tests as code commit 4/4 and triggers the next run.
+- **Tests / validation:** Tests from #241/#242/#244 exercise input/select/true/empty/plaintext-only/false-island cases. #246 records run 48349029697 on the preceding head #241, not #245; this fix is code commit 3/4 in the batch. No post-fix CI result yet.
+- **Follow-up:** #246 records CI progress and batch count; #247 adds clipboard FileList/items-only tests as code commit 4/4 and triggers the next run.
 
-## Commit #245 — record editable target checks and prepare clipboard File paste coverage
+## Commit #246 — record editable target checks and prepare clipboard File paste coverage
 
 - **SHA:** [565104e75d99b36d0ddea98fbabc12a51b425dcc](https://github.com/silicon-valley-mafia/TDrive/commit/565104e75d99b36d0ddea98fbabc12a51b425dcc)
 - **Message:** U3: record editable target implementation and paste test [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:36:36 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records the editable-target batch: #241 tests empty/plaintext-only values, #243 tests a nested contenteditable=false island, and #244 changes isEditableSurface/isFileListTarget to check the nearest contenteditable ancestor. It records that run 48349029697 targets #240 and, at the log snapshot, frontend coverage and production build, Browser contracts, race, generated bindings, Android and static/vulnerability passed; Linux native dependencies were still installing, Windows in update/package identity checks; iOS/Darwin/WebKit queued. It declares code commit count 3/4 and specifies the fourth commit should add clipboard FileList and items-only File paste tests with CI enabled.
-- **Root cause / motivation:** Maintain rolling state and distinguish run #240's completed checks from the later #241–#244 source changes.
-- **Status:** **Documentation only; no product behavior changed.** #244 is not yet validated by run 48349029697 because that run checked #240.
+- **Code changes:** Records the editable-target batch: #242 tests empty/plaintext-only values, #244 tests a nested contenteditable=false island, and #245 changes isEditableSurface/isFileListTarget to check the nearest contenteditable ancestor. It records that run 48349029697 targets #241 and, at the log snapshot, frontend coverage and production build, Browser contracts, race, generated bindings, Android and static/vulnerability passed; Linux native dependencies were still installing, Windows in update/package identity checks; iOS/Darwin/WebKit queued. It declares code commit count 3/4 and specifies the fourth commit should add clipboard FileList and items-only File paste tests with CI enabled.
+- **Root cause / motivation:** Maintain rolling state and distinguish run #241's completed checks from the later #242–#245 source changes.
+- **Status:** **Documentation only; no product behavior changed.** #245 is not yet validated by run 48349029697 because that run checked #241.
 - **Classification:** CI evidence; process handover; regression inventory.
-- **Pros:** Correctly pins the CI evidence to #240 and preserves the new code/test batch position.
-- **Cons / risks:** The later source fix #244 is not covered by the run cited in this entry. Queued Apple/WebKit are not passes.
-- **Tests / validation:** Source log reports run 48349029697 on #240; frontend/Browser/race/bindings/Android/static passed; Linux/Windows still in progress; iOS/Darwin/WebKit queued.
-- **Follow-up:** #246 adds clipboard FileList and items-only File tests and is the fourth code commit intended to trigger new CI.
+- **Pros:** Correctly pins the CI evidence to #241 and preserves the new code/test batch position.
+- **Cons / risks:** The later source fix #245 is not covered by the run cited in this entry. Queued Apple/WebKit are not passes.
+- **Tests / validation:** Source log reports run 48349029697 on #241; frontend/Browser/race/bindings/Android/static passed; Linux/Windows still in progress; iOS/Darwin/WebKit queued.
+- **Follow-up:** #247 adds clipboard FileList and items-only File tests and is the fourth code commit intended to trigger new CI.
 
-## Commit #246 — test clipboard FileList and items-only File paste routing
+## Commit #247 — test clipboard FileList and items-only File paste routing
 
 - **SHA:** [e69bbd239f64527ab5ee4705614196457048d2c9](https://github.com/silicon-valley-mafia/TDrive/commit/e69bbd239f64527ab5ee4705614196457048d2c9)
 - **Message:** U3: cover clipboard File and item-only pastes
@@ -3534,101 +3534,101 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Regression tests; clipboard browser intake; WebView compatibility.
 - **Pros:** Covers both standard clipboard file representations and verifies they reach the shared File importer rather than URL/data URI branches.
 - **Cons / risks:** Synthetic ClipboardEvent does not demonstrate every OS/WebView exposes these formats; native paste behavior on supported platforms remains a manual check. These tests assert the shared staging/capture path but not the persisted review-vs-immediate setting by themselves.
-- **Tests / validation:** [skip ci] marker is absent in the commit subject, making this the fourth code commit in the batch since #240 and the intended CI trigger. No exact-head workflow result is recorded in this commit.
-- **Follow-up:** Inspect the CI run triggered by #246 and continue with #247. Do not mark C-U3-7 complete until test, CI, source-ownership and manual platform requirements are satisfied.
+- **Tests / validation:** [skip ci] marker is absent in the commit subject, making this the fourth code commit in the batch since #241 and the intended CI trigger. No exact-head workflow result is recorded in this commit.
+- **Follow-up:** Inspect the CI run triggered by #247 and continue with #248. Do not mark C-U3-7 complete until test, CI, source-ownership and manual platform requirements are satisfied.
 
 
-## Commit #247 — record editable-target CI handover
+## Commit #248 — record editable-target CI handover
 
 - **SHA:** [eafa8e79da50dcdd015d049cdba2e83aee8e9f63](https://github.com/silicon-valley-mafia/TDrive/commit/eafa8e79da50dcdd015d049cdba2e83aee8e9f63)
 - **Message:** U3: record editable target CI handover [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:42:24 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Replaces the earlier “next step” note with a concrete checkpoint for code head #246. Records that run 48349029697 is terminal with frontend, Browser, race, bindings, Android, static/vulnerability and Windows Wails successful, while Linux Wails, Darwin, iOS, WebKit and optional Windows Store were cancelled before completion. Records run 48351341134 triggered on exact #246 SHA e69bbd2; at this poll Android, generated bindings and static/vulnerability were successful, while frontend, Browser, targeted race, Linux and Windows were active and Darwin/iOS/WebKit queued.
+- **Code changes:** Replaces the earlier “next step” note with a concrete checkpoint for code head #247. Records that run 48349029697 is terminal with frontend, Browser, race, bindings, Android, static/vulnerability and Windows Wails successful, while Linux Wails, Darwin, iOS, WebKit and optional Windows Store were cancelled before completion. Records run 48351341134 triggered on exact #247 SHA e69bbd2; at this poll Android, generated bindings and static/vulnerability were successful, while frontend, Browser, targeted race, Linux and Windows were active and Darwin/iOS/WebKit queued.
 - **Root cause / motivation:** Preserve the exact CI handover after the clipboard FileList/items-only tests became code commit 4/4, without changing application code.
-- **Status:** **Documentation only.** The log's later #252 entry advances run 48351341134 to frontend and Browser success; race/Linux/Windows remain pending there. Apple/WebKit were still queued at that later poll.
+- **Status:** **Documentation only.** The log's later #253 entry advances run 48351341134 to frontend and Browser success; race/Linux/Windows remain pending there. Apple/WebKit were still queued at that later poll.
 - **Classification:** CI handover; process documentation.
-- **Pros:** Clearly ties run 48351341134 to #246 and distinguishes active/queued from completed jobs.
+- **Pros:** Clearly ties run 48351341134 to #247 and distinguishes active/queued from completed jobs.
 - **Cons / risks:** The entry does not itself prove the eventual terminal result for all jobs; a direct Actions lookup for the historical run is unavailable in this audit, so later state is attributed to repository logs.
 - **Tests / validation:** [skip ci]. No product tests changed. CI evidence is the source AGENT-LOG, not an independently retrieved workflow run.
-- **Follow-up:** #248–#249 refine invalid contenteditable value inheritance; #254 triggers run 48353346344 on the case-insensitive keyword test head.
+- **Follow-up:** #249–#250 refine invalid contenteditable value inheritance; #255 triggers run 48353346344 on the case-insensitive keyword test head.
 
-## Commit #248 — add invalid contenteditable inheritance regression
+## Commit #249 — add invalid contenteditable inheritance regression
 
 - **SHA:** [acc16905d4def200040076eefde60ac8e342f3a2](https://github.com/silicon-valley-mafia/TDrive/commit/acc16905d4def200040076eefde60ac8e342f3a2)
 - **Message:** U3: test inherited contenteditable values [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:43:15 UTC
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
 - **Code changes:** Adds a DOM regression with an invalid contenteditable value nested below a false ancestor, where File import must be allowed, and another invalid value nested below a true editing host, where File import must remain blocked. The test verifies that only the allowed File is captured/imported.
-- **Root cause / motivation:** The #244 implementation treated any explicit value other than false as editable. HTML's enumerated contenteditable attribute instead makes invalid values inherit the nearest ancestor's valid state; invalid values are not automatically editing hosts.
-- **Status:** **Test-first regression.** The editable-host case exposes the broad “anything except false” predicate and is intended to fail before #249.
+- **Root cause / motivation:** The #245 implementation treated any explicit value other than false as editable. HTML's enumerated contenteditable attribute instead makes invalid values inherit the nearest ancestor's valid state; invalid values are not automatically editing hosts.
+- **Status:** **Test-first regression.** The editable-host case exposes the broad “anything except false” predicate and is intended to fail before #250.
 - **Classification:** Regression test; HTML attribute inheritance semantics; stale drag-state File-drop boundary.
 - **Pros:** Pins both sides of inheritance: invalid under false is non-editable, invalid under true remains editable. Also tests actual File-import capture rather than only event cancellation.
-- **Cons / risks:** This commit covers true/false ancestors only; root default and plaintext-only inheritance follow in #251. No case-insensitive keyword coverage yet.
+- **Cons / risks:** This commit covers true/false ancestors only; root default and plaintext-only inheritance follow in #252. No case-insensitive keyword coverage yet.
 - **Tests / validation:** [skip ci], code commit 1/4 in the next editable-state batch after run 48351341134. No local Vitest result claimed.
-- **Follow-up:** #249 changes production lookup to walk ancestors until the nearest valid enumerated keyword; #250 records the batch and current CI state.
+- **Follow-up:** #250 changes production lookup to walk ancestors until the nearest valid enumerated keyword; #251 records the batch and current CI state.
 
-## Commit #249 — resolve invalid contenteditable values through nearest valid ancestor
+## Commit #250 — resolve invalid contenteditable values through nearest valid ancestor
 
 - **SHA:** [c75224545b0183a370e824fc094168244dfaef63](https://github.com/silicon-valley-mafia/TDrive/commit/c75224545b0183a370e824fc094168244dfaef63)
 - **Message:** U3: inherit invalid contenteditable values [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:43:47 UTC
 - **Files:** frontend/src/modules/drop-overlay.ts only.
 - **Code changes:** Rewrites isEditableSurface to walk from the target element up through parentElement ancestors. It skips elements without the attribute and ignores invalid values; the first valid enumerated value determines state: false returns non-editable, while empty, true and plaintext-only return editable. If no valid ancestor is found, the default is non-editable. Input, textarea and select exclusion remains.
-- **Root cause / motivation:** Implements the HTML inheritance contract exposed by #248. The prior nearest-[contenteditable] test incorrectly treated an invalid keyword as editable and stopped instead of inheriting.
-- **Status:** **Production fix implemented; batch-level validation pending.** The code change is directly covered by #248, with broader inheritance cases added in #251.
+- **Root cause / motivation:** Implements the HTML inheritance contract exposed by #249. The prior nearest-[contenteditable] test incorrectly treated an invalid keyword as editable and stopped instead of inheriting.
+- **Status:** **Production fix implemented; batch-level validation pending.** The code change is directly covered by #249, with broader inheritance cases added in #252.
 - **Classification:** Bug fix; DOM semantic correctness; external File drop/paste filtering.
 - **Pros:** Correctly handles nested false islands, invalid values, editable true/plaintext-only ancestors and the non-editable default; avoids relying on CSS selector equality.
 - **Cons / risks:** The loop is specific to Element ancestry; Shadow DOM composed ancestry is not covered. Existing tests are synthetic DOM and do not replace actual browser/WebView validation.
-- **Tests / validation:** [skip ci], code commit 2/4. No exact-head CI triggered for this commit; #254 is the fourth code commit and triggers the batch run.
-- **Follow-up:** #251 covers invalid root and inherited plaintext-only cases; #253 checks ASCII case-insensitive keywords; #254 records run 48353346344.
+- **Tests / validation:** [skip ci], code commit 2/4. No exact-head CI triggered for this commit; #255 is the fourth code commit and triggers the batch run.
+- **Follow-up:** #252 covers invalid root and inherited plaintext-only cases; #254 checks ASCII case-insensitive keywords; #255 records run 48353346344.
 
-## Commit #250 — record contenteditable inheritance fix and CI state
+## Commit #251 — record contenteditable inheritance fix and CI state
 
 - **SHA:** [b5d69969f3100be07fb81ee3f83bab4808d68a1a](https://github.com/silicon-valley-mafia/TDrive/commit/b5d69969f3100be07fb81ee3f83bab4808d68a1a)
 - **Message:** U3: record contenteditable inheritance fix [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:44:34 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records the #248 test-first regression and #249 ancestor-walk implementation. States code batch 2/4 after CI run 48351341134. It also records run 48349029697 terminal state and the latest poll of 48351341134.
+- **Code changes:** Records the #249 test-first regression and #250 ancestor-walk implementation. States code batch 2/4 after CI run 48351341134. It also records run 48349029697 terminal state and the latest poll of 48351341134.
 - **Root cause / motivation:** Keep validation claims tied to the SHA actually tested and update the rolling CI cadence before adding more code/tests.
 - **Status:** **Documentation only.** At the recorded poll, run 48351341134 had no reported failures; frontend, Go tests/vet, Browser, Android, bindings and static/vulnerability were successful, while targeted race and Linux/Windows Wails remained active and Darwin/iOS/WebKit queued.
 - **Classification:** CI evidence; batch process state.
 - **Pros:** Explicitly records code commit count and separates completed checks from active/queued checks. It does not mislabel the earlier cancelled Linux/Apple lanes in 48349029697 as passes.
 - **Cons / risks:** The evidence is a point-in-time poll, not final status for the batch. Apple/WebKit were not yet verified.
 - **Tests / validation:** [skip ci], log-only. No product tests changed.
-- **Follow-up:** #251 adds the invalid-root/plaintext-only inheritance matrix; #253 supplies the final case-insensitive keyword test; #254 triggers CI on that exact head.
+- **Follow-up:** #252 adds the invalid-root/plaintext-only inheritance matrix; #254 supplies the final case-insensitive keyword test; #255 triggers CI on that exact head.
 
-## Commit #251 — test invalid-value default and plaintext-only inheritance
+## Commit #252 — test invalid-value default and plaintext-only inheritance
 
 - **SHA:** [f51bfc6036ef9193941da7377d2192428441c673](https://github.com/silicon-valley-mafia/TDrive/commit/f51bfc6036ef9193941da7377d2192428441c673)
 - **Message:** U3: cover default and plaintext contenteditable inheritance [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:45:09 UTC
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
 - **Code changes:** Adds a File-drop regression for an invalid contenteditable keyword at the root; since there is no valid editable ancestor, the default non-editable state permits import. Adds another invalid keyword below a plaintext-only editing host; inherited editable state must block import. The test checks the capture stage is called only for the allowed root case.
-- **Root cause / motivation:** Complete the valid/invalid ancestor matrix around the #249 nearest-valid-state walk, including the default state when no valid ancestor exists and inheritance from plaintext-only.
-- **Status:** **Regression coverage added; implementation already present in #249.**
+- **Root cause / motivation:** Complete the valid/invalid ancestor matrix around the #250 nearest-valid-state walk, including the default state when no valid ancestor exists and inheritance from plaintext-only.
+- **Status:** **Regression coverage added; implementation already present in #250.**
 - **Classification:** DOM semantics regression test; File drop eligibility.
 - **Pros:** Tests both default and inherited editable semantics in one focused case.
 - **Cons / risks:** Only checks capture call count for the blocked case; browser-native event delivery and WebView implementations still require platform verification.
 - **Tests / validation:** [skip ci], code commit 3/4. No local test output claimed.
-- **Follow-up:** #252 records the batch status; #253 adds uppercase keyword cases as commit 4/4.
+- **Follow-up:** #253 records the batch status; #254 adds uppercase keyword cases as commit 4/4.
 
-## Commit #252 — record inheritance test coverage and CI progress
+## Commit #253 — record inheritance test coverage and CI progress
 
 - **SHA:** [91487eb6eb727540382956088ef1a5955e4e6c7a](https://github.com/silicon-valley-mafia/TDrive/commit/91487eb6eb727540382956088ef1a5955e4e6c7a)
 - **Message:** U3: record editable value inheritance coverage [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:45:57 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records #248–#251 as code commits 1–3/4: invalid values inherit true/false, the production loop resolves nearest valid enumerated state, and tests cover root default and plaintext-only inheritance. It records run 48351341134 on #246 as having frontend typecheck/lint/coverage/build/Go tests/vet and Browser contracts successful, plus Android, bindings and static/vulnerability successful. Targeted race remained active, Linux Wails was in AppImage packaging/smoke test, Windows Wails was installing Wails, and Darwin/iOS/WebKit remained queued.
+- **Code changes:** Records #249–#252 as code commits 1–3/4: invalid values inherit true/false, the production loop resolves nearest valid enumerated state, and tests cover root default and plaintext-only inheritance. It records run 48351341134 on #247 as having frontend typecheck/lint/coverage/build/Go tests/vet and Browser contracts successful, plus Android, bindings and static/vulnerability successful. Targeted race remained active, Linux Wails was in AppImage packaging/smoke test, Windows Wails was installing Wails, and Darwin/iOS/WebKit remained queued.
 - **Root cause / motivation:** Keep the F-CI cadence and validation state current before the final code commit.
 - **Status:** **Documentation only.** It gives a later, stronger poll for run 48351341134, but still not a fully terminal cross-platform result.
 - **Classification:** CI evidence; review handover.
-- **Pros:** Pins the run to the exact #246 SHA and lists the exact successful versus active/queued lanes.
+- **Pros:** Pins the run to the exact #247 SHA and lists the exact successful versus active/queued lanes.
 - **Cons / risks:** No final race/Linux/Windows/Apple/WebKit outcome is present in this entry; queued platforms are not passes.
 - **Tests / validation:** [skip ci]. No application code or test changes.
-- **Follow-up:** #253 is the intended fourth code commit and triggers run 48353346344; #254 records that trigger.
+- **Follow-up:** #254 is the intended fourth code commit and triggers run 48353346344; #255 records that trigger.
 
-## Commit #253 — cover case-insensitive contenteditable keywords
+## Commit #254 — cover case-insensitive contenteditable keywords
 
 - **SHA:** [8a8b565517bec062c1a0ba7d657b0b935c317da3](https://github.com/silicon-valley-mafia/TDrive/commit/8a8b565517bec062c1a0ba7d657b0b935c317da3)
 - **Message:** U3: test case-insensitive contenteditable keywords
@@ -3636,22 +3636,22 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
 - **Code changes:** Adds a regression with uppercase contenteditable="TRUE" and contenteditable="PLAINTEXT-ONLY". With stale dragState present, File drops on both editor surfaces must not call the File capture stage or importer.
 - **Root cause / motivation:** HTML enumerated contenteditable keywords are ASCII case-insensitive. The test prevents the nearest-state parser from regressing to a case-sensitive comparison.
-- **Status:** **Test coverage added; implementation uses toLowerCase() in #249.**
+- **Status:** **Test coverage added; implementation uses toLowerCase() in #250.**
 - **Classification:** DOM standards regression test; editor boundary.
 - **Pros:** Protects case-insensitive parsing for the two valid editable keywords and verifies import is blocked.
 - **Cons / risks:** The test covers uppercase forms but not every mixed-case permutation; ASCII keyword normalization is nevertheless exercised.
 - **Tests / validation:** This is code commit 4/4 in the batch and intentionally omits [skip ci] to trigger one workflow on the exact head. No local Vitest result claimed.
-- **Follow-up:** #254 records run 48353346344 on this SHA; inspect its jobs before treating the inheritance batch as validated.
+- **Follow-up:** #255 records run 48353346344 on this SHA; inspect its jobs before treating the inheritance batch as validated.
 
-## Commit #254 — record exact-head CI trigger for contenteditable inheritance batch
+## Commit #255 — record exact-head CI trigger for contenteditable inheritance batch
 
 - **SHA:** [3c52ed2b55aa85ee0cee4bf2bbab878e8f5642a9](https://github.com/silicon-valley-mafia/TDrive/commit/3c52ed2b55aa85ee0cee4bf2bbab878e8f5642a9)
 - **Message:** U3: record editable inheritance CI handover [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:47:27 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records a clean branch head and passing git diff --check before #253, the code 4/4 counter, and CI run 48353346344 triggered on exact SHA 8a8b565. It also records that run 48351341134 on #246 had frontend and Browser success plus Android/bindings/static success, with targeted race, Linux and Windows still active and Darwin/iOS/WebKit queued.
-- **Root cause / motivation:** Hand over the new exact-head workflow and preserve the separation between the #246 CI evidence and the new #253 batch.
-- **Status:** **Documentation only.** Run 48353346344 was triggered on #253; this entry does not contain any job completion results. P6-12 remains C pending the latest exact-head validation.
+- **Code changes:** Records a clean branch head and passing git diff --check before #254, the code 4/4 counter, and CI run 48353346344 triggered on exact SHA 8a8b565. It also records that run 48351341134 on #247 had frontend and Browser success plus Android/bindings/static success, with targeted race, Linux and Windows still active and Darwin/iOS/WebKit queued.
+- **Root cause / motivation:** Hand over the new exact-head workflow and preserve the separation between the #247 CI evidence and the new #254 batch.
+- **Status:** **Documentation only.** Run 48353346344 was triggered on #254; this entry does not contain any job completion results. P6-12 remains C pending the latest exact-head validation.
 - **Classification:** CI handover; process log.
 - **Pros:** Names exact run ID and exact SHA, and does not claim the just-triggered run passed.
 - **Cons / risks:** No job results for 48353346344 are present here; U3 and P6-12 cannot be called complete on this evidence alone.
@@ -3659,7 +3659,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Follow-up:** Inspect run 48353346344 and any subsequent source log updates; then continue U3 bug hunt before moving to F1. Apple/WebKit remain unverified until separately demonstrated.
 
 
-## Commit #255 — test external drops bubbling from stale folder-row drag state
+## Commit #256 — test external drops bubbling from stale folder-row drag state
 
 - **SHA:** [dcd4cac2c98d1d5cadf8958daf8ecb9ac46def2c](https://github.com/silicon-valley-mafia/TDrive/commit/dcd4cac2c98d1d5cadf8958daf8ecb9ac46def2c)
 - **Message:** U3: test external drops bypass stale folder moves [skip ci]
@@ -3667,14 +3667,14 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** frontend/src/modules/file-list.desktop.dom.test.ts only.
 - **Code changes:** Adds a payload-aware DOM drag helper. Updates internal folder-move tests to send the text/plain tdrive-move sentinel explicitly. Adds a regression where an external File plus non-sentinel text/plain preview URL is dropped on a folder row while stale state.dragState exists; the file-list handler must not prevent the event, call canDropOnFolder/performDropMove, or stop the event from bubbling to the window importer.
 - **Root cause / motivation:** File-list folder drop handler claimed any event when stale dragState existed, so it could consume external drops before the shared window-level browser importer.
-- **Status:** **Test-first regression.** Existing production code still fails until #258 adds a sentinel check.
+- **Status:** **Test-first regression.** Existing production code still fails until #259 adds a sentinel check.
 - **Classification:** Regression test; drag-and-drop event propagation; stale internal state.
 - **Pros:** Tests the real conflict between stale app state and external browser payload; explicitly checks window bubbling.
-- **Cons / risks:** Initial case covers File + preview text on drop; external URI-list/plain-URL dragover and private marker follow in #261–#263.
+- **Cons / risks:** Initial case covers File + preview text on drop; external URI-list/plain-URL dragover and private marker follow in #262–#264.
 - **Tests / validation:** [skip ci], code commit 1/4 after run 48353346344. No local DOM test run claimed.
-- **Follow-up:** #258 guards the drop handler; later tests harden dragover and require an explicit private MIME marker.
+- **Follow-up:** #259 guards the drop handler; later tests harden dragover and require an explicit private MIME marker.
 
-## Commit #256 — reviewer flags recurring upstream AppImage apt-index failure
+## Commit #257 — reviewer flags recurring upstream AppImage apt-index failure
 
 - **SHA:** [bad0906596f39cc7393a7c9e37ca3b5278cb30cb](https://github.com/silicon-valley-mafia/TDrive/commit/bad0906596f39cc7393a7c9e37ca3b5278cb30cb)
 - **Message:** review: recurring AppImage smoke apt 404 - ask for retry hardening [skip ci]
@@ -3682,104 +3682,104 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** .review/REVIEW.md only.
 - **Code changes:** Adds a reviewer note that run 48351341134 had green frontend, Browser, race, binding, static and Android/Windows checks, but Linux AppImage smoke failed during Docker apt install because security.ubuntu.com returned 404 for pinned Ubuntu package versions (libdbus-1-3, dbus, dbus-x11). The AppImage itself built. Reviewer proposes bounded apt retries/fresh index and asks this to be a small environment-hardening change if the smoke Dockerfile belongs in this PR; also notes superseded runs cancelled to free Mac capacity.
 - **Root cause / motivation:** Repeated external package mirror 404s caused avoidable red CI runs and reviewer overhead.
-- **Status:** **Review/process note only; no CI config or product changes.** #257 verifies .github/appimage-smoke.Dockerfile is identical to master and keeps it out of this feature PR pending owner decision.
+- **Status:** **Review/process note only; no CI config or product changes.** #258 verifies .github/appimage-smoke.Dockerfile is identical to master and keeps it out of this feature PR pending owner decision.
 - **Classification:** Reviewer feedback; CI infrastructure/environment issue; scope-control note.
 - **Pros:** Gives reproducible failure context and a concrete mitigation suggestion while distinguishing a successful AppImage build from the failed smoke container setup.
 - **Cons / risks:** The suggested Dockerfile change may be out of scope because the file is upstream-identical; package mirror availability remains an external CI dependency.
 - **Tests / validation:** [skip ci]. No tests changed. The CI evidence is stated in the reviewer note.
-- **Follow-up:** #257 compares the smoke Dockerfile blob with master and records the owner-scope question; no change should be inferred from the proposed snippet.
+- **Follow-up:** #258 compares the smoke Dockerfile blob with master and records the owner-scope question; no change should be inferred from the proposed snippet.
 
-## Commit #257 — record stale folder-drop defect and upstream-owned smoke issue
+## Commit #258 — record stale folder-drop defect and upstream-owned smoke issue
 
 - **SHA:** [a52e3f1f7ae25144212573f941c6717e8c1b6c2f](https://github.com/silicon-valley-mafia/TDrive/commit/a52e3f1f7ae25144212573f941c6717e8c1b6c2f)
 - **Message:** U3: record stale folder drop and upstream smoke scope [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:53:47 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records the 16:55 UTC reviewer note and verifies .github/appimage-smoke.Dockerfile is byte-identical to master at base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24 (blob b2a2c213...). No unrelated infrastructure change is introduced. Records run 48351341134 on #246 with frontend/Go, Browser, race, Android, bindings, static and Windows successful; Linux AppImage smoke failed only due external apt 404; Darwin/iOS/WebKit queued. Also records run 48353346344 on #253 with bindings and Android successful, other core lanes active, Apple/WebKit queued, and no failures at that poll.
+- **Code changes:** Records the 16:55 UTC reviewer note and verifies .github/appimage-smoke.Dockerfile is byte-identical to master at base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24 (blob b2a2c213...). No unrelated infrastructure change is introduced. Records run 48351341134 on #247 with frontend/Go, Browser, race, Android, bindings, static and Windows successful; Linux AppImage smoke failed only due external apt 404; Darwin/iOS/WebKit queued. Also records run 48353346344 on #254 with bindings and Android successful, other core lanes active, Apple/WebKit queued, and no failures at that poll.
 - **Root cause / motivation:** Preserve new reviewer feedback and document the U3 folder-row stale-drag issue without expanding scope into inherited CI infrastructure.
-- **Status:** **Documentation only.** Starts a new 4-code-commit folder-row batch with #255.
+- **Status:** **Documentation only.** Starts a new 4-code-commit folder-row batch with #256.
 - **Classification:** CI evidence; reviewer handover; defect-tracking note.
 - **Pros:** Separates external CI infrastructure failure from product defects and keeps platform-queued states explicit.
 - **Cons / risks:** #533 run status was only a point-in-time poll; not all jobs had finished. The AppImage issue remains unresolved upstream.
 - **Tests / validation:** [skip ci]. No product tests changed.
-- **Follow-up:** #258 guards folder drops; #261 adds URI-list/plain-URL and internal marker coverage; do not fold AppImage Dockerfile changes into PR without owner approval.
+- **Follow-up:** #259 guards folder drops; #262 adds URI-list/plain-URL and internal marker coverage; do not fold AppImage Dockerfile changes into PR without owner approval.
 
-## Commit #258 — require the internal row-move sentinel for folder drops
+## Commit #259 — require the internal row-move sentinel for folder drops
 
 - **SHA:** [1d42cf6350cc2b755c367640a5ad7119a6476b6c](https://github.com/silicon-valley-mafia/TDrive/commit/1d42cf6350cc2b755c367640a5ad7119a6476b6c)
 - **Message:** U3: require row-move sentinel for folder drops [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:55:11 UTC
 - **Files:** frontend/src/modules/file-list.ts only.
-- **Code changes:** handleListDrop now returns unless dataTransfer.getData('text/plain') equals 'tdrive-move' and state.dragState is present. Adds a comment explaining that stale row selection must not consume external browser File/URL drops. Internal test fixtures are updated by #255 to carry the sentinel.
-- **Root cause / motivation:** Fixes the test-first bug in #255. Stale app drag state is not enough to claim that an incoming drop is an internal folder move.
-- **Status:** **Initial production guard implemented.** Later #263 strengthens it with a private MIME marker and validates that marker's value.
+- **Code changes:** handleListDrop now returns unless dataTransfer.getData('text/plain') equals 'tdrive-move' and state.dragState is present. Adds a comment explaining that stale row selection must not consume external browser File/URL drops. Internal test fixtures are updated by #256 to carry the sentinel.
+- **Root cause / motivation:** Fixes the test-first bug in #256. Stale app drag state is not enough to claim that an incoming drop is an internal folder move.
+- **Status:** **Initial production guard implemented.** Later #264 strengthens it with a private MIME marker and validates that marker's value.
 - **Classification:** Bug fix; drag/drop source discrimination; stale state safety.
 - **Pros:** Prevents most ordinary external drops from being treated as internal moves and leaves their event available to bubble.
 - **Cons / risks:** The public text/plain sentinel is not strong proof of app origin; an external payload could coincidentally contain the same text. Dragover was not yet guarded by this change.
-- **Tests / validation:** [skip ci], code commit 2/4. #255 adds the failing external drop test; no local test output claimed.
-- **Follow-up:** #261 expands dragover/drop cases and adds private marker expectations; #263 implements the marker.
+- **Tests / validation:** [skip ci], code commit 2/4. #256 adds the failing external drop test; no local test output claimed.
+- **Follow-up:** #262 expands dragover/drop cases and adds private marker expectations; #264 implements the marker.
 
-## Commit #259 — record first folder-row sentinel guard and environment scope
+## Commit #260 — record first folder-row sentinel guard and environment scope
 
 - **SHA:** [d8dc89f120d3d55500e7a96e3481a3ca1e041092](https://github.com/silicon-valley-mafia/TDrive/commit/d8dc89f120d3d55500e7a96e3481a3ca1e041092)
 - **Message:** U3: record folder-row sentinel fix and AppImage scope [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:55:49 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records #255 as the external File folder-row bubbling regression and #258 as the text/plain sentinel guard. Confirms the AppImage smoke Dockerfile is byte-identical to master and no CI infrastructure change was made. Records #253 run 48353346344 with frontend, Browser, race, bindings, Android, static/vulnerability and Windows successful, Linux package/smoke and Windows package active at that poll, and Apple jobs queued.
+- **Code changes:** Records #256 as the external File folder-row bubbling regression and #259 as the text/plain sentinel guard. Confirms the AppImage smoke Dockerfile is byte-identical to master and no CI infrastructure change was made. Records #254 run 48353346344 with frontend, Browser, race, bindings, Android, static/vulnerability and Windows successful, Linux package/smoke and Windows package active at that poll, and Apple jobs queued.
 - **Root cause / motivation:** Update the test/fix handover and CI snapshot before continuing the batch.
 - **Status:** **Documentation only.**
 - **Classification:** CI handover; implementation log; scope management.
 - **Pros:** Clearly distinguishes exact completed checks from active/queued lanes and records the no-change decision on upstream-owned smoke infrastructure.
 - **Cons / risks:** Run 48353346344 was not yet terminal at this commit's poll; no full cross-platform completion claim is justified here.
 - **Tests / validation:** [skip ci]. No product tests changed.
-- **Follow-up:** #260 refreshes the rolling batch note; #261 adds URI-list/plain-URL and private marker assertions.
+- **Follow-up:** #261 refreshes the rolling batch note; #262 adds URI-list/plain-URL and private marker assertions.
 
-## Commit #260 — record row-move sentinel continuation and next test scope
+## Commit #261 — record row-move sentinel continuation and next test scope
 
 - **SHA:** [b63150cf7a3659d4de9a96dcf9976d5d94411f53](https://github.com/silicon-valley-mafia/TDrive/commit/b63150cf7a3659d4de9a96dcf9976d5d94411f53)
 - **Message:** U3: record private row-drag marker continuation [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:59:06 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records a clean head at #258, the 2/4 code-commit batch state, and the next step to add URI-list/plain-URL folder-row bubbling plus dragover coverage. Repeats the exact CI state for run 48353346344 and the upstream-identical AppImage Dockerfile decision.
+- **Code changes:** Records a clean head at #259, the 2/4 code-commit batch state, and the next step to add URI-list/plain-URL folder-row bubbling plus dragover coverage. Repeats the exact CI state for run 48353346344 and the upstream-identical AppImage Dockerfile decision.
 - **Root cause / motivation:** Maintain the four-code-commit cadence and preserve the remaining regression scope.
 - **Status:** **Documentation only.** Run 48353346344 is recorded as frontend, Browser, race, bindings, Android, static and vulnerability green; Linux and Windows jobs active; Apple/WebKit queued.
 - **Classification:** Process handover; CI evidence.
 - **Pros:** Keeps code batch count and next test explicit.
 - **Cons / risks:** Does not add the missing URI-list-only folder drop or dragover checks itself; Apple/WebKit remain unverified.
 - **Tests / validation:** [skip ci]. No product tests changed.
-- **Follow-up:** #261 adds broad external payload tests and private marker fixtures; #262 records the resulting batch status.
+- **Follow-up:** #262 adds broad external payload tests and private marker fixtures; #263 records the resulting batch status.
 
-## Commit #261 — test that only private-marked internal drags claim folder rows
+## Commit #262 — test that only private-marked internal drags claim folder rows
 
 - **SHA:** [9fb06efb13ecc04cc1333b12f950057c33b4cf6b](https://github.com/silicon-valley-mafia/TDrive/commit/9fb06efb13ecc04cc1333b12f950057c33b4cf6b)
 - **Message:** U3: require private marker for internal folder drags [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:03:19 UTC
 - **Files:** frontend/src/modules/file-list.desktop.dom.test.ts only.
 - **Code changes:** Extends the drag helper to accept a DataTransfer-like object. Adds external dragover cases for Files, text/uri-list and plain URL; none may call folder permission/highlight logic with stale dragState. Adds URI-list and plain-URL folder-drop bubbling checks. Updates all positive internal dragover/drop fixtures to carry application/x-tdrive-row-move plus text/plain: tdrive-move, and asserts dragstart writes both formats.
-- **Root cause / motivation:** The #258 text/plain-only check was insufficient as an origin discriminator, and external dragovers could still be claimed/highlighted before drop.
-- **Status:** **Test-first coverage.** The private marker is expected by positive tests but production only gains it in #263.
+- **Root cause / motivation:** The #259 text/plain-only check was insufficient as an origin discriminator, and external dragovers could still be claimed/highlighted before drop.
+- **Status:** **Test-first coverage.** The private marker is expected by positive tests but production only gains it in #264.
 - **Classification:** Regression tests; DnD source authentication; event routing.
 - **Pros:** Covers File, URI-list and plain-URL external payloads on both hover and drop; asserts the internal drag-start contract.
 - **Cons / risks:** A synthetic DataTransfer does not establish native behavior of every browser/WebView; marker interoperability needs platform testing.
 - **Tests / validation:** [skip ci], code commit 3/4. No local test output claimed.
-- **Follow-up:** #263 implements the private marker and its checks; #262 records the CI snapshot and batch position.
+- **Follow-up:** #264 implements the private marker and its checks; #263 records the CI snapshot and batch position.
 
-## Commit #262 — record folder-drag marker CI handover
+## Commit #263 — record folder-drag marker CI handover
 
 - **SHA:** [df4030a98717dab2179ab53fd41edb91af18723b](https://github.com/silicon-valley-mafia/TDrive/commit/df4030a98717dab2179ab53fd41edb91af18723b)
 - **Message:** U3: record folder drag marker CI handover [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:05:33 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records #255, #258 and #261 as the 3/4 code batch: external File-folder drop regression, text/plain sentinel guard, and broader external File/URI-list/plain-URL dragover/drop tests with private marker expectations. Records run 48353346344 as terminal for core lanes: frontend, Browser contracts, targeted race, generated bindings, static/vulnerability, Android, Linux Wails/AppImage and Windows Wails all successful; iOS, Darwin and WebKit remained queued, not passed. It notes the previous #246 run's Linux smoke failure was external apt 404 and the newer Linux run passed.
+- **Code changes:** Records #256, #259 and #262 as the 3/4 code batch: external File-folder drop regression, text/plain sentinel guard, and broader external File/URI-list/plain-URL dragover/drop tests with private marker expectations. Records run 48353346344 as terminal for core lanes: frontend, Browser contracts, targeted race, generated bindings, static/vulnerability, Android, Linux Wails/AppImage and Windows Wails all successful; iOS, Darwin and WebKit remained queued, not passed. It notes the previous #247 run's Linux smoke failure was external apt 404 and the newer Linux run passed.
 - **Root cause / motivation:** Capture CI outcome and prepare the final code change without exceeding the owner-imposed four-code-commit cadence.
 - **Status:** **Documentation only.** Core Windows/Linux and test lanes green at the cited run; Apple/WebKit still queued.
 - **Classification:** CI evidence; process handover.
 - **Pros:** Explicit terminal status for core checks and distinguishes still-queued platforms.
 - **Cons / risks:** Apple/WebKit jobs are not proven; CI is not the same as real native OS/WebView verification.
 - **Tests / validation:** [skip ci]. No product tests changed.
-- **Follow-up:** #263 is the final 4/4 code commit and should trigger run 48357535634 on its exact SHA.
+- **Follow-up:** #264 is the final 4/4 code commit and should trigger run 48357535634 on its exact SHA.
 
-## Commit #263 — add a private MIME marker for internal row moves
+## Commit #264 — add a private MIME marker for internal row moves
 
 - **SHA:** [d5dd6782de557e45185789ae9e938522fe29294d](https://github.com/silicon-valley-mafia/TDrive/commit/d5dd6782de557e45185789ae9e938522fe29294d)
 - **Message:** U3: mark internal row drags with a private MIME type
@@ -3787,60 +3787,60 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** frontend/src/modules/file-list.ts only.
 - **Code changes:** Adds INTERNAL_ROW_DRAG_TYPE application/x-tdrive-row-move, marker value 1, and text sentinel tdrive-move. Row dragstart now writes both the existing text/plain sentinel and the private MIME marker. hasInternalRowDragMarker checks the DataTransfer type list case-insensitively. List dragover now requires state.dragState and the private type; list drop requires state.dragState plus both the private marker value and text sentinel. Drop-overlay continues to rely on the existing text/plain sentinel.
 - **Root cause / motivation:** Resolves two problems: external dragovers were still claiming folder targets, and text/plain alone could be spoofed/coincidentally match. A private type/value pair better distinguishes TDrive row moves.
-- **Status:** **Production fix implemented.** First exact-head CI later exposed a fixture typing issue in #265, which is a test-only TypeScript correction.
+- **Status:** **Production fix implemented.** First exact-head CI later exposed a fixture typing issue in #266, which is a test-only TypeScript correction.
 - **Classification:** Bug fix; DnD source discrimination; internal marker protocol.
 - **Pros:** Checks both drag type and payload value; preserves compatibility with drop-overlay's plain-text sentinel; external browser payloads no longer win solely because app dragState is stale.
 - **Cons / risks:** Custom MIME transfer formats may be filtered or transformed by some native browser/WebView/OS drag bridges; confirm actual dragstart/drop delivery on supported platforms. The helper's Array.from(types) assumes a readable DataTransfer types collection.
-- **Tests / validation:** Code commit 4/4, intentionally omits [skip ci], triggering run 48357535634 on the exact SHA. #261 contains the positive and negative DOM regressions. No local test result claimed.
-- **Follow-up:** #264 records initial workflow status; #265 fixes TypeScript inference in the new test fixtures; verify CI on the corrected head.
+- **Tests / validation:** Code commit 4/4, intentionally omits [skip ci], triggering run 48357535634 on the exact SHA. #262 contains the positive and negative DOM regressions. No local test result claimed.
+- **Follow-up:** #265 records initial workflow status; #266 fixes TypeScript inference in the new test fixtures; verify CI on the corrected head.
 
-## Commit #264 — record private row-marker CI trigger
+## Commit #265 — record private row-marker CI trigger
 
 - **SHA:** [3e99ec5ab05aa1a15b3212d95e4a4dddb546a347](https://github.com/silicon-valley-mafia/TDrive/commit/3e99ec5ab05aa1a15b3212d95e4a4dddb546a347)
 - **Message:** U3: record private row-drag marker CI handover [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:07:42 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records run 48357535634 triggered on exact SHA d5dd678 after the 4/4 code commit. Initial poll had frontend, Browser, race, bindings, static, Android, Linux and Windows active; Darwin/iOS/WebKit queued. It records run 48353346344 on #253 core lanes green (including Linux/Windows), Apple/WebKit queued.
+- **Code changes:** Records run 48357535634 triggered on exact SHA d5dd678 after the 4/4 code commit. Initial poll had frontend, Browser, race, bindings, static, Android, Linux and Windows active; Darwin/iOS/WebKit queued. It records run 48353346344 on #254 core lanes green (including Linux/Windows), Apple/WebKit queued.
 - **Root cause / motivation:** Preserve the workflow trigger and distinguish the previous complete core run from the newly started marker-validation run.
 - **Status:** **Documentation only.** This is a point-in-time poll, not a passing result for run 48357535634.
 - **Classification:** CI handover; process log.
 - **Pros:** Records exact run and commit association.
-- **Cons / risks:** No terminal results are in this entry; a following compile/type failure is described by #265.
+- **Cons / risks:** No terminal results are in this entry; a following compile/type failure is described by #266.
 - **Tests / validation:** [skip ci]. No test or product code changed.
-- **Follow-up:** #265 corrects the TypeScript fixture shape after the run found a compile-time inference issue; inspect the subsequent CI run before treating the batch as green.
+- **Follow-up:** #266 corrects the TypeScript fixture shape after the run found a compile-time inference issue; inspect the subsequent CI run before treating the batch as green.
 
-## Commit #265 — give mixed drag payload fixtures explicit TypeScript types
+## Commit #266 — give mixed drag payload fixtures explicit TypeScript types
 
 - **SHA:** [2efb0d85c3118d899a2b016d5d1566a874521207](https://github.com/silicon-valley-mafia/TDrive/commit/2efb0d85c3118d899a2b016d5d1566a874521207)
 - **Message:** U3: type external drag payload test fixtures [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:10:01 UTC
 - **Files:** frontend/src/modules/file-list.desktop.dom.test.ts only.
 - **Code changes:** Adds the explicit fixture type { types: string[]; values: Record<string, string> }[] to the two mixed payload arrays used by external dragover and drop tests. No behavior or production code changes.
-- **Root cause / motivation:** The exact-head CI run on #263 inferred optional undefined properties for missing DataTransfer formats in heterogeneous object literals; this caused a TypeScript error. Explicit fixture typing keeps absent MIME payload values represented by an empty record.
+- **Root cause / motivation:** The exact-head CI run on #264 inferred optional undefined properties for missing DataTransfer formats in heterogeneous object literals; this caused a TypeScript error. Explicit fixture typing keeps absent MIME payload values represented by an empty record.
 - **Status:** **Test-only compile correction.** It does not modify the drag/drop marker implementation.
 - **Classification:** TypeScript test-fixture fix; CI correction.
 - **Pros:** Narrows fixture shape to the intended data contract and avoids widened optional properties.
 - **Cons / risks:** This fixes compile-time inference only; it does not demonstrate the full exact-head test/CI suite passed after the change.
-- **Tests / validation:** [skip ci], beginning of the next code batch after #263's CI trigger. The commit message records the first run finding; no independent local test execution claimed.
-- **Follow-up:** Inspect the post-#265 CI record in later commits; ensure the original marker tests, dragover bubbling and drop bubbling all pass.
+- **Tests / validation:** [skip ci], beginning of the next code batch after #264's CI trigger. The commit message records the first run finding; no independent local test execution claimed.
+- **Follow-up:** Inspect the post-#266 CI record in later commits; ensure the original marker tests, dragover bubbling and drop bubbling all pass.
 
 
-## Commit #266 — record TypeScript fixture correction and first marker-run failure
+## Commit #267 — record TypeScript fixture correction and first marker-run failure
 
 - **SHA:** [4df822fafadb1472329039a08fe3bdbdb6a9a13d](https://github.com/silicon-valley-mafia/TDrive/commit/4df822fafadb1472329039a08fe3bdbdb6a9a13d)
 - **Message:** U3: record frontend fixture typecheck correction [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:11:02 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records that run 48357535634 on #263 failed only at frontend Typecheck with TS2345 in the new mixed payload arrays (lines 240 and 662); bindings passed and other core jobs were still active at the poll. It records #265 as a type-only correction and starts a new 1/4 code batch.
+- **Code changes:** Records that run 48357535634 on #264 failed only at frontend Typecheck with TS2345 in the new mixed payload arrays (lines 240 and 662); bindings passed and other core jobs were still active at the poll. It records #266 as a type-only correction and starts a new 1/4 code batch.
 - **Root cause / motivation:** The CI trigger on the private marker implementation exposed widened optional undefined properties in the newly added test fixture arrays.
-- **Status:** **Documentation only.** The TypeScript failure is pinned to #263; #265 fixes the two arrays from the preceding batch. No application code changed here.
+- **Status:** **Documentation only.** The TypeScript failure is pinned to #264; #266 fixes the two arrays from the preceding batch. No application code changed here.
 - **Classification:** CI failure handover; test-fixture correction tracking.
 - **Pros:** Identifies the failure as a test typecheck issue rather than a production regression and records exact source lines.
-- **Cons / risks:** The run was still partly in progress in this entry; final core results are captured later in #269.
+- **Cons / risks:** The run was still partly in progress in this entry; final core results are captured later in #270.
 - **Tests / validation:** [skip ci]. No product tests changed.
-- **Follow-up:** #267 adds negative marker tests; #268 extends sentinel-only hover and File-only external drop coverage; #270 is the next exact-head trigger after the four code commits.
+- **Follow-up:** #268 adds negative marker tests; #269 extends sentinel-only hover and File-only external drop coverage; #271 is the next exact-head trigger after the four code commits.
 
-## Commit #267 — reject incomplete or forged private row-drag markers
+## Commit #268 — reject incomplete or forged private row-drag markers
 
 - **SHA:** [bb64ffe07a5fc1c5434ca620248addd775b28df1](https://github.com/silicon-valley-mafia/TDrive/commit/bb64ffe07a5fc1c5434ca620248addd775b28df1)
 - **Message:** U3: reject incomplete private row-drag markers [skip ci]
@@ -3848,14 +3848,14 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** frontend/src/modules/file-list.desktop.dom.test.ts only.
 - **Code changes:** Adds folder-drop cases for (1) private MIME marker only, (2) text/plain tdrive-move sentinel only, and (3) both types but with a forged private marker value. Each must remain unprevented and bubble to the window, without folder permission or move calls.
 - **Root cause / motivation:** Ensures the new private MIME marker and existing text sentinel are jointly required; neither one alone nor a forged marker value should claim an internal move.
-- **Status:** **Regression tests added.** The production predicate in #263 already requires both, but there is no new implementation in this commit.
+- **Status:** **Regression tests added.** The production predicate in #264 already requires both, but there is no new implementation in this commit.
 - **Classification:** Negative security/robustness tests; internal drag marker validation.
 - **Pros:** Tests the incomplete marker combinations explicitly and checks event bubbling, not just the move callback.
 - **Cons / risks:** These are synthetic DataTransfer tests; native bridge filtering remains a manual platform concern.
-- **Tests / validation:** [skip ci], code commit 2/4 in the correction batch after #263's run. No local test output claimed.
-- **Follow-up:** #268 expands dragover and File-only drop payloads; #270 updates the drop-overlay internal-move fixture to satisfy both markers.
+- **Tests / validation:** [skip ci], code commit 2/4 in the correction batch after #264's run. No local test output claimed.
+- **Follow-up:** #269 expands dragover and File-only drop payloads; #271 updates the drop-overlay internal-move fixture to satisfy both markers.
 
-## Commit #268 — cover sentinel-only hover and File-only folder drops
+## Commit #269 — cover sentinel-only hover and File-only folder drops
 
 - **SHA:** [ad4129ae0fc178f4a9c13b39e5858925c1c36a69](https://github.com/silicon-valley-mafia/TDrive/commit/ad4129ae0fc178f4a9c13b39e5858925c1c36a69)
 - **Message:** U3: cover sentinel-only hover and File-only folder drops [skip ci]
@@ -3868,65 +3868,65 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Prevents overfitting to a specific browser DataTransfer shape; covers sentinel-only and Files-only cases.
 - **Cons / risks:** File event behavior still requires native OS/WebView smoke tests; the test helper represents synthetic payloads.
 - **Tests / validation:** [skip ci], code commit 3/4. No local test result claimed.
-- **Follow-up:** #270 updates the remaining drop-overlay internal row-move fixture and triggers CI as code commit 4/4.
+- **Follow-up:** #271 updates the remaining drop-overlay internal row-move fixture and triggers CI as code commit 4/4.
 
-## Commit #269 — record private marker correction batch and CI state
+## Commit #270 — record private marker correction batch and CI state
 
 - **SHA:** [ba4bc7bde16737391a01d51e17f2b29378d67f81](https://github.com/silicon-valley-mafia/TDrive/commit/ba4bc7bde16737391a01d51e17f2b29378d67f81)
 - **Message:** U3: record private marker test batch correction [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:14:25 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records #265 as the TS2345 fix and #267/#268 as new marker negative/edge-case tests, with code count 3/4. Records run 48357535634 on #263 as frontend Typecheck-only failure; generated bindings, static/vulnerability, race and Android succeeded; Browser, Linux and Windows were active; Apple jobs queued.
+- **Code changes:** Records #266 as the TS2345 fix and #268/#269 as new marker negative/edge-case tests, with code count 3/4. Records run 48357535634 on #264 as frontend Typecheck-only failure; generated bindings, static/vulnerability, race and Android succeeded; Browser, Linux and Windows were active; Apple jobs queued.
 - **Root cause / motivation:** Track the correction batch and identify the required final fixture update before the next CI trigger.
 - **Status:** **Documentation only.**
 - **Classification:** CI handover; regression inventory; batch tracking.
 - **Pros:** Preserves the precise failure category and the distinction between passed, active and queued lanes.
-- **Cons / risks:** The run is not yet fully terminal in this point-in-time note; later #271 records the terminal core status.
+- **Cons / risks:** The run is not yet fully terminal in this point-in-time note; later #272 records the terminal core status.
 - **Tests / validation:** [skip ci]. No product tests changed.
-- **Follow-up:** #270 updates drop-overlay tests to carry both private marker and text sentinel; #271 records the next exact-head run.
+- **Follow-up:** #271 updates drop-overlay tests to carry both private marker and text sentinel; #272 records the next exact-head run.
 
-## Commit #270 — preserve the internal row-move marker in drop-overlay tests
+## Commit #271 — preserve the internal row-move marker in drop-overlay tests
 
 - **SHA:** [4a9559dcdfe92a1e6089d0dfd7020b086c362b8a](https://github.com/silicon-valley-mafia/TDrive/commit/4a9559dcdfe92a1e6089d0dfd7020b086c362b8a)
 - **Message:** U3: preserve row-move sentinel through drop overlay
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:18:15 UTC
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
 - **Code changes:** Updates the internal row-move dragover and drop fixtures to include both text/plain: tdrive-move and application/x-tdrive-row-move: 1. This keeps the overlay-level tests aligned with the new row-drag protocol.
-- **Root cause / motivation:** #263 requires the private marker in the file-list handlers, but the existing drop-overlay internal-move test fixture only carried the old text/plain sentinel. The new fixture shape represents the complete internal drag payload.
-- **Status:** **Test-only compatibility correction.** It completes code commit 4/4 after #265/#267/#268 and triggers run 48359974356 on this exact SHA.
+- **Root cause / motivation:** #264 requires the private marker in the file-list handlers, but the existing drop-overlay internal-move test fixture only carried the old text/plain sentinel. The new fixture shape represents the complete internal drag payload.
+- **Status:** **Test-only compatibility correction.** It completes code commit 4/4 after #266/#268/#269 and triggers run 48359974356 on this exact SHA.
 - **Classification:** Regression-fixture update; cross-module drag protocol alignment.
 - **Pros:** Keeps the overlay from mistakenly treating internal row drags as browser imports and aligns the test contract across file-list and drop-overlay.
 - **Cons / risks:** This only updates the synthetic fixture; actual platform DataTransfer behavior with custom MIME types still needs manual testing.
-- **Tests / validation:** No [skip ci] marker; exact-head run 48359974356 was triggered. Its later terminal result appears in #272/#275, where frontend Typecheck failed due to two other untyped arrays.
-- **Follow-up:** #271 records initial run; #272 reports the failure; #274 fixes the remaining fixture arrays.
+- **Tests / validation:** No [skip ci] marker; exact-head run 48359974356 was triggered. Its later terminal result appears in #273/#275, where frontend Typecheck failed due to two other untyped arrays.
+- **Follow-up:** #272 records initial run; #273 reports the failure; #274 fixes the remaining fixture arrays.
 
-## Commit #271 — record exact-head private marker CI handover
+## Commit #272 — record exact-head private marker CI handover
 
 - **SHA:** [f8512f4ff330f98240644cc81f2028493b7e48df](https://github.com/silicon-valley-mafia/TDrive/commit/f8512f4ff330f98240644cc81f2028493b7e48df)
 - **Message:** U3: record exact-head private marker CI handover [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:19:01 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records the corrected batch as #265, #267, #268 and #270, with run 48359974356 triggered on exact #270 SHA. Initial poll showed frontend, Browser, race, Linux, Windows, Android, bindings and static checks running, with iOS/Darwin/WebKit queued.
+- **Code changes:** Records the corrected batch as #266, #268, #269 and #271, with run 48359974356 triggered on exact #271 SHA. Initial poll showed frontend, Browser, race, Linux, Windows, Android, bindings and static checks running, with iOS/Darwin/WebKit queued.
 - **Root cause / motivation:** Maintain a clean exact-head CI handover for the private MIME marker correction.
-- **Status:** **Documentation only.** The initial no-failure poll was not terminal and is superseded by the reviewer finding in #272.
+- **Status:** **Documentation only.** The initial no-failure poll was not terminal and is superseded by the reviewer finding in #273.
 - **Classification:** CI handover; process record.
 - **Pros:** Pins the run to exact SHA and states clearly that the job set is newly started.
-- **Cons / risks:** Initial poll could not establish final status; #272 later corrects that snapshot.
+- **Cons / risks:** Initial poll could not establish final status; #273 later corrects that snapshot.
 - **Tests / validation:** [skip ci]. No product code or tests changed.
-- **Follow-up:** #272 records the typecheck failure; #274 applies the fix; #275 records the corrected state and next work item.
+- **Follow-up:** #273 records the typecheck failure; #274 applies the fix; #275 records the corrected state and next work item.
 
-## Commit #272 — reviewer reports second TS2345 failure in mixed drag fixtures
+## Commit #273 — reviewer reports second TS2345 failure in mixed drag fixtures
 
 - **SHA:** [18398bed4a18ff9787383a10b34709122688bb2e](https://github.com/silicon-valley-mafia/TDrive/commit/18398bed4a18ff9787383a10b34709122688bb2e)
 - **Message:** review: CI red on 4a9559d - TS2345 in new drag fixtures (lines 644/693) [skip ci]
 - **Author/date:** silicon-valley-mafia — 2026-12-09 17:45:02 UTC
 - **Files:** .review/REVIEW.md only.
-- **Code changes:** Adds reviewer feedback that run 48359974356 on #270 failed frontend Typecheck with TS2345 at file-list.desktop.dom.test.ts lines 644 and 693. Both remaining mixed payload arrays widened absent values to optional undefined, incompatible with Record<string,string>. Reviewer notes other jobs in that run were green, including Linux AppImage, and asks to annotate all remaining arrays consistently before pushing.
-- **Root cause / motivation:** The previous TS fix #265 covered the two arrays present in the earlier diff but missed two arrays introduced in #267/#268.
+- **Code changes:** Adds reviewer feedback that run 48359974356 on #271 failed frontend Typecheck with TS2345 at file-list.desktop.dom.test.ts lines 644 and 693. Both remaining mixed payload arrays widened absent values to optional undefined, incompatible with Record<string,string>. Reviewer notes other jobs in that run were green, including Linux AppImage, and asks to annotate all remaining arrays consistently before pushing.
+- **Root cause / motivation:** The previous TS fix #266 covered the two arrays present in the earlier diff but missed two arrays introduced in #268/#269.
 - **Status:** **Review note only; #274 applies the exact test-only fix.**
 - **Classification:** Reviewer CI feedback; TypeScript test fixture compile defect.
 - **Pros:** Identifies precise lines, diagnostic, and the repeated inference cause; it distinguishes the frontend failure from the successful Linux AppImage lane.
-- **Cons / risks:** The failure demonstrates that the #265 correction was incomplete; repeated compile errors wasted another workflow cycle.
+- **Cons / risks:** The failure demonstrates that the #266 correction was incomplete; repeated compile errors wasted another workflow cycle.
 - **Tests / validation:** [skip ci]. The recorded CI result is run 48359974356: frontend Typecheck failed; other jobs green, per reviewer note.
 - **Follow-up:** #274 annotates the two remaining arrays; #275 records the new status. Search all mixed fixture arrays to avoid a third occurrence.
 
@@ -3937,12 +3937,12 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:02:52 UTC
 - **Files:** frontend/src/modules/file-list.desktop.dom.test.ts only.
 - **Code changes:** Adds the explicit { types: string[]; values: Record<string, string> }[] type annotation to the remaining two mixed payload arrays: the external File drop test and incomplete private marker test.
-- **Root cause / motivation:** Resolves the exact TS2345 errors from #272. Empty/missing values records must be typed consistently rather than inferred as object unions with optional undefined fields.
+- **Root cause / motivation:** Resolves the exact TS2345 errors from #273. Empty/missing values records must be typed consistently rather than inferred as object unions with optional undefined fields.
 - **Status:** **Test-only typecheck correction.** Production DnD code is unchanged.
 - **Classification:** TypeScript fixture fix; CI repair.
 - **Pros:** Fixes both reported locations and makes payload representation consistent with the other typed fixtures.
 - **Cons / risks:** No local typecheck is reported; exact workflow confirmation is deferred to the next log update.
-- **Tests / validation:** [skip ci], first code commit in the new correction batch after #270's run. No local test result claimed.
+- **Tests / validation:** [skip ci], first code commit in the new correction batch after #271's run. No local test result claimed.
 - **Follow-up:** #275 records run 48359974356 terminal state; #276 begins the next stale text/plain URL test.
 
 ## Commit #275 — record second typecheck correction and next U3 test scope
@@ -3972,7 +3972,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Browser interoperability regression; URL drag-and-drop.
 - **Pros:** Covers both dragover acceptance and final URL-import routing, not just event cancellation.
 - **Cons / risks:** Accepting generic text/plain requires careful exclusion of internal TDrive row moves; #278 uses the private MIME marker to distinguish them without reading protected drag data.
-- **Tests / validation:** [skip ci], code commit 2/4 in the batch after #270 CI. No local DOM/Vitest output claimed.
+- **Tests / validation:** [skip ci], code commit 2/4 in the batch after #271 CI. No local DOM/Vitest output claimed.
 - **Follow-up:** #278 treats text/plain as external only when the private row marker is absent; #279 covers cleared internal drag state; #280 records the exact-head CI run 48370213039.
 
 ## Commit #277 — record stale plain-text URL regression and CI context
@@ -3986,7 +3986,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Status:** **Documentation only.** The log marks the new batch as code 2/4 and states the next implementation task.
 - **Classification:** CI handover; regression tracking.
 - **Pros:** Associates CI results with correct head and preserves the pending production change.
-- **Cons / risks:** No new implementation or validation; CI result remains frontend typecheck red on #270.
+- **Cons / risks:** No new implementation or validation; CI result remains frontend typecheck red on #271.
 - **Tests / validation:** [skip ci]. No tests changed.
 - **Follow-up:** #278 distinguishes external plain text from internal row moves using MIME types only; #279 ensures cleared internal rows stay out of browser import.
 
@@ -4285,7 +4285,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:58:00 UTC
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
 - **Code changes:** Adds a DOM test with stale dragState. A File target carrying an invalid contenteditable value below a true editing host must not be captured or imported. The corresponding invalid value below a contenteditable=false host must be accepted, captured and sent to the browser File importer.
-- **Root cause / motivation:** Extends the nearest-valid-ancestor semantics previously fixed in #249 into the actual drop-overlay intake path, not only the file-list predicate.
+- **Root cause / motivation:** Extends the nearest-valid-ancestor semantics previously fixed in #250 into the actual drop-overlay intake path, not only the file-list predicate.
 - **Status:** **Regression coverage added; no production code changed.**
 - **Classification:** Browser DOM regression; editor boundary; stale drag-state behavior.
 - **Pros:** Verifies both blocked and allowed inheritance paths all the way through the shared File importer.
