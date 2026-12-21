@@ -4034,3 +4034,64 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Does not record eventual results for 48370213039; platform-native drag behavior remains manual.
 - **Tests / validation:** [skip ci]. No product tests changed.
 - **Follow-up:** Inspect subsequent source log entries for the final #278 workflow result; only then close the stale text/plain URL regression.
+
+
+## Commit #280 — assert external File drops actually bubble, not that they are uncancelled
+
+- **SHA:** [0bc9eabae03248e6a08492db18426f9c9dbd295f](https://github.com/silicon-valley-mafia/TDrive/commit/0bc9eabae03248e6a08492db18426f9c9dbd295f)
+- **Message:** U3: assert external File drops still bubble past row handling [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:17:55 UTC
+- **Files:** frontend/src/modules/file-list.desktop.dom.test.ts only.
+- **Code changes:** Changes the external File folder-drop regression to capture the DataTransfer types observed by a window-level drop listener. It no longer asserts defaultPrevented is false; instead, it asserts both external payload variants bubble with their original MIME types, and the folder permission/move handlers are not called.
+- **Root cause / motivation:** Run 48370213039 showed the File drop event may already be defaultPrevented by host/browser drag handling yet still bubble. That flag does not prove the file-list handler consumed the drop.
+- **Status:** **Test oracle correction.** Product code is unchanged.
+- **Classification:** Test correction; browser event semantics; propagation contract.
+- **Pros:** Tests the actual requirement—external payload reaches the window importer and is not converted into an internal move—rather than relying on global event cancellation state.
+- **Cons / risks:** The regression depends on the window listener and synthetic DOM event propagation, not actual Wails native event routing.
+- **Tests / validation:** [skip ci], code commit 1/4 in a new batch. The source log states run 48370213039 had 2,563 frontend tests pass and one failure in this assertion; typecheck/lint passed.
+- **Follow-up:** #281 records the full run/job state; #282 adds unsupported text/plain feedback coverage.
+
+## Commit #281 — record File-drop test oracle correction and CI failure
+
+- **SHA:** [177dc355c684ff29aca336a2b135525de836f88e](https://github.com/silicon-valley-mafia/TDrive/commit/177dc355c684ff29aca336a2b135525de836f88e)
+- **Message:** U3: record external File folder-drop test oracle fix [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:18:25 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #280's corrected observable contract and gives a job-by-job state for run 48370213039 on #278: frontend completed failure with 2,563 passed/1 failed (the defaultPrevented assertion); typecheck/lint passed; Browser contracts, Android, bindings, race and static/vulnerability passed; Linux and Windows remained in progress; iOS, WebKit and Darwin queued. It records that #280 now checks bubbled MIME types and no internal folder move.
+- **Root cause / motivation:** Preserve the exact CI finding and correct the next-step decision based on the failure being a test oracle rather than product behavior.
+- **Status:** **Documentation only.** The frontend failure remains on #278; #280 corrects the assertion outside that run.
+- **Classification:** CI evidence; test-oracle investigation; process handover.
+- **Pros:** Explains why defaultPrevented is unreliable for this test and gives the complete available job state.
+- **Cons / risks:** Linux/Windows and Apple/WebKit were not terminal in this snapshot; no all-platform pass claim.
+- **Tests / validation:** [skip ci]. No application test or production behavior changed here.
+- **Follow-up:** #282 adds unsupported plain-text feedback coverage; #283 tests private marker precedence over generic Files MIME.
+
+## Commit #282 — test unsupported plain-text drops with stale internal drag state
+
+- **SHA:** [76aa94d2e64c52945f83b16948a37b8a597074d0](https://github.com/silicon-valley-mafia/TDrive/commit/76aa94d2e64c52945f83b16948a37b8a597074d0)
+- **Message:** U3: cover unsupported plain-text drops with stale drag state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:19:47 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds a stale-state dragover/drop with text/plain content that is not a URL. Dragover must be prevented and show the browser import overlay; drop must issue the explicit unsupported-payload warning and must not invoke the URL importer.
+- **Root cause / motivation:** Any external text/plain drag should be allowed through the overlay so the drop can provide clear unsupported feedback rather than disappearing silently. URL-looking text is not the only possible clipboard/address-bar/browser drag.
+- **Status:** **Regression coverage added.** #277 supplies plain-text classification; this test covers the unsupported branch.
+- **Classification:** Browser UX regression; unsupported external payload feedback; stale-state handling.
+- **Pros:** Ensures users receive actionable warning feedback for unsupported text instead of silent failure.
+- **Cons / risks:** Generic text/plain payloads can now be intercepted on supported non-editable list surfaces unless they carry the private internal marker; ensure internal marker precedence is enforced.
+- **Tests / validation:** [skip ci], code commit 2/4 in the test-oracle correction batch. No local test result claimed.
+- **Follow-up:** #283 verifies Files plus private marker stays internal even after state clears; #284 makes the marker override generic external MIME types.
+
+## Commit #283 — test that private row markers override Files payloads
+
+- **SHA:** [badccebc8ff804eb85bca26b61ae4d8721b9e3e4](https://github.com/silicon-valley-mafia/TDrive/commit/badccebc8ff804eb85bca26b61ae4d8721b9e3e4)
+- **Message:** U3: keep marker-bearing Files drags out of the browser overlay [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:20:37 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Adds a case where DataTransfer advertises Files, text/plain and the private row-move MIME marker while state.dragState is null. Dragover must not be prevented; the overlay must remain hidden; drop must not call File, URL or data-URI importers or show a notification.
+- **Root cause / motivation:** The recent external text/plain logic and generic Files recognition must not allow an internal row drag to flash the browser import overlay after its application drag state has cleared.
+- **Status:** **Test-first regression.** At this point isSupportedDrag/hasExternalDropPayload still accept generic external MIME types before checking whether the private marker is present; #284 reverses the precedence.
+- **Classification:** Regression test; internal marker precedence; stale state lifecycle.
+- **Pros:** Tests a mixed payload with both external-looking Files and the internal marker; explicitly verifies no overlay or import side effects.
+- **Cons / risks:** The test represents an internal drag carrying Files, a defensive edge case; native transfer bridges may vary in what MIME types they preserve.
+- **Tests / validation:** [skip ci], code commit 3/4. No local test result claimed.
+- **Follow-up:** #284 changes the classifier so the private marker takes precedence over all generic external types; #285 records CI status and batch count.
