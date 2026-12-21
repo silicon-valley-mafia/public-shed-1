@@ -13056,3 +13056,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The imported import-extras module is not included in this commit and was not present at this commit ref when checked; the referenced preference/store functions therefore depend on subsequent implementation. offerPendingImports also needs to be called from the app startup/notification lifecycle. Pending-link persistence is opt-in and must not persist signed query credentials without redaction.
 - **Tests / validation:** [skip ci]. No local TypeScript, Vitest or browser test was run in this documentation task.
 - **Follow-up:** Continue with #919 to inspect the import-extras store, Settings toggles, source-link UI, resume-offer wiring, tests and regenerated bindings.
+
+## Commit #919 — add opt-in settings and local stores for import extras, source links and unfinished queues
+
+- **SHA:** [01abb481a8924e96c643aae8072610c39407baab](https://github.com/silicon-valley-mafia/TDrive/commit/01abb481a8924e96c643aae8072610c39407baab)
+- **Parent:** c0b5f7785a4560828f3bca76a6b2a94e90569622 (#918).
+- **Message:** url import: optional extras store (unpack, media extras, source links, resumable queue) [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:51:57 UTC.
+- **Files changed:** frontend/src/modules/import-extras.ts (new, 209 additions).
+- **Code changes:** Adds four opt-in local preferences: unpack downloaded archives, embed subtitles/cover art, remember source links, and persist unfinished import links. Preferences use Svelte stores backed by localStorage, with the stored value taking precedence so another window's changes are observed; storage exceptions fall back to the current-session state. Source URL storage accepts only HTTP(S), rejects userinfo credentials and query names associated with signed/expiring URLs, strips fragments and caps URL length at 2,048 characters. Source links are keyed by channel/file ID, stored newest-first and capped at 2,000; disabling the preference clears the store. Pending URLs are tracked by ID until completion, deduplicated when surfaced, capped at 100 and filtered through the same safe-shareable URL check. Invalid/corrupt JSON is treated as empty data.
+- **Root cause / motivation:** Supply the missing preference/store layer referenced by #918 and make source-link history and restart recovery explicitly opt-in and device-local.
+- **Status:** **Production frontend state/preferences module; Settings and user-facing actions are wired in #920.**
+- **Classification:** Import preferences; safe local source-link history; pending-import persistence.
+- **Pros:** Avoids persisting URLs that appear credential-bearing or signed, bounds both local stores, tolerates corrupted storage and removes remembered sources when the user turns that feature off.
+- **Cons / risks:** Signed-URL detection is heuristic and may miss unfamiliar token parameter names or reject benign names that overlap the denylist. localStorage is best-effort, so queue recovery cannot be guaranteed when storage is unavailable or full. Persisted queue entries store link URLs, not staged file bytes or a durable upload transaction.
+- **Tests / validation:** [skip ci]. Dedicated store tests are added in #921; no local frontend test was run in this documentation task.
+- **Follow-up:** #920 adds Settings toggles, Copy source link and the startup offer for unfinished imports.
+
+## Commit #920 — expose import extras in Settings, add Copy source link and offer pending imports on startup
+
+- **SHA:** [3dec002f14443d52d8cf962c6f6ea4bbaa6e57ca](https://github.com/silicon-valley-mafia/TDrive/commit/3dec002f14443d52d8cf962c6f6ea4bbaa6e57ca)
+- **Parent:** 01abb481a8924e96c643aae8072610c39407baab (#919).
+- **Message:** url import: Settings toggles, Copy source link, unfinished-import offer [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:52:01 UTC.
+- **Files changed:** frontend/src/modules/auth.ts (2 additions); frontend/src/modules/context-menu.ts (15 additions); frontend/src/ui/settings/SettingsWindow.svelte (34 additions).
+- **Code changes:** Adds four import-related switches in Settings: Unpack downloaded archives, Embed subtitles and cover art, Remember where imports came from, and Keep unfinished imports. The file context menu now looks up a remembered source URL using the current source channel and file ID and adds Copy source link when available; it attempts clipboard write and reports success or a warning. After dashboard startup restores the current place and confirms the personal-drive flow is still current, auth.ts lazily imports the transfer module and invokes offerPendingImports. The notification asks the user to review leftover links and only clears them when the user explicitly chooses Review.
+- **Root cause / motivation:** Connect #919's preference and local-store functions to Settings and file actions, and make restart recovery visible without silently restarting downloads.
+- **Status:** **Production frontend Settings/context-menu/startup integration.**
+- **Classification:** Import Settings; source-link copy action; opt-in restart recovery.
+- **Pros:** The four behaviors remain independently opt-in, source links are exposed only when a safe source was remembered, and unfinished work is offered to the user for review rather than automatically queued.
+- **Cons / risks:** Startup recovery is invoked only after the personal-drive dashboard flow is restored; users without that flow do not see the prompt. Clipboard failure shows the URL in a warning notification, so the source URL must remain subject to the safe-storage filter applied by #919.
+- **Tests / validation:** [skip ci]. No local Svelte, Vitest or browser test was run in this documentation task.
+- **Follow-up:** #921 adds focused tests for source-link filtering, local store bounds, pending URL lifecycle and malformed storage.
+
+## Commit #921 — test import extras storage, source-link filtering and unfinished queue behavior
+
+- **SHA:** [766ef9251d0865511040bc98d5f634b6352997f6](https://github.com/silicon-valley-mafia/TDrive/commit/766ef9251d0865511040bc98d5f634b6352997f6)
+- **Parent:** 3dec002f14443d52d8cf962c6f6ea4bbaa6e57ca (#920).
+- **Message:** url import: tests for import extras [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:52:26 UTC.
+- **Files changed:** frontend/src/modules/import-extras.dom.test.ts (new, 88 additions).
+- **Code changes:** Adds tests that shareableSourceURL strips fragments and rejects userinfo, S3/GCS/Azure SAS/CloudFront signatures, token query keys, non-HTTP schemes, data URLs, oversized and malformed URLs. Tests verify source remembering is disabled by default, records are keyed by drive/channel and file ID, signed URLs are not retained, disabling the setting clears history, and the store retains the newest 2,000 entries. Pending queue tests verify the opt-in gate, credential/signed URL filtering, deduplicated URL retrieval, item completion/removal, explicit clearing, disabling persistence and recovery from malformed localStorage JSON.
+- **Root cause / motivation:** Protect the privacy/safety rules and bounded storage behavior introduced by #919 from regressions.
+- **Status:** **Frontend test-only coverage; no production behavior changed.**
+- **Classification:** Import extras tests; local storage resilience; signed-link exclusion.
+- **Pros:** Exercises both positive and negative URL storage cases, bounds and disable/clear semantics, and the pending-item lifecycle.
+- **Cons / risks:** The tests use browser localStorage and mocked UI/runtime context; they do not test browser crash consistency or storage quota exhaustion across real application restarts.
+- **Tests / validation:** [skip ci]. Tests were added but not run locally during this documentation task.
+- **Follow-up:** #922 applies Go formatting to URL hardening test files; #923 fixes the OneDrive share-token path representation.
+
+## Commit #922 — apply gofmt to URL hardening test files
+
+- **SHA:** [9aba1e384de7113ba67d637c1f82bbd6b18cfbf7](https://github.com/silicon-valley-mafia/TDrive/commit/9aba1e384de7113ba67d637c1f82bbd6b18cfbf7)
+- **Parent:** 766ef9251d0865511040bc98d5f634b6352997f6 (#921).
+- **Message:** gofmt url import tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:52:44 UTC.
+- **Files changed:** backend/services/file/url_download_windows_test.go (4 additions, 4 deletions); url_hardening_test.go (14 additions, 14 deletions).
+- **Code changes:** Adjusts alignment/spacing in the Windows filename test table and the hostile filename test table. The diff is formatting-only.
+- **Root cause / motivation:** Keep recently added URL hardening and Windows filename tests aligned with gofmt after the new cases were added.
+- **Status:** **Formatting-only Go test cleanup.**
+- **Classification:** gofmt; test source hygiene.
+- **Pros:** Removes formatting noise and keeps test tables consistent.
+- **Cons / risks:** No functional behavior or new test coverage is introduced; an actual gofmt/test run remains necessary to establish the repository is clean.
+- **Tests / validation:** [skip ci]. No local gofmt or Go tests were run in this documentation task.
+- **Follow-up:** #923 fixes the literal OneDrive share token prefix in generated URL paths.
+
+## Commit #923 — preserve the literal u! prefix in OneDrive share API paths
+
+- **SHA:** [ba0334fefa96af76f87f40242529c2bd403af428](https://github.com/silicon-valley-mafia/TDrive/commit/ba0334fefa96af76f87f40242529c2bd403af428)
+- **Parent:** 9aba1e384de7113ba67d637c1f82bbd6b18cfbf7 (#922).
+- **Message:** url import: keep OneDrive share token unescaped [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:52:47 UTC.
+- **Files changed:** backend/services/file/url_cloud_share.go (3 additions, 1 deletion).
+- **Code changes:** Builds the OneDrive shares API path into a sharePath string and assigns it to both Path and RawPath on the URL. This preserves the documented literal u! prefix in the URL path rather than allowing URL serialization to escape the exclamation mark as %21.
+- **Root cause / motivation:** The OneDrive shares API expects the base64url share token with its u! prefix in the path; URL serialization should not transform that marker.
+- **Status:** **Production cloud-share URL serialization correction.**
+- **Classification:** OneDrive share URL encoding; API path compatibility.
+- **Pros:** Makes the expected token prefix explicit in the serialized path.
+- **Cons / risks:** RawPath must remain consistent with Path and valid escaping rules; the provider's actual redirect/download behavior still depends on public-share permissions and the policy-checked redirect chain.
+- **Tests / validation:** [skip ci]. Existing URL rewrite tests cover OneDrive output shape, but no local Go test or live provider request was run in this documentation task.
+- **Follow-up:** #924 adds browser journeys for URL preflight, Telegram source-copy review and playlist pagination.
