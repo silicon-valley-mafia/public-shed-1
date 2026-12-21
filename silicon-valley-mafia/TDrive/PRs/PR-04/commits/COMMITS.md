@@ -14816,3 +14816,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Screenshot reflects the mocked UI and does not test real mount policy behavior.
 - **Tests / validation:** No local screenshot capture was run in this documentation task.
 - **Follow-up:** Continue at #1029 with the encrypted mount save/rename lifecycle and later Copy retry fixes.
+
+## Commit #1029 — keep editor replacements encrypted when an encrypted original is moved away first
+
+- **SHA:** [b2b8da375d29e5b28ad11dae0e5dc7026c68e454](https://github.com/silicon-valley-mafia/TDrive/commit/b2b8da375d29e5b28ad11dae0e5dc7026c68e454)
+- **Parent:** 0251f3fb9da3ab97d226cf6a6e49c932ac6ca34c (#1028).
+- **Message:** fix: keep mounted saves encrypted when the original is moved away first
+- **Author/date:** silicon-valley-mafia — 2026-12-15 12:15:53 UTC.
+- **Files changed:** backend/mountadapter/session.go (106 additions, 1 deletion); new session_vacated_test.go (154 additions); docs/architecture/transfers-and-mounts.md (8 additions, 2 deletions).
+- **Code changes:** When PlaintextNewFiles is enabled, the mount session tracks recently vacated paths for encrypted files moved away or deleted. A subsequent PUT that creates a file at one of those paths is encrypted for one minute. The registry is mutex-protected, normalized with the same writable-name rules/case-folding as the namespace, and bounded at 256 entries with expiry/oldest-entry pruning. It is populated only when plaintext-new-files is enabled. A plaintext temporary file renamed into the vacated name is still allowed; refusing that rename would leave the original stranded under the editor's backup name.
+- **Root cause / motivation:** #1006 prevented a direct plaintext Move over an encrypted target, but some editors first rename or delete the encrypted original and then PUT the replacement at the now-free path. The new PUT previously looked like a new plaintext file and could silently downgrade the document.
+- **Status:** **Production mount write-policy correction plus regression tests and architecture documentation.**
+- **Classification:** Encrypted mount save semantics; vacated-path tracking; atomic editor save compatibility.
+- **Pros:** Preserves encryption for the rename-away/delete-then-PUT pattern while keeping the registry bounded and short-lived.
+- **Cons / risks:** The one-minute record is session-local and keyed by normalized path; a false-positive match encrypts a file that otherwise would have been plaintext, while a record lost on remount does not apply across sessions. The intentional exception for plaintext rename into a vacated path should remain narrow.
+- **Tests / validation:** Adds tests for encrypted original renamed away then re-created, allowed plaintext rename into a vacated path, direct plaintext overwrite refusal, delete/recreate with case variation, record expiry, ignoring formerly plaintext files, and bounded registry size. No local Go or mount test was run.
+- **Follow-up:** #1030 re-prepares and re-pins transformed Copy uploads before publication on retry.
+
+## Commit #1030 — re-pin accepted encrypted/decrypted Copy uploads before retry publication
+
+- **SHA:** [2c22a3aa8681438ca12b403d9291a188d3b9e4ec](https://github.com/silicon-valley-mafia/TDrive/commit/2c22a3aa8681438ca12b403d9291a188d3b9e4ec)
+- **Parent:** b2b8da375d29e5b28ad11dae0e5dc7026c68e454 (#1029).
+- **Message:** fix: re-pin encrypted copy uploads before publishing on retry
+- **Author/date:** silicon-valley-mafia — 2026-12-15 12:24:45 UTC.
+- **Files changed:** backend/services/file/source_copy_body.go (13 additions); new source_copy_pin_test.go (33 additions); source_copy_run.go (1 addition, 1 deletion).
+- **Code changes:** Adds needsBodyPreparation to source-copy jobs. It returns true when body parts are missing, or when a transform job (Encrypt/Decrypt) has accepted body IDs but some Telegram document IDs are still zero. The worker now runs prepareBodies for these cases before attempting final publication, refreshing/pinning the transformed body receipt and document identity. Fully pinned transformed jobs and Keep jobs with recorded bodies retain the existing path.
+- **Root cause / motivation:** Telegram may accept transformed body parts but the subsequent pin step can fail. The journal then contains valid body IDs but no document IDs; the previous hasBodies check considered the job ready and retries failed during verification/publication.
+- **Status:** **Production Copy retry correctness fix plus unit test.**
+- **Classification:** Source-copy transformed upload retry; accepted body receipt; document pin preparation.
+- **Pros:** Distinguishes “body accepted” from “fully prepared for publication” and makes retry repair the missing pinned document identity before commit.
+- **Cons / risks:** Retry preparation must remain idempotent and cannot mix old and new transformed-body generations. Journal generation/receipt rules remain essential.
+- **Tests / validation:** Adds table-driven tests for missing bodies, partial bodies, accepted-but-unpinned Encrypt/Decrypt uploads, fully pinned transforms and Keep behavior. No local Go/Telegram test was run.
+- **Follow-up:** #1031 persists the downloading/encrypting stages as they begin.
+
+## Commit #1031 — persist downloading and encrypting stages during Copy transformations
+
+- **SHA:** [9473fd01eb81b34254daf756dd0f9434c7516cc2](https://github.com/silicon-valley-mafia/TDrive/commit/9473fd01eb81b34254daf756dd0f9434c7516cc2)
+- **Parent:** 2c22a3aa8681438ca12b403d9291a188d3b9e4ec (#1030).
+- **Message:** fix: report the downloading and encrypting stages of a copy
+- **Author/date:** silicon-valley-mafia — 2026-12-15 12:28:46 UTC.
+- **Files changed:** backend/services/file/source_copy_transform.go (8 additions).
+- **Code changes:** Persists the job stage as downloading before starting the long download/transform process. When Encrypt is selected, it persists encrypting before invoking sealing. The worker's cancel watcher remains active during the long operation.
+- **Root cause / motivation:** Copy operations could spend minutes downloading and encrypting while Activity still showed an earlier stage, making progress appear stuck or queued.
+- **Status:** **Production Copy progress-state correction.**
+- **Classification:** Copy stage telemetry; long-running transform visibility.
+- **Pros:** Writes the stage before slow work starts so Activity can report the actual phase.
+- **Cons / risks:** Stage persistence can fail before the transformation starts; such an error must remain visible rather than silently proceeding with stale state.
+- **Tests / validation:** No test file changed in this commit; no local Go/Activity test was run.
+- **Follow-up:** #1032 retries a transient source-drive sync for later files.
+
+## Commit #1032 — retry shared source-drive synchronization after transient failures
+
+- **SHA:** [3fe645f332780c3379c543585155e4c050b30c6c](https://github.com/silicon-valley-mafia/TDrive/commit/3fe645f332780c3379c543585155e4c050b30c6c)
+- **Parent:** 9473fd01eb81b34254daf756dd0f9434c7516cc2 (#1031).
+- **Message:** fix: retry a source drive sync after a transient copy failure
+- **Author/date:** silicon-valley-mafia — 2026-12-15 12:30:35 UTC.
+- **Files changed:** backend/services/file/source_copy_body.go (6 additions, 1 deletion); new source_copy_sync_retry_test.go (68 additions).
+- **Code changes:** ensureSharedProjection still syncs a source drive once per worker on success and remembers a definitive ErrCopyNotAllowed refusal. For other sync errors (network errors, canceled calls and other transient failures), it clears the done flag so the next file in the batch attempts synchronization again instead of inheriting the cached failure.
+- **Root cause / motivation:** The worker previously cached every first sync error. A transient outage while preparing one file then caused all later files from that source drive to fail without another sync attempt.
+- **Status:** **Production Copy source-sync retry correction plus tests.**
+- **Classification:** Shared-drive projection synchronization; transient error retry.
+- **Pros:** Keeps definitive authorization refusals cached but allows later items to recover from temporary network/sync failures.
+- **Cons / risks:** Repeating a transient sync once per subsequent file can add load during a persistent outage; attempts are bounded to one per later file rather than an unbounded loop.
+- **Tests / validation:** Adds tests for transient failure followed by success on the next file, and for definitive copy-not-allowed being remembered once. No local Go or Telegram test was run.
+- **Follow-up:** #1033 restricts URL-import workspace deletion to verified TDrive-owned workspace paths.
+
+## Commit #1033 — only remove a URL-import workspace when the payload is inside an owned workspace
+
+- **SHA:** [f6cbf823dad62cabb5d79e7558f2572de229c37e](https://github.com/silicon-valley-mafia/TDrive/commit/f6cbf823dad62cabb5d79e7558f2572de229c37e)
+- **Parent:** 3fe645f332780c3379c543585155e4c050b30c6c (#1032).
+- **Message:** fix: only remove URL import workspaces after an import
+- **Author/date:** silicon-valley-mafia — 2026-12-15 12:59:36 UTC.
+- **Files changed:** New backend/datadir/url_import_workspace_remove.go (39 additions); new url_import_workspace_remove_test.go (64 additions); cmd/tdrive/import.go (3 additions, 3 deletions); internal/app/app.go (3 additions, 1 deletion).
+- **Code changes:** Adds URLImportWorkspaceFor, which accepts only an absolute payload path directly inside a parent directory whose basename matches the owned tdrive-url-import-* prefix. Empty, relative, root-like and ordinary user paths are refused with ErrNotURLImportWorkspace. RemoveURLImportWorkspaceFor removes only that validated workspace and treats an already-missing directory as success. The CLI uses this helper in normal per-item cleanup, partial acquisition failure cleanup and rename failure cleanup; the App uses it instead of blindly removing filepath.Dir(payload).
+- **Root cause / motivation:** Cleanup used os.RemoveAll(filepath.Dir(staged.Path)). If a staged payload path were empty or malformed, Dir could resolve to a working or user directory and cleanup could remove something other than a TDrive URL-import workspace.
+- **Status:** **Production deletion-scope safety correction plus tests.**
+- **Classification:** URL staging cleanup; owned-workspace path validation; CLI/App cleanup.
+- **Pros:** Requires an absolute path and exact owned workspace prefix before recursive removal, preventing arbitrary parent directories from being removed due to malformed payload metadata.
+- **Cons / risks:** The helper still uses path-based os.RemoveAll after checking the name; the parent/path can theoretically be replaced between validation and removal. This narrows the target but is not equivalent to pinned-root deletion.
+- **Tests / validation:** Adds tests for removing only an owned workspace, tolerating an already removed workspace, rejecting empty/relative/non-workspace paths and preserving unrelated sibling files. No local Go/filesystem test was run.
+- **Follow-up:** #1034 tightens public Telegram post ID parsing to signed 32-bit limits.
+
+## Commit #1034 — reject Telegram public post IDs above MaxInt32
+
+- **SHA:** [f747d3e86956bd51bab5bbf117bb3d9ece131f0e](https://github.com/silicon-valley-mafia/TDrive/commit/f747d3e86956bd51bab5bbf117bb3d9ece131f0e)
+- **Parent:** f6cbf823dad62cabb5d79e7558f2572de229c37e (#1033).
+- **Message:** fix: accept Telegram post IDs only up to MaxInt32
+- **Author/date:** silicon-valley-mafia — 2026-12-15 13:00:21 UTC.
+- **Files changed:** internal/app/url_telegram_post.go (2 additions, 1 deletion); url_telegram_post_test.go (3 additions).
+- **Code changes:** Replaces the upper bound 1<<31 with math.MaxInt32 when parsing public Telegram post IDs. Tests accept 2,147,483,647 and reject 2,147,483,648.
+- **Root cause / motivation:** The prior inclusive check allowed 2^31, which exceeds the positive signed 32-bit maximum even though Telegram post IDs are constrained to that range.
+- **Status:** **Production Telegram URL validation correction plus boundary tests.**
+- **Classification:** Telegram public post ID parsing; signed integer bound.
+- **Pros:** Aligns the parser with the signed 32-bit maximum and explicitly tests both boundary values.
+- **Cons / risks:** This bound is coupled to Telegram's API type and should be revised if that type changes.
+- **Tests / validation:** Extends the Telegram post URL parser tests; no local Go test was run.
+- **Follow-up:** #1035 disables automatic updates when the cache resolver returns an empty path.
+
+## Commit #1035 — disable automatic updates if the selected cache path is empty
+
+- **SHA:** [8c1b19d8adf75be50bfcbbd65492165fb3d40021](https://github.com/silicon-valley-mafia/TDrive/commit/8c1b19d8adf75be50bfcbbd65492165fb3d40021)
+- **Parent:** f747d3e86956bd51bab5bbf117bb3d9ece131f0e (#1034).
+- **Message:** fix: disable updates when the cache folder is empty
+- **Author/date:** silicon-valley-mafia — 2026-12-15 13:07:55 UTC.
+- **Files changed:** internal/app/updates.go (6 additions, 1 deletion).
+- **Code changes:** After resolving the configured cache directory, the updater explicitly checks for an empty string. It prints a warning and returns without creating the updater when CacheDir is empty. The normal default-cache path now unconditionally appends the updates directory after earlier unavailable/empty checks.
+- **Root cause / motivation:** Passing an empty CacheDir to updater.New allowed the updater library to choose its own fallback directory, bypassing TDrive's configured cache-location policy.
+- **Status:** **Production updater/cache-location safety correction.**
+- **Classification:** Updater staging path; empty cache handling; fail-closed path selection.
+- **Pros:** Prevents updater downloads from silently staging outside TDrive's selected cache.
+- **Cons / risks:** Automatic updates remain disabled when no usable cache path is available; the warning must explain why updates are paused.
+- **Tests / validation:** No test file is changed in this commit; no local Go/update test was run.
+- **Follow-up:** #1036 refreshes the Settings display after Use default.
+
+## Commit #1036 — refresh the active cache path after Use default in Settings
+
+- **SHA:** [e807436eafb24f4f25b1d10d3f407a318cf49b0a](https://github.com/silicon-valley-mafia/TDrive/commit/e807436eafb24f4f25b1d10d3f407a318cf49b0a)
+- **Parent:** 8c1b19d8adf75be50bfcbbd65492165fb3d40021 (#1035).
+- **Message:** fix: show the folder in use after choosing the default cache
+- **Author/date:** silicon-valley-mafia — 2026-12-15 13:08:04 UTC.
+- **Files changed:** frontend/src/ui/settings/SettingsWindow.svelte (11 additions, 1 deletion); settings-window.dom.test.ts (35 additions).
+- **Code changes:** After Use default succeeds, Settings calls GetCacheLocation again, refreshes the displayed path/base and reads PendingRestart. The restart prompt is derived from the backend result rather than set unconditionally. Tests cover changing to a custom cache, returning to the default while the custom folder remains active (restart needed), and using default when default is already active (no restart prompt).
+- **Root cause / motivation:** The UI previously saved the default preference but continued showing the replaced folder and always claimed a restart was required, even when the active folder was already default.
+- **Status:** **Production Settings state refresh plus DOM tests.**
+- **Classification:** Cache selection UX; active versus saved path; restart hint.
+- **Pros:** Displays the actual folder in use and derives restart need from backend state.
+- **Cons / risks:** The first version treated a missing pending_restart field as false; #1037 tightens this to clear the hint only when the backend explicitly returns false.
+- **Tests / validation:** Adds DOM tests for still-pending and no-restart states; no local Vitest/browser test was run.
+- **Follow-up:** #1037 retains the restart hint unless the backend explicitly says restart is unnecessary.
+
+## Commit #1037 — keep the cache restart hint unless the backend explicitly says restart is unnecessary
+
+- **SHA:** [85aa553bd78768cdd175199cbafee12a1ff3faf2](https://github.com/silicon-valley-mafia/TDrive/commit/85aa553bd78768cdd175199cbafee12a1ff3faf2)
+- **Parent:** e807436eafb24f4f25b1d10d3f407a318cf49b0a (#1036).
+- **Message:** fix: keep the cache restart hint unless no restart is needed
+- **Author/date:** silicon-valley-mafia — 2026-12-15 13:33:15 UTC.
+- **Files changed:** frontend/src/ui/settings/SettingsWindow.svelte (3 additions, 2 deletions); settings-window.dom.test.ts (1 addition).
+- **Code changes:** Changes PendingRestart interpretation from “true only when exactly true” to “pending unless exactly false”. If the field is absent, undefined or another non-false value, the UI keeps the restart hint; it clears only when the backend explicitly returns false. The default cache test fixture now sets pending_restart: false.
+- **Root cause / motivation:** #1036 could drop the restart warning when an API response omitted the new optional field, even though the saved location might still differ from the active folder.
+- **Status:** **Frontend cache-state safety correction plus fixture update.**
+- **Classification:** Cache restart-state interpretation; optional DTO compatibility.
+- **Pros:** Fails conservatively by retaining the restart notice when the backend response is uncertain.
+- **Cons / risks:** Older backends/bindings that omit the field may display the restart hint more often than necessary; that is safer than falsely clearing a required restart.
+- **Tests / validation:** Updates Settings DOM test data; no local Vitest run was performed.
+- **Follow-up:** #1038 retries process-lock acquisition briefly to avoid failing backend startup during ReadActive's transient status probe.
+
+## Commit #1038 — retry process-lock acquisition across a brief ReadActive status probe
+
+- **SHA:** [8bb873a56870d8f824e677c0ef1e74c18d35ff69](https://github.com/silicon-valley-mafia/TDrive/commit/8bb873a56870d8f824e677c0ef1e74c18d35ff69)
+- **Parent:** 85aa553bd78768cdd175199cbafee12a1ff3faf2 (#1037).
+- **Message:** fix: let a starting backend wait out a lock status probe
+- **Author/date:** silicon-valley-mafia — 2026-12-15 13:33:24 UTC.
+- **Files changed:** New backend/processlock/acquire_retry_test.go (58 additions); backend/processlock/lock.go (22 additions, 1 deletion).
+- **Code changes:** Adds acquireGuard, which retries createLockFile up to 15 attempts with 20 ms between attempts when ErrAlreadyRunning is returned. Other errors return immediately; a real process-lock owner is still refused after the retry window. Acquire now uses acquireGuard instead of one immediate createLockFile call. ReadActive briefly takes the guard while probing if a backend is active; a different backend starting during that short probe now waits briefly instead of incorrectly concluding another backend is running.
+- **Root cause / motivation:** A backend startup could race with ReadActive's temporary guard lock and fail with ErrAlreadyRunning despite there being no persistent owner.
+- **Status:** **Production process-lock race correction plus tests.**
+- **Classification:** Process lock; transient status-probe race; bounded retry.
+- **Pros:** Handles the brief probe-lock race while retaining exclusion when a genuine owner is active.
+- **Cons / risks:** Adds up to approximately 280 ms of retry delay. Only ErrAlreadyRunning is retried; other filesystem/lock errors remain immediate failures.
+- **Tests / validation:** Adds tests for acquiring during a short status probe and for continued refusal when another owner is active. No local Go/race test was run in this documentation task.
+- **Follow-up:** Continue at #1039 and retain the exact source parent chain.
