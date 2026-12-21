@@ -1977,3 +1977,135 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Tests the intended branch of the ownership classifier more directly. It remains Windows-only and requires junction creation and file symlink privileges.
 - **Tests/validation:** Adjusts TestOpenCacheFileTreatsWindowsFileSymlinkToJunctionBackedCacheAsCacheOwned; exact-SHA check-runs query returned zero runs.
 - **Follow-up:** Continue with #151; verify Windows junction identity logic remains compatible with symlinked source cleanup, cache path canonicalization and native CI test coverage.
+
+
+## Commit #151 — assert the cache root retains the requested junction spelling
+
+- **SHA:** [d20b86f9c50e4846cd10c9a095526cd2638a8ee3](https://github.com/silicon-valley-mafia/TDrive/commit/d20b86f9c50e4846cd10c9a095526cd2638a8ee3)
+- **Message/date:** test: assert junction-backed cache path spelling — Deepesh J, 2026-12-02 22:06:59 UTC.
+- **Files:** backend/datadir/datadir_test.go; 3 additions.
+- **Code changes:** In the Windows test for a file symlink targeting a cache behind a directory junction, asserts that CacheDir returns the expected junction-backed spelling (`junctionBase/appDir`) instead of allowing a canonicalized/physical spelling to pass unnoticed.
+- **Root cause/motivation:** #149/#150 intend to exercise the case where the configured cache root retains a junction alias while a source symlink resolves to the physical target. Without an explicit assertion, the test could pass after path normalization and fail to exercise the intended identity-based fallback.
+- **Status:** **Test oracle strengthened only.**
+- **Classification:** Windows path identity; junction regression fixture.
+- **Pros/cons:** Ensures the fixture actually retains the alias spelling required for the tested path-identity branch. It is Windows-specific and does not add another independent runtime behavior test.
+- **Tests/validation:** Extends TestOpenCacheFileTreatsWindowsFileSymlinkToJunctionBackedCacheAsCacheOwned; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #152 extends this scenario from a junction at the cache base itself to a junction in an ancestor of the cache base.
+
+## Commit #152 — cover cache roots beneath a Windows junction parent
+
+- **SHA:** [c999a5546c64d4b2407ae662e3bf408b34179d13](https://github.com/silicon-valley-mafia/TDrive/commit/c999a5546c64d4b2407ae662e3bf408b34179d13)
+- **Message/date:** test: cover cache paths beneath Windows junction parents — Deepesh J, 2026-12-02 22:09:05 UTC.
+- **Files:** backend/datadir/datadir_test.go; 10 additions and 6 deletions.
+- **Code changes:** Reworks the Windows fixture to create a physical parent containing `cache-base`, then creates a directory junction to that parent and configures the selected cache as `junctionParent/cache-base`. It checks CacheDir preserves the expected nested junction spelling and leaves the file-symlink target pointing at the physical target beneath the actual cache base. The test then verifies OpenCacheFile and relativeToCacheDir still classify the symlink as cache-owned.
+- **Root cause/motivation:** The preceding test placed the junction directly at the selected cache base. That did not cover a junction in an ancestor component with the selected cache root below it—a distinct Windows path shape.
+- **Status:** **Windows junction regression coverage expanded.**
+- **Classification:** NTFS reparse-point ancestor; cache ownership; symlink/junction combination.
+- **Pros/cons:** Exercises nested cache-root resolution through a junction parent and preserves the alias spelling as part of the test contract. It requires Windows directory-junction and file-symlink capabilities; skipped cases must not be counted as verified.
+- **Tests/validation:** Updates TestOpenCacheFileTreatsWindowsFileSymlinkToJunctionBackedCacheAsCacheOwned; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #153 creates the reviewer/agent round protocol and records the initial findings, test tasks and merge boundaries.
+
+## Commit #153 — add the Round 1 reviewer/agent protocol and initial findings
+
+- **SHA:** [7f69b9cf6ae18804b9c8f29dd0e337535466ae5a](https://github.com/silicon-valley-mafia/TDrive/commit/7f69b9cf6ae18804b9c8f29dd0e337535466ae5a)
+- **Message/date:** review: round 1 findings and review protocol [skip ci] — Deepesh J, 2026-12-08 04:00:48 UTC.
+- **Files:** `.review/AGENT-LOG.md`, `.review/README.md`, `.review/REVIEW.md`; 151 additions. No product code.
+- **Code changes:** Adds a structured append-only agent log, reviewer/agent responsibilities, an iterative develop/verify/debug/review loop, one commit per finding, evidence requirements for FIXED claims, explicit PASS/FAIL/BLOCKED reporting for test tasks, and a requirement to remove `.review/` before merge. It states that only the repository owner approves/merges and that the reviewer stops at `READY FOR OWNER DECISION`. REVIEW.md records the first review of head `c999a554` and findings F1–F9: no way back to default cache; unavailable-volume UX/upload failures; RAM-disk marker behavior; mount-write staging still on system disk; old-cache/logout cleanup; settings placement/copy; oversized PR scope; missing/failed CI evidence; and Windows default-cache path changes. It adds test tasks T1–T6 covering custom-cache restart/marker loss, RAM-disk simulation, selecting the TDrive mount/default cache as the cache root, logout with missing volume, mounted-drive disk usage and a Windows mountfs timeout test against master and PR head.
+- **Root cause/motivation:** Move review feedback and evidence into a durable, auditable branch-local process rather than scattered comments, and require explicit proof before findings are called fixed.
+- **Status:** **Review/process documentation only.** The docs self-identify the review loop as “PR #2”; the important content is the reviewer/agent protocol and F1–F9/T1–T6 inventory. No feature finding is verified by this commit.
+- **Classification:** Review governance; findings register; test plan; owner-only merge boundary.
+- **Pros/cons:** Establishes status vocabulary (OPEN, FIXED, VERIFIED, WONTFIX, REOPENED), append-only communication and concrete reproducibility requirements. The initial review itself classifies CI failures/queued jobs at the then-reviewed head; those historical observations must not be presented as current CI state.
+- **Tests/validation:** Documentation only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #154 formalizes the CI workflow budget; #155 issues the first GO work order. Review tasks F2–F9 and T1–T6 remain open unless later review evidence explicitly changes them.
+
+## Commit #154 — establish the one-workflow-per-four-code-commits CI budget
+
+- **SHA:** [3ac01519049917f56ce552c3df0077bb7e2a1dc5](https://github.com/silicon-valley-mafia/TDrive/commit/3ac01519049917f56ce552c3df0077bb7e2a1dc5)
+- **Message/date:** review: add CI budget rule (1 workflow run per 4 code commits) [skip ci] — Deepesh J, 2026-12-08 04:04:35 UTC.
+- **Files:** `.review/README.md`; 8 additions.
+- **Code changes:** Adds a CI budget: at most one PR workflow run per four code commits; first three code commits use `[skip ci]` and the fourth triggers CI. Review-only `.review/*` commits always use `[skip ci]` and do not count. A round ending with fewer than four code commits may trigger CI on its last code commit. No manual reruns, `workflow_dispatch`, empty commits or extra branches to obtain more CI. Local tests are expected before CI; each round's agent log should list the triggering commits and run URLs.
+- **Root cause/motivation:** Constrain CI consumption and avoid wasting runs on every intermediate patch while retaining one exact-head validation run per batch/round.
+- **Status:** **Review-process policy only.**
+- **Classification:** CI governance; workflow budget.
+- **Pros/cons:** Makes CI cadence explicit and auditable and treats flaky jobs as budget-consuming evidence rather than an invitation to rerun. It requires disciplined commit counting and accurate agent-log run URLs; the rule is later clarified as applying to the agent, not the reviewer.
+- **Tests/validation:** Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #156 clarifies reviewer authority, STOP/WAIT directives and the agent-only scope of the budget.
+
+## Commit #155 — issue the Round 1 GO directive and ordered work list
+
+- **SHA:** [8c9415b9581581fb05294489774298bd03f0bc7e](https://github.com/silicon-valley-mafia/TDrive/commit/8c9415b9581581fb05294489774298bd03f0bc7e)
+- **Message/date:** review: add DIRECTIVE.md (round 1 work order, State: GO) [skip ci] — Deepesh J, 2026-12-08 04:07:59 UTC.
+- **Files:** `.review/DIRECTIVE.md`; 15 additions.
+- **Code changes:** Adds a reviewer-owned directive with State: GO and orders the agent to implement F1 (Use default location), F2 (visible startup notice with Choose again/Use default and clearer upload errors), decide F3's RAM-disk policy and record the decision, write an F7 split proposal only, then execute T1/T3/T4. It explicitly says not to perform F4, F5 implementation, F6, F8, F9, T2, T5 or T6 in this round, caps the round at two workflow runs, and requires a final `Round 1: DONE` log entry before stopping for the next reviewer directive.
+- **Root cause/motivation:** Convert the initial findings into a bounded, ordered assignment and avoid unapproved scope expansion.
+- **Status:** **Reviewer workflow directive only; State: GO.**
+- **Classification:** Work-order governance; scope control; round-level CI limit.
+- **Pros/cons:** Separates currently authorized tasks from explicitly deferred work and permits only an F7 proposal, not code splitting. The round-specific two-run cap is stricter/more specific than the general one-run-per-four-code-commits policy.
+- **Tests/validation:** Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #156 gives the reviewer authority to overwrite the directive and defines GO/STOP/WAIT semantics before the implementation begins.
+
+## Commit #156 — define reviewer authority and GO/STOP/WAIT behavior
+
+- **SHA:** [0fd443f39da12e73fcbe8dd4803b9dd2f023b19c](https://github.com/silicon-valley-mafia/TDrive/commit/0fd443f39da12e73fcbe8dd4803b9dd2f023b19c)
+- **Message/date:** review: reviewer directs the loop; STOP protocol; CI budget is agent-only [skip ci] — Deepesh J, 2026-12-08 04:08:11 UTC.
+- **Files:** `.review/README.md`; 13 additions and 2 deletions.
+- **Code changes:** States that the reviewer runs the loop on the owner's behalf and the agent must work only on the current directive. `.review/DIRECTIVE.md` is the authoritative current instruction: GO means do listed work only; STOP means finish/push nothing further, record current work and wait; WAIT means the round is done and the agent waits for a new directive. Before every push, the agent must fetch and reread the directive. The reviewer can revert agent commits using a normal revert, and reverted work is not redone unless reassigned. Unrequested refactors, hardening, CI or new features are out of scope. It clarifies that the CI budget applies to the agent only, not the reviewer.
+- **Root cause/motivation:** Prevent stale instructions, work continuing after a STOP, and unauthorized scope changes while both reviewer and agent write to the same PR branch.
+- **Status:** **Review governance update only.**
+- **Classification:** Agent authority; stop protocol; scope control; CI budget interpretation.
+- **Pros/cons:** Makes the current directive a single source of truth and defines a safe stop/revert protocol. It also explicitly permits reviewer commits to update review state without consuming the agent's four-code-commit budget.
+- **Tests/validation:** Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #157 implements F1. Before any later push, the then-current directive must be checked; this ledger documents history and does not authorize new work outside the directive.
+
+## Commit #157 — add a Use default cache location action
+
+- **SHA:** [d53eb21f3bd09dd4b265646b5efa36d328c4fa7a](https://github.com/silicon-valley-mafia/TDrive/commit/d53eb21f3bd09dd4b265646b5efa36d328c4fa7a)
+- **Message/date:** F1: add Use default cache location [skip ci] — Deepesh J, 2026-12-08 04:17:13 UTC.
+- **Files:** generated Wails app bindings, frontend cache-location API, ProfileMenu.svelte/DOM test, internal/app/cache_location.go and tests; 111 additions and 1 deletion.
+- **Code changes:** Adds App.UseDefaultCacheLocation. It rejects mobile platforms, resolves the persistent preference directory, treats an absent cache-location.json as already reset, requires an existing preference to be a regular file, then calls os.Remove on the preference entry. Removing the directory entry is atomic with respect to startup readers: they see the old complete preference or no preference. The new default takes effect after restart because cache consumers capture their root during startup. Adds generated Wails binding ID 2843505049 and frontend `useDefaultCacheLocation()` wrapper. ProfileMenu gains a “Use default location” action, shares the existing cacheBusy guard, and shows a success toast explaining that restart is required. Tests cover successful preference removal followed by fresh-start default loading and idempotent reset with no existing preference.
+- **Root cause/motivation:** F1 from the reviewer noted there was no supported way to return to the platform cache after selecting a custom location; users otherwise had to find and manually delete cache-location.json.
+- **Status:** **F1 initial implementation; reviewer found three defects in #158.** Backend reset logic and persistence tests were added, but the UI incorrectly rendered the action on mobile and localization/comments were incomplete.
+- **Classification:** Cache preference reset; backend API; frontend menu; generated binding; tests.
+- **Pros/cons:** Gives users a supported reset path and makes repeated reset safe; restart semantics are explicit. `os.Remove` unlinks the preference name atomically, but the code Lstats the full path and later removes by absolute path rather than opening the preference parent with os.Root; a parent-directory replacement race is not specifically addressed. The toast uses the generic “Restart needed” copy, which reviewer explicitly deferred to F6. The initial action sits outside the desktop-only UI condition, causing mobile to display an action the backend rejects.
+- **Tests/validation:** Adds TestUseDefaultCacheLocationRemovesPreference and TestUseDefaultCacheLocationIsIdempotent plus a basic desktop menu DOM assertion. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #158 records F1a: desktop-only UI, correct generated-binding/doc comments, and localization. F2 and later review tasks remain separately assigned.
+
+## Commit #158 — reviewer identifies three defects in the initial F1 implementation
+
+- **SHA:** [8683bfed826deb175eb96d29ebe79c8d75b8368c](https://github.com/silicon-valley-mafia/TDrive/commit/8683bfed826deb175eb96d29ebe79c8d75b8368c)
+- **Message/date:** review: F1 in-flight check, 3 defects (F1a) [skip ci] — Deepesh J, 2026-12-08 04:19:24 UTC.
+- **Files:** `.review/REVIEW.md`; 21 additions.
+- **Code changes/findings:** Reviewer reads full diff of #157 and accepts the Wails binding ID, existing test helpers, API re-export and `[skip ci]` usage. It records three F1a defects: (a1) Use default location is outside the `!isMobilePlatform()` block, so Android/iOS render an action the backend rejects; mobile DOM test checks only the Change location item and misses the reset action; (a2) SelectCacheLocation's Go comment is above UseDefaultCacheLocation and the generated binding comment is similarly attached to the wrong function, while SelectCacheLocation has no comment; (a3) both new user-facing strings are absent from the 25 desktop locale catalogs. It explicitly defers the generic “Restart needed” toast reuse to F6.
+- **Root cause/motivation:** Independent reviewer re-read of the F1 diff before accepting the “fixed” claim.
+- **Status:** **Review finding; F1 remains pending F1a.** This commit changes no product files.
+- **Classification:** Reviewer verification; UI platform gating; generated binding docs; localization completeness.
+- **Pros/cons:** Catches a functional mobile regression and missing localized copy before the feature is accepted. The review correctly separates the toast-copy concern into F6 rather than broadening the current repair.
+- **Tests/validation:** Evidence is the review's source inspection of #157. Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #159 updates the directive so F1a must be fixed before any F2 work.
+
+## Commit #159 — prioritize the three F1a corrections before F2
+
+- **SHA:** [814a5df9f826f31f1928fc5c6aaffa3d5759e02f](https://github.com/silicon-valley-mafia/TDrive/commit/814a5df9f826f31f1928fc5c6aaffa3d5759e02f)
+- **Message/date:** review: F1 check at d53eb21f, 3 defects; directive puts F1a first [skip ci] — Deepesh J, 2026-12-08 04:19:28 UTC.
+- **Files:** `.review/DIRECTIVE.md`; 3 additions and 2 deletions.
+- **Code changes:** Updates the directive issue timestamp, supersedes the earlier F1 assignment with F1a (fix all three reviewer findings in #157), marks F1 done but pending F1a, and explicitly places F1a before F2.
+- **Root cause/motivation:** Ensure the agent repairs reviewed defects before moving to the next feature finding.
+- **Status:** **Directive-only priority update. State remains GO.**
+- **Classification:** Reviewer work-order update.
+- **Pros/cons:** Prevents proceeding to F2 with a known mobile action/localization/docs defect unresolved. No product code changes.
+- **Tests/validation:** Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #160 implements the three F1a corrections; any later work remains subject to the current reviewer directive.
+
+## Commit #160 — correct reset-action gating, generated-binding docs and desktop translations
+
+- **SHA:** [d2abe4d99aae05aa5292d6d6d909a2d73594d5d4](https://github.com/silicon-valley-mafia/TDrive/commit/d2abe4d99aae05aa5292d6d6d909a2d73594d5d4)
+- **Message/date:** F1a: correct reset action availability and localization [skip ci] — Deepesh J, 2026-12-08 04:33:34 UTC.
+- **Files:** generated Wails binding; ProfileMenu.svelte and DOM test; internal/app/cache_location.go; 25 desktop locale catalogs; 73 additions and 24 deletions across 28 files.
+- **Code changes:** Moves the “Use default location” button inside the same `!isMobilePlatform()` block as “Cache location”, so neither desktop cache-management action renders on Android/iOS. Extends the mobile DOM test to assert both IDs are absent. Moves the SelectCacheLocation Go doc comment back above SelectCacheLocation and positions the UseDefaultCacheLocation binding/documentation at its corresponding declaration. Adds translations for “Use default location” and “The default cache location will be used after TDrive restarts.” in the desktop locale catalogs.
+- **Root cause/motivation:** Implements all three F1a findings from #158 and the directive in #159.
+- **Status:** **The three functional F1a findings are addressed in the diff, but the localization batch contains a separate text-corruption regression.** The exact-SHA workflow query returned zero runs, so no generated-binding verification or test pass is claimed.
+- **Classification:** Desktop-only UI; mobile DOM regression; generated Wails API documentation; localization.
+- **Pros:** Prevents mobile users seeing an unsupported action, restores correct API documentation ownership and adds the two strings to the desktop catalogs. The mobile DOM regression now explicitly checks the reset action.
+- **Cons / findings:** The diff contains Unicode replacement characters (`�`) in 12 translation values across 11 desktop locale files: fa, he, hi, ja (two values), ko, pt-PT, ru, th, uk, ur and zh-TW. Some are pre-existing unrelated strings altered in the same files while adding the new translations (e.g. the Thai “Selected items”, Ukrainian “Opening image…”, Urdu compatible-player message and Traditional Chinese “Joined the drive.”). These are visible translation corruption and should be restored before treating localization as complete. In addition, the reviewer asked that generated bindings be regenerated; the commit moves the binding declaration/comment in the checked-in generated file but provides no evidence of a generator invocation or generated-bindings check.
+- **Tests/validation:** Extends the mobile ProfileMenu DOM test; the backend reset tests originated in #157. Exact-SHA check-runs query returned zero runs. Source diff inspection found the replacement-character entries listed above.
+- **Follow-up:** Fix the 12 corrupted translation values in the 11 affected catalogs and verify generated bindings with the project generator/CI. F1a is not considered fully verified until reviewer evidence confirms these changes; do not mark F1 or the wider PR ready based solely on this implementation commit.
