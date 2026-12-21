@@ -13216,3 +13216,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The patch also changes CleanupCacheTemps and cleanupStagingTemps, not only the age-based cleaner; #929 specifically corrects this scope so crash/sign-out cleanup is not weakened. The staging-root cleanup currently ignores per-root error details while aggregating counts. The base-name registry collision risk described in #927 remains relevant.
 - **Tests / validation:** [skip ci]. No local Go, race or filesystem test was run in this documentation task.
 - **Follow-up:** #929 restores crash/sign-out cleanup behavior and leaves live-entry checks exclusively in age-based cleanup.
+
+## Commit #929 — keep crash/sign-out cleanup unchanged and limit liveness checks to age-based cleaning
+
+- **SHA:** [01e6d18c2a19c8e189e5f4483184b0e63b5a9f4c](https://github.com/silicon-valley-mafia/TDrive/commit/01e6d18c2a19c8e189e5f4483184b0e63b5a9f4c)
+- **Parent:** e4788605bfcd9af473ef9926c25dc275f856ebc7 (#928).
+- **Message:** cache: keep crash/sign-out cleanup unchanged; only age-based cleaning consults live temps [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:01:19 UTC.
+- **Files changed:** backend/datadir/datadir.go (1 addition, 3 deletions); live_temps.go (4 additions, 3 deletions); staging.go (1 addition, 1 deletion).
+- **Code changes:** Removes liveCacheEntry checks from CleanupCacheTemps and cleanupStagingTemps, restoring those startup/sign-out cleanup routines to their prior behavior. Updates live_temps.go comments to clarify the intended boundary: scheduled age-based cleanup and the user-facing clear-temporary action must skip currently live scratch files, but startup/sign-out cleanup runs when no transfer should retain those files and should still perform full orphan cleanup.
+- **Root cause / motivation:** #928 had applied the live-record exclusion too broadly, preserving files during crash/sign-out cleanup as well as age-based cleanup. That would weaken the existing orphan cleanup guarantee after a process restart.
+- **Status:** **Production cleanup-scope correction; keeps live-file protection only in age-based cleanup.**
+- **Classification:** Cache cleanup lifecycle; crash/sign-out orphan cleanup; live scratch policy.
+- **Pros:** Preserves both requirements: an active process's old scratch survives age sweeps, while startup/sign-out cleanup can still remove leftovers from prior interrupted sessions.
+- **Cons / risks:** Correctness depends on the assumption that CleanupCacheTemps and cleanupStagingTemps run only at lifecycle points where no transfer still owns the scratch data. That timing must remain true if cleanup call sites change.
+- **Tests / validation:** [skip ci]. No local Go or race test was run in this documentation task.
+- **Follow-up:** #930 prevents external CLI and in-app update cleanup from deleting files that a running TDrive process still uses.
+
+## Commit #930 — refuse CLI cache clears while TDrive is running and protect active updater payloads
+
+- **SHA:** [35c71705277f4e94b0adef2d23aee234169d7546](https://github.com/silicon-valley-mafia/TDrive/commit/35c71705277f4e94b0adef2d23aee234169d7546)
+- **Parent:** 01e6d18c2a19c8e189e5f4483184b0e63b5a9f4c (#929).
+- **Message:** cache: CLI clear and in-app update clear never remove files a running TDrive still uses [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:01:36 UTC.
+- **Files changed:** cmd/tdrive/cache.go (23 additions, 10 deletions); internal/app/cache_maintenance.go (17 additions).
+- **Code changes:** Adds refuseWhileRunning to the CLI cache command using processlock.ReadActive. CLI clear requests for temporary files, update downloads and thumbnails now return a conflict if any TDrive backend is active, directing the user to Settings > Storage instead. This generalizes the previous thumbnails-only process-lock check. In the app, ClearCache for update files now checks updater state and refuses while the phase is Downloading, Ready or Installing, because an update payload may be old but still required by the installer.
+- **Root cause / motivation:** The per-process live scratch registry is invisible to a separate CLI process, and an update payload may remain idle/old while awaiting installation. Age-based deletion alone cannot establish ownership.
+- **Status:** **Production CLI and App cache-clear safety changes.**
+- **Classification:** Cross-process cache-clear exclusion; updater payload lifecycle.
+- **Pros:** Prevents CLI cleanup from racing a live app and prevents in-app update cleanup from deleting a verified payload that is ready to install.
+- **Cons / risks:** The CLI conflict applies to all three clearable categories, even when the selected category currently has no live files; this is intentionally conservative. Correctness depends on process-lock accuracy and updater phases remaining comprehensive for every payload-owning state.
+- **Tests / validation:** [skip ci]. No local CLI, Go or concurrency test was run in this documentation task.
+- **Follow-up:** #931 adds rigorous cache edge-case, concurrency and leak tests.
+
+## Commit #931 — add rigorous cache safety, concurrency and resource-leak tests
+
+- **SHA:** [e8ce50c412c243b5ae1373028386ffcac4e08392](https://github.com/silicon-valley-mafia/TDrive/commit/e8ce50c412c243b5ae1373028386ffcac4e08392)
+- **Parent:** 35c71705277f4e94b0adef2d23aee234169d7546 (#930).
+- **Message:** cache: rigorous edge-case, concurrency and leak tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:05:09 UTC.
+- **Files changed:** New backend/datadir/cache_rigor_test.go (718 additions).
+- **Code changes:** Adds a broad cache safety suite covering live scratch survival regardless of age, live workspace preservation and later explicit removal, stale cleanup of the separate temporary-files folder, no-follow behavior for symbolic links, removed/replaced volume markers and a cache base replaced by a link. It includes a multi-worker scratch creation/sweep/remove stress test that checks the live registry returns to empty, owned leftovers are removed, goroutines settle and (on Linux) file-descriptor counts do not grow. It also exercises cache selection changes during concurrent writes, concurrent maintenance/staging preference writes, oversized/malformed/invalid preference data, rejection of unsafe staging roots, fallback to cache when the selected staging folder disappears, pruning of old registry names and health-probe cleanup on failure. Tests are designed to check both data integrity and absence of leaked scratch/workspace state.
+- **Root cause / motivation:** The new live-scratch protection, configurable staging location, volume identity checks and concurrent cache selection paths need adversarial and concurrency-focused tests rather than relying only on happy-path unit coverage.
+- **Status:** **Large test-only cache rigor suite; no production implementation changed in this commit.**
+- **Classification:** Cache lifecycle regression; symlink/volume safety; concurrency; resource leak checks.
+- **Pros:** Covers multiple boundary conditions in one suite and includes 16 workers performing 40 scratch/workspace create/sweep/remove rounds, with explicit cleanup and leak assertions.
+- **Cons / risks:** The stress tests are sensitive to OS and runner behavior; POSIX permission checks may skip on Windows or root users. Their existence is not equivalent to a successful race-enabled run or proof against all timing races.
+- **Tests / validation:** [skip ci]. No local Go, race, filesystem or leak test was run in this documentation task.
+- **Follow-up:** #932 corrects remembered source-link identity to use the resulting Telegram message ID rather than a file metadata ID.
+
+## Commit #932 — remember imported source URLs by the resulting Telegram message ID
+
+- **SHA:** [665b2657ea6ff40635d5c7890efac8beec0cb242](https://github.com/silicon-valley-mafia/TDrive/commit/665b2657ea6ff40635d5c7890efac8beec0cb242)
+- **Parent:** 020b9ce4e3ea1b83f016ced91e159589496d2655 (#926); parallel URL-import frontend branch.
+- **Message:** URL import: remember sources by message id [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:05:50 UTC.
+- **Files changed:** frontend/src/modules/transfers.ts (1 addition, 1 deletion).
+- **Code changes:** Changes rememberImportSource to receive file.msgId directly instead of coercing file.id to a number. The source-link store's key is the drive/channel plus Telegram message ID, matching the file identity used by TDrive's UI/context-menu rows.
+- **Root cause / motivation:** The returned upload DTO's message identifier is msgId; the earlier frontend code keyed the source link by a different id field, which could prevent the context menu from finding the remembered URL.
+- **Status:** **Frontend source-link identity correction.**
+- **Classification:** Imported-source metadata; Telegram message identity.
+- **Pros:** Aligns stored source links with the message ID used by file rows and Copy source link lookup.
+- **Cons / risks:** Correct lookup still depends on the upload response and file row using the same drive/channel identity as the source store; shared-drive or cross-drive imports should be checked against that assumption.
+- **Tests / validation:** [skip ci]. No local TypeScript or Vitest run was performed in this documentation task.
+- **Follow-up:** #933 refuses portable mode when the candidate portable folders are not writable.
+
+## Commit #933 — refuse read-only portable folders and explain why portable mode was not activated
+
+- **SHA:** [9885eec3e5724a883d18754ffc5a84f910678407](https://github.com/silicon-valley-mafia/TDrive/commit/9885eec3e5724a883d18754ffc5a84f910678407)
+- **Parent:** e8ce50c412c243b5ae1373028386ffcac4e08392 (#931); portable-mode/cache branch.
+- **Message:** portable: refuse read-only portable folders and report why [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 23:06:29 UTC.
+- **Files changed:** backend/datadir/portable.go (52 additions, 4 deletions).
+- **Code changes:** Adds synchronized portableRoot/portableIssue state and a PortableIssue accessor. ApplyPortableMode now prepares each candidate data/cache directory with preparePortableDir before switching paths. That helper creates the directory, uses Lstat to require a real directory rather than a symlink/file, creates and writes a temporary probe file, closes it and removes it. If either candidate folder is not writable, the app records a reason and retains profile-based data/cache locations rather than activating an unusable portable root. PortableRoot reads are protected by an RWMutex.
+- **Root cause / motivation:** A portable directory next to the executable may exist on a read-only USB device/share. Merely creating or finding the directory does not prove TDrive can write data and cache there.
+- **Status:** **Production portable-mode writability and fallback change.**
+- **Classification:** Portable path validation; writable-probe; fallback diagnostics.
+- **Pros:** Requires both data/cache directories to be real and writable before switching, removes the probe file and retains standard profile paths on failure.
+- **Cons / risks:** The probe tests ordinary create/write/close/remove permissions but does not guarantee future writes will continue to work or that the storage will remain mounted. Candidate probing is platform-sensitive and must be covered on Windows/macOS/Linux.
+- **Tests / validation:** [skip ci]. Writable/read-only/file candidate tests are added in #934; no local Go test was run in this documentation task.
+- **Follow-up:** #934 surfaces PortableIssue in storage diagnostics and the cache CLI; #935 strengthens the URL import blocked-row queue gate.
