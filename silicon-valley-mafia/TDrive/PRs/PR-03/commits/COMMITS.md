@@ -2301,21 +2301,6 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests / validation:** Run 48294438513 on #162 records failing-parent evidence for the new cases. Fix-head run 48299674446 on #164 reports targeted race, Linux and Windows Go tests, Static/vulnerability, generated bindings, Browser and Android passing; the main frontend suite still failed only the separate C-U3-7 modal baseline (2,517 passed, one failed). Darwin/iOS/separate WebKit remained queued/cancelled. No local Go/gofmt run claimed.
 - **Follow-up:** #165 closes D-U3-7 and adds R-U3-9 (Cf/Zl/Zp, preserving ZWNJ/ZWJ); #167 records closure and the new C-U3-7 next task.
 
-## Commit #165 — close D-U3-7 and identify remaining Unicode format/separator risk R-U3-9
-
-- **SHA:** [99378d805a0faea6d1d163b5a0f43c393db64abf](https://github.com/silicon-valley-mafia/TDrive/commit/99378d805a0faea6d1d163b5a0f43c393db64abf)
-- **Message:** review: D-U3-7 fix read (close on CI 48299674446), RISK R-U3-9 format characters [skip ci]
-- **Author/date:** silicon-valley-mafia — 2026-12-09 12:23:48 UTC
-- **Files:** .review/REVIEW.md only.
-- **Code changes:** Closes D-U3-7 based on #164 and run 48299674446. Records that plain filename= percent escapes and literal browser File names now remain literal rather than being path-unescaped twice. Adds R-U3-9: Unicode Cf format characters and Zl/Zp line/paragraph separators still pass because unicode.IsControl covers Cc and Bidi_Control covers only its defined set. Examples include ZERO WIDTH SPACE, BOM/ZWNBSP, SOFT HYPHEN, WORD JOINER, LINE SEPARATOR and PARAGRAPH SEPARATOR. Reviewer proposes dropping Cf/Zl/Zp except U+200C ZWNJ and U+200D ZWJ, because ZWJ is needed for emoji-family sequences and ZWNJ for Persian/Indic names. Requests tests proving invisible format characters are removed while emoji-family and Persian ZWNJ spellings remain intact. This becomes the first item in adversarial suite X, not a blocker to closing D-U3-7.
-- **Root cause / motivation:** The D7 patch closes bidi/C1 cases, but a wider Unicode category audit finds formatting and line/paragraph separators that can create visually indistinguishable or multiline filenames.
-- **Status:** **D-U3-7 closed by reviewer; R-U3-9 remains an open risk.**
-- **Classification:** Reviewer closure; Unicode filename risk; adversarial test planning.
-- **Pros:** Recognizes the security fix as complete for its stated cases without overstating full Unicode normalization; supplies a targeted exception rule for valid joined scripts/emoji.
-- **Cons / risks:** If the remaining Cf/Zl/Zp codepoints remain, filenames can look identical or split UI/log lines. Overbroad deletion would damage legitimate ZWNJ/ZWJ spellings.
-- **Tests / validation:** Reviewer cites run 48299674446: race/Linux/Windows and other code jobs passed; frontend coverage had one known C-U3-7 modal failure; Darwin/iOS/separate WebKit remained queued. No code changed.
-- **Follow-up:** #167 records D7 done and carries R-U3-9 into X; #161 owner decision for C-U3-7 review/immediate mode remains the next product task.
-
 ## Commit #166 — reviewer confirms D-U3-7 sanitizer review and opens R-U3-9
 
 - **SHA:** [99378d805a0faea6d1d163b5a0f43c393db64abf](https://github.com/silicon-valley-mafia/TDrive/commit/99378d805a0faea6d1d163b5a0f43c393db64abf)
