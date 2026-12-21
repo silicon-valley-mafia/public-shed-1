@@ -1323,3 +1323,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Prevents process-working-directory ambiguity and keeps the invalid preference from silently selecting another cache. However, it removes the cross-platform native cache-storage test step that had just been added; without a stated rationale or equivalent job elsewhere, Windows/macOS execution of datadir and thumbnail tests is no longer guaranteed by this Wails matrix change. The workflow and product behavior changes are logically separate and bundled in one commit.
 - **Tests/validation:** Adds TestLoadCustomCacheLocationRejectsRelativeBase. Exact-SHA check-runs query returned zero runs. CI rollback should be confirmed against the rest of the workflow before assuming no other native cache-test job exists.
 - **Follow-up:** Continue with #101; maintain absolute-path-only cache preference semantics and resolve whether native datadir/thumbnail tests still run on all desktop OSes after the #99/#100 workflow changes.
+
+
+## Commit #101 — restore native cache tests across desktop platforms
+
+- **SHA:** [d7bb8a029745b5ae7310642f3abbf76840cc8a9b](https://github.com/silicon-valley-mafia/TDrive/commit/d7bb8a029745b5ae7310642f3abbf76840cc8a9b)
+- **Message/date:** ci: preserve native cache tests across desktop platforms — Deepesh J, 2026-12-01 23:10:01 UTC.
+- **Files:** .github/workflows/ci.yml; five additions.
+- **Code changes:** Re-adds the `go test -count=1 ./backend/datadir ./backend/thumbnail` step to the Linux/Windows/macOS Wails build matrix, with the same explanatory note that cache storage uses os.Root and platform-specific filesystem behavior.
+- **Root cause/motivation:** #100 removed the native cache test step that #99 had just introduced. This commit restores it so the custom-cache and thumbnail filesystem tests continue to execute on the native desktop runners.
+- **Status:** **CI coverage restored after an unexplained rollback.**
+- **Classification:** CI matrix coverage; filesystem portability tests.
+- **Pros/cons:** Restores intended native OS coverage for datadir and thumbnail tests. The reason #100 removed the step is still not recorded, so the #99/#100 rollback should remain in the audit history.
+- **Tests/validation:** Workflow configuration only; exact-SHA check-runs query returned zero runs. The step's presence does not establish that it subsequently passed.
+- **Follow-up:** #102 adds/adjusts Windows cache path and permission expectations so the native test step can run on Windows.
+
+## Commit #102 — add Windows cache-location coverage and accommodate filesystem semantics
+
+- **SHA:** [58f396bcc3c2133145e41c1976dae7a97befc1d7](https://github.com/silicon-valley-mafia/TDrive/commit/58f396bcc3c2133145e41c1976dae7a97befc1d7)
+- **Message/date:** test: cover Windows cache paths and filesystem semantics — Deepesh J, 2026-12-01 23:17:23 UTC.
+- **Files:** backend/datadir/datadir_test.go and backend/thumbnail/cache_test.go; 47 additions and 2 deletions.
+- **Code changes:** Adds TestLoadCustomCacheLocationOverridesWindowsLocalAppData, which sets AppData, LocalAppData and a selected cache base separately. It requires persistent TDrive configuration to remain under roaming AppData, cache data to use the selected volume's TDrive child, and the LocalAppData default cache not to be created. Marks the directory-rename/cache-root replacement tests as Windows skips because Windows does not permit renaming an opened directory handle. Thumbnail private directory/file permission assertions are skipped on Windows, where Unix permission bits do not provide the same semantics.
+- **Root cause/motivation:** Native Windows cache tests were being enabled by #101, but some existing path-replacement tests rely on renaming open directory handles and some permission-mode assertions are not portable to Windows.
+- **Status:** **Windows-specific path behavior covered; platform-specific unsupported assertions skipped.**
+- **Classification:** Windows filesystem tests; path semantics; permission portability.
+- **Pros/cons:** Explicitly checks that selected cache storage overrides LOCALAPPDATA while durable configuration remains in APPDATA. Skips tests whose underlying operations are unsupported rather than presenting them as passes; Windows therefore still lacks those exact opened-directory rename/Unix-mode assertions.
+- **Tests/validation:** Adds TestLoadCustomCacheLocationOverridesWindowsLocalAppData and adjusts Windows skips/permission checks. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #103 compares path identity using SameFile rather than string equality, which is needed for canonicalized Windows paths.
+
+## Commit #103 — compare selected Windows cache paths by filesystem identity
+
+- **SHA:** [2e0ef0b3d0036043f71e737a3e3880b37e8637b2](https://github.com/silicon-valley-mafia/TDrive/commit/2e0ef0b3d0036043f71e737a3e3880b37e8637b2)
+- **Message/date:** test: compare Windows cache path identity — Deepesh J, 2026-12-01 23:21:19 UTC.
+- **Files:** backend/datadir/datadir_test.go; 11 additions and 2 deletions.
+- **Code changes:** Replaces the Windows LocalAppData test's exact string comparison of CacheDir and selectedCache/TDrive with os.Stat on each path followed by os.SameFile.
+- **Root cause/motivation:** Windows can return canonicalized or differently spelled but filesystem-equivalent paths; comparing path strings can reject the correct selected cache directory.
+- **Status:** **Test portability correction only.**
+- **Classification:** Windows path identity; test normalization.
+- **Pros/cons:** Tests the filesystem object rather than a particular path spelling. It assumes both paths exist and are stat-able, which the fixture establishes.
+- **Tests/validation:** Adjusts TestLoadCustomCacheLocationOverridesWindowsLocalAppData; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #104 adds a distinct disabled state when the persistent cache preference root itself cannot be resolved.
+
+## Commit #104 — disable cache access when the persistent preference root is unavailable
+
+- **SHA:** [65ae5cfd5e5b898177d04ce1ad5244620638ccdc](https://github.com/silicon-valley-mafia/TDrive/commit/65ae5cfd5e5b898177d04ce1ad5244620638ccdc)
+- **Message/date:** fix: disable cache when preference root is unavailable — Deepesh J, 2026-12-01 23:29:03 UTC.
+- **Files:** backend/datadir/cache_location.go, datadir.go and datadir_test.go; 75 additions and 9 deletions.
+- **Code changes:** Introduces ErrCacheUnavailable and a `cacheUnavailable` state in datadir. SetCacheUnavailable clears the resolved override/marker but sets a flag that makes CustomCacheConfigured true and causes CacheDir/ValidateCacheVolume to return ErrCacheUnavailable rather than use os.UserCacheDir. LoadCustomCacheLocation now calls SetCacheUnavailable if the persistent preference directory cannot be resolved, if persistent application-data path resolution fails, or if the selected cache path overlaps or resolves through a symlink into persistent data. The new test makes the persistent config root a file, then verifies the loader disables cache operations and does not create the default OS cache directory.
+- **Root cause/motivation:** Clearing the override with SetCache("") made an unsafe/unreadable cache preference indistinguishable from “no custom cache selected,” allowing the GUI or CLI daemon to silently fall back to the default cache volume even though a different location might have been selected previously.
+- **Status:** **Explicit fail-closed disabled state introduced.** #105–#108 propagate it through app and file operations.
+- **Classification:** Cache preference failure state; startup safety; default-volume fallback prevention.
+- **Pros/cons:** Distinguishes normal default-cache use from “cache is disabled because preference cannot be trusted.” Cache-dependent work now fails instead of writing somewhere else. `CacheBase()` is empty in both default-cache and disabled states, so callers must consult CustomCacheConfigured or the later CacheOverrideConfigured helper to distinguish those states.
+- **Tests/validation:** Adds TestLoadCustomCacheLocationDisablesCacheWhenPreferenceDirectoryIsUnavailable. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #105 makes the GUI thumbnail-cache path honor the disabled state; #106 prevents upload staging from falling back to source-local temp storage.
+
+## Commit #105 — keep thumbnail cache disabled after unsafe cache-preference errors
+
+- **SHA:** [e311f71c00b2838d8fd1e6cc57901da71801a317](https://github.com/silicon-valley-mafia/TDrive/commit/e311f71c00b2838d8fd1e6cc57901da71801a317)
+- **Message/date:** fix: keep thumbnail cache disabled on preference errors — Deepesh J, 2026-12-01 23:29:27 UTC.
+- **Files:** internal/app/cache_location.go, cache_location_test.go and media.go; 11 additions and 2 deletions.
+- **Code changes:** On errUnsafeCacheLocation, loadCacheLocation now calls datadir.SetCacheUnavailable rather than SetCache(""). thumbnailCacheDir uses CustomCacheConfigured to decide whether a CacheDir failure should fall back to a temp directory; the disabled state now counts as a configured/fail-closed preference and returns no thumbnail cache path. Adds TestThumbnailCacheDoesNotFallbackWhenPreferenceDirectoryIsUnavailable.
+- **Root cause/motivation:** #104 adds the disabled state in datadir, but the GUI App loader and thumbnail-cache path still cleared the cache override or fell back to temp storage when an unsafe persisted selection was detected.
+- **Status:** **GUI and thumbnail consumer now respect disabled cache state.**
+- **Classification:** App startup preference handling; thumbnail cache fallback prevention.
+- **Pros/cons:** Avoids writing thumbnail data into an alternate temporary or OS-default location while the saved preference cannot be trusted. It relies on CustomCacheConfigured now meaning both marker-backed custom selection and fail-closed disabled; #109 later introduces CacheOverrideConfigured for explicit platform-owned overrides as a separate concept.
+- **Tests/validation:** Adds TestThumbnailCacheDoesNotFallbackWhenPreferenceDirectoryIsUnavailable. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #106 changes file staging to use cache whenever any explicit override/disabled state is active.
+
+## Commit #106 — keep upload staging fail-closed when cache preference cannot be resolved
+
+- **SHA:** [caab7437c81d0c57bbfb876225b6d668c288fed1](https://github.com/silicon-valley-mafia/TDrive/commit/caab7437c81d0c57bbfb876225b6d668c288fed1)
+- **Message/date:** fix: keep upload staging fail-closed without cache preference — Deepesh J, 2026-12-01 23:29:52 UTC.
+- **Files:** backend/services/file/service.go, service_cache_location_test.go and docs/architecture/cache-storage.md; 25 additions and 1 deletion.
+- **Code changes:** createTempWithFallback now checks CustomCacheConfigured instead of CacheBase()!=empty. A fail-closed disabled state therefore routes cache-owned staging through CreateCacheTemp (which returns ErrCacheUnavailable) instead of silently creating an upload temp beside the source. Adds TestCreateTempWithFallbackDoesNotUseSourceWhenCachePreferenceIsUnavailable. Docs state that a missing/unreadable persistent preference disables cache-dependent uploads and automatic updates until the preference can be read again.
+- **Root cause/motivation:** After #104, CacheBase is deliberately empty while disabled. The old `CacheBase() != ""` test therefore treated disabled as ordinary default/absent selection and allowed a source-local fallback that bypassed the user's unresolved custom-cache choice.
+- **Status:** **Upload temp creation no longer bypasses unavailable cache preferences.**
+- **Classification:** Upload staging policy; preference failure propagation; docs.
+- **Pros/cons:** Keeps cache-backed upload staging disabled instead of using an unrequested source-local volume. External sources can still be opened through the ordinary source path, but staging cannot proceed if cache preference is disabled.
+- **Tests/validation:** Adds TestCreateTempWithFallbackDoesNotUseSourceWhenCachePreferenceIsUnavailable. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #107 updates preference tests to assert that overlap/symlink hazards leave the disabled flag active.
+
+## Commit #107 — assert unsafe cache preferences remain explicitly disabled
+
+- **SHA:** [35c24953335dd3ba25eef296ac701e6022bc8850](https://github.com/silicon-valley-mafia/TDrive/commit/35c24953335dd3ba25eef296ac701e6022bc8850)
+- **Message/date:** test: assert unsafe cache preferences stay disabled — Deepesh J, 2026-12-01 23:31:27 UTC.
+- **Files:** backend/datadir/datadir_test.go and internal/app/cache_location_test.go; 20 additions and 8 deletions.
+- **Code changes:** Updates the persistent-data overlap and cache-child-symlink-into-persistent-data tests. Instead of expecting CustomCacheConfigured false after rejection, they now require it true, CacheBase empty and CacheDir returning ErrCacheUnavailable in both shared datadir and GUI App tests.
+- **Root cause/motivation:** #104/#105 changed the semantics of unsafe preference rejection from clearing the override to an explicit disabled state; the prior tests still encoded the unsafe fallback behavior.
+- **Status:** **Test expectation correction for fail-closed semantics.**
+- **Classification:** Regression-test update; cache preference safety.
+- **Pros/cons:** Ensures invalid overlap/symlink settings cannot be mistaken for an absent preference. No product implementation change.
+- **Tests/validation:** Updates TestLoadCustomCacheLocationRejectsPersistentDataOverlap, TestLoadCustomCacheLocationRejectsCacheSymlinkIntoPersistentData and matching App tests. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #108 propagates the disabled state into cache-owned open and temp-removal APIs.
+
+## Commit #108 — do not resolve the default cache when the preference is unavailable
+
+- **SHA:** [b12aee1d1a1cc786e7a249ad36d52eeda19a8395](https://github.com/silicon-valley-mafia/TDrive/commit/b12aee1d1a1cc786e7a249ad36d52eeda19a8395)
+- **Message/date:** fix: stop resolving default cache when preference is unavailable — Deepesh J, 2026-12-01 23:33:45 UTC.
+- **Files:** backend/datadir/datadir.go and datadir_test.go; 78 additions and 2 deletions.
+- **Code changes:** OpenCacheFile now checks cacheUnavailable before reading CacheBase/os.UserCacheDir; when disabled it returns ErrPathOutsideCache so a caller may still classify/open a genuinely external source without resolving a default cache. relativeToCacheDir returns “not owned” while cache root is unknown. RemoveTempFile closes the descriptor but refuses to resolve/unlink its pathname while cacheUnavailable is true, returning ErrCacheUnavailable and leaving the temp untouched because its ownership cannot safely be classified. Adds tests that OpenCacheFile does not open a file under the OS default cache while disabled and RemoveTempFile leaves an owned temp in place if the cache preference cannot be resolved.
+- **Root cause/motivation:** #104–#106 disabled CacheDir, but cache-owned open/cleanup helpers could still call CacheBase and resolve os.UserCacheDir, accidentally opening or unlinking files using a default volume after the selected cache preference became unknown.
+- **Status:** **Cache ownership and cleanup now fail closed when the preference root is unavailable.**
+- **Classification:** Cache source ownership; safe cleanup; fallback prevention.
+- **Pros/cons:** Prevents unverified default-root access. It deliberately leaves temp files when ownership cannot be determined; this avoids deleting the wrong file but can leave disk residue requiring recovery after the preference becomes available again.
+- **Tests/validation:** Adds TestOpenCacheFileDoesNotUseDefaultCacheWhenPreferenceIsUnavailable and TestRemoveTempFileLeavesFileWhenCachePreferenceIsUnavailable. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #109 separates marker-backed custom-cache validation from any explicit cache override, including platform-owned SetCache roots.
+
+## Commit #109 — distinguish explicit cache overrides from removable-volume selections
+
+- **SHA:** [9c76e1a960f636dc33d2ac45b39ab6538cb3ce54](https://github.com/silicon-valley-mafia/TDrive/commit/9c76e1a960f636dc33d2ac45b39ab6538cb3ce54)
+- **Message/date:** fix: honor explicit platform cache overrides — Deepesh J, 2026-12-01 23:35:31 UTC.
+- **Files:** backend/datadir/datadir.go and tests; backend/services/file/service.go; internal/app/media.go; 25 additions and 9 deletions.
+- **Code changes:** Adds CacheOverrideConfigured, true when a cache override is set or cache access is deliberately disabled, and false only when the OS default is active. CustomCacheConfigured retains the narrower meaning: marker-backed custom-volume validation or disabled state. Updates createTempWithFallback and thumbnailCacheDir to use CacheOverrideConfigured so an explicit platform-owned SetCache (for example mobile app-private cache) is honored, while marker-backed selections and fail-closed state remain protected. Tests distinguish default cache, platform SetCache override, marker-backed custom cache and disabled cache.
+- **Root cause/motivation:** After #104/#106, CustomCacheConfigured had grown to signal removable-volume validation and disabled preference, but it remained false for platform-owned SetCache overrides. The upload temp and thumbnail path fallback logic therefore treated explicit platform cache roots as if the OS default were active.
+- **Status:** **Cache state predicates clarified and consumers corrected.**
+- **Classification:** Cache configuration API; platform compatibility; fail-closed state separation.
+- **Pros/cons:** Separates “requires removable-volume marker validation” from “any explicit override is active.” Prevents Android/iOS or other platform cache overrides from being bypassed by source-local or temporary fallback logic. Callers must choose the correct predicate: CustomCacheConfigured for marker validation, CacheOverrideConfigured for selecting an explicit root.
+- **Tests/validation:** Extends TestCustomCacheConfiguredDistinguishesPlatformOverrides across default, platform override, custom marker and disabled states. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #110 repairs video-thumbnail workspace lifetime when another process removes its temp directory.
+
+## Commit #110 — recreate a removed video-thumbnail workspace and guard cleanup by directory identity
+
+- **SHA:** [78e71fdebb93cce528808194a267a2ee8d6ba606](https://github.com/silicon-valley-mafia/TDrive/commit/78e71fdebb93cce528808194a267a2ee8d6ba606)
+- **Message/date:** fix: recreate removed video thumbnail workspaces — Deepesh J, 2026-12-01 23:37:49 UTC.
+- **Files:** backend/media/video_thumbnails.go and video_thumbnails_test.go; 85 additions and 20 deletions.
+- **Code changes:** Stores dirInfo with the video-thumbnail temp workspace. ensureDir loops: if a cached path exists, Lstats it and returns only if it is still a directory and SameFile with the stored identity; otherwise clears the stale path/info under the mutex and retries creation. Newly-created temp directories are immediately Lstatted, require a real directory and store that identity when installed as the current workspace. If another goroutine already installed a workspace, the redundant newly-created one is deleted through removeVideoThumbnailDirIfSame. Close captures path+identity, clears state and calls the same helper, which only RemoveAlls if the path still identifies the expected directory inode. Adds TestVideoThumbnailerRecreatesWorkspaceRemovedByAnotherProcess.
+- **Root cause/motivation:** Another process or cleanup path can remove the video-thumbnail temp directory while the thumbnailer still holds its path string. The previous ensureDir returned that stale pathname indefinitely, and Close could later delete an unrelated replacement directory at the same path.
+- **Status:** **Workspace self-recovery and inode-checked cleanup added.**
+- **Classification:** Video thumbnail workspace lifecycle; temp directory identity; external cleanup recovery.
+- **Pros/cons:** Detects stale paths and recreates the workspace, and prevents Close from intentionally deleting a different directory generation. The helper still performs Lstat/SameFile then path-based RemoveAll, leaving a possible replacement window between the check and deletion; an opened-root relative RemoveAll would close that final race. It also relies on identity checks while the workspace path is shared between producer/Close goroutines, so the stored path/FileInfo must be captured consistently.
+- **Tests/validation:** Adds TestVideoThumbnailerRecreatesWorkspaceRemovedByAnotherProcess. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Continue with #111; recheck cacheUnavailable and explicit override semantics across CLI, media, file staging and platform-owned cache initializers.
