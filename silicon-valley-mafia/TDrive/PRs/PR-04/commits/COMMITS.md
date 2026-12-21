@@ -930,3 +930,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Minimal repair restores test compilation; no production behavior changes.
 - **Tests/validation:** No tests changed in this commit beyond making the earlier test compile. Exact-SHA check-runs query returned zero runs.
 - **Follow-up:** Continue at #71; keep the distinction between implementation changes, adversarial tests and build corrections in subsequent records.
+
+
+## Commit #71 — sort updater test imports
+
+- **SHA:** [0a29386d45d6b150e1020b18a5f303846906fe32](https://github.com/silicon-valley-mafia/TDrive/commit/0a29386d45d6b150e1020b18a5f303846906fe32)
+- **Message/date:** style: sort updater test imports — Deepesh J, 2026-12-01 08:30:29 UTC.
+- **Files:** backend/updater/service_test.go; two additions and two deletions.
+- **Code changes:** Reorders fmt/errors and strings/sync imports to the expected gofmt grouping/order after the updater staging tests added fmt/strings.
+- **Root cause/motivation:** Keep the updater test imports formatted consistently after the preceding test additions.
+- **Status:** **Formatting only.** No behavior or test coverage change.
+- **Classification:** Go style/formatting.
+- **Pros/cons:** Removes import-order noise; no functional trade-off.
+- **Tests/validation:** No test change. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #72 extends the active verified-payload preservation rule to macOS and Windows installers.
+
+## Commit #72 — preserve active verified staging through Darwin and Windows cleanup
+
+- **SHA:** [9606f6a750e415a7acedbaecaec20306967d36c6](https://github.com/silicon-valley-mafia/TDrive/commit/9606f6a750e415a7acedbaecaec20306967d36c6)
+- **Message/date:** fix: preserve verified payload through platform staging cleanup — Deepesh J, 2026-12-01 08:31:24 UTC.
+- **Files:** backend/updater/install_darwin.go, install_windows.go and install_test.go; 35 additions and 4 deletions.
+- **Code changes:** DarwinInstaller.Install and WindowsInstaller.Install replace the initial RemoveAll(stagingDir) calls with removeStagingExcept(parent, filepath.Base(payload)), preserving the active verified-payload file produced by #68 while removing stale updater staging entries. Adds TestRemoveStagingExceptPreservesActiveVerifiedPayload, creating an active verified file, stale verified file, stale installer directory and unrelated file; it requires the active file and unrelated file to survive while both stale staging entries are removed.
+- **Root cause/motivation:** #69 fixed Linux, but Darwin and Windows still ran RemoveAll on the generic staging directory, which could remove the active private verified payload before the platform installer consumed it.
+- **Status:** **Cross-platform installer cleanup correction.**
+- **Classification:** Updater staging lifecycle; platform installer integration; stale-file cleanup.
+- **Pros/cons:** Uses a shared preserve-one-file helper across Linux, Darwin and Windows and tests that stale prefixed entries are removed while unrelated names survive. removeStagingExcept still uses path-based ReadDir/RemoveAll in the install directory; that directory is distinct from the removable cache source, but a path-replacement race within the install target directory is a separate concern.
+- **Tests/validation:** Adds TestRemoveStagingExceptPreservesActiveVerifiedPayload. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #73 distinguishes cache-payload corruption from local install-side staging failure, preserving valid downloads for retry.
+
+## Commit #73 — retain verified updater downloads when local install staging fails
+
+- **SHA:** [c8605dc8d7d93534be268d7e0e2e7393eeb1c4ff](https://github.com/silicon-valley-mafia/TDrive/commit/c8605dc8d7d93534be268d7e0e2e7393eeb1c4ff)
+- **Message/date:** fix: preserve verified updates when local staging fails — Deepesh J, 2026-12-01 08:32:47 UTC.
+- **Files:** backend/updater/download.go, service.go and service_test.go; 73 additions and 27 deletions.
+- **Code changes:** stageVerifiedPayloadFromCache now normalizes source-entry disappearance or replacement while opening/copying to ErrChecksumMismatch, while preserving other filesystem/staging errors as distinct. In Service.Install, an ErrChecksumMismatch is treated as a corrupt/missing cached download only when the cache validator still says the selected cache is available: then the cached payload is removed and state returns to Available for redownload. If the cache volume is unavailable, or the failure is local staging (e.g. missing install target directory), the service keeps PhaseReady and the verified cache payload so the user can retry later. Adds TestInstallKeepsReadyPayloadWhenLocalStagingDirectoryIsUnavailable.
+- **Root cause/motivation:** #68 introduced a new copy from removable cache to local install-side staging. A failure to create that local staging file is not evidence that the already-downloaded cached payload is corrupt; the prior flow could discard a valid download and force another download.
+- **Status:** **Failure taxonomy and retry-preservation fix.**
+- **Classification:** Updater state machine; checksum failure versus local staging error; retry semantics.
+- **Pros/cons:** Avoids deleting good cache bytes for an unrelated local disk/permission failure and only discards a payload when its source volume is still valid but the payload itself is inconsistent. Source disappearance is normalized to checksum mismatch; cache validation must remain authoritative so volume loss is not confused with payload corruption.
+- **Tests/validation:** Adds TestInstallKeepsReadyPayloadWhenLocalStagingDirectoryIsUnavailable. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #74 aligns updater staging constant formatting; #75–#77 refine the test to simulate target loss at the correct state-machine boundary.
+
+## Commit #74 — align updater staging constant formatting
+
+- **SHA:** [bba6a1885ed5f00097892fc75fb3bd81f882ba5b](https://github.com/silicon-valley-mafia/TDrive/commit/bba6a1885ed5f00097892fc75fb3bd81f882ba5b)
+- **Message/date:** style: align updater staging constants — Deepesh J, 2026-12-01 08:34:55 UTC.
+- **Files:** backend/updater/install.go; two additions and two deletions.
+- **Code changes:** Adjusts alignment of the previousSuffix, stagingPrefix and verifiedPayloadStagingPrefix declarations in the const block.
+- **Root cause/motivation:** Keep the expanded constants block gofmt-aligned after #69 introduced a new staging prefix.
+- **Status:** **Formatting only.**
+- **Classification:** Go style/formatting.
+- **Pros/cons:** No runtime behavior or tests change.
+- **Tests/validation:** No tests changed; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #75 begins adjusting the local staging failure test's target setup.
+
+## Commit #75 — configure the missing install target before updater resolution
+
+- **SHA:** [06e6dd2161f764c14d562dc0bad4a2dda0f1a6e3](https://github.com/silicon-valley-mafia/TDrive/commit/06e6dd2161f764c14d562dc0bad4a2dda0f1a6e3)
+- **Message/date:** test: set unavailable install target before service check — Deepesh J, 2026-12-01 08:35:48 UTC.
+- **Files:** backend/updater/service_test.go; two additions and one deletion.
+- **Code changes:** Moves the unavailable target path assignment in TestInstallKeepsReadyPayloadWhenLocalStagingDirectoryIsUnavailable to before Service.Check, because Check snapshots the install target; removes the later assignment to the fake installer's target.
+- **Root cause/motivation:** The first version of the test changed the fake installer's target after the service had already resolved/captured its target, so the test's missing-directory setup was not applied to the service state being exercised.
+- **Status:** **Test setup correction.**
+- **Classification:** Updater test fixture lifecycle.
+- **Pros/cons:** Aligns fake and service target configuration at initialization. It still tests an unavailable target from before resolution; #77 later changes the scenario to target loss after Check, which is the actual race between target discovery and Install.
+- **Tests/validation:** Updates one test; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #76 fixes source-local temp cleanup through symlinked directories; #77 refines the updater target-loss test timing.
+
+## Commit #76 — permit safe source-local temp cleanup through a directory symlink
+
+- **SHA:** [217490e0934dd95ecf8d75992911ee460774acc1](https://github.com/silicon-valley-mafia/TDrive/commit/217490e0934dd95ecf8d75992911ee460774acc1)
+- **Message/date:** fix: clean source-local temps through symlinked dirs — Deepesh J, 2026-12-01 08:39:26 UTC.
+- **Files:** backend/datadir/datadir.go and datadir_test.go; 36 additions and 1 deletion.
+- **Code changes:** In removeTempFile, changes the parent-path identity check from os.Lstat(parent) to os.Stat(parent), which follows a legitimate source-directory symlink before SameFile comparison with the opened os.Root parent. The opened parent descriptor remains the object used for relative deletion. Adds TestRemoveTempFileCleansSourceLocalTempThroughSymlinkedDirectory, skipped on Windows or where symlinks are unavailable.
+- **Root cause/motivation:** Source-local staging may be created under a symlinked directory (for example a user-selected source tree alias). Lstat sees the symlink itself and rejects cleanup even though os.OpenRoot pinned the resolved target directory; that leaves a valid owned temp file behind.
+- **Status:** **Source-local cleanup compatibility correction.**
+- **Classification:** Symlink-aware cleanup; descriptor identity; temp lifecycle.
+- **Pros/cons:** Allows a legitimate symlinked parent while still checking that the pathname resolves to the same opened directory object. It intentionally follows the parent symlink for identity, but does not authorize unlinking a file whose own identity no longer matches.
+- **Tests/validation:** Adds TestRemoveTempFileCleansSourceLocalTempThroughSymlinkedDirectory; platform/symlink-dependent skip. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #77 changes the updater test to simulate an install target disappearing after it has already been resolved.
+
+## Commit #77 — simulate install-target loss after Check has resolved the target
+
+- **SHA:** [4e96150ed390940d12f16c79fc0c46d0db4c6dcf](https://github.com/silicon-valley-mafia/TDrive/commit/4e96150ed390940d12f16c79fc0c46d0db4c6dcf)
+- **Message/date:** test: simulate target loss after updater check — Deepesh J, 2026-12-01 08:40:19 UTC.
+- **Files:** backend/updater/service_test.go; six additions and four deletions.
+- **Code changes:** Removes the #75 pre-Check fake installer target override. After Check and download reach PhaseReady, the test now changes `service.target.Path` to a missing install directory, simulating the target disappearing between Check and Install rather than advertising an unusable target during release resolution.
+- **Root cause/motivation:** #75 made the test's target unavailable from the beginning; the intended regression is a new local staging error after a previously valid update target was resolved and the payload downloaded.
+- **Status:** **Test scenario correction.**
+- **Classification:** Updater state-machine regression; target availability race.
+- **Pros/cons:** Places the failure at the actual boundary being tested and verifies the already-downloaded payload is retained for retry. It mutates the service's resolved target directly rather than exercising a real filesystem/OS target replacement event.
+- **Tests/validation:** Updates TestInstallKeepsReadyPayloadWhenLocalStagingDirectoryIsUnavailable; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #78 addresses cache preference CI findings and removes an unused helper; #79 restores that helper because tests still use it.
+
+## Commit #78 — separate empty and oversized cache preference errors and remove an unused marker wrapper
+
+- **SHA:** [bc2846a4cbfeb1ee8c2792c690c2df9a4727a933](https://github.com/silicon-valley-mafia/TDrive/commit/bc2846a4cbfeb1ee8c2792c690c2df9a4727a933)
+- **Message/date:** fix: address cache preference CI regressions — Deepesh J, 2026-12-01 09:20:36 UTC.
+- **Files:** backend/datadir/cache_location.go; internal/app/cache_location.go; internal/app/cache_location_test.go; 12 additions and 11 deletions.
+- **Code changes:** Splits the preference-size check into separate branches: non-positive size returns an invalid-size error; over-4-KiB size returns a specific exceeds-limit error. Removes the unexported `ensureCacheVolumeMarker(base)` wrapper from internal/app and updates its test helper to open the selected base directory, call ensureCacheVolumeMarkerOnOpenDirectory against that descriptor, close it and join errors.
+- **Root cause/motivation:** CI findings required clearer size-error behavior and exposed the marker wrapper as unused in production after marker creation had been moved to the opened-directory helper.
+- **Status:** **Error-message refinement and unused-helper cleanup.**
+- **Classification:** Preference validation; test helper migration; lint/build hygiene.
+- **Pros/cons:** Keeps a distinct oversized-preference error and removes an unnecessary absolute-path marker wrapper. However, the test-only wrapper still had consumers in photo-backup tests, which is why #79 restores it with an explicit lint annotation.
+- **Tests/validation:** Updates the existing cache-location marker test helper; no new tests. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #79 restores the helper with an explicit explanation that tests still exercise it.
+
+## Commit #79 — retain the marker helper for tests and document its test-only use
+
+- **SHA:** [82a35b823c466a1b9f08158e32a089fbe7ed76fa](https://github.com/silicon-valley-mafia/TDrive/commit/82a35b823c466a1b9f08158e32a089fbe7ed76fa)
+- **Message/date:** fix: retain cache marker test helper — Deepesh J, 2026-12-01 09:26:06 UTC.
+- **Files:** internal/app/cache_location.go; ten additions.
+- **Code changes:** Restores ensureCacheVolumeMarker(base), which opens the base directory and delegates to ensureCacheVolumeMarkerOnOpenDirectory, and adds `//lint:ignore U1000 Used by cache_location_test.go and photo_backup_test.go.`
+- **Root cause/motivation:** #78 removed the wrapper as unused production code, but test packages still call it to prepare marker-backed cache fixtures.
+- **Status:** **Test helper compatibility restoration.** No production caller is reintroduced.
+- **Classification:** Test fixture API; lint annotation.
+- **Pros/cons:** Preserves the test utility while retaining descriptor-relative marker creation; the explicit lint suppression explains why it is unreferenced from non-test production code.
+- **Tests/validation:** No test-file changes; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #80 fixes thumbnail cache accounting when startup scans encounter undeletable stale temp files or traversal errors.
+
+## Commit #80 — keep thumbnail cache byte/entry accounting fail-closed on incomplete scans
+
+- **SHA:** [824eaebea09c5df54c47d18fb36d4bc7e102c267](https://github.com/silicon-valley-mafia/TDrive/commit/824eaebea09c5df54c47d18fb36d4bc7e102c267)
+- **Message/date:** fix: keep thumbnail cache accounting complete — Deepesh J, 2026-12-01 09:53:09 UTC.
+- **Files:** backend/thumbnail/cache.go and cache_test.go; 158 additions and 15 deletions.
+- **Code changes:** Changes removeIfAvailable to return an error rather than silently ignore an unsafe or failed removal. During ensureInitLocked's WalkDir scan, traversal errors are no longer treated as empty directories by default: after checking cache-volume availability, genuine concurrent ENOENT can be skipped, but other errors abort the scan. When a crash-temp file cannot be removed, the scan stats it and charges its size/entry to overflow accounting so new writes cannot overcommit capacity. For zero-byte entries whose removal fails, it increments overflowEntries. If any unrecoverable traversal error occurs, inited remains false and indexDirty is set; reserveLocked refuses admission while the index is incomplete. Adds tests for an undeletable stale temp consuming capacity and for a mode-000 unreadable shard preventing a partial index from being committed.
+- **Root cause/motivation:** Earlier cleanup/scan code ignored errors and could rebuild an incomplete LRU, omit stale files that still occupied disk, and then admit new writes based on undercounted bytes or entries. A failed deletion or partial directory traversal must not be interpreted as successful cleanup/complete cache inventory.
+- **Status:** **Thumbnail capacity accounting and startup index scan made fail-closed.**
+- **Classification:** Cache quota/index integrity; startup traversal errors; stale-temp accounting.
+- **Pros/cons:** Prevents writing against an incomplete inventory and charges failed-to-delete temp residue against cache quota. If a persistent non-volume traversal error remains, the cache stays uninitialized and new writes are blocked until a later scan succeeds—safe but unavailable. The scanner still uses filepath.WalkDir over the cache path and validates the volume repeatedly rather than holding one opened root for the entire scan; later root-pinning and scan changes should be assessed for remaining TOCTOU exposure.
+- **Tests/validation:** Adds TestCacheBlocksWritesWhenStaleTempCannotBeRemoved and TestCacheDoesNotCommitPartialIndexAfterTraversalError (the latter skips Windows due directory permission semantics). Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Continue with #81; trace how incomplete scans, stale-temp accounting, root pinning and active writer state interact in later thumbnail-cache changes.
