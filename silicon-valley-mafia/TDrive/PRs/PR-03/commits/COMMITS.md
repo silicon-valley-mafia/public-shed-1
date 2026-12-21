@@ -2376,7 +2376,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Keeps product policy, known baseline failure and six acceptance cases explicit; distinguishes C-U3-7 from the previously closed D-U3-7 sanitizer.
 - **Cons / risks:** A state record is not product implementation or validation. The review-first workflow must clean all source references if the modal closes or destination changes.
 - **Tests / validation:** No code/test change. It cites run 48299674446 on #164: race/Linux/Windows/static/bindings/browser/Android passed; frontend had one C-U3-7 failure; Apple/WebKit jobs incomplete.
-- **Follow-up:** #170–#177 build test-first coverage; then implement the settings preference and shared review session.
+- **Follow-up:** #170–#178 build test-first coverage; then implement the settings preference and shared review session.
 
 ## Commit #170 — add test-first browser File review and Cancel cleanup
 
@@ -2404,9 +2404,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Status:** **Test cases added; no production implementation yet.**
 - **Classification:** Test-first feature behavior; regression coverage.
 - **Pros:** Prevents a partial implementation that gates File drops but forgets data-URI paste, and protects immediate mode.
-- **Cons / risks:** Mocked staging/inspection functions do not yet verify real cleanup or bridge chunking. Immediate data-URI behavior is added in #175.
+- **Cons / risks:** Mocked staging/inspection functions do not yet verify real cleanup or bridge chunking. Immediate data-URI behavior is added in #176.
 - **Tests / validation:** [skip ci], code commit 2/4. No local suite run.
-- **Follow-up:** #172 adds remove-before-confirm and second-drop append behavior; #175 adds immediate data-URI coverage.
+- **Follow-up:** #172 adds remove-before-confirm and second-drop append behavior; #176 adds immediate data-URI coverage.
 
 ## Commit #172 — test selection removal and appending a second File drop
 
@@ -2421,9 +2421,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Covers URL selection and multi-source intake into one review session, with no early acquisition.
 - **Cons / risks:** The append function is mocked; production must handle append failure, destination changes, list cap and cancellation cleanup.
 - **Tests / validation:** [skip ci], code commit 3/4. No local Vitest run.
-- **Follow-up:** #173 adds Settings persistence; #176 extends append tests to a second URL list.
+- **Follow-up:** #174 adds Settings persistence; #177 extends append tests to a second URL list.
 
-## Commit #173 — test default review setting and persistence across Settings remount
+## Commit #174 — test default review setting and persistence across Settings remount
 
 - **SHA:** [a06f04501e2dcc2f58b42f4087deee02e219d419](https://github.com/silicon-valley-mafia/TDrive/commit/a06f04501e2dcc2f58b42f4087deee02e219d419)
 - **Message:** C-U3-7: test dropped-file Settings default and persistence
@@ -2434,11 +2434,11 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Status:** **Test-first Settings requirement added; product setting/UI does not yet exist.**
 - **Classification:** Test-first Settings feature; persistence regression.
 - **Pros:** Verifies default and persisted value through the mounted UI.
-- **Cons / risks:** First test version reads module-scoped host after it is reset to null; TypeScript can narrow it to never. #174 corrects the test fixture.
+- **Cons / risks:** First test version reads module-scoped host after it is reset to null; TypeScript can narrow it to never. #175 corrects the test fixture.
 - **Tests / validation:** This is code commit 4/4 and the CI-triggering push for the baseline batch. Source log later records run 48307613860 failing frontend typecheck on the remount assertion before Vitest ran; intended behavioral failures were therefore not captured on this head.
-- **Follow-up:** #174 corrects the test-only host lookup; #179 records the exact run and expected next test-batch CI.
+- **Follow-up:** #175 corrects the test-only host lookup; #180 records the exact run and expected next test-batch CI.
 
-## Commit #174 — fix Settings remount test host lookup
+## Commit #175 — fix Settings remount test host lookup
 
 - **SHA:** [8e21cc5d652b4855d49f0b34bfa27bce733ab61f](https://github.com/silicon-valley-mafia/TDrive/commit/8e21cc5d652b4855d49f0b34bfa27bce733ab61f)
 - **Message:** C-U3-7: fix Settings remount test host lookup [skip ci]
@@ -2446,14 +2446,14 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** .review/AGENT-LOG.md; frontend/src/ui/settings/settings-window.dom.test.ts.
 - **Code changes:** Replaces the post-remount optional-chain access through module-scoped host with a fresh document.getElementById('settings-modal') query, preserving the persistence assertion.
 - **Root cause / motivation:** CI 48307613860 typecheck narrowed the mutable module-level host to null after teardown assignments; the old query inferred an invalid never property access.
-- **Status:** **Test compile defect fixed; no product code changed.** The prior CI run checked #173 and cannot validate this correction.
+- **Status:** **Test compile defect fixed; no product code changed.** The prior CI run checked #174 and cannot validate this correction.
 - **Classification:** Test-only TypeScript fix; CI repair.
 - **Pros:** Queries the mounted DOM after remount and avoids stale variable narrowing.
 - **Cons / risks:** The test remains coupled to the settings modal DOM id. Vitest still needs to run.
-- **Tests / validation:** [skip ci], test correction. #179 records #48307613860; no behavioral result for the corrected fixture yet.
-- **Follow-up:** #175 adds immediate-mode data URI coverage; #176 covers URL lists in both modes and second URL append.
+- **Tests / validation:** [skip ci], test correction. #180 records #48307613860; no behavioral result for the corrected fixture yet.
+- **Follow-up:** #176 adds immediate-mode data URI coverage; #177 covers URL lists in both modes and second URL append.
 
-## Commit #175 — test immediate-mode data URI import
+## Commit #176 — test immediate-mode data URI import
 
 - **SHA:** [9ca28109dce7bcdf8b9826c922a21b83846f2848](https://github.com/silicon-valley-mafia/TDrive/commit/9ca28109dce7bcdf8b9826c922a21b83846f2848)
 - **Message:** C-U3-7: test immediate data URI behavior [skip ci]
@@ -2466,9 +2466,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Prevents a mode-specific regression affecting pasted image/video data.
 - **Cons / risks:** Test uses mocked inspection/import functions; later code must retain the backend 32 MiB cap and aggregate batch accounting.
 - **Tests / validation:** [skip ci], code commit 2 in the subsequent four-code batch. No local run.
-- **Follow-up:** #176 tests URL lists in immediate mode and second URL append; #177 tests confirmation-only acquisition.
+- **Follow-up:** #177 tests URL lists in immediate mode and second URL append; #178 tests confirmation-only acquisition.
 
-## Commit #176 — test URL-list review in immediate mode and second URL-list append
+## Commit #177 — test URL-list review in immediate mode and second URL-list append
 
 - **SHA:** [9444d5a61a8d8063174339aa64c8538ac85c5c9c](https://github.com/silicon-valley-mafia/TDrive/commit/9444d5a61a8d8063174339aa64c8538ac85c5c9c)
 - **Message:** C-U3-7: test URL review mode and second URL append [skip ci]
@@ -2479,11 +2479,11 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Status:** **Test cases added; production behavior unchanged.**
 - **Classification:** Test-first UX consistency; review-session append.
 - **Pros:** Makes mode semantics explicit and covers append for both browser Files and URL lists.
-- **Cons / risks:** Mocked append does not prove production modal state merging or combined 20-item enforcement; #180 implements this.
+- **Cons / risks:** Mocked append does not prove production modal state merging or combined 20-item enforcement; #181 implements this.
 - **Tests / validation:** [skip ci], code commit 3/4 of the next batch. No local Vitest run.
-- **Follow-up:** #177 adds the positive confirm gate and triggers the next baseline CI.
+- **Follow-up:** #178 adds the positive confirm gate and triggers the next baseline CI.
 
-## Commit #177 — test confirmation starts a staged browser File import
+## Commit #178 — test confirmation starts a staged browser File import
 
 - **SHA:** [f7e4cd8785004bb9c3892027eb87b8d74a3fa802](https://github.com/silicon-valley-mafia/TDrive/commit/f7e4cd8785004bb9c3892027eb87b8d74a3fa802)
 - **Message:** C-U3-7: test confirmation starts staged browser import
@@ -2491,14 +2491,14 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts.
 - **Code changes:** Adds a mock for takeBrowserFileReviewStage and a positive confirmation test. In default-review mode, a dropped File is staged and the modal remains pending; the test proves importBrowserFile is not called before confirmation. It then resolves the modal with the selected staged item, expects the source to be taken once and verifies importBrowserFile is called with the File, destination, encryption, expected channel/batch identity and progress callback.
 - **Root cause / motivation:** Earlier tests showed Cancel avoids acquisition; this adds the positive case that confirmation actually passes the selected File into the existing bounded chunk-upload path.
-- **Status:** **Test-first acceptance case added; expected baseline red until #180.**
+- **Status:** **Test-first acceptance case added; expected baseline red until #181.**
 - **Classification:** Test-first feature regression; confirmation gating; integration test.
 - **Pros:** Prevents a review modal that appears correct but drops the selected payload or starts acquisition too early.
-- **Cons / risks:** Tests File confirmation, not the equivalent positive data-URI confirmation path. Source map take-once semantics are separately covered in #180.
-- **Tests / validation:** Code commit 4/4 and CI-triggering push. #179 records run 48309172243 on this head: typecheck/lint passed, Vitest 2,528 tests with 2,519 passing and nine expected C-U3-7 failures. Frontend build and Go tests/vet skipped after the failing test suite; race/Linux/Windows/Android/static/bindings/browser passed; Apple/WebKit jobs cancelled. No local Vitest claimed.
-- **Follow-up:** #178 supplies the preference store/UI; #180 implements mixed review session. Check the exact failing tests before calling the baseline complete.
+- **Cons / risks:** Tests File confirmation, not the equivalent positive data-URI confirmation path. Source map take-once semantics are separately covered in #181.
+- **Tests / validation:** Code commit 4/4 and CI-triggering push. #180 records run 48309172243 on this head: typecheck/lint passed, Vitest 2,528 tests with 2,519 passing and nine expected C-U3-7 failures. Frontend build and Go tests/vet skipped after the failing test suite; race/Linux/Windows/Android/static/bindings/browser passed; Apple/WebKit jobs cancelled. No local Vitest claimed.
+- **Follow-up:** #179 supplies the preference store/UI; #181 implements mixed review session. Check the exact failing tests before calling the baseline complete.
 
-## Commit #178 — implement persisted dropped/pasted-file mode in Settings
+## Commit #179 — implement persisted dropped/pasted-file mode in Settings
 
 - **SHA:** [c14c9373d7e3b5297c8e9ecac562a6dae64fac35](https://github.com/silicon-valley-mafia/TDrive/commit/c14c9373d7e3b5297c8e9ecac562a6dae64fac35)
 - **Message:** C-U3-7: persist dropped-file import mode in Settings [skip ci]
@@ -2510,25 +2510,25 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** New Settings feature; persisted preference; UX.
 - **Pros:** Safe review default, invalid-storage fallback, storage-error resilience and a central Svelte store.
 - **Cons / risks:** Strings are not yet localized. Without routing integration, the preference has no behavioral effect yet. Intake getter must fall back to the current in-memory value if storage becomes inaccessible.
-- **Tests / validation:** Adds no product tests in this commit; #173 Settings acceptance test exists. [skip ci], first code commit in the implementation batch. No local tests run.
-- **Follow-up:** #180 adds getter, review session, File/data URI and URL routing. #179 records the baseline run that was red only on current C-U3-7 behavior.
+- **Tests / validation:** Adds no product tests in this commit; #174 Settings acceptance test exists. [skip ci], first code commit in the implementation batch. No local tests run.
+- **Follow-up:** #181 adds getter, review session, File/data URI and URL routing. #180 records the baseline run that was red only on current C-U3-7 behavior.
 
-## Commit #179 — reconcile test-first CI and recover the first C-U3-7 implementation batch
+## Commit #180 — reconcile test-first CI and recover the first C-U3-7 implementation batch
 
 - **SHA:** [9dd5a2a91a8bc5505faa46545ef6acd0fcaa3cd5](https://github.com/silicon-valley-mafia/TDrive/commit/9dd5a2a91a8bc5505faa46545ef6acd0fcaa3cd5)
 - **Message:** U3: record C-U3-7 recovery and CI state [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:01:30 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Reconciles run 48307613860 on #173: Tests/frontend failed at typecheck, so Vitest never ran; Generated bindings, Static/vulnerability, Android, Browser, Linux, Windows and targeted race passed; WebKit/iOS/Darwin were cancelled; Windows Store skipped. Records run 48309172243 on #177: frontend typecheck/lint passed and Vitest ran 2,528 tests (2,519 passed, nine C-U3-7 failures); frontend build and Go tests/vet skipped after the test failure; race, Linux, Windows, Android, Static, bindings and Browser passed; WebKit/iOS/Darwin cancelled; Store skipped. Also records reviewer run 48304064489 on #167 cancelled after Generated bindings alone passed because the reviewer-only commit missed [skip ci].
+- **Code changes:** Reconciles run 48307613860 on #174: Tests/frontend failed at typecheck, so Vitest never ran; Generated bindings, Static/vulnerability, Android, Browser, Linux, Windows and targeted race passed; WebKit/iOS/Darwin were cancelled; Windows Store skipped. Records run 48309172243 on #178: frontend typecheck/lint passed and Vitest ran 2,528 tests (2,519 passed, nine C-U3-7 failures); frontend build and Go tests/vet skipped after the test failure; race, Linux, Windows, Android, Static, bindings and Browser passed; WebKit/iOS/Darwin cancelled; Store skipped. Also records reviewer run 48304064489 on #167 cancelled after Generated bindings alone passed because the reviewer-only commit missed [skip ci].
 - **Root cause / motivation:** Separate the first test-only batch compile failure from the corrected behavioral baseline. Owner requires test-first failures to be demonstrated before implementation.
-- **Status:** **CI evidence/recovery only; no product code changed.** The C-U3-7 baseline is demonstrated by nine expected frontend failures on #177; #173's run never reached Vitest.
+- **Status:** **CI evidence/recovery only; no product code changed.** The C-U3-7 baseline is demonstrated by nine expected frontend failures on #178; #174's run never reached Vitest.
 - **Classification:** CI evidence; session recovery; handover.
 - **Pros:** Exact-head result attribution and distinction between test compile failure and behavioral failures.
 - **Cons / risks:** Go test/vet and production frontend build were skipped after Vitest failure; platform coverage was incomplete/cancelled. The implementation batch must prove tests green.
-- **Tests / validation:** Run 48309172243 on #177: 2,519/2,528 Vitest pass, nine expected C-U3-7 failures; completed race/Linux/Windows/Android/static/bindings/browser pass; Darwin/iOS/WebKit cancelled.
-- **Follow-up:** #178 adds Settings preference; #180 implements the shared review path; #182/#183 handle the implementation typecheck issue.
+- **Tests / validation:** Run 48309172243 on #178: 2,519/2,528 Vitest pass, nine expected C-U3-7 failures; completed race/Linux/Windows/Android/static/bindings/browser pass; Darwin/iOS/WebKit cancelled.
+- **Follow-up:** #179 adds Settings preference; #181 implements the shared review path; #183/#184 handle the implementation typecheck issue.
 
-## Commit #180 — implement one mixed review session for browser Files, data URIs and URLs
+## Commit #181 — implement one mixed review session for browser Files, data URIs and URLs
 
 - **SHA:** [fdb187663231b56de3af56487513f0cb91c9efa1](https://github.com/silicon-valley-mafia/TDrive/commit/fdb187663231b56de3af56487513f0cb91c9efa1)
 - **Message:** C-U3-7: review dropped and pasted browser items
@@ -2540,59 +2540,59 @@ Every commit has its own record. File paths and behavioral changes below are tak
   
   Adds activeBrowserImportReviewSession holding folder/destination identity and the mixed review items. New intake appends only if folder, drive, personal destination and generation still match; otherwise it discards new source refs with a warning. The session caps at 20 and discards overflow. On confirmation, selected IDs govern which source refs survive; removed sources are discarded; selected refs are taken once and converted to the existing browser File/data-URI upload items. Cancel, destination change, errors and completion discard remaining source references. File/data-URI mode consults Settings: review is default, immediate mode retains the old importer. URL drops and typed URL import remain review-first in either setting. A second drop while the modal is open appends to the same review.
 - **Root cause / motivation:** Implements C-U3-7 owner ruling: browser File/clipboard/data URI inputs should default to review, with explicit immediate mode; URLs remain reviewed; selection/removal and Cancel cleanup work; close-together drops merge into one review.
-- **Status:** **Core review-session and preference routing implemented, but exact-head CI did not validate it.** Run 48321415193 on #180 failed Tests/frontend typecheck because url_import_progress event fields are unknown and were passed into a numeric progress callback. #182 normalizes the event boundary; no post-fix passing run is present by #183.
+- **Status:** **Core review-session and preference routing implemented, but exact-head CI did not validate it.** Run 48321415193 on #181 failed Tests/frontend typecheck because url_import_progress event fields are unknown and were passed into a numeric progress callback. #183 normalizes the event boundary; no post-fix passing run is present by #184.
 - **Classification:** New UX feature; state/lifecycle management; import orchestration; source-reference ownership; tests.
 - **Pros:** One mixed modal/session; destination identity validation; source payloads are referenced instead of duplicated in renderer memory; Cancel releases references without starting backend upload; URLs and Files/data-URI share existing queue and uploader; immediate mode preserves backwards compatibility.
 - **Cons / risks:** Browser File/data-URI “staging” at review time is an in-memory source reference registry, not a backend disk stage; actual bounded chunked backend staging begins after confirmation. References can remain alive while the modal remains open, although item count is capped at 20. URL IDs use Date.now plus a local sequence, not crypto.randomUUID, so F3 stable UUID semantics remain open. The singleton session and destination generation checks need auditing on force-close, selection busy, destination switch and stage failure. Mixed-append, count-overflow and destination-change cleanup need full test coverage.
 - **Tests / validation:** Adds browser-file-import unit tests for one-shot File reference take and data-URI source discard without invoking backend begin. C-U3-7 test-first suite covers Cancel, no acquisition before confirm, immediate File/data URI, URL review in immediate mode, URL/File append, removed URL selection and Settings persistence. Run 48321415193 failed frontend typecheck at transfers.ts:775 (unknown event values); Vitest, lint/build and Go tests/vet were skipped. Generated bindings passed; other jobs were in progress/queued. No local full Vitest run claimed.
-- **Follow-up:** #181 records the exact blocker; #182 coerces progress event values; #183 records correction. Validate the fixed head before marking C-U3-7 complete.
+- **Follow-up:** #182 records the exact blocker; #183 coerces progress event values; #184 records correction. Validate the fixed head before marking C-U3-7 complete.
 
-## Commit #181 — record mixed browser review implementation and exact-head CI blocker
+## Commit #182 — record mixed browser review implementation and exact-head CI blocker
 
 - **SHA:** [015f2111defca87a4ef18711eba24a07aaf321b3](https://github.com/silicon-valley-mafia/TDrive/commit/015f2111defca87a4ef18711eba24a07aaf321b3)
 - **Message:** U3: record mixed browser review implementation state [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:15:49 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records #180 implementation scope: File/data URI source references in a bounded in-memory map; URL/File/data URI entries share an appendable modal; confirmation routes selected items through existing queue/Activity; URL lists remain review-first in either setting; File/data URI can use immediate mode. Records tests for one-shot source ownership and data-URI cancellation without backend staging. Captures workflow 48321415193 on exact #180 head: frontend typecheck failed because URL progress event fields received at runtime are unknown and were passed to a numeric progress callback; lint, Vitest, frontend build and Go tests/vet were skipped. Generated bindings passed; Android/race/WebKit/static/Windows/Browser/Linux were running; Darwin/iOS queued.
+- **Code changes:** Records #181 implementation scope: File/data URI source references in a bounded in-memory map; URL/File/data URI entries share an appendable modal; confirmation routes selected items through existing queue/Activity; URL lists remain review-first in either setting; File/data URI can use immediate mode. Records tests for one-shot source ownership and data-URI cancellation without backend staging. Captures workflow 48321415193 on exact #181 head: frontend typecheck failed because URL progress event fields received at runtime are unknown and were passed to a numeric progress callback; lint, Vitest, frontend build and Go tests/vet were skipped. Generated bindings passed; Android/race/WebKit/static/Windows/Browser/Linux were running; Darwin/iOS queued.
 - **Root cause / motivation:** Mandatory rolling handover and exact-head CI record before more changes accumulate.
 - **Status:** **Documentation/CI evidence only; no product code fix.** C-U3-7 implementation remains unvalidated because typecheck blocked the main job.
 - **Classification:** CI evidence; session handover.
 - **Pros:** Separates implementation inventory from tests that actually ran; records the exact blocker.
 - **Cons / risks:** Main test/build stages were skipped; in-progress/queued jobs are not pass results.
 - **Tests / validation:** Run 48321415193 typecheck failure at transfers.ts:775; Generated bindings pass, other matrix jobs in progress/queued at snapshot.
-- **Follow-up:** #182 normalizes runtime progress values; #183 records fix and next batch count.
+- **Follow-up:** #183 normalizes runtime progress values; #184 records fix and next batch count.
 
-## Commit #182 — normalize URL progress event values at the browser review boundary
+## Commit #183 — normalize URL progress event values at the browser review boundary
 
 - **SHA:** [953cdafe981e7b7fc65d28777ec2654253b35cab](https://github.com/silicon-valley-mafia/TDrive/commit/953cdafe981e7b7fc65d28777ec2654253b35cab)
 - **Message:** C-U3-7: normalize browser URL progress event bytes [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:17:42 UTC
 - **Files:** frontend/src/modules/transfers.ts only.
 - **Code changes:** Changes the url_import_progress callback inside browserReviewItemToUpload to coerce received/total into nonnegative numbers using Math.max(0, Number(value) || 0) before calling the typed BrowserImportProgress callback. Keeps the same event subscription and finally unsubscription around ImportURLToDriveFS.
-- **Root cause / motivation:** #180 TypeScript compile failure: runtime event tuple fields are unknown but BrowserImportProgress expects numbers.
-- **Status:** **Type boundary correction implemented; no post-fix CI result yet in #183.**
+- **Root cause / motivation:** #181 TypeScript compile failure: runtime event tuple fields are unknown but BrowserImportProgress expects numbers.
+- **Status:** **Type boundary correction implemented; no post-fix CI result yet in #184.**
 - **Classification:** TypeScript compile fix; runtime event validation.
 - **Pros:** Makes the event boundary explicit and prevents negative, NaN or nonnumeric values from reaching progress UI.
 - **Cons / risks:** Numeric strings are coerced; invalid values collapse to zero rather than erroring. This does not prove progress is monotonic or total semantics correct.
-- **Tests / validation:** No tests changed; skip-CI code commit 1/4 of the next batch. No new CI result in the source log through #183.
-- **Follow-up:** #183 records the correction; next code commit in the batch must be #4 and trigger the single CI run under owner rule.
+- **Tests / validation:** No tests changed; skip-CI code commit 1/4 of the next batch. No new CI result in the source log through #184.
+- **Follow-up:** #184 records the correction; next code commit in the batch must be #4 and trigger the single CI run under owner rule.
 
-## Commit #183 — record progress-event typecheck correction and rolling state
+## Commit #184 — record progress-event typecheck correction and rolling state
 
 - **SHA:** [69ea5bacce59485ab69d6c7eeefc371966cedbec](https://github.com/silicon-valley-mafia/TDrive/commit/69ea5bacce59485ab69d6c7eeefc371966cedbec)
 - **Message:** U3: record progress event typecheck correction [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:18:19 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records #180's exact-head typecheck failure, #182's numeric conversion and current source head #182. Sets the next action to inspect remaining review-session ownership/tests and validate the four-code-commit batch. Repeats that a passing result must not be claimed until the main job reaches Vitest and Go tests/vet.
+- **Code changes:** Records #181's exact-head typecheck failure, #183's numeric conversion and current source head #183. Sets the next action to inspect remaining review-session ownership/tests and validate the four-code-commit batch. Repeats that a passing result must not be claimed until the main job reaches Vitest and Go tests/vet.
 - **Root cause / motivation:** Rolling session state after the narrowly scoped TypeScript correction.
-- **Status:** **Documentation/CI handover only; no product code change.** The #182 fix is not yet validated by a later run.
+- **Status:** **Documentation/CI handover only; no product code change.** The #183 fix is not yet validated by a later run.
 - **Classification:** CI evidence; session recovery.
 - **Pros:** Preserves the exact blocker, corrected head and CI cadence.
 - **Cons / risks:** C-U3-7 suite remains unverified after the compile repair. Later code changes in the current batch must be included in the one allowed CI-triggering commit.
-- **Tests / validation:** Run 48321415193 on #180 failed typecheck; #182 addresses it. No post-fix CI result in this log entry; historical workflow fetch returned no run objects in this audit.
-- **Follow-up:** Continue with #184. Owner budget: code commits #178, #180 and #182 are first three of current batch; next code commit is fourth and should trigger CI. Review-only commits use [skip ci].
+- **Tests / validation:** Run 48321415193 on #181 failed typecheck; #183 addresses it. No post-fix CI result in this log entry; historical workflow fetch returned no run objects in this audit.
+- **Follow-up:** Continue with #185. Owner budget: code commits #179, #181 and #183 are first three of current batch; next code commit is fourth and should trigger CI. Review-only commits use [skip ci].
 
-## Commit #184 — add mounted mixed-review modal coverage
+## Commit #185 — add mounted mixed-review modal coverage
 
 - **SHA:** [d4a9914d16b5054989f5b7f826b32d0463df8644](https://github.com/silicon-valley-mafia/TDrive/commit/d4a9914d16b5054989f5b7f826b32d0463df8644)
 - **Message:** C-U3-7: test mixed URL import review modal [skip ci]
@@ -2600,29 +2600,29 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** new frontend/src/ui/modals/url-import-modal.dom.test.ts.
 - **Code changes:** Adds a mounted Svelte DOM test suite for UrlImportModal. The primary test opens the modal with a staged File item and URL item, verifies both appear and the count is two, appends a staged data-URI item through appendURLImportReviewItems, verifies the count becomes three, removes the URL row through its Remove URL accessible name, then confirms and asserts only the remaining File/data-URI entries are returned to onConfirm. A second test opens with a staged File and clicks Cancel, asserting onCancel is invoked and onConfirm is not.
 - **Root cause / motivation:** Previous C-U3-7 transfer tests used mocked modal functions and did not exercise the real mixed-items Svelte modal, append controller, row removal or confirm payload.
-- **Status:** **Mounted modal integration coverage added; production code was already present in #180.** This test is intended to expose defects in the actual component/controller integration.
+- **Status:** **Mounted modal integration coverage added; production code was already present in #181.** This test is intended to expose defects in the actual component/controller integration.
 - **Classification:** Integration/regression tests; modal UX; review-session acceptance.
 - **Pros:** Verifies real render/count/append/remove/confirm behavior and not just mocked call routing; includes an explicit Cancel path.
 - **Cons / risks:** Does not itself test the transfer session's browser source map or backend stage cleanup. The test's direct call to appendURLImportReviewItems exercises the controller but not a real WebView second drop.
-- **Tests / validation:** [skip ci]. The prior exact-head run 48321415193 on #180 failed at typecheck; no CI result for this new mounted test is included here.
-- **Follow-up:** #185 records the mounted tests; #186 adds the 20-source map limit test; #188 is the fourth code commit in the batch and triggers CI.
+- **Tests / validation:** [skip ci]. The prior exact-head run 48321415193 on #181 failed at typecheck; no CI result for this new mounted test is included here.
+- **Follow-up:** #186 records the mounted tests; #187 adds the 20-source map limit test; #189 is the fourth code commit in the batch and triggers CI.
 
-## Commit #185 — record mounted mixed-review coverage and batch count
+## Commit #186 — record mounted mixed-review coverage and batch count
 
 - **SHA:** [cd53df9e961a2b94e2a19967b0bbd796ce12e803](https://github.com/silicon-valley-mafia/TDrive/commit/cd53df9e961a2b94e2a19967b0bbd796ce12e803)
 - **Message:** U3: record mounted mixed review tests [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:21:14 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Adds a rolling-state note that #184 introduced mounted Svelte modal tests for mixed File/URL/data-URI display, append, removal, confirm payload and Cancel callback. Records code commit 2/4 in the current CI batch (#182 progress fix and #184 modal test), identifies #186 as the next source-cap test, and reiterates the older #180 CI progress state.
+- **Code changes:** Adds a rolling-state note that #185 introduced mounted Svelte modal tests for mixed File/URL/data-URI display, append, removal, confirm payload and Cancel callback. Records code commit 2/4 in the current CI batch (#183 progress fix and #185 modal test), identifies #187 as the next source-cap test, and reiterates the older #181 CI progress state.
 - **Root cause / motivation:** Required rolling handover after push and preservation of the next bounded action.
 - **Status:** **Documentation only; no product code changed.**
 - **Classification:** Session/CI handover; test progress record.
 - **Pros:** Keeps the four-code-commit cadence explicit and distinguishes mounted tests from transfer-layer tests.
 - **Cons / risks:** It does not report a new test result; run 48321415193 remains a prior-head failure.
 - **Tests / validation:** No code or tests changed; skip-CI appropriate.
-- **Follow-up:** #186 adds bounded source-map capacity coverage; #188 updates the generic limit message and triggers the batch run.
+- **Follow-up:** #187 adds bounded source-map capacity coverage; #189 updates the generic limit message and triggers the batch run.
 
-## Commit #186 — test the maximum retained browser review-source count
+## Commit #187 — test the maximum retained browser review-source count
 
 - **SHA:** [1b280eea24f245e3526ab443552cf5ba101ae390](https://github.com/silicon-valley-mafia/TDrive/commit/1b280eea24f245e3526ab443552cf5ba101ae390)
 - **Message:** C-U3-7: test browser review source limit [skip ci]
@@ -2630,44 +2630,44 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** frontend/src/modules/browser-file-import.test.ts only.
 - **Code changes:** Adds a test that retains 20 browser File references through stageBrowserFileForReview, asserts the 21st throws a limit error, then discards all 20 in a finally block and proves a new source can be staged and taken. This exercises the module's in-memory map bound and release behavior.
 - **Root cause / motivation:** The review modal caps the mixed list at 20, but the new source-reference map also needs an independent resource bound so callers cannot retain arbitrarily many large File objects before they are appended to the modal/session.
-- **Status:** **Test added; the expected cap exists in #180, but the new assertion expects a generic error string that the code still phrases as a 20-URL limit.** #188 corrects the wording.
+- **Status:** **Test added; the expected cap exists in #181, but the new assertion expects a generic error string that the code still phrases as a 20-URL limit.** #189 corrects the wording.
 - **Classification:** Resource-bound test; memory/lifecycle regression.
 - **Pros:** Verifies the map cap and that discarding references releases capacity; uses cleanup in finally to avoid test pollution.
 - **Cons / risks:** The test only checks source count, not byte totals or stale sources after a forced modal teardown. It depends on the module-level map being clean between tests; each created source is discarded.
 - **Tests / validation:** [skip ci]. No local Vitest result claimed. The source agent log identifies the message mismatch and next correction.
-- **Follow-up:** #187 records the expected wording change; #188 makes the production error accurately describe review items rather than URLs.
+- **Follow-up:** #188 records the expected wording change; #189 makes the production error accurately describe review items rather than URLs.
 
-## Commit #187 — record browser review source-cap regression and wording correction
+## Commit #188 — record browser review source-cap regression and wording correction
 
 - **SHA:** [fe5cb5ef7770fb1607c274ce1dfdc796db493c32](https://github.com/silicon-valley-mafia/TDrive/commit/fe5cb5ef7770fb1607c274ce1dfdc796db493c32)
 - **Message:** U3: record browser review source cap regression [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:22:24 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Adds a state note for #186: the test expects “The review is limited to 20 items.” while current browser-file-import source code still reports “The import list is limited to 20 URLs.” The exact next change is a wording correction, and that string must be put in the localization backlog. Records that #186 is code commit 3/4 after run 48321415193; the fourth commit should trigger CI.
+- **Code changes:** Adds a state note for #187: the test expects “The review is limited to 20 items.” while current browser-file-import source code still reports “The import list is limited to 20 URLs.” The exact next change is a wording correction, and that string must be put in the localization backlog. Records that #187 is code commit 3/4 after run 48321415193; the fourth commit should trigger CI.
 - **Root cause / motivation:** The same 20-item ceiling applies to File/data-URI source references, not merely URL entries, so the old URL-only wording is inaccurate.
-- **Status:** **Documentation only; wording defect remains until #188.**
+- **Status:** **Documentation only; wording defect remains until #189.**
 - **Classification:** CI handover; UX copy correction; localization tracking.
 - **Pros:** Prevents URL-specific copy from leaking into mixed File review flows; keeps the upcoming CI trigger and exact correction clear.
 - **Cons / risks:** String change must be added to “Strings to localize”; no behavior is modified by this log.
-- **Tests / validation:** No source test execution claimed. The prior run 48321415193 still fails at the earlier progress event typecheck on #180.
-- **Follow-up:** #188 fixes the message and records it for localization; run the current four-code batch after that fourth code commit.
+- **Tests / validation:** No source test execution claimed. The prior run 48321415193 still fails at the earlier progress event typecheck on #181.
+- **Follow-up:** #189 fixes the message and records it for localization; run the current four-code batch after that fourth code commit.
 
-## Commit #188 — correct browser review source-limit wording
+## Commit #189 — correct browser review source-limit wording
 
 - **SHA:** [720406c5eae77842b4642cd0e5464ec30745b075](https://github.com/silicon-valley-mafia/TDrive/commit/720406c5eae77842b4642cd0e5464ec30745b075)
 - **Message:** C-U3-7: clarify browser review source limit
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:23:24 UTC
 - **Files:** .review/AGENT-LOG.md; frontend/src/modules/browser-file-import.ts.
 - **Code changes:** Changes the overflow error thrown by createBrowserFileReviewStage from “The import list is limited to 20 URLs.” to “The review is limited to 20 items.” The log adds the exact string to the localization queue. No limit value or source-map behavior changes.
-- **Root cause / motivation:** #186's regression accurately distinguishes the generic mixed-review source map from the URL-only parser list; previous message was misleading for File and data-URI items.
-- **Status:** **Targeted UX wording defect fixed in source.** This is the fourth code commit in the batch after #182/#184/#186 and is the CI-triggering head.
+- **Root cause / motivation:** #187's regression accurately distinguishes the generic mixed-review source map from the URL-only parser list; previous message was misleading for File and data-URI items.
+- **Status:** **Targeted UX wording defect fixed in source.** This is the fourth code commit in the batch after #183/#185/#187 and is the CI-triggering head.
 - **Classification:** UX copy bug fix; localization backlog.
 - **Pros:** Error copy now describes the actual capped resource regardless of source type; the limit remains 20 and the source map release behavior is unchanged.
 - **Cons / risks:** New English copy still needs locale catalog translations; any consumers that match exact error strings should be reviewed, although the source primarily surfaces the message to users.
-- **Tests / validation:** Test from #186 expects this new wording. No CI result for the #188 head is included through #188 itself; the next reviewer/log commit should record the triggered workflow.
-- **Follow-up:** #189 starts the next test/code batch with dashboard teardown cancellation; inspect the CI triggered by #188 before claiming the source-cap and modal integration tests pass.
+- **Tests / validation:** Test from #187 expects this new wording. No CI result for the #189 head is included through #189 itself; the next reviewer/log commit should record the triggered workflow.
+- **Follow-up:** #190 starts the next test/code batch with dashboard teardown cancellation; inspect the CI triggered by #189 before claiming the source-cap and modal integration tests pass.
 
-## Commit #189 — test cancellation of a pending mixed review when the dashboard unmounts
+## Commit #190 — test cancellation of a pending mixed review when the dashboard unmounts
 
 - **SHA:** [937d549de8493c6a5bddc0ed45162e0022dc2657](https://github.com/silicon-valley-mafia/TDrive/commit/937d549de8493c6a5bddc0ed45162e0022dc2657)
 - **Message:** C-U3-7: test review cancellation on dashboard teardown [skip ci]
@@ -2675,29 +2675,29 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** frontend/src/ui/modals/url-import-modal.dom.test.ts only.
 - **Code changes:** Makes the test component handle being explicitly unmounted within a test by changing the component variable to nullable and guarding the common afterEach unmount. Adds a mounted test that opens a pending URL review modal, unmounts its Svelte component to simulate dashboard teardown, and asserts the modal's onCancel callback is called once while onConfirm is never called.
 - **Root cause / motivation:** The review session owns in-memory browser File/data-URI references while the modal is open. A dashboard/transfer-surface teardown must cancel the pending review, otherwise its Promise can remain unresolved and retained sources can survive the view that owned them.
-- **Status:** **Test-first teardown regression added; production modal lifecycle fix follows in #190.**
+- **Status:** **Test-first teardown regression added; production modal lifecycle fix follows in #191.**
 - **Classification:** Test-first lifecycle regression; modal teardown.
 - **Pros:** Tests component destruction rather than only the visible Cancel button, covering an important unmount path.
 - **Cons / risks:** The DOM test directly unmounts the component; the higher-level dashboard/drive transition still needs integration coverage to prove the real teardown order.
 - **Tests / validation:** [skip ci], code commit 1 in the next four-code-commit batch. No local Vitest run.
-- **Follow-up:** #190 binds onDestroy to the existing Cancel path; #191 tests runtime progress delivery through event flush.
+- **Follow-up:** #191 binds onDestroy to the existing Cancel path; #192 tests runtime progress delivery through event flush.
 
-## Commit #190 — cancel pending URL review when the modal component is destroyed
+## Commit #191 — cancel pending URL review when the modal component is destroyed
 
 - **SHA:** [e9d61f52a57ab6c4b7c6e91067738b7aca7af45c](https://github.com/silicon-valley-mafia/TDrive/commit/e9d61f52a57ab6c4b7c6e91067738b7aca7af45c)
 - **Message:** C-U3-7: cancel review when modal is destroyed [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:26:58 UTC
 - **Files:** frontend/src/ui/modals/UrlImportModal.svelte only.
 - **Code changes:** Imports Svelte onDestroy and registers onDestroy(onCancel). When the modal component is destroyed, it now invokes the same cancellation callback as the explicit Cancel button, settling the pending modal Promise with null so the review-session finally path discards any still-owned browser sources.
-- **Root cause / motivation:** #189's test-first unmount case found a pending review could be destroyed by dashboard teardown without resolving the URL modal controller promise or releasing source references.
+- **Root cause / motivation:** #190's test-first unmount case found a pending review could be destroyed by dashboard teardown without resolving the URL modal controller promise or releasing source references.
 - **Status:** **Lifecycle fix implemented in source; validation is pending in the current CI batch.**
 - **Classification:** Bug fix; component lifecycle; cancellation cleanup.
 - **Pros:** Reuses the existing Cancel semantics rather than creating a second teardown-only code path; allows the caller's finally cleanup to run.
 - **Cons / risks:** onDestroy may also run after an explicit Cancel has already settled the Promise; the modal controller's pending callback must be idempotent/cleared, which should be verified by tests. A higher-level teardown test remains useful.
-- **Tests / validation:** No test diff in this commit; it implements #189. [skip ci], code commit 2/4. No local test run.
-- **Follow-up:** #191 adds a URL progress event-flush regression; the fourth code commit in this batch should carry the CI run.
+- **Tests / validation:** No test diff in this commit; it implements #190. [skip ci], code commit 2/4. No local test run.
+- **Follow-up:** #192 adds a URL progress event-flush regression; the fourth code commit in this batch should carry the CI run.
 
-## Commit #191 — test that URL progress survives Wails event flush
+## Commit #192 — test that URL progress survives Wails event flush
 
 - **SHA:** [340164604907e8b29e7161bde207610659d15af3](https://github.com/silicon-valley-mafia/TDrive/commit/340164604907e8b29e7161bde207610659d15af3)
 - **Message:** C-U3-7: test URL progress survives event flush [skip ci]
@@ -2710,39 +2710,39 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Tests progress during the event-flush boundary rather than only while the backend call is pending; protects the progress UI for URL entries selected through the mixed browser review session.
 - **Cons / risks:** The test assumes FlushEvents delivers the event before the events_flushed notification. The existing event subscription helper's exact ordering and listener cleanup semantics need to be read before changing production behavior.
 - **Tests / validation:** [skip ci], code commit 3/4 in the current batch. No local Vitest execution claimed.
-- **Follow-up:** #192 should add the fourth code change, triggering CI under the owner budget; inspect source listener and FlushEvents ordering before applying any progress-subscription fix.
+- **Follow-up:** #193 should add the fourth code change, triggering CI under the owner budget; inspect source listener and FlushEvents ordering before applying any progress-subscription fix.
 
-## Commit #192 — keep URL progress subscribed through the Wails event flush and remove the legacy URL-only runner
+## Commit #193 — keep URL progress subscribed through the Wails event flush and remove the legacy URL-only runner
 
 - **SHA:** [4761c5cd03f5bba222a415fe31964b09d7e36024](https://github.com/silicon-valley-mafia/TDrive/commit/4761c5cd03f5bba222a415fe31964b09d7e36024)
 - **Message:** C-U3-7: keep URL progress listener through event flush
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:32:32 UTC
 - **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.ts.
 - **Code changes:** Adds optional progress subscription to BrowserImportItem. URL review rows now provide a subscription function separately from their upload function. The shared uploadBrowserBatch subscribes before starting the operation, executes the bridge inside withEventsDelivered, and unsubscribes in finally only after queued Wails events have flushed. Moves shared progress accounting into that one runner for URL, browser File and data-URI entries. Removes the obsolete uploadURLBatch / enqueueURLImportItems path (approximately 190 lines), including its duplicate cancellation, Activity status, batch context, failure summary and queue handling. Removes the now-unused URLImportItem import.
-- **Root cause / motivation:** #191 introduces a test showing Wails may flush runtime events after the bridge Promise resolves. The prior URL adapter used Promise.finally to unsubscribe, risking loss of the last progress event. The older URL-only runner duplicated the new common runner.
-- **Status:** **Progress listener lifecycle fix and runner consolidation implemented; this head's CI later exposed summary and test-isolation failures corrected by #194.**
+- **Root cause / motivation:** #192 introduces a test showing Wails may flush runtime events after the bridge Promise resolves. The prior URL adapter used Promise.finally to unsubscribe, risking loss of the last progress event. The older URL-only runner duplicated the new common runner.
+- **Status:** **Progress listener lifecycle fix and runner consolidation implemented; this head's CI later exposed summary and test-isolation failures corrected by #195.**
 - **Classification:** Bug fix; orchestration refactor; progress event lifecycle; dead-code removal.
 - **Pros:** Listener lifetime now follows event-flush completion; URL and browser sources share one runner, cancellation policy, progress accounting and cleanup.
-- **Cons / risks:** Every future event-backed source must subscribe before upload and remain subscribed through the flush. URL-only summary behavior needs to be retained after consolidation; #194 adds source-kind classification.
-- **Tests / validation:** #191 adds a progress-through-flush regression. CI 48325124145 on this head later recorded TypeScript/lint passing but Vitest failing three tests (2,532 passed / 3 failed): URL-only summary text and two tests affected by persisted immediate-mode leakage. Frontend build and Go tests/vet were skipped. Browser, generated bindings, static and Android passed; race/Linux/Windows were still running and Apple/WebKit queued at that snapshot. No local full suite claimed.
-- **Follow-up:** #193 adds mounted staged-row removal coverage; #194 fixes URL summary and preference test isolation; #195 records the CI cadence deviation.
+- **Cons / risks:** Every future event-backed source must subscribe before upload and remain subscribed through the flush. URL-only summary behavior needs to be retained after consolidation; #195 adds source-kind classification.
+- **Tests / validation:** #192 adds a progress-through-flush regression. CI 48325124145 on this head later recorded TypeScript/lint passing but Vitest failing three tests (2,532 passed / 3 failed): URL-only summary text and two tests affected by persisted immediate-mode leakage. Frontend build and Go tests/vet were skipped. Browser, generated bindings, static and Android passed; race/Linux/Windows were still running and Apple/WebKit queued at that snapshot. No local full suite claimed.
+- **Follow-up:** #194 adds mounted staged-row removal coverage; #195 fixes URL summary and preference test isolation; #196 records the CI cadence deviation.
 
-## Commit #193 — add mounted test for removing a staged File before confirmation
+## Commit #194 — add mounted test for removing a staged File before confirmation
 
 - **SHA:** [9b19cc600664cf5651cd80be2ed5abef9517abf2](https://github.com/silicon-valley-mafia/TDrive/commit/9b19cc600664cf5651cd80be2ed5abef9517abf2)
 - **Message:** C-U3-7: test removing staged files from review
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:36:42 UTC
 - **Files:** .review/AGENT-LOG.md; frontend/src/ui/modals/url-import-modal.dom.test.ts.
 - **Code changes:** Adds a mounted modal test with a staged File row and a URL row. Clicking the File row's accessible Remove control must remove its name from the modal, preserve the URL entry, and cause onConfirm to return only the URL.
-- **Root cause / motivation:** #184 tested URL row removal; the staged File/data-URI branch additionally owns a source-map token and must be excluded from confirmation when removed.
-- **Status:** **Modal selection test added; it checks confirm payload but not immediate release of the source-map reference.** #198 later adds that resource-lifecycle behavior.
+- **Root cause / motivation:** #185 tested URL row removal; the staged File/data-URI branch additionally owns a source-map token and must be excluded from confirmation when removed.
+- **Status:** **Modal selection test added; it checks confirm payload but not immediate release of the source-map reference.** #199 later adds that resource-lifecycle behavior.
 - **Classification:** Mounted integration test; selection/removal regression.
 - **Pros:** Tests the actual Svelte modal and confirm payload for a mixed source list.
 - **Cons / risks:** At this point, the backing File object can remain in the in-memory map until the overall review session ends.
-- **Tests / validation:** No skip-CI marker, so this commit triggered run 48325978725 (source log #195). Its test job repeated the three pre-existing failures reported for #192; no new failure was attributed to this test.
-- **Follow-up:** #194 fixes summary wording and test storage isolation; #198 makes source release immediate on removal.
+- **Tests / validation:** No skip-CI marker, so this commit triggered run 48325978725 (source log #196). Its test job repeated the three pre-existing failures reported for #193; no new failure was attributed to this test.
+- **Follow-up:** #195 fixes summary wording and test storage isolation; #199 makes source release immediate on removal.
 
-## Commit #194 — preserve URL-specific summaries and isolate drop-mode state in transfer tests
+## Commit #195 — preserve URL-specific summaries and isolate drop-mode state in transfer tests
 
 - **SHA:** [a788c61ddf0a2506a653b3a6334e8bb6e05e8950](https://github.com/silicon-valley-mafia/TDrive/commit/a788c61ddf0a2506a653b3a6334e8bb6e05e8950)
 - **Message:** C-U3-7: preserve URL summaries and isolate drop preference tests
@@ -2750,44 +2750,44 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts; frontend/src/modules/transfers.ts.
 - **Code changes:** Adds sourceKind (URL, File or data URI) to BrowserImportItem and assigns it in each adapter. Failure notification now distinguishes URL-only lists, which retain URL-specific title/body, from mixed/File/data-URI batches, which use browser-item wording. Adds localStorage mode reset before each transfer DOM test so an immediate-mode preference from one test does not leak into tests expecting the review default.
 - **Root cause / motivation:** Run 48325124145 exposed three failures: URL-only batches received browser-item wording, and immediate-mode localStorage leaked into later browser File/URL tests.
-- **Status:** **Source/test fixes implemented, but the exact-head workflow was still in progress when #195 recorded it.**
+- **Status:** **Source/test fixes implemented, but the exact-head workflow was still in progress when #196 recorded it.**
 - **Classification:** User-facing bug fix; test isolation; source classification.
 - **Pros:** Preserves stable URL-only error text after runner consolidation; makes tests independent of stored mode from prior test cases.
 - **Cons / risks:** Source-kind tagging must be updated if more BrowserImportItem kinds are introduced. Immediate-mode tests must opt in explicitly; absent setting is now review.
 - **Tests / validation:** Commit triggered run 48326924551 because it also lacked skip-CI, contributing to a CI budget deviation. That run was still in progress at the recorded checkpoint; no full green result claimed.
-- **Follow-up:** #195 records process deviation; #196 hardens modal destroy cancellation; #198/#199 release source refs on row removal.
+- **Follow-up:** #196 records process deviation; #197 hardens modal destroy cancellation; #199/#200 release source refs on row removal.
 
-## Commit #195 — record unintended extra CI runs and current recovery state
+## Commit #196 — record unintended extra CI runs and current recovery state
 
 - **SHA:** [779f9d501481fa48436335de2aba72786616ef26](https://github.com/silicon-valley-mafia/TDrive/commit/779f9d501481fa48436335de2aba72786616ef26)
 - **Message:** U3: record CI budget deviation and latest recovery state [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:44:12 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records that #193 and #194 were both pushed without skip-CI, starting workflows 48325978725 and 48326924551 only two code commits apart. This violates the owner rule of no more than one workflow per four code commits. Reconciles run 48325124145 on #192: TypeScript/lint passed; Vitest failed three tests (2,532 pass / 3 fail) for URL-summary wording and mode leakage; frontend build/Go tests/vet skipped; Browser, bindings, static and Android passed; race/Linux/Windows were in progress and Apple/WebKit queued. Run 48325978725 on #193 repeated the pre-fix failures. Run 48326924551 on #194 was still in progress with no failure recorded at the last poll. Next workflow is to wait until four new code commits have accrued.
+- **Code changes:** Records that #194 and #195 were both pushed without skip-CI, starting workflows 48325978725 and 48326924551 only two code commits apart. This violates the owner rule of no more than one workflow per four code commits. Reconciles run 48325124145 on #193: TypeScript/lint passed; Vitest failed three tests (2,532 pass / 3 fail) for URL-summary wording and mode leakage; frontend build/Go tests/vet skipped; Browser, bindings, static and Android passed; race/Linux/Windows were in progress and Apple/WebKit queued. Run 48325978725 on #194 repeated the pre-fix failures. Run 48326924551 on #195 was still in progress with no failure recorded at the last poll. Next workflow is to wait until four new code commits have accrued.
 - **Root cause / motivation:** Preserve exact run/commit mapping and transparently record the CI scheduling error.
-- **Status:** **CI/process evidence only; no source behavior changed.** #194 had not yet received a final green result.
+- **Status:** **CI/process evidence only; no source behavior changed.** #195 had not yet received a final green result.
 - **Classification:** CI evidence; process governance; session handover.
 - **Pros:** Prevents false-green reporting and makes the next permitted validation point explicit.
 - **Cons / risks:** Extra workflows consumed CI capacity; in-progress and queued jobs are not passes.
 - **Tests / validation:** Source review log records results above; no code tests changed.
-- **Follow-up:** #196–#199 are the next code batch; #199 is identified in the source rolling log as its fourth code commit and intended CI trigger.
+- **Follow-up:** #197–#200 are the next code batch; #200 is identified in the source rolling log as its fourth code commit and intended CI trigger.
 
-## Commit #196 — cancel a pending review only when the modal is still open at destruction
+## Commit #197 — cancel a pending review only when the modal is still open at destruction
 
 - **SHA:** [3d356ab3614754589de5ac206322b1f0b1078f51](https://github.com/silicon-valley-mafia/TDrive/commit/3d356ab3614754589de5ac206322b1f0b1078f51)
 - **Message:** C-U3-7: cancel open modal through current destroy callback [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:45:36 UTC
 - **Files:** .review/AGENT-LOG.md; frontend/src/ui/modals/UrlImportModal.svelte.
-- **Code changes:** Replaces direct onDestroy(onCancel) from #190 with an onDestroy closure that checks the current reactive modal open state before invoking onCancel. Cancellation now occurs only if the modal remains open at destruction.
-- **Root cause / motivation:** #190 added teardown cancellation, but unconditional onDestroy(onCancel) can invoke Cancel after the user already confirmed or explicitly closed the modal.
+- **Code changes:** Replaces direct onDestroy(onCancel) from #191 with an onDestroy closure that checks the current reactive modal open state before invoking onCancel. Cancellation now occurs only if the modal remains open at destruction.
+- **Root cause / motivation:** #191 added teardown cancellation, but unconditional onDestroy(onCancel) can invoke Cancel after the user already confirmed or explicitly closed the modal.
 - **Status:** **Targeted lifecycle hardening implemented; exact CI validation pending.**
 - **Classification:** Bug fix; Svelte lifecycle; cancellation/idempotency.
 - **Pros:** Retains dashboard-teardown cleanup while avoiding cancellation after a completed confirmation.
 - **Cons / risks:** Correctness depends on the reactive open state being updated before component destruction. Tests should cover confirm then unmount, explicit cancel then unmount, and unmount while pending.
-- **Tests / validation:** No test diff; [skip ci], code commit 1/4 after the #194 workflow batch. No local Svelte run.
-- **Follow-up:** #197 isolates legacy immediate-mode tests; #198 releases source refs on row removal; #199 adds data-URI cleanup coverage.
+- **Tests / validation:** No test diff; [skip ci], code commit 1/4 after the #195 workflow batch. No local Svelte run.
+- **Follow-up:** #198 isolates legacy immediate-mode tests; #199 releases source refs on row removal; #200 adds data-URI cleanup coverage.
 
-## Commit #197 — pin legacy direct-import tests to explicit immediate mode
+## Commit #198 — pin legacy direct-import tests to explicit immediate mode
 
 - **SHA:** [b172d2a38c17e3b492dec18231afc31e84a2fb9f](https://github.com/silicon-valley-mafia/TDrive/commit/b172d2a38c17e3b492dec18231afc31e84a2fb9f)
 - **Message:** C-U3-7: pin legacy browser import tests to immediate mode [skip ci]
@@ -2799,70 +2799,70 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Test maintenance; compatibility regression.
 - **Pros:** Makes test intent explicit and avoids order/storage leakage.
 - **Cons / risks:** Future tests must choose review or immediate deliberately; missing preference now means review.
-- **Tests / validation:** [skip ci], code commit 2/4 after #194. No local suite run.
-- **Follow-up:** #198 consolidates row-removal handling and releases references; #199 tests data-URI source cleanup.
+- **Tests / validation:** [skip ci], code commit 2/4 after #195. No local suite run.
+- **Follow-up:** #199 consolidates row-removal handling and releases references; #200 tests data-URI source cleanup.
 
-## Commit #198 — release retained browser File/data-URI references immediately when a review row is removed
+## Commit #199 — release retained browser File/data-URI references immediately when a review row is removed
 
 - **SHA:** [f426c2a90d27a4b84e34a6449eaf4a986a8da528](https://github.com/silicon-valley-mafia/TDrive/commit/f426c2a90d27a4b84e34a6449eaf4a986a8da528)
 - **Message:** C-U3-7: release staged sources when review rows are removed [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:52:23 UTC
 - **Files:** .review/AGENT-LOG.md; frontend/src/modules/modals/url-import.ts; frontend/src/ui/modals/UrlImportModal.svelte; frontend/src/ui/modals/url-import-modal.dom.test.ts.
 - **Code changes:** Adds removeURLImportReviewItem(id) to the modal controller. It finds the row in the open payload and, for staged File/data-URI rows, calls discardBrowserFileReviewStage before removing it. The Svelte modal calls this helper first; typed URL rows continue to be removed by rewriting the URL textarea. Adds mounted test that creates a real File review source, removes the row, and checks takeBrowserFileReviewStage returns null immediately.
-- **Root cause / motivation:** #193 proved removed File rows were absent from the confirm payload, but their underlying File reference remained in the in-memory map until the overall review ended.
-- **Status:** **Immediate source-release behavior implemented for staged rows; data-URI counterpart is added in #199.**
+- **Root cause / motivation:** #194 proved removed File rows were absent from the confirm payload, but their underlying File reference remained in the in-memory map until the overall review ended.
+- **Status:** **Immediate source-release behavior implemented for staged rows; data-URI counterpart is added in #200.**
 - **Classification:** Lifecycle/resource cleanup fix; modal controller refactor; regression test.
 - **Pros:** Releases source memory as soon as the user removes the row, rather than waiting for Confirm/Cancel; centralizes row removal so callers share cleanup behavior.
 - **Cons / risks:** The helper returns false for a typed URL row, which remains handled by component textarea logic. Future source types must be recognized by the staged-source property and discarded here.
 - **Tests / validation:** Adds a File source map take-null test. [skip ci], code commit 3/4. No local Vitest run claimed.
-- **Follow-up:** #199 adds data-URI counterpart and is the fourth code commit/CI trigger in this batch.
+- **Follow-up:** #200 adds data-URI counterpart and is the fourth code commit/CI trigger in this batch.
 
-## Commit #199 — test immediate release of a removed data-URI review source
+## Commit #200 — test immediate release of a removed data-URI review source
 
 - **SHA:** [ad3fb33091493374bfada56b68c7b266373863db](https://github.com/silicon-valley-mafia/TDrive/commit/ad3fb33091493374bfada56b68c7b266373863db)
 - **Message:** C-U3-7: test releasing data URI sources on review removal
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:54:03 UTC
 - **Files:** .review/AGENT-LOG.md; frontend/src/ui/modals/url-import-modal.dom.test.ts.
-- **Code changes:** Adds the data-URI counterpart to #198's File source release test. It creates a staged image data URI, opens the modal with that row, removes it through the accessible Remove control, then asserts takeBrowserFileReviewStage returns null.
-- **Root cause / motivation:** The in-memory source registry retains both File objects and raw data-URI strings; #198 covered File only.
+- **Code changes:** Adds the data-URI counterpart to #199's File source release test. It creates a staged image data URI, opens the modal with that row, removes it through the accessible Remove control, then asserts takeBrowserFileReviewStage returns null.
+- **Root cause / motivation:** The in-memory source registry retains both File objects and raw data-URI strings; #199 covered File only.
 - **Status:** **Test-only regression added; exact-head CI result remains to be inspected.**
 - **Classification:** Regression test; source-reference lifecycle cleanup.
 - **Pros:** Verifies both staged browser source kinds release retained references when removed, not just on Cancel.
 - **Cons / risks:** The test proves map deregistration, not timing of JavaScript garbage collection. The map's cap is count-based rather than a byte-weighted cap; data-URI raw string size is bounded separately by the data-URI input validator.
-- **Tests / validation:** The source rolling log identifies this as code commit 4/4 and the intended CI-triggering push. No workflow result is in this commit. Earlier run 48326924551 on #194 had 2,532/2,536 Vitest passing with four legacy immediate-mode tests failing; #197 pins those tests to immediate and #198/#199 add source release tests. The new run on #199 must validate the combined fixes.
-- **Follow-up:** Inspect the exact-head workflow triggered by #199, including Vitest, Go tests/vet, race and all platform jobs, before marking C-U3-7 complete.
+- **Tests / validation:** The source rolling log identifies this as code commit 4/4 and the intended CI-triggering push. No workflow result is in this commit. Earlier run 48326924551 on #195 had 2,532/2,536 Vitest passing with four legacy immediate-mode tests failing; #198 pins those tests to immediate and #199/#200 add source release tests. The new run on #200 must validate the combined fixes.
+- **Follow-up:** Inspect the exact-head workflow triggered by #200, including Vitest, Go tests/vet, race and all platform jobs, before marking C-U3-7 complete.
 
-## Commit #200 — record review-session capacity reuse gap
+## Commit #201 — record review-session capacity reuse gap
 
 - **SHA:** [64e0b95c7234bf9c89298a2ee9ed74d70b5e5d83](https://github.com/silicon-valley-mafia/TDrive/commit/64e0b95c7234bf9c89298a2ee9ed74d70b5e5d83)
 - **Message:** U3: record review-session slot reuse follow-up [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:56:36 UTC
 - **Files:** .review/AGENT-LOG.md only.
 - **Code changes:** Adds a rolling-state finding that the open review session's internal items array still contains rows the user has removed from the visible modal. With 20 initial entries, removing one in the UI and then receiving another drop still leaves the session's capacity calculation at 20, so the new row is rejected as overflow. It specifies that the session must reconcile its items against the current modal payload's visible IDs before computing available capacity.
-- **Root cause / motivation:** #198/#199 release the retained source reference on row removal, but that cleanup does not automatically update the separate review-session array used for the 20-item cap.
-- **Status:** **Defect documented; no code fix in this commit.** #201 implements pruning and a 20→remove→append regression.
+- **Root cause / motivation:** #199/#200 release the retained source reference on row removal, but that cleanup does not automatically update the separate review-session array used for the 20-item cap.
+- **Status:** **Defect documented; no code fix in this commit.** #202 implements pruning and a 20→remove→append regression.
 - **Classification:** Bug-hunt finding; review-session state consistency; UX/resource-bound follow-up.
 - **Pros:** Separates source-reference cleanup from visible-list capacity accounting and provides a small deterministic reproduction.
 - **Cons / risks:** Without reconciliation, a removed row frees memory but not a logical slot; users cannot replace an item in a full open review.
-- **Tests / validation:** No tests changed; documentation-only. Source log identifies #201 as the fourth code commit after run 48326924551 and the planned CI trigger.
-- **Follow-up:** #201 filters session items by the currently visible modal IDs before accepting another batch.
+- **Tests / validation:** No tests changed; documentation-only. Source log identifies #202 as the fourth code commit after run 48326924551 and the planned CI trigger.
+- **Follow-up:** #202 filters session items by the currently visible modal IDs before accepting another batch.
 
-## Commit #201 — reclaim review capacity when a row is removed
+## Commit #202 — reclaim review capacity when a row is removed
 
 - **SHA:** [e7397119a54758b7ce6c8d440a75d4f946875c21](https://github.com/silicon-valley-mafia/TDrive/commit/e7397119a54758b7ce6c8d440a75d4f946875c21)
 - **Message:** C-U3-7: reclaim removed slots in an open review
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:58:13 UTC
 - **Files:** frontend/src/modules/transfers.dom.test.ts; frontend/src/modules/transfers.ts.
 - **Code changes:** Adds a DOM regression that starts a review containing 20 URL rows, removes one row from the open modal payload, then submits one replacement URL. It asserts appendURLImportReviewItems receives the replacement without opening a second modal or starting acquisition. In queueBrowserImportReview, after verifying the captured destination is still current, the implementation reads urlImportModal.state; when it is open, it builds a set of currently visible item IDs and filters the session's internal items to that set before calculating available capacity. This makes a removed row free a slot for the next drop.
-- **Root cause / motivation:** Fixes #200: the modal's visible list had dropped the row but activeBrowserImportReviewSession.items still counted it toward the combined 20-item ceiling.
+- **Root cause / motivation:** Fixes #201: the modal's visible list had dropped the row but activeBrowserImportReviewSession.items still counted it toward the combined 20-item ceiling.
 - **Status:** **Source-level capacity accounting fix and regression implemented; run 48330400975 later validates the frontend test suite on this head.**
 - **Classification:** Bug fix; review-session state reconciliation; regression test.
 - **Pros:** Keeps the UI list and internal capacity accounting synchronized; supports a user replacing a removed row while the same review remains open.
 - **Cons / risks:** Correctness relies on the modal payload being the authoritative visible selection while open. Any future non-modal source of session entries must be reconciled deliberately. It should not prune items while the modal is closed or during confirmation.
 - **Tests / validation:** Source log records run 48330400975 on this head: frontend typecheck/lint/Vitest/production build and Go tests passed; Go vet was still running at the initial snapshot; Static, generated bindings, Android and Browser passed; targeted race/Linux were active; Windows later failed an unrelated coordinator timeout; iOS/Darwin/WebKit were queued. No local test run claimed.
-- **Follow-up:** #202–#208 address the separate stale-row-drag state/browser dragover regression.
+- **Follow-up:** #203–#209 address the separate stale-row-drag state/browser dragover regression.
 
-## Commit #202 — record the stale dragover test-first plan
+## Commit #203 — record the stale dragover test-first plan
 
 - **SHA:** [6686fdd9fb10aa3fb45140c397f1f8aac6706bb7](https://github.com/silicon-valley-mafia/TDrive/commit/6686fdd9fb10aa3fb45140c397f1f8aac6706bb7)
 - **Message:** U3: record R-U3-3 stale drag regression plan [skip ci]
@@ -2870,44 +2870,44 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** .review/AGENT-LOG.md only.
 - **Code changes:** Adds a new rolling state for R-U3-3. The required test must set stale internal drag state and dispatch a real external URI-list dragover before drop, asserting defaultPrevented is true so the browser will continue to send the drop. A paired internal TDrive row-move dragover with text/plain equal to tdrive-move must remain unprevented. The next production change should accept external Files/URI-list/Mozilla URL/HTML formats even when state.dragState is set, while retaining exact sentinel protection in the drop handler.
 - **Root cause / motivation:** The previous #142 broad dragState guard was replaced by exact sentinel suppression, but the dragover guard still rejected all browser payloads while stale drag state existed. Browsers often require dragover.preventDefault() to emit drop.
-- **Status:** **Test plan documented; no product change.** #203 and #205 add the two test cases.
+- **Status:** **Test plan documented; no product change.** #204 and #206 add the two test cases.
 - **Classification:** Bug-hunt handover; browser-event compatibility; test planning.
 - **Pros:** Tests the dragover prerequisite, not just the final drop handler, and pairs external and internal behavior.
 - **Cons / risks:** A drop-only test can pass while the browser never delivers the drop because dragover was rejected. Platform WebView dispatch still needs manual validation.
-- **Tests / validation:** No tests changed in this commit. Run 48330400975 on #201 had the core frontend suite passing; Windows coordinator timeout and Linux package-smoke environment error were separate CI issues.
-- **Follow-up:** #203 adds the stale URI dragover assertion; #205 adds the internal sentinel guard assertion.
+- **Tests / validation:** No tests changed in this commit. Run 48330400975 on #202 had the core frontend suite passing; Windows coordinator timeout and Linux package-smoke environment error were separate CI issues.
+- **Follow-up:** #204 adds the stale URI dragover assertion; #206 adds the internal sentinel guard assertion.
 
-## Commit #203 — assert a URI-list dragover is accepted when row drag state is stale
+## Commit #204 — assert a URI-list dragover is accepted when row drag state is stale
 
 - **SHA:** [3f2d969c63b743f5d0aa8baae89133ca2ecce74e](https://github.com/silicon-valley-mafia/TDrive/commit/3f2d969c63b743f5d0aa8baae89133ca2ecce74e)
 - **Message:** U3: assert URI dragover survives stale row-drag state [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:03:01 UTC
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
 - **Code changes:** Updates the stale-drag-state URI-list test to dispatch a text/uri-list dragover first, assert dragover.defaultPrevented is true, then dispatch the matching drop and verify the URL importer is called. Previously the test asserted only that the drop event was handled.
-- **Root cause / motivation:** #202 identified that a browser may not deliver the drop unless the app accepts dragover; the broad stale-state guard returned too early.
-- **Status:** **Test-first regression added; production code still has the expected failure until #207/#208.**
+- **Root cause / motivation:** #203 identified that a browser may not deliver the drop unless the app accepts dragover; the broad stale-state guard returned too early.
+- **Status:** **Test-first regression added; production code still has the expected failure until #208/#209.**
 - **Classification:** Test fix; browser dragover/drop regression.
 - **Pros:** Proves the necessary event sequence rather than testing an isolated drop.
-- **Cons / risks:** Test covers URI-list only in this commit; Mozilla URL and HTML variants are added in #210/#212.
+- **Cons / risks:** Test covers URI-list only in this commit; Mozilla URL and HTML variants are added in #211/#213.
 - **Tests / validation:** [skip ci], test-only code commit. No local Vitest execution claimed.
-- **Follow-up:** #204 records the failing-parent expectation; #205 adds the internal row-move dragover counterpart.
+- **Follow-up:** #205 records the failing-parent expectation; #206 adds the internal row-move dragover counterpart.
 
-## Commit #204 — record stale URI dragover regression and CI batch position
+## Commit #205 — record stale URI dragover regression and CI batch position
 
 - **SHA:** [158479c6a17e53fe15828a143127c589f2dc07f6](https://github.com/silicon-valley-mafia/TDrive/commit/158479c6a17e53fe15828a143127c589f2dc07f6)
 - **Message:** U3: record stale URI dragover regression [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:03:32 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records that #203 adds the dragover-before-drop check and that the current implementation should fail it because onDragOver returns while state.dragState is set. Notes the code batch since run 48330400975 has two code commits (#203 and the prior #201; the log separately tracks the new batch start after the run).
+- **Code changes:** Records that #204 adds the dragover-before-drop check and that the current implementation should fail it because onDragOver returns while state.dragState is set. Notes the code batch since run 48330400975 has two code commits (#204 and the prior #202; the log separately tracks the new batch start after the run).
 - **Root cause / motivation:** Required rolling state and explicit test-first evidence before changing production drag handling.
 - **Status:** **Documentation only; no production behavior changed.**
 - **Classification:** CI/process handover; regression diagnosis.
 - **Pros:** Captures the exact test requirement and next action.
 - **Cons / risks:** Test has not been run at this point; no baseline CI failure is claimed yet.
-- **Tests / validation:** No code/test changes. Existing CI 48330400975 is recorded as passing the core frontend tests on #201, while unrelated Windows/Linux runner failures remained.
-- **Follow-up:** #205 adds internal tdrive-move dragover behavior to prevent a fix from capturing TDrive's own row moves.
+- **Tests / validation:** No code/test changes. Existing CI 48330400975 is recorded as passing the core frontend tests on #202, while unrelated Windows/Linux runner failures remained.
+- **Follow-up:** #206 adds internal tdrive-move dragover behavior to prevent a fix from capturing TDrive's own row moves.
 
-## Commit #205 — protect the internal row-move dragover path
+## Commit #206 — protect the internal row-move dragover path
 
 - **SHA:** [7fa43ffad4dc977ed3772eeac1939e480ebd8d33](https://github.com/silicon-valley-mafia/TDrive/commit/7fa43ffad4dc977ed3772eeac1939e480ebd8d33)
 - **Message:** U3: preserve internal row-move dragover behavior [skip ci]
@@ -2917,72 +2917,72 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Root cause / motivation:** The intended production change must accept browser external URI formats in a stale drag state without accepting the TDrive-specific row-move payload.
 - **Status:** **Test-only regression added; no production fix in this commit.**
 - **Classification:** Regression test; internal/external drag discrimination.
-- **Pros:** Gives the paired negative case for #203's positive browser URI dragover.
+- **Pros:** Gives the paired negative case for #204's positive browser URI dragover.
 - **Cons / risks:** A MIME-type helper that treats all text/plain as a browser URL could regress internal row movement; this test makes that observable.
 - **Tests / validation:** [skip ci]. No local Vitest result claimed.
-- **Follow-up:** #206 records current test batch and previous CI; #207 implements the guard adjustment, then #208 fixes its syntax.
+- **Follow-up:** #207 records current test batch and previous CI; #208 implements the guard adjustment, then #209 fixes its syntax.
 
-## Commit #206 — record stale-drag tests and unrelated CI runner failures
+## Commit #207 — record stale-drag tests and unrelated CI runner failures
 
 - **SHA:** [2c766752d14cfe0b28a6eb097b78094086064fef](https://github.com/silicon-valley-mafia/TDrive/commit/2c766752d14cfe0b28a6eb097b78094086064fef)
 - **Message:** U3: record stale-drag preservation tests and Windows CI flake [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:07:22 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records the paired #203/#205 tests and reconciles two earlier workflows. Run 48330400975 on #201: frontend typecheck/lint/Vitest/build and Go tests passed; Go vet was still active in the initial poll; Static, generated bindings, Android and Browser passed; targeted race/Linux were active; Windows later timed out in unrelated TestCoordinatorBoundsAdmittedAndConcurrentOperations at coordinator_test.go:1133 while waiting for bounded-4; iOS/Darwin/WebKit queued. Run 48329554935 on #199: frontend/Go tests, static, race, Android, Windows, Browser and generated bindings passed; Linux packaging had been active and the same Windows coordinator test passed in that run; Apple/WebKit queued. The source log reports Linux AppImage smoke failure in #48330400975 because the Docker smoke image apt package mirror returned 404, while AppImage build itself succeeded.
+- **Code changes:** Records the paired #204/#206 tests and reconciles two earlier workflows. Run 48330400975 on #202: frontend typecheck/lint/Vitest/build and Go tests passed; Go vet was still active in the initial poll; Static, generated bindings, Android and Browser passed; targeted race/Linux were active; Windows later timed out in unrelated TestCoordinatorBoundsAdmittedAndConcurrentOperations at coordinator_test.go:1133 while waiting for bounded-4; iOS/Darwin/WebKit queued. Run 48329554935 on #200: frontend/Go tests, static, race, Android, Windows, Browser and generated bindings passed; Linux packaging had been active and the same Windows coordinator test passed in that run; Apple/WebKit queued. The source log reports Linux AppImage smoke failure in #48330400975 because the Docker smoke image apt package mirror returned 404, while AppImage build itself succeeded.
 - **Root cause / motivation:** Preserve the test-first task and distinguish flaky/external CI failures from the URL-import changes.
 - **Status:** **CI evidence and handover only; no code behavior changed.** The stale-drag tests have not yet been run; next production batch is still required.
 - **Classification:** CI evidence; process handover; environment failure analysis.
 - **Pros:** Avoids blaming modified code for an unrelated coordinator test timeout or package mirror outage; retains the successful earlier run as comparison.
 - **Cons / risks:** The CI states are snapshots; runner problems still need eventual successful platform coverage. The exact stale-drag production fix remains unvalidated at this point.
 - **Tests / validation:** Run 48330400975 records frontend/Go passing plus Windows coordinator timeout and Linux AppImage smoke apt 404; run 48329554935 records the corresponding checks and Windows/Linux passing. Apple jobs remained queued in the logged snapshots.
-- **Follow-up:** #207 adjusts stale drag handling; #208 corrects its syntax; #209 records the missed CI trigger.
+- **Follow-up:** #208 adjusts stale drag handling; #209 corrects its syntax; #210 records the missed CI trigger.
 
-## Commit #207 — accept browser URL/HTML dragover while row-drag state is stale (first attempt)
+## Commit #208 — accept browser URL/HTML dragover while row-drag state is stale (first attempt)
 
 - **SHA:** [f67a1f83b2dcf267a777341232f8884e6d985a72](https://github.com/silicon-valley-mafia/TDrive/commit/f67a1f83b2dcf267a777341232f8884e6d985a72)
 - **Message:** U3: accept browser URI drags while row drag state is stale [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:07:48 UTC
 - **Files:** frontend/src/modules/drop-overlay.ts.
 - **Code changes:** Introduces BROWSER_URL_DRAG_TYPES = {text/uri-list, text/x-moz-url, text/html}; changes onDragOver so stale dragState no longer rejects those browser URL/HTML types, but continues to reject other drag payloads (including the plain-text TDrive row-move sentinel). The intent is to preserve the overlay's normal supported-drag checks and use the same MIME set for stale-state exception.
-- **Root cause / motivation:** #203/#205 establish that browser URI dragover must be prevented even with stale row state, while an internal tdrive-move dragover must remain unprevented.
-- **Status:** **First implementation attempt is syntactically malformed.** The diff adds a new function body but leaves the previous isSupportedDrag body fragment below the closing brace, creating statements outside a function. #208 repairs this. No CI validation occurred on #207.
+- **Root cause / motivation:** #204/#206 establish that browser URI dragover must be prevented even with stale row state, while an internal tdrive-move dragover must remain unprevented.
+- **Status:** **First implementation attempt is syntactically malformed.** The diff adds a new function body but leaves the previous isSupportedDrag body fragment below the closing brace, creating statements outside a function. #209 repairs this. No CI validation occurred on #208.
 - **Classification:** Intended bug fix; TypeScript syntax regression; browser event routing.
 - **Pros:** The approach separates external browser URL/HTML types from the internal row move sentinel and aligns stale-state handling with explicit MIME types.
 - **Cons / risks:** The orphaned old body fragment prevents compilation; no behavior should be considered delivered until the helper structure is repaired and the CI-triggering batch passes.
-- **Tests / validation:** [skip ci], code commit 3/4 since run 48330400975. No test run on this head. The next planned code commit was #208, but it mistakenly carries [skip ci].
-- **Follow-up:** #208 extracts hasBrowserURLDragPayload correctly and restores isSupportedDrag; #209 documents that no CI workflow was triggered for the corrected fourth commit.
+- **Tests / validation:** [skip ci], code commit 3/4 since run 48330400975. No test run on this head. The next planned code commit was #209, but it mistakenly carries [skip ci].
+- **Follow-up:** #209 extracts hasBrowserURLDragPayload correctly and restores isSupportedDrag; #210 documents that no CI workflow was triggered for the corrected fourth commit.
 
-## Commit #208 — repair browser payload helper syntax and restore drag classification
+## Commit #209 — repair browser payload helper syntax and restore drag classification
 
 - **SHA:** [795dd6e6038e39e554a3fbfda083696cd1657a01](https://github.com/silicon-valley-mafia/TDrive/commit/795dd6e6038e39e554a3fbfda083696cd1657a01)
 - **Message:** U3: preserve external URI dragovers with stale row state [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:08:26 UTC
 - **Files:** frontend/src/modules/drop-overlay.ts.
-- **Code changes:** Corrects #207's malformed edit by defining a standalone hasBrowserURLDragPayload(event) helper that checks the shared BROWSER_URL_DRAG_TYPES set. Restores isSupportedDrag with its original Files/URI/Mozilla/HTML/plain-text filtering. onDragOver continues to allow supported browser URL/HTML payloads while state.dragState is present and leaves the internal text/plain tdrive-move path guarded.
+- **Code changes:** Corrects #208's malformed edit by defining a standalone hasBrowserURLDragPayload(event) helper that checks the shared BROWSER_URL_DRAG_TYPES set. Restores isSupportedDrag with its original Files/URI/Mozilla/HTML/plain-text filtering. onDragOver continues to allow supported browser URL/HTML payloads while state.dragState is present and leaves the internal text/plain tdrive-move path guarded.
 - **Root cause / motivation:** The initial production patch left the remainder of the old isSupportedDrag implementation outside the function, making the module invalid TypeScript.
-- **Status:** **Syntax/source structure corrected, but exact-head validation was skipped accidentally.** #208 is the fourth code commit of the previous batch but still contains [skip ci], so the expected workflow was not triggered.
+- **Status:** **Syntax/source structure corrected, but exact-head validation was skipped accidentally.** #209 is the fourth code commit of the previous batch but still contains [skip ci], so the expected workflow was not triggered.
 - **Classification:** Compile fix; browser dragover bug fix; CI process deviation.
 - **Pros:** Restores valid function structure and implements the intended explicit MIME-based external/internal distinction.
-- **Cons / risks:** The code was not CI-validated at this head. It also duplicates MIME classification between isSupportedDrag and hasBrowserURLDragPayload until #214 shares the Set.
-- **Tests / validation:** No workflow was triggered on this commit because it carried [skip ci]. Source log #209 explicitly states that this was a budget/cadence mistake; do not infer green status.
-- **Follow-up:** #209 records the skipped run and starts a new four-code batch; #210–#212 add Mozilla/HTML and boundary tests; #214 consolidates the MIME policy and triggers run 48334391111.
+- **Cons / risks:** The code was not CI-validated at this head. It also duplicates MIME classification between isSupportedDrag and hasBrowserURLDragPayload until #215 shares the Set.
+- **Tests / validation:** No workflow was triggered on this commit because it carried [skip ci]. Source log #210 explicitly states that this was a budget/cadence mistake; do not infer green status.
+- **Follow-up:** #210 records the skipped run and starts a new four-code batch; #211–#213 add Mozilla/HTML and boundary tests; #215 consolidates the MIME policy and triggers run 48334391111.
 
-## Commit #209 — record missed fourth-commit CI trigger and corrected drag handling
+## Commit #210 — record missed fourth-commit CI trigger and corrected drag handling
 
 - **SHA:** [266807e9e77b69a7227eed21da14bc9670abbd7f](https://github.com/silicon-valley-mafia/TDrive/commit/266807e9e77b69a7227eed21da14bc9670abbd7f)
 - **Message:** U3: record corrected stale drag handling and CI handover [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:12:45 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records corrected source head #208, clean tree and git diff --check. Summarizes the now-separate hasBrowserURLDragPayload helper, restored isSupportedDrag, stale-state exception for browser URI/HTML and continued internal row-move protection. Corrects CI budget accounting: following run 48330400975, code commits were #203/#205/#207/#208 (four), but all four used [skip ci], so no workflow was triggered for the fixed #208 head. Declares a fresh four-code-commit budget starting at #208.
-- **Root cause / motivation:** The fourth code commit was incorrectly suppressed, so the malformed #207 attempt and #208 syntax fix received no CI run. The source log records this rather than claiming validation.
-- **Status:** **Documentation only; stale-drag source change remains unverified at #208.**
+- **Code changes:** Records corrected source head #209, clean tree and git diff --check. Summarizes the now-separate hasBrowserURLDragPayload helper, restored isSupportedDrag, stale-state exception for browser URI/HTML and continued internal row-move protection. Corrects CI budget accounting: following run 48330400975, code commits were #204/#206/#208/#209 (four), but all four used [skip ci], so no workflow was triggered for the fixed #209 head. Declares a fresh four-code-commit budget starting at #209.
+- **Root cause / motivation:** The fourth code commit was incorrectly suppressed, so the malformed #208 attempt and #209 syntax fix received no CI run. The source log records this rather than claiming validation.
+- **Status:** **Documentation only; stale-drag source change remains unverified at #209.**
 - **Classification:** CI process correction; session handover.
 - **Pros:** Exact branch head and test status are durable; prevents another unintentional extra workflow.
-- **Cons / risks:** No CI validation exists for the corrected #208 helper; subsequent commits must reach a correctly configured fourth-code-commit trigger.
-- **Tests / validation:** No tests changed. Run 48330400975 validated earlier #201 and had unrelated Windows timeout/Linux smoke package failure; it does not validate #208.
-- **Follow-up:** #210/#212 add stale-state Mozilla/HTML coverage; #211 tests no-drive/virtual/editable target boundaries; #214 is the correctly unsuppressed fourth code commit and triggers run 48334391111.
+- **Cons / risks:** No CI validation exists for the corrected #209 helper; subsequent commits must reach a correctly configured fourth-code-commit trigger.
+- **Tests / validation:** No tests changed. Run 48330400975 validated earlier #202 and had unrelated Windows timeout/Linux smoke package failure; it does not validate #209.
+- **Follow-up:** #211/#213 add stale-state Mozilla/HTML coverage; #212 tests no-drive/virtual/editable target boundaries; #215 is the correctly unsuppressed fourth code commit and triggers run 48334391111.
 
-## Commit #210 — test Mozilla URL and HTML data-URI drags with stale row state
+## Commit #211 — test Mozilla URL and HTML data-URI drags with stale row state
 
 - **SHA:** [8e3bafb09d04a86292dc6a7a33b31cc387843d1f](https://github.com/silicon-valley-mafia/TDrive/commit/8e3bafb09d04a86292dc6a7a33b31cc387843d1f)
 - **Message:** U3: cover Mozilla URL and HTML drags with stale row state [skip ci]
@@ -2990,14 +2990,14 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts.
 - **Code changes:** Adds two DOM cases under stale state. Mozilla text/x-moz-url dragover must be defaultPrevented and subsequent drop must invoke URL import with the first URL line, without warning. HTML containing an image data URI must likewise have dragover accepted and then call the data-URI importer, with no warning.
 - **Root cause / motivation:** The new stale-state exception initially had URI-list coverage only; the same browser URL MIME helper also claims Mozilla and HTML formats, so those should be tested explicitly.
-- **Status:** **Test coverage added; production helper from #208 remains not yet CI-validated.**
+- **Status:** **Test coverage added; production helper from #209 remains not yet CI-validated.**
 - **Classification:** Regression tests; browser dragover matrix expansion.
 - **Pros:** Ensures Firefox URL drags and HTML-carried data URI use the same stale-state allowance and preserve correct import routing.
 - **Cons / risks:** Does not test actual native WebView delivery of these payloads, only DOM event behavior once delivered.
 - **Tests / validation:** [skip ci], code commit 1/4 in the new batch; no local run.
-- **Follow-up:** #211 adds target eligibility boundaries; #212 adds HTML URL case; #214 triggers CI.
+- **Follow-up:** #212 adds target eligibility boundaries; #213 adds HTML URL case; #215 triggers CI.
 
-## Commit #211 — test no-drive, virtual-view and editable-control drop boundaries
+## Commit #212 — test no-drive, virtual-view and editable-control drop boundaries
 
 - **SHA:** [2f00a1d6959b5f09d44452a57c08fd4a35d54fd6](https://github.com/silicon-valley-mafia/TDrive/commit/2f00a1d6959b5f09d44452a57c08fd4a35d54fd6)
 - **Message:** U3: test URI drops outside active file-list import targets [skip ci]
@@ -3010,39 +3010,39 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Protects drive/view and input-field semantics while broadening supported drag payloads.
 - **Cons / risks:** Tests target the DOM behavior; actual native drag target geometry and WebView hit testing remain manual verification.
 - **Tests / validation:** [skip ci], code commit 2/4 in new batch; no local tests claimed.
-- **Follow-up:** #212 expands stale-state HTML URL coverage; #214 is the CI-triggering fourth code commit.
+- **Follow-up:** #213 expands stale-state HTML URL coverage; #215 is the CI-triggering fourth code commit.
 
-## Commit #212 — test HTML URL drags with stale row state
+## Commit #213 — test HTML URL drags with stale row state
 
 - **SHA:** [27e4c8e8d89f849fcdf2297947c387b62258f189](https://github.com/silicon-valley-mafia/TDrive/commit/27e4c8e8d89f849fcdf2297947c387b62258f189)
 - **Message:** U3: cover HTML URL drags with stale row state [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:15:52 UTC
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts.
 - **Code changes:** Adds a stale-state HTML drag test carrying an image src URL. It verifies dragover is accepted, drop is handled, the URL importer receives the extracted image URL and no unsupported-payload warning is shown.
-- **Root cause / motivation:** #210 covers HTML data URI but not an ordinary HTTP(S) image src; classifier supports both and both need stale-state dragover coverage.
+- **Root cause / motivation:** #211 covers HTML data URI but not an ordinary HTTP(S) image src; classifier supports both and both need stale-state dragover coverage.
 - **Status:** **Test-only coverage added; no product code change.**
 - **Classification:** Regression test; HTML drag payload handling.
 - **Pros:** Covers the remaining common HTML media-source case under stale row state.
 - **Cons / risks:** DOMParser extraction is tested with synthetic HTML, not an actual browser/WebView payload.
 - **Tests / validation:** [skip ci], code commit 3/4 in new batch.
-- **Follow-up:** #213 records the matrix; #214 centralizes the MIME type set and triggers CI.
+- **Follow-up:** #214 records the matrix; #215 centralizes the MIME type set and triggers CI.
 
-## Commit #213 — record expanded stale drag payload test matrix
+## Commit #214 — record expanded stale drag payload test matrix
 
 - **SHA:** [4d6efc9c1f988d3e4ee2cca1b5230775fd1e19b8](https://github.com/silicon-valley-mafia/TDrive/commit/4d6efc9c1f988d3e4ee2cca1b5230775fd1e19b8)
 - **Message:** U3: record expanded stale drag payload coverage [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:16:47 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Adds rolling state for #210–#212, summarizing stale-state coverage for Mozilla URL, HTML data URI, HTML image/video URL, plus URI-list, internal row move, no active drive, virtual view and editable textarea. Records that these are code commits 1–3 of the batch after #208, all appropriately [skip ci]. The next action is a fourth production change to share BROWSER_URL_DRAG_TYPES between support detection and stale-state detection, with CI on that exact head.
+- **Code changes:** Adds rolling state for #211–#213, summarizing stale-state coverage for Mozilla URL, HTML data URI, HTML image/video URL, plus URI-list, internal row move, no active drive, virtual view and editable textarea. Records that these are code commits 1–3 of the batch after #209, all appropriately [skip ci]. The next action is a fourth production change to share BROWSER_URL_DRAG_TYPES between support detection and stale-state detection, with CI on that exact head.
 - **Root cause / motivation:** Preserve the test matrix and exact code-commit budget before the consolidation commit.
 - **Status:** **Documentation only; no code changed.**
 - **Classification:** Session/CI handover; test coverage inventory.
 - **Pros:** Makes the required case matrix explicit and prevents an extra workflow before the fourth code commit.
 - **Cons / risks:** Tests are only synthetic DOM payloads; do not treat them as proof of native WebView delivery.
 - **Tests / validation:** No test run; next code commit expected to trigger the workflow.
-- **Follow-up:** #214 consolidates the shared MIME policy; #215 records its exact CI state.
+- **Follow-up:** #215 consolidates the shared MIME policy; #216 records its exact CI state.
 
-## Commit #214 — share the browser URL drag-type policy across overlay and stale-state checks
+## Commit #215 — share the browser URL drag-type policy across overlay and stale-state checks
 
 - **SHA:** [8843b96b8417f9a322c5e665eec5bf0d87a04b52](https://github.com/silicon-valley-mafia/TDrive/commit/8843b96b8417f9a322c5e665eec5bf0d87a04b52)
 - **Message:** U3: share browser URL drag type policy
@@ -3050,104 +3050,104 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** frontend/src/modules/drop-overlay.ts only.
 - **Code changes:** Changes isSupportedDrag to use the shared BROWSER_URL_DRAG_TYPES Set rather than a duplicated literal array, while preserving Files as a distinct supported type. The stale-state helper and overlay eligibility now use the same set of text/uri-list, text/x-moz-url and text/html payload types.
 - **Root cause / motivation:** The stale-state exception and general overlay supported-drag check previously had duplicated MIME lists which could drift and create a state where a payload is accepted by one path but rejected by the other.
-- **Status:** **Small source consistency fix; exact-head CI run triggered but no final result was present by #215.**
+- **Status:** **Small source consistency fix; exact-head CI run triggered but no final result was present by #216.**
 - **Classification:** Refactor; maintainability; drag payload routing consistency.
 - **Pros:** One shared set defines which browser URL/HTML formats are eligible; Files remains separately supported for the native path.
 - **Cons / risks:** Future formats need explicit classification: adding plain text without preserving the tdrive-move sentinel exclusion could recapture internal drags. This does not improve native platform delivery itself.
-- **Tests / validation:** Code commit 4/4 in the batch beginning at #208; commit intentionally has no [skip ci] and triggers run 48334391111 on exact SHA 8843b96. At first poll (recorded in #215), 11 jobs created: generated bindings, targeted race, Browser, Android, Linux, Windows and frontend tests were in progress; static/vulnerability, iOS, Darwin and WebKit queued. No failures at first poll; no all-green claim.
-- **Follow-up:** #215 records the exact run/job snapshot; inspect the run before the next implementation change and keep WKWebView/WebKitGTK manual delivery open.
+- **Tests / validation:** Code commit 4/4 in the batch beginning at #209; commit intentionally has no [skip ci] and triggers run 48334391111 on exact SHA 8843b96. At first poll (recorded in #216), 11 jobs created: generated bindings, targeted race, Browser, Android, Linux, Windows and frontend tests were in progress; static/vulnerability, iOS, Darwin and WebKit queued. No failures at first poll; no all-green claim.
+- **Follow-up:** #216 records the exact run/job snapshot; inspect the run before the next implementation change and keep WKWebView/WebKitGTK manual delivery open.
 
-## Commit #215 — record exact-head CI trigger for stale-drag MIME consolidation
+## Commit #216 — record exact-head CI trigger for stale-drag MIME consolidation
 
 - **SHA:** [ab7bc98e2a1bf38de07fb39ab66ffd1cd28a8379](https://github.com/silicon-valley-mafia/TDrive/commit/ab7bc98e2a1bf38de07fb39ab66ffd1cd28a8379)
 - **Message:** U3: record stale drag matrix and exact-head CI trigger [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:18:06 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Appends a rolling state confirming the four-code-commit batch since #208: #210 (Mozilla/HTML stale drag tests), #211 (no-drive/virtual/editable boundaries), #212 (HTML URL drag test), and #214 (shared MIME set). Records workflow 48334391111 on exact head #214, with 11 jobs created. At first poll, Generated bindings, targeted race, Browser contracts, Android, Linux, Windows and Tests/frontend were in progress; Static/vulnerability, iOS, Darwin and WebKit queued. No failures at that first poll. Specifies the next action is to inspect each job, especially frontend typecheck/lint/Vitest/build, Browser contracts, race and native platform lanes.
+- **Code changes:** Appends a rolling state confirming the four-code-commit batch since #209: #211 (Mozilla/HTML stale drag tests), #212 (no-drive/virtual/editable boundaries), #213 (HTML URL drag test), and #215 (shared MIME set). Records workflow 48334391111 on exact head #215, with 11 jobs created. At first poll, Generated bindings, targeted race, Browser contracts, Android, Linux, Windows and Tests/frontend were in progress; Static/vulnerability, iOS, Darwin and WebKit queued. No failures at that first poll. Specifies the next action is to inspect each job, especially frontend typecheck/lint/Vitest/build, Browser contracts, race and native platform lanes.
 - **Root cause / motivation:** Mandatory rolling state after the CI-triggering push; establish exact-head traceability for the stale-drag fix.
 - **Status:** **CI evidence/handover only; no source code changed.** The run was in progress/queued at the recorded time and must not be called green.
 - **Classification:** CI evidence; session recovery; process.
 - **Pros:** Makes it unambiguous which SHA the workflow checks and preserves the complete stale-drag test matrix.
 - **Cons / risks:** In-progress/queued jobs are not results. Native non-file drag delivery on WKWebView/WebKitGTK still requires manual verification even if CI passes.
-- **Tests / validation:** Workflow 48334391111 created on #214; first-poll states as listed. A direct commit-to-workflow lookup in this session returned an empty list; therefore this result is attributed to the source agent log rather than independently verified. No local tests run here.
-- **Follow-up:** Poll run 48334391111, then continue at #216. Do not claim R-U3-3 resolved until stale URI/Mozilla/HTML tests pass on exact code head and native platform manual evidence is recorded.
+- **Tests / validation:** Workflow 48334391111 created on #215; first-poll states as listed. A direct commit-to-workflow lookup in this session returned an empty list; therefore this result is attributed to the source agent log rather than independently verified. No local tests run here.
+- **Follow-up:** Poll run 48334391111, then continue at #217. Do not claim R-U3-3 resolved until stale URI/Mozilla/HTML tests pass on exact code head and native platform manual evidence is recorded.
 
-## Commit #216 — reiterate the four-code-commit CI budget and cancel superseded workflows
+## Commit #217 — reiterate the four-code-commit CI budget and cancel superseded workflows
 
 - **SHA:** [4fb64ba8443db65264ddac27bbe83d7ab6f45bb2](https://github.com/silicon-valley-mafia/TDrive/commit/4fb64ba8443db65264ddac27bbe83d7ab6f45bb2)
 - **Message:** REVIEW: CI budget reminder (max 4 code commits per CI run) [skip ci]
 - **Author/date:** silicon-valley-mafia — 2026-12-09 15:38:56 UTC
 - **Files:** .review/REVIEW.md only.
-- **Code changes:** Reiterates the owner rule: no more than one CI workflow per four code commits, and the fourth code commit must be the HEAD of its push without [skip ci]. Records that workflows 48325978725, 48326924551, 48329554935 and 48330400975 were superseded/cancelled, retaining 48334391111 on exact head 8843b96. It also flags the opposite failure: seven code commits (#203, #205, #207, #208, #210, #211, #212) were pushed with [skip ci] before #214 finally triggered CI, exceeding the four-code-commit cap. Requires waiting for run 48334391111 before the next code commit.
+- **Code changes:** Reiterates the owner rule: no more than one CI workflow per four code commits, and the fourth code commit must be the HEAD of its push without [skip ci]. Records that workflows 48325978725, 48326924551, 48329554935 and 48330400975 were superseded/cancelled, retaining 48334391111 on exact head 8843b96. It also flags the opposite failure: seven code commits (#204, #206, #208, #209, #211, #212, #213) were pushed with [skip ci] before #215 finally triggered CI, exceeding the four-code-commit cap. Requires waiting for run 48334391111 before the next code commit.
 - **Root cause / motivation:** Repeated process mistakes caused both too many queued workflows and a long unvalidated code sequence. GitHub's skip directive on the pushed HEAD determines whether a workflow triggers.
 - **Status:** **Process/CI governance only; no product behavior changed.**
 - **Classification:** Reviewer directive; CI process correction.
 - **Pros:** Identifies superseded run IDs, the retained exact-head run and the seven-commit overrun; makes the next allowed push timing unambiguous.
 - **Cons / risks:** CI capacity was consumed by redundant workflows and fixes across several suppressed commits remain unvalidated until an allowed run covers them.
-- **Tests / validation:** Documentation-only and [skip ci]. The reviewer says run 48334391111 is retained on #214; #224 later records eight green jobs and three Apple/WebKit jobs queued.
-- **Follow-up:** #217 audits native File dragover under stale state; continue only after reconciling the #214 run as recorded by the review log.
+- **Tests / validation:** Documentation-only and [skip ci]. The reviewer says run 48334391111 is retained on #215; #224 later records eight green jobs and three Apple/WebKit jobs queued.
+- **Follow-up:** #218 audits native File dragover under stale state; continue only after reconciling the #215 run as recorded by the review log.
 
-## Commit #217 — record native File dragover gap under stale internal drag state
+## Commit #218 — record native File dragover gap under stale internal drag state
 
 - **SHA:** [6dc54e7d020f720435d0e130615a7c5934909617](https://github.com/silicon-valley-mafia/TDrive/commit/6dc54e7d020f720435d0e130615a7c5934909617)
 - **Message:** U3: record stale Files drag audit [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:45:14 UTC
 - **Files:** .review/AGENT-LOG.md only.
 - **Code changes:** Adds a follow-up audit of the stale-drag exception. The shared external set contains Files for normal overlay classification, but hasBrowserURLDragPayload only accepts URI-list, Mozilla URL and HTML. Thus while state.dragState is stale, a native/browser Files dragover is still rejected even though File drop fallback is part of U3. The log asks for a separate Files dragover test and a consistent external-payload predicate; it also says the explicit tdrive-move sentinel must remain protected at the drop handler.
-- **Root cause / motivation:** #214 unified URI/HTML drag MIME checks but the stale-state exception did not include Files, leaving the native browser File fallback path inconsistent.
-- **Status:** **Defect identified; no production fix in this commit.** #218 adds the test; #220 changes the external set.
+- **Root cause / motivation:** #215 unified URI/HTML drag MIME checks but the stale-state exception did not include Files, leaving the native browser File fallback path inconsistent.
+- **Status:** **Defect identified; no production fix in this commit.** #219 adds the test; #221 changes the external set.
 - **Classification:** Bug-hunt documentation; browser event routing.
 - **Pros:** Finds a distinct remaining case rather than declaring stale drag handling complete after URI tests pass.
 - **Cons / risks:** If unaddressed, native File payloads can fail at dragover and the browser may not deliver the subsequent drop/fallback bytes while a stale row drag state remains.
-- **Tests / validation:** No test changes. The note cites the #214 run as retained; #224 later records eight completed jobs green and iOS/Darwin/WebKit queued.
-- **Follow-up:** #218 adds a stale Files dragover/drop test, #220 includes Files in the shared external type set, #222 extends native-path duplicate suppression.
+- **Tests / validation:** No test changes. The note cites the #215 run as retained; #224 later records eight completed jobs green and iOS/Darwin/WebKit queued.
+- **Follow-up:** #219 adds a stale Files dragover/drop test, #221 includes Files in the shared external type set, #223 extends native-path duplicate suppression.
 
-## Commit #218 — add a stale-state browser File drop regression
+## Commit #219 — add a stale-state browser File drop regression
 
 - **SHA:** [2b3150b0d6c672e35add00968d3ff101cb25abca](https://github.com/silicon-valley-mafia/TDrive/commit/2b3150b0d6c672e35add00968d3ff101cb25abca)
 - **Message:** U3: cover File drop with stale drag state [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:46:10 UTC
 - **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
 - **Code changes:** Adds a mounted DOM test with state.dragState set to a synthetic internal row-drag record. A File is placed in DataTransfer.files. The test dispatches dragover and requires defaultPrevented, dispatches drop and requires it be prevented, expects the native/browser fallback capture to be scheduled once, advances the 250 ms timer, and asserts importBrowserFilesForCurrentFolder receives the File without invoking URL import.
-- **Root cause / motivation:** #217 found that stale-state exception covers URL formats but not Files, despite File drop being a supported fallback route.
-- **Status:** **Test-first regression added; production helper remains incomplete until #220.**
+- **Root cause / motivation:** #218 found that stale-state exception covers URL formats but not Files, despite File drop being a supported fallback route.
+- **Status:** **Test-first regression added; production helper remains incomplete until #221.**
 - **Classification:** Test; browser File dragover/drop regression.
 - **Pros:** Covers the full dragover → drop → delayed byte fallback sequence for Files under stale internal drag state.
 - **Cons / risks:** It exercises synthetic DOM event dispatch and the fallback timer, not real OS/WebView native-path delivery; that remains a separate dedup/manual platform concern.
-- **Tests / validation:** [skip ci], code/test commit 1 in the batch after #214. No local Vitest run claimed.
-- **Follow-up:** #219 records the regression and next fix; #220 changes the shared external payload type set.
+- **Tests / validation:** [skip ci], code/test commit 1 in the batch after #215. No local Vitest run claimed.
+- **Follow-up:** #220 records the regression and next fix; #221 changes the shared external payload type set.
 
-## Commit #219 — record stale File drag regression and batch state
+## Commit #220 — record stale File drag regression and batch state
 
 - **SHA:** [f173816e1b3e384d3b24a172d0bd5e84c2bb497c](https://github.com/silicon-valley-mafia/TDrive/commit/f173816e1b3e384d3b24a172d0bd5e84c2bb497c)
 - **Message:** U3: record stale File regression [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:47:40 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records #218's stale-state File drag regression and describes the expected red result on the current code: isSupportedDrag knows Files, but hasExternal/hasBrowserURLDragPayload used for stale-state bypass does not. It confirms the four-commit CI budget starts at #214 and identifies #220 as the next implementation change. The state entry preserves that #214's run 48334391111 had eight jobs green, with iOS/Darwin/WebKit queued at the last source-log poll.
+- **Code changes:** Records #219's stale-state File drag regression and describes the expected red result on the current code: isSupportedDrag knows Files, but hasExternal/hasBrowserURLDragPayload used for stale-state bypass does not. It confirms the four-commit CI budget starts at #215 and identifies #221 as the next implementation change. The state entry preserves that #215's run 48334391111 had eight jobs green, with iOS/Darwin/WebKit queued at the last source-log poll.
 - **Root cause / motivation:** Rolling-state handover and exact issue triage before the production correction.
-- **Status:** **Documentation only; defect remains until #220.**
+- **Status:** **Documentation only; defect remains until #221.**
 - **Classification:** CI/session handover; defect diagnosis.
 - **Pros:** Keeps the expected failure and allowed batch sequence explicit.
-- **Cons / risks:** No CI run yet validates #218; stale Files import can still be suppressed at dragover.
-- **Tests / validation:** No test run in this commit; #214 run status is transcribed from the source log.
-- **Follow-up:** #220 includes Files in the external payload set; #222 adds native-path precedence with stale state; next batch CI follows the four-code-commit rule.
+- **Cons / risks:** No CI run yet validates #219; stale Files import can still be suppressed at dragover.
+- **Tests / validation:** No test run in this commit; #215 run status is transcribed from the source log.
+- **Follow-up:** #221 includes Files in the external payload set; #223 adds native-path precedence with stale state; next batch CI follows the four-code-commit rule.
 
-## Commit #220 — allow native/browser File dragovers while row-drag state is stale
+## Commit #221 — allow native/browser File dragovers while row-drag state is stale
 
 - **SHA:** [6be9a8c434f38cbda3d71900ec606721208a4ab5](https://github.com/silicon-valley-mafia/TDrive/commit/6be9a8c434f38cbda3d71900ec606721208a4ab5)
 - **Message:** U3: allow File drops through stale drag state
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:48:55 UTC
 - **Files:** frontend/src/modules/drop-overlay.ts.
 - **Code changes:** Renames BROWSER_URL_DRAG_TYPES to EXTERNAL_DROP_TYPES and expands the set to include Files along with text/uri-list, text/x-moz-url and text/html. Renames hasBrowserURLDragPayload to hasExternalDropPayload and uses the broader set in the stale-state exception and isSupportedDrag. The row-move protocol remains text/plain = tdrive-move and is still excluded from the external set; the drop handler continues to suppress that sentinel explicitly.
-- **Root cause / motivation:** Fixes #217/#218: stale internal row state previously allowed URL/HTML payloads but still rejected Files dragover.
-- **Status:** **Source fix implemented; exact batch validation scheduled for the fourth code commit after #214.**
+- **Root cause / motivation:** Fixes #218/#219: stale internal row state previously allowed URL/HTML payloads but still rejected Files dragover.
+- **Status:** **Source fix implemented; exact batch validation scheduled for the fourth code commit after #215.**
 - **Classification:** Bug fix; browser/native File drop routing; helper refactor.
 - **Pros:** Uses one set of external formats across normal support detection and stale-state exception; restores File fallback while preserving internal text sentinel.
 - **Cons / risks:** The external MIME set is now a policy boundary. Adding text/plain broadly would risk capturing TDrive's own move payload. Native path/browser byte precedence still requires an event ordering test.
-- **Tests / validation:** #218 adds the failing-parent regression; #220 is code commit 2 after #214. No CI triggered at this commit.
-- **Follow-up:** #221 records the implementation; #222 extends existing native path suppression coverage; #225 adds target boundary coverage and serves as the fourth code commit/CI trigger.
+- **Tests / validation:** #219 adds the failing-parent regression; #221 is code commit 2 after #215. No CI triggered at this commit.
+- **Follow-up:** #222 records the implementation; #223 extends existing native path suppression coverage; #225 adds target boundary coverage and serves as the fourth code commit/CI trigger.
 
-## Commit #221 — record external File drag fix and remaining native precedence test
+## Commit #222 — record external File drag fix and remaining native precedence test
 
 - **SHA:** [cd5c8817b31011e9398abef8145445548f67e70f](https://github.com/silicon-valley-mafia/TDrive/commit/cd5c8817b31011e9398abef8145445548f67e70f)
 - **Message:** U3: record external File drag fix [skip ci]
@@ -3155,14 +3155,14 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** .review/AGENT-LOG.md only.
 - **Code changes:** Records the EXTERNAL_DROP_TYPES change and the stale Files drag regression. Calls out the remaining requirement to extend native Wails path precedence coverage: a native path notification arriving while stale drag state is active must still suppress the delayed browser-byte fallback, preventing duplicate upload.
 - **Root cause / motivation:** Rolling handover; the external File exception is implemented but native/browser dual-path dedup must also work in this state.
-- **Status:** **Documentation only; no product change.** Native path precedence regression is added by #222.
+- **Status:** **Documentation only; no product change.** Native path precedence regression is added by #223.
 - **Classification:** Session/CI handover; regression planning.
 - **Pros:** Keeps native-vs-browser duplicate prevention in scope rather than equating dragover acceptance with end-to-end File drop correctness.
 - **Cons / risks:** Without the paired test, accepting Files might enable the browser fallback without proving native path notification still cancels it.
 - **Tests / validation:** No tests changed. No CI run on this batch yet.
-- **Follow-up:** #222 extends the native path test to stale state; #225 adds nested target, no-drive and virtual-view boundaries before the fourth code commit.
+- **Follow-up:** #223 extends the native path test to stale state; #225 adds nested target, no-drive and virtual-view boundaries before the fourth code commit.
 
-## Commit #222 — test native path precedence when a File drag starts under stale row state
+## Commit #223 — test native path precedence when a File drag starts under stale row state
 
 - **SHA:** [0a6abae2e0652dc8dac2535b4575fc418ca4f3b3](https://github.com/silicon-valley-mafia/TDrive/commit/0a6abae2e0652dc8dac2535b4575fc418ca4f3b3)
 - **Message:** U3: guard native File precedence with stale drag state [skip ci]
@@ -3174,7 +3174,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Regression test; native/browser event precedence; duplicate-upload prevention.
 - **Pros:** Covers accepted dragover plus native path arrival suppressing browser-byte fallback in a single scenario.
 - **Cons / risks:** Test simulates the Wails path notification through application state rather than using an actual OS drag/WebView; manual platform coverage is still needed.
-- **Tests / validation:** [skip ci], code commit 3 of the new batch after #214. Source log #224 records eight CI jobs green on #214, with iOS/Darwin/WebKit queued.
+- **Tests / validation:** [skip ci], code commit 3 of the new batch after #215. Source log #224 records eight CI jobs green on #215, with iOS/Darwin/WebKit queued.
 - **Follow-up:** #224 records this case; #225 is the fourth code commit and adds target boundary coverage to trigger the next CI workflow.
 
 ## Commit #224 — record stale File/native-path precedence and exact CI status
@@ -3183,13 +3183,13 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Message:** U3: record native File precedence regression [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:51:01 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Adds a rolling-state entry that the existing native path precedence regression now sets stale dragState, dispatches a Files dragover and requires it to be prevented before dispatching the drop. The test then checks the matching Wails native path event suppresses the 250 ms browser-byte fallback, avoiding duplicate upload. Records run 48334391111 on #214 as eight jobs green, with iOS, Darwin and WebKit still queued at the last poll and no failures. Notes that internal row movement remains text/plain=tdrive-move and is excluded from the external MIME set/drop handler.
-- **Root cause / motivation:** Preserve the exact stale File/native-path test state and reconcile the workflow triggered by #214 before starting another code batch.
+- **Code changes:** Adds a rolling-state entry that the existing native path precedence regression now sets stale dragState, dispatches a Files dragover and requires it to be prevented before dispatching the drop. The test then checks the matching Wails native path event suppresses the 250 ms browser-byte fallback, avoiding duplicate upload. Records run 48334391111 on #215 as eight jobs green, with iOS, Darwin and WebKit still queued at the last poll and no failures. Notes that internal row movement remains text/plain=tdrive-move and is excluded from the external MIME set/drop handler.
+- **Root cause / motivation:** Preserve the exact stale File/native-path test state and reconcile the workflow triggered by #215 before starting another code batch.
 - **Status:** **Evidence/handover only; no product code changed.** The run has eight successful job groups in the source log; three Apple/WebKit jobs remained queued.
 - **Classification:** CI evidence; session handover; regression inventory.
 - **Pros:** Keeps native path precedence and stale drag state in one test scenario; preserves the exact SHA-to-run mapping.
 - **Cons / risks:** The source log reports the workflow's last poll, not a fully completed all-platform matrix. Native WebView delivery remains a manual owner check.
-- **Tests / validation:** Source log reports run 48334391111 on #214: eight jobs passed, iOS/Darwin/WebKit queued, no failures at that snapshot. No local test execution claimed.
+- **Tests / validation:** Source log reports run 48334391111 on #215: eight jobs passed, iOS/Darwin/WebKit queued, no failures at that snapshot. No local test execution claimed.
 - **Follow-up:** #225 adds nested-target, active-drive and virtual-view File boundary coverage and is the fourth code commit triggering the next workflow.
 
 ## Commit #225 — bound stale File drops to the active real file list
@@ -3204,7 +3204,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Regression test; target-boundary behavior; browser File drop.
 - **Pros:** Checks a descendant hit target and ensures stale drag state does not widen import to absent drives or virtual views.
 - **Cons / risks:** The initial no-drive/virtual-view assertions incorrectly expected the synthetic drop itself to remain unprevented; the list's own drop listener can consume an event even when no import is started. The actual eligibility boundary should be asserted on dragover and by checking no new source capture/import.
-- **Tests / validation:** This is the fourth code commit in the batch after #214 and was pushed without [skip ci] to trigger CI 48342261078. Source log #228 records frontend typecheck/lint passed, 2,545 tests passed / 1 failed at the synthetic no-drive drop defaultPrevented assertion; Generated bindings, Static and Android passed, other jobs were in progress/queued. No local suite result.
+- **Tests / validation:** This is the fourth code commit in the batch after #215 and was pushed without [skip ci] to trigger CI 48342261078. Source log #228 records frontend typecheck/lint passed, 2,545 tests passed / 1 failed at the synthetic no-drive drop defaultPrevented assertion; Generated bindings, Static and Android passed, other jobs were in progress/queued. No local suite result.
 - **Follow-up:** #226 records the exact run/batch; #227 changes the test to assert dragover acceptance and no extra import rather than drop.defaultPrevented.
 
 ## Commit #226 — record the stale File boundary batch and CI trigger
@@ -3213,7 +3213,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Message:** U3: record File drag batch and CI handover [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:55:25 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records exact code head #225 and the four code commits after run 48334391111: #218 stale File drag regression; #220 include Files in EXTERNAL_DROP_TYPES; #222 stale-state native path precedence test; #225 nested file-list/active-drive/virtual-view test. Records the stale File exception and the boundaries it must preserve. Notes run 48334391111 on #214 with eight successful jobs and iOS/Darwin/WebKit queued. Establishes run 48342261078 on #225 as the next CI workflow.
+- **Code changes:** Records exact code head #225 and the four code commits after run 48334391111: #219 stale File drag regression; #221 include Files in EXTERNAL_DROP_TYPES; #223 stale-state native path precedence test; #225 nested file-list/active-drive/virtual-view test. Records the stale File exception and the boundaries it must preserve. Notes run 48334391111 on #215 with eight successful jobs and iOS/Darwin/WebKit queued. Establishes run 48342261078 on #225 as the next CI workflow.
 - **Root cause / motivation:** Mandatory rolling checkpoint and exact four-code-commit accounting.
 - **Status:** **Documentation only; no product behavior changed.**
 - **Classification:** CI evidence; handover; test inventory.
@@ -3303,7 +3303,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Message:** U3: record File boundary regression batch and CI run [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:08:20 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records the four code commits after run 48334391111: #218 added stale-state File drag, #220 added Files to EXTERNAL_DROP_TYPES, #222 covered native Wails path precedence while stale state is set, and #225 added descendant-target/no-drive/virtual-view cases. Captures run 48342261078 on exact head #225: initial progress poll reported 2,545 passing frontend tests and one failed assertion in the synthetic no-drive drop case; TypeScript and lint passed; Generated bindings, Static and Android passed; Browser, race, Linux and Windows were active; Apple/WebKit queued. A later state in the same log identifies the single test-oracle problem and the final platform status.
+- **Code changes:** Records the four code commits after run 48334391111: #219 added stale-state File drag, #221 added Files to EXTERNAL_DROP_TYPES, #223 covered native Wails path precedence while stale state is set, and #225 added descendant-target/no-drive/virtual-view cases. Captures run 48342261078 on exact head #225: initial progress poll reported 2,545 passing frontend tests and one failed assertion in the synthetic no-drive drop case; TypeScript and lint passed; Generated bindings, Static and Android passed; Browser, race, Linux and Windows were active; Apple/WebKit queued. A later state in the same log identifies the single test-oracle problem and the final platform status.
 - **Root cause / motivation:** Rolling handover for the File boundary test batch and exact CI-head mapping.
 - **Status:** **Documentation only; no code behavior changed.** The run's single frontend assertion is corrected by #227; it was not reported as a production import failure.
 - **Classification:** CI evidence; session handover; regression batch inventory.
