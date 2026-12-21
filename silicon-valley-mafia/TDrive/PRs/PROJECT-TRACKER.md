@@ -960,3 +960,54 @@ PR #4 still has 1,079 commits reported by source compare and 1,078 numbered reco
 ### Next work
 
 Continue with PR #8 (PR #6 is already complete). Keep PR #7 marked in progress until its missing compare SHA is identified and documented. Source `silicon-valley-mafia/TDrive` remains read-only; documentation writes remain confined to `silicon-valley-mafia/public-shed-1` on `main`. Use `README.md`, this tracker and `METHODOLOGY.md` as the active handoff set.
+
+
+## Cross-session checkpoint — 2026-12-21, PR #8 and PR #19 documented
+
+The documentation scope now includes **PRs #1–#19**. This checkpoint supersedes the earlier progress tables and “Next work” notes above where they conflict with the current verified status.
+
+### Verified progress
+
+| PR | Source commit count | Detailed records | Status |
+|---:|---:|---:|---|
+| #1 | 35 | 35 | Complete |
+| #2 | 522 | 522 | Complete |
+| #3 | 423 | 423 | Complete |
+| #4 | 1,079 | 1,078 | In progress — one compare SHA unmatched |
+| #5 | 423 | 423 | Complete — closed, unmerged scratch timing baseline |
+| #6 | 7 | 7 | Complete |
+| #7 | 953 | 952 | In progress — one compare SHA unmatched |
+| #8 | 956 | 955 | In progress — one compare SHA unmatched |
+| #9–#18 | — | — | Pending |
+| #19 | 2 | 2 | Complete — CI-only PR; workflow failed in govulncheck |
+
+### PR #8 — Settings polish snapshot
+
+- Source PR: `https://github.com/silicon-valley-mafia/TDrive/pull/8`; base `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`; head `9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f`.
+- GitHub metadata reports closed, unmerged and draft; 956 commits, 345 files, +57,274/−1,011. PR description says it was a temporary CI draft for Settings polish and would be closed.
+- Exact base-to-head compare: 956 commits ahead. PR #8 is exactly three commits ahead of PR #7 (merge base PR #7 head `e996883b3bc883ed0d43fb16c09762ab19704d5b`). Its incremental delta is the Settings polish commits #953–#955: dedicated Imports section and Settings polish; switch sizing/Storage locale direction/Svelte lint corrections; and RTL-safe row copy plus Settings navigation E2E.
+- Target `PR-08/commits/COMMITS.md` contains 955 individual records through the PR #8 head. One compare SHA remains unmatched. `PR-08/analysis/DEEP-ANALYSIS.md` documents the three-commit incremental scope, the inherited-history boundary, UI/RTL risks and CI evidence limits.
+- Exact-head Actions/status lookups for the PR #8 head returned no workflow records/statuses. Do not claim a green CI run based only on the PR description or the “CI only” title.
+
+### PR #19 — direct-download-link import CI check
+
+- Source PR: `https://github.com/silicon-valley-mafia/TDrive/pull/19`; base `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`; head `f9c7b5989d22b615632d12f2865995bd5a182177`.
+- GitHub exact compare confirms 2 commits ahead and 0 behind. Metadata reports closed, unmerged and draft; 22 changed files, +1,246/−8. The PR title/body explicitly say `[DO NOT MERGE]` and state it was a CI check for the upstream link-import PR.
+- Commit #1 `e7256e9b014e487e9b2a2c4448286fad2d1445e0` adds the “New > Import from link” workflow: whitespace-separated direct HTTP(S) link parsing, sequential backend downloads into resumable upload staging, progress/cancel, per-link errors, existing upload/encryption/retry integration and cleanup. Commit #2 `f9c7b5989d22b615632d12f2865995bd5a182177` corrects generated Wails binding order and exports LinkDownloadFailure/LinkDownloadResult.
+- Target files are complete: `PR-19/commits/COMMITS.md` and `PR-19/analysis/DEEP-ANALYSIS.md`. PR #19 has an exact 2/2 commit inventory and is marked documentation-complete; this does not imply acceptance or merge.
+- CI run #559 / run ID `50582032886`, head `f9c7b598...`, completed 2026-12-20 04:51:41 UTC with overall **failure**. Browser frontend contracts, targeted race detector, WebKit media contracts, Linux/Windows/macOS Wails builds, generated bindings, tests/frontend build, Android and iOS jobs succeeded; Windows Store sideload was skipped. Static and vulnerability analysis failed: staticcheck succeeded, govulncheck failed with exit code 3.
+- The govulncheck log on Go 1.26.11 identifies four reachable standard-library advisories, each listing Go 1.26.12 as fixed: GO-2026-7052, GO-2026-7051, GO-2026-7049 and GO-2026-7037. Example call traces point to existing analytics, updater, application startup and gallery-server paths; do not attribute the findings to the new link-download code based on this run. The scan also reports two imported-package findings and six required-module findings for which the analyzed code did not appear to call the vulnerable paths.
+- Code review risks recorded in the deep analysis: the new downloader accepts HTTP(S) and validates scheme/redirect count, but the inspected code has no private/loopback/link-local/metadata IP filter or DNS-rebinding protection; it imposes a per-file 40 GiB limit and a 100-link count limit but no visible aggregate-byte/disk budget; the no-progress watchdog has no overall duration deadline; and HTML refusal is based on Content-Type rather than full content sniffing. These are review observations, not claims of an executed exploit.
+- PR #19 issue comments, reviews and review threads were empty when queried.
+
+### Outstanding inventory reconciliations
+
+- PR #4: exact compare 1,079; ledger 1,078.
+- PR #7: exact compare 953; ledger 952.
+- PR #8: exact compare 956; ledger 955.
+
+These are integration-lineage snapshots with a single compare/list discrepancy per branch. Preserve all three gaps until the exact missing commit SHA(s) are found. Do not infer the missing record from head position or silently copy post-head commits.
+
+### Next work
+
+Continue sequentially with **PR #9**. PR #19 is the requested additional PR beyond the original #1–#18 range and is now documented. Continue to preserve source `silicon-valley-mafia/TDrive` as read-only; write only to `silicon-valley-mafia/public-shed-1` on `main`. Use `README.md`, this tracker and `METHODOLOGY.md` as the active handoff set.
