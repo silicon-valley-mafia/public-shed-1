@@ -3286,3 +3286,133 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Grounds the decision in concrete startup and processlock call sites and avoids inventing a cross-process broker for mutually exclusive engines. The conclusion depends on all GUI and daemon launch paths acquiring the same lock for the full engine lifetime; future multi-instance or distinct data-directory behavior would need a new model.
 - **Tests/validation:** Review log only `[skip ci]`; no code/test changes.
 - **Follow-up:** Await the reviewer answer to Q1; do not call Phase R complete until generated bindings, preference application in GUI/daemon, aggregate memory reservations, image/thumbnail pixel reservations, range-cache aggregate LRU, fMP4 segment budget and required stress/error/cancel tests are implemented and verified.
+
+## Commit #251 — record the PR #3 URL-import baseline and initial design
+
+- **SHA:** [71303db0f26e0b12b5c9d94f110db36724e0aed7](https://github.com/silicon-valley-mafia/TDrive/commit/71303db0f26e0b12b5c9d94f110db36724e0aed7)
+- **Message/date:** Record PR #3 baseline and intake design [skip ci] — Deepesh J, 2026-12-08 12:15:52 UTC.
+- **Files:** .review/AGENT-LOG.md; 55 additions.
+- **Code changes:** Records feature baseline as feature/url-import at 44b53d768ec4e6c1ce578dc2e2bf544b8534410e, based on master d1f8b257f2aecebbbc2da542b2f4d17df86d3c24. Maps the existing upload service, App bridge, cancellation, native drop, frontend queue, cache staging and resumable-source ownership with source line references. Design proposes direct HTTP(S) GET into app-owned cache staging, then reuse UploadWithFailures and the existing queue; bounded item/file/aggregate/parallelism/disk budgets; public-IP DNS resolution and redirect revalidation; credential stripping; filename sanitation; explicit resolving/downloading/ready/uploading states; cleanup after transfer unless a durable resumable source references the bytes; bounded data URI/File handling; and no unsupported blob URL. Initial scope is one direct URL, with multiple URLs and browser drops later.
+- **Root cause/motivation:** Establish an evidence-based entry point for URL import and browser image/video drag-drop without duplicating the upload scheduler or reusing durable resumable storage for transient bytes.
+- **Status:** **Baseline/design documentation only.** No product code or tests changed.
+- **Classification:** Feature baseline; architecture/intake design; security and lifecycle requirements.
+- **Pros/cons:** Reuses existing queue and failure semantics, separates ephemeral URL staging from durable resumable sources, and recognizes native Wails file-drop paths are distinct from HTML5 File/URL payloads. The baseline headings say 13:00 UTC even though the commit was written at 12:15:52 UTC; #254 corrects that. The initial research claim relied on a repository code-search miss, which the reviewer says is not equivalent to reading the proposal.
+- **Tests/validation:** Review log only [skip ci]; no code/tests changed.
+- **Follow-up:** #252/#253 require direct research-file reading and the browser payload priority; #254 records the research delta; #257 begins U1.
+
+## Commit #252 — add reviewer findings F1–F4 to the URL-import directive
+
+- **SHA:** [f590d4bf826665bdd9a6bb925662a5f9664baadc](https://github.com/silicon-valley-mafia/TDrive/commit/f590d4bf826665bdd9a6bb925662a5f9664baadc)
+- **Message/date:** review: directive adds F1-F4 from the 12:17 check [skip ci] — Deepesh J, 2026-12-08 12:18:03 UTC.
+- **Files:** .review/DIRECTIVE.md; 7 additions and 1 deletion.
+- **Code changes:** Directs the agent to correct the two future timestamps with an append-only correction; determine whether HTML5 drop events reach WebView2, WKWebView and WebKitGTK; read the supplied proposal/security/verification documents rather than rely on code search; and put the work-item ID first in commit subjects. U1 may start while the research is completed.
+- **Root cause/motivation:** The initial design was plausible but did not prove research completeness or how browser image/video drops reach the application.
+- **Status:** **Reviewer instruction only.** No code/test changes.
+- **Classification:** Review findings; acceptance criteria; browser drop delivery research.
+- **Pros/cons:** Makes browser payload priorities explicit and identifies missing research. Generic framework documentation cannot guarantee what a specific browser/site/OS will deliver.
+- **Tests/validation:** Review-only [skip ci]; no application tests changed.
+- **Follow-up:** #253 expands the exact browser-drop contract; #254 records research and source inspection.
+
+## Commit #253 — require URL-based webpage image/video drops
+
+- **SHA:** [33c733765d26842cbd8036c2ca1d11f568ab23c4](https://github.com/silicon-valley-mafia/TDrive/commit/33c733765d26842cbd8036c2ca1d11f568ab23c4)
+- **Message/date:** review: notes on the baseline and design (F1-F4) [skip ci] — Deepesh J, 2026-12-08 12:18:07 UTC.
+- **Files:** .review/REVIEW.md; 16 additions.
+- **Code changes:** Reviewer approves the overall architecture and security bounds but defines payload priority: native OS paths; real DataTransfer.files bytes; text/uri-list, text/x-moz-url or img/video source URL from text/html; bounded data-URL decoding; then visible unsupported feedback for blob-only or empty payloads. Requests Wails beta.22 source line references for WebView2, WKWebView and WebKitGTK DOM drop delivery with EnableFileDrop enabled.
+- **Root cause/motivation:** The owner's requirement is to save a webpage image/video when dragged, not merely accept a drag that already contains local bytes.
+- **Status:** **Reviewer clarification only.** No implementation.
+- **Classification:** Product behavior acceptance; browser drag/drop payload contract.
+- **Pros/cons:** Gives a concrete priority order and explicit unsupported fallback. Framework source can show native and DOM listeners are separate, but cannot guarantee that every site/browser produces a particular payload.
+- **Tests/validation:** Review-only [skip ci]; no tests changed.
+- **Follow-up:** #254 records the proposal research and Wails native-vs-DOM distinction; later U3 work must manually test webpage image/video drops on each desktop webview.
+
+## Commit #254 — correct baseline timestamps and record proposal research/drop-delivery findings
+
+- **SHA:** [7e8f860c8accd287fc2e532e93c206bb39c0ca8c](https://github.com/silicon-valley-mafia/TDrive/commit/7e8f860c8accd287fc2e532e93c206bb39c0ca8c)
+- **Message/date:** D: correct baseline notes and record research findings [skip ci] — Deepesh J, 2026-12-08 12:19:52 UTC.
+- **Files:** .review/AGENT-LOG.md; 25 additions.
+- **Code changes:** Corrects the writing time to 12:15 UTC. Records direct reading of the security/reliability, verification-matrix and browser intake/drop/clipboard proposal documents. Research adds stable intake IDs/review model, cross-origin credential stripping, Content-Length plus actual streamed-byte caps, random app-owned staging, path ownership validation, untrusted filename/MIME, disk-full and unknown Telegram outcome tests. It explicitly defers yt-dlp/platform pages, aria2c/resumable acquisition, FFmpeg and media variants. It rejects external helper processes and background clipboard polling for this first direct-download scope. Records that Wails beta.22 native WindowFilesDropped exposes OS paths separately from HTML5 DOM payloads; WebView2, WKWebView and WebKitGTK are separate implementations. Source inspection suggests EnableFileDrop does not itself swallow non-file DOM drops, but actual payload formats remain browser/site/platform-dependent.
+- **Root cause/motivation:** Complete the research and evidence requested by #252/#253 and correct inaccurate time labels before implementation proceeds.
+- **Status:** **Research/process documentation only.** No product code changed.
+- **Classification:** Requirements traceability; security research; native-vs-DOM drop architecture.
+- **Pros/cons:** Aligns implementation with the supplied security/verification proposals and makes browser-drop uncertainty explicit. Framework source inspection does not replace manual OS/browser tests for actual image/video drags.
+- **Tests/validation:** Review log only [skip ci]; no product tests changed. Physical drop tests remain future verification.
+- **Follow-up:** #255 withdraws the tentative memory split; #257 begins direct URL download; browser drop remains later U3 work.
+
+## Commit #255 — withdraw the 70/30 process split in favor of the exclusive-lock owner
+
+- **SHA:** [d314d5f414254cfb71ad2ed0fbbf6aa375739b2f](https://github.com/silicon-valley-mafia/TDrive/commit/d314d5f414254cfb71ad2ed0fbbf6aa375739b2f)
+- **Message/date:** review: directive replaces the process split with single-owner 100% [skip ci] — Deepesh J, 2026-12-08 12:22:07 UTC.
+- **Files:** .review/DIRECTIVE.md; 2 additions and 5 deletions.
+- **Code changes:** Withdraws the earlier 70/30 GUI/daemon split. States GUI and tdrived do not run at the same time under the per-user processlock; the lock owner gets 100% of the configured memory limit. Both startup paths must load/apply the preference. Settings changes apply immediately to the active GUI process; daemon uses the saved value on its next start.
+- **Root cause/motivation:** #250 demonstrates that GUI and daemon share an exclusive per-user data-directory process lock; a fixed 70/30 split would waste memory while the other process is inactive.
+- **Status:** **Reviewer design correction.** No implementation in this commit.
+- **Classification:** Process ownership; memory budget allocation; directive correction.
+- **Pros/cons:** Fits the existing lifecycle and avoids an unnecessary inter-process broker. Correctness depends on every engine owner holding the same lock for its full lifetime.
+- **Tests/validation:** Review-only [skip ci]; no code/tests changed.
+- **Follow-up:** #256 records the R1 audit and generated-binding procedure; #258 attempts startup integration but misses daemon application.
+
+## Commit #256 — close R1 design questions and require generated-binding evidence
+
+- **SHA:** [7915bf404fbc63b00d831097b285130e3d6a9b09](https://github.com/silicon-valley-mafia/TDrive/commit/7915bf404fbc63b00d831097b285130e3d6a9b09)
+- **Message/date:** review: rulings on the R1 audit and the process-ownership question [skip ci] — Deepesh J, 2026-12-08 12:22:10 UTC.
+- **Files:** .review/REVIEW.md; 13 additions.
+- **Code changes:** Confirms real R1 gaps: no debug.SetMemoryLimit call, no daemon startup path, a 655-vs-512 mobile Max assertion mismatch, no explicit private-mode/replacement-preserves-old preference test, and UI validation gaps. Adopts exclusive-lock ownership: whichever process holds processlock applies 100%; both GUI and daemon startup paths must load/apply it; Settings applies changes to the active GUI process and daemon sees the saved preference next start. Requires the missing Wails binding to be copied byte-for-byte from the Generated bindings CI job into a dedicated generated-only commit.
+- **Root cause/motivation:** Resolve process ownership and define an auditable way to regenerate Wails bindings in a Git-only workflow.
+- **Status:** **Reviewer ruling only; R1 remains incomplete.**
+- **Classification:** R1 review findings; processlock semantics; generated binding contract; CI gate.
+- **Pros/cons:** Defines the runtime owner and prevents hand-invented binding files. The generator diff still needs to be produced and applied; this commit does not provide it.
+- **Tests/validation:** Review-only [skip ci]; no product changes.
+- **Follow-up:** #257 introduces U1; #258 attempts memory runtime integration; later commits must complete daemon startup and generated bindings.
+
+## Commit #257 — add a bounded SSRF-aware direct URL downloader and App upload bridge
+
+- **SHA:** [cfa9e1b2248aa774f24fe33bd8cccf705a634300](https://github.com/silicon-valley-mafia/TDrive/commit/cfa9e1b2248aa774f24fe33bd8cccf705a634300)
+- **Message/date:** U1: add secure direct URL acquisition and upload bridge [skip ci] — Deepesh J, 2026-12-08 12:25:14 UTC.
+- **Files:** backend/datadir/datadir.go and tests; backend/services/file/url_download.go and tests; internal/app/app.go; +502/−1.
+- **Code changes:** Adds tdrive-url-import- to the owned cache-temp prefix list. Adds URLDownloader with HTTP/HTTPS-only URL parsing, no userinfo, DNS resolution on each dial, rejection of non-public IP answers (loopback/private/link-local/CGNAT/metadata/IPv6 local/mapped), pinned IP dialing, no system proxy, connect/TLS/header/idle/overall timeouts, redirect cap, and cross-origin removal of Authorization/Cookie/Proxy-Authorization. Streams through a fixed 128 KiB buffer into an app-owned cache temp, rejects oversized Content-Length or streamed body, empty response and short advertised body, Syncs output and sanitizes Content-Disposition/URL-path filenames. Adds App.ImportURLToDriveFS: verifies the expected destination remains active, acquires through the existing upload cancellation slot, downloads to cache staging, calls UploadWithFailures, then removes the staged source only after checking whether the uploader retained it for resumable ownership.
+- **Root cause/motivation:** Implement the first direct HTTP(S) import without a third-party downloader or second upload scheduler; existing uploader failure/encryption/destination semantics remain authoritative.
+- **Status:** **Initial direct URL acquisition/upload bridge.** Single direct URL only; no platform page resolution or browser File payload handling.
+- **Classification:** SSRF/network policy; bounded HTTP streaming; filename sanitation; cache staging; App upload/cancellation integration.
+- **Pros/cons:** No proxy inheritance, per-dial public-IP validation and redirect checks, credential stripping and strict byte/time limits. Reuses the existing uploader. However, fallback naming initially uses the original URL rather than the final redirect URL; #260 corrects this. Cleanup initially calls absolute os.Remove after upload; that is not as strong as the repo's descriptor-pinned temp cleanup and warrants review if the volume disappears/path is replaced after staging.
+- **Tests/validation:** Adds tests for streaming/sanitized filename, header/body caps, unsafe DNS answers, private redirects, cross-origin credential stripping, timeout/cancellation, invalid URLs, filename sanitation and public-IP policy. [skip ci]; no pass claimed.
+- **Follow-up:** #259 moves staging into a private per-import directory; #260 fixes redirected-resource filename selection. Multiple URLs/browser drop remain later work.
+
+## Commit #258 — add Go soft-limit application and startup preference resolution, but leave daemon startup incomplete
+
+- **SHA:** [997219585a878863c33af8f9dbefffd3462b6d39](https://github.com/silicon-valley-mafia/TDrive/commit/997219585a878863c33af8f9dbefffd3462b6d39)
+- **Message/date:** fix: apply memory limits safely across backend startup — Deepesh J, 2026-12-08 12:27:19 UTC.
+- **Files:** backend/daemon/server.go; backend/memorylimit/limit.go and tests; 24 desktop locale JSON catalogs; SettingsWindow and DOM tests; internal/app/app.go and memory_limit.go; +730/−76.
+- **Code changes:** Adds memorylimit.Apply using runtime/debug.SetMemoryLimit, a 4 KiB-bounded ReadPreference with Lstat/regular-file and SameFile checks, JSON/trailing-content rejection, Auto fallback on missing/invalid preference, and ApplyFromFile. GUI App startup calls applyMemoryLimitPreference after acquiring processlock; SetMemoryLimit applies the new effective limit immediately to the GUI process. Corrects the mobile 8-GiB Max expectation to 512 MiB and makes Custom unavailable when RAM is unknown. UI status says the setting is saved/applied to this process, disables Custom if RAM is unknown, and explains WebView/mpv/native decoder memory sits partly outside the limit. Adds tests for mobile cap and debug.SetMemoryLimit; adds memory-related strings to the desktop catalogs.
+- **Root cause/motivation:** Address the no-Go-soft-limit and unknown-RAM issues from the R1 audit, and make the preference effective for the GUI runtime.
+- **Status:** **GUI process application added; daemon integration is incomplete and the daemon package is build-broken at this exact commit.** backend/daemon/server.go imports backend/memorylimit but the Run function does not reference the package; the import is unused. There is no ApplyFromFile call in daemon startup at this head.
+- **Classification:** Runtime soft memory limit; preference loading/validation; GUI startup; Settings behavior; localization.
+- **Pros/cons:** Adds bounded and same-file preference reads, plus actual Go soft-limit application in the GUI. A Go soft limit is a GC pacing target, not an aggregate allocation reservation system. Direct-image/thumbnail/media-range/fMP4 guards requested by R2 are absent. The unused daemon import blocks compilation; GUI-only application also fails the requirement that whichever process owns processlock must enforce the limit. Several newly added catalog values are English fallback, so translation quality is incomplete.
+- **Tests/validation:** Adds TestMobileMaximumIsHardCappedAt512MiB and TestApplySetsValidatedGoSoftMemoryLimit, extends unknown-RAM Custom validation and Settings DOM behavior. No exact-head passing run is attributed.
+- **Follow-up:** Fix the daemon import by calling the shared preference application after lock acquisition and test the daemon startup path; implement shared reservations and the R2 guards before treating Phase R as complete.
+
+## Commit #259 — isolate URL acquisition in a private directory and extend startup cleanup
+
+- **SHA:** [999823092abd63a7d596a606816d179a22e206aa](https://github.com/silicon-valley-mafia/TDrive/commit/999823092abd63a7d596a606816d179a22e206aa)
+- **Message/date:** U1: correct staged filenames and scratch ownership [skip ci] — Deepesh J, 2026-12-08 12:30:45 UTC.
+- **Files:** backend/datadir/datadir.go and tests; backend/services/file/url_download.go and tests; internal/app/app.go; +79/−35.
+- **Code changes:** Sets URLDownloadMaxBytes to 2,000,000,000 bytes, adds a test-only dial override while production dialing remains unchanged, and relies on HTTP client's CheckRedirect handler rather than a redundant outer redirect loop. Creates a random per-import directory beneath cache with MkdirTemp, chmods it 0700, creates the sanitized filename exclusively with 0600, streams/syncs and returns the full path. Errors remove the per-import directory. Cache startup cleanup now recognizes owned tdrive-url-import- directories and attempts to remove those as orphaned workspaces. App cleanup removes the staging directory after the uploader no longer retains the source.
+- **Root cause/motivation:** Group transient import bytes under an app-owned random directory to avoid filename collision and allow whole-workspace cleanup after crash or cancellation.
+- **Status:** **Private-directory staging implemented, but this exact revision has two compile blockers and a cleanup-safety concern.** backend/datadir/datadir.go imports strings twice, a duplicate import. backend/services/file/url_download.go still references the removed current variable in safeURLDownloadFilename, so it is also undefined; #260 fixes that reference but not the duplicate import.
+- **Classification:** URL staging ownership; directory cleanup; test dial seam; compile regression.
+- **Pros/cons:** Private 0700 workspace, 0600 payload and O_EXCL protect staging names and file bytes. The startup cleanup change enumerates the cache by path and uses os.RemoveAll on a constructed absolute path for URL workspaces, rather than a pinned os.Root removal; this is weaker than the opened-root cleanup discipline earlier introduced for cache operations and merits a path-replacement/unmount review.
+- **Tests/validation:** Extends datadir cleanup test for URL workspaces; downloader tests route validated public dials to local listeners while using injected DNS, and test private redirect rejection. [skip ci]; no pass claimed.
+- **Follow-up:** #260 changes filename source to response.Request.URL but leaves the duplicate import. Restore compile validity and root-relative removal in later commits.
+
+## Commit #260 — derive the filename from the final redirected URL
+
+- **SHA:** [6ea74d3726400a9ac0e45d2c61c8294f10852004](https://github.com/silicon-valley-mafia/TDrive/commit/6ea74d3726400a9ac0e45d2c61c8294f10852004)
+- **Message/date:** U1: correct redirect naming and private staging cleanup [skip ci] — Deepesh J, 2026-12-08 12:33:01 UTC.
+- **Files:** backend/services/file/url_download.go; one addition and one deletion.
+- **Code changes:** Changes the filename fallback input from the removed current variable (the original URL) to response.Request.URL, the final request URL after automatic redirect handling. Content-Disposition remains preferred.
+- **Root cause/motivation:** #259 removed the manual redirect variable but left a stale reference; fallback name/extension should match the downloaded endpoint.
+- **Status:** **One-line redirect filename/compile correction.** It fixes the undefined current reference but does not fix #259's duplicate strings import.
+- **Classification:** HTTP redirect semantics; filename selection; compile repair.
+- **Pros/cons:** Uses the final redirected URL basename. It still relies on safeURLDownloadFilename for path stripping/reserved-name sanitation.
+- **Tests/validation:** No new test for redirect without Content-Disposition where the final path basename differs from the original. [skip ci]; no pass claimed.
+- **Follow-up:** Fix the remaining duplicate import/build failure; add a redirected-resource filename regression and audit URL workspace cleanup for opened-root safety.
