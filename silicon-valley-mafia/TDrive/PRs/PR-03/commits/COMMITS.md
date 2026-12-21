@@ -4690,7 +4690,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Follow-up:** Verify the rebased implementation with the next exact-head CI run; audit the four-worker ResolveMany scheduler, per-batch cancellation/quota behavior and App bridge in their own commits; then wire preflight to initial, typed and appended URL rows in the frontend.
 
 
-## Commit #323 — implement four-worker ordered URL preflight
+## Commit #324 — implement four-worker ordered URL preflight
 
 - **SHA:** [2da277c4afd1ad05abfcabc81bf8cc5575289fb2](https://github.com/silicon-valley-mafia/TDrive/commit/2da277c4afd1ad05abfcabc81bf8cc5575289fb2)
 - **Message:** F1: cap URL preflight concurrency at four [skip ci]
@@ -4698,14 +4698,14 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** backend/services/file/url_download.go; backend/services/file/url_download_test.go.
 - **Code changes:** Replaces the sequential ResolveMany stub with a worker pool capped at four (or fewer when the batch contains fewer than four URLs). Each worker resolves a distinct input index, storing results at the same index to preserve order. The test is strengthened from a timing-based overlap to a deterministic first-wave barrier: it waits until exactly four requests are active before releasing the server, then verifies all eight requests complete, the maximum active count is exactly four, and results remain in input order.
 - **Root cause / motivation:** Implements the multi-URL review requirement for bounded parallel metadata preflight, ensuring a batch doesn't issue unbounded concurrent requests or serialize all checks.
-- **Status:** **Production scheduler implemented.** The shared metadata resolver arrives in #322; #323 adds bounded parallelism and deterministic coverage.
+- **Status:** **Production scheduler implemented.** The shared metadata resolver arrives in #322; #324 adds bounded parallelism and deterministic coverage.
 - **Classification:** Backend concurrency; ordered worker pool; resource bound.
 - **Pros:** Enforces a hard four-worker cap; uses indexed result slots to preserve request order; makes the concurrency test deterministic with a barrier rather than relying on a sleep.
 - **Cons / risks:** ResolveMany currently enqueues all indices before waiting; cancellation is observed inside each Resolve, but the feeder itself does not select on ctx cancellation. The worker result slots are safe because each worker owns a unique index, but caller-level cancellation semantics should be tested.
 - **Tests / validation:** [skip ci]. The concurrency test checks request count, exact maximum concurrency and ordered results. No passing test output claimed here.
-- **Follow-up:** #324 adds a batch-owned cancellable context without consuming transfer quota; #326 records the first implementation CI.
+- **Follow-up:** #325 adds a batch-owned cancellable context without consuming transfer quota; #327 records the first implementation CI.
 
-## Commit #324 — expose the active batch context without reserving quota
+## Commit #325 — expose the active batch context without reserving quota
 
 - **SHA:** [f245ddc2b295c001ae72fcb87dbffced8035feb2](https://github.com/silicon-valley-mafia/TDrive/commit/f245ddc2b295c001ae72fcb87dbffced8035feb2)
 - **Message:** F1: expose cancellable preflight batch context [skip ci]
@@ -4718,9 +4718,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Reuses existing batch cancellation ownership while keeping metadata preflight separate from confirmed acquisition accounting.
 - **Cons / risks:** Callers must stop using a returned context once the batch ends; the accessor returns the underlying context and does not itself reserve or lock the batch for the duration of resolution.
 - **Tests / validation:** [skip ci]. New test verifies live context, zero quota use, cancellation after EndURLImportBatch and unavailable lookup after end. No local test output claimed.
-- **Follow-up:** #325 exposes the resolver through App; #326 records the combined backend push and exact-head CI state.
+- **Follow-up:** #326 exposes the resolver through App; #327 records the combined backend push and exact-head CI state.
 
-## Commit #325 — expose the batch-bound URL preflight API through App
+## Commit #326 — expose the batch-bound URL preflight API through App
 
 - **SHA:** [d4bf9defd2c8da99b7429d8721c21b84d43c0496](https://github.com/silicon-valley-mafia/TDrive/commit/d4bf9defd2c8da99b7429d8721c21b84d43c0496)
 - **Message:** F1: expose batch-bound URL preflight bridge
@@ -4733,9 +4733,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Applies the existing max-item limit, validates the expected destination, and ties all preflight requests to the same cancellable batch context without charging acquisition quota.
 - **Cons / risks:** The bridge itself creates a new downloader instance for each call; any shared injected resolver/test configuration must be passed or constructed consistently. Destination identity uses the active channel ID; folder-level destination identity is handled in the frontend/session layer.
 - **Tests / validation:** This is the fourth code commit in the F1 backend batch and intentionally omits [skip ci], triggering run 48395097962 on exact head d4bf9de. No local Go test result claimed.
-- **Follow-up:** #326 records push/CI state; #327 describes the frontend adapter and modal state machine still required.
+- **Follow-up:** #327 records push/CI state; #328 describes the frontend adapter and modal state machine still required.
 
-## Commit #326 — record backend preflight push and exact-head CI state
+## Commit #327 — record backend preflight push and exact-head CI state
 
 - **SHA:** [08951cf73f6cfc50f35e797ef0d87b35909922a2](https://github.com/silicon-valley-mafia/TDrive/commit/08951cf73f6cfc50f35e797ef0d87b35909922a2)
 - **Message:** F1: record backend preflight push and CI state [skip ci]
@@ -4748,9 +4748,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Corrects previous local/rebased SHA references and ties CI to the exact fourth code commit.
 - **Cons / risks:** No terminal CI state is given in this commit; frontend integration is still unfinished.
 - **Tests / validation:** [skip ci]. Run 48395097962 is the first implementation run on d4bf9de; initial status only.
-- **Follow-up:** #327 records frontend work and the generated-bindings blocker; inspect the later workflow outcome before considering backend F1 stable.
+- **Follow-up:** #328 records frontend work and the generated-bindings blocker; inspect the later workflow outcome before considering backend F1 stable.
 
-## Commit #327 — record frontend preflight batch handover and generated-bindings failure
+## Commit #328 — record frontend preflight batch handover and generated-bindings failure
 
 - **SHA:** [e1857549ef2f49c22213565800fe2a0f5217d2e0](https://github.com/silicon-valley-mafia/TDrive/commit/e1857549ef2f49c22213565800fe2a0f5217d2e0)
 - **Message:** F1: record frontend preflight batch handover [skip ci]
@@ -4763,10 +4763,10 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Lists the complete intended frontend scope and states that generated files must be produced by the generator, never hand-edited.
 - **Cons / risks:** Run 48395097962 on backend head d4bf9de had generated bindings failure because the new preflight DTO/state and ResolveURLImports changed expected generated output. Darwin/iOS/WebKit were queued in the referenced poll. The locally described frontend batch still needs a push, generated bindings regeneration and exact-head validation.
 - **Tests / validation:** [skip ci]. The log reports run 48395097962: Tests/frontend, Browser, targeted race, Android, Linux, Windows and static/vulnerability passed; Generated bindings failed with a diff for the new Wails API/DTO; Darwin, iOS and WebKit queued. No local test output claimed.
-- **Follow-up:** Inspect #328–#331 for frontend implementation commits, exact generated-binding output and workflow recovery; do not hand-edit generated bindings or mark F1 complete until all modal states and confirm gates are validated.
+- **Follow-up:** Inspect #329–#332 for frontend implementation commits, exact generated-binding output and workflow recovery; do not hand-edit generated bindings or mark F1 complete until all modal states and confirm gates are validated.
 
 
-## Commit #328 — define modal preflight status and Queue-gating tests
+## Commit #329 — define modal preflight status and Queue-gating tests
 
 - **SHA:** [c8b1fcb361b2111c545c381faa5a2f36a1483042](https://github.com/silicon-valley-mafia/TDrive/commit/c8b1fcb361b2111c545c381faa5a2f36a1483042)
 - **Message:** F1: specify URL review preflight states and queue gates [skip ci]
@@ -4779,9 +4779,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Specifies the critical allowed/blocked states and enforces the same four-at-a-time batch limit as the backend.
 - **Cons / risks:** Tests mock the API and do not prove cancellation on modal close, destination changes, or preflight-session isolation; separate session work follows.
 - **Tests / validation:** [skip ci]. New DOM tests describe preflight status rendering, typed URL handling and batching. No passing result claimed.
-- **Follow-up:** #329 adds the typed API wrapper/model; #330 tests independent preflight-session lifecycle; #332 implements the session manager.
+- **Follow-up:** #330 adds the typed API wrapper/model; #331 tests independent preflight-session lifecycle; #333 implements the session manager.
 
-## Commit #329 — add typed frontend URL preflight API and result validation
+## Commit #330 — add typed frontend URL preflight API and result validation
 
 - **SHA:** [379db3ae9dc103ce5e812b8c764873fcd99b1301](https://github.com/silicon-valley-mafia/TDrive/commit/379db3ae9dc103ce5e812b8c764873fcd99b1301)
 - **Message:** F1: expose validated URL preflight API [skip ci]
@@ -4793,10 +4793,10 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Frontend API integration; runtime binding validation; data model.
 - **Pros:** Validates state/size/result cardinality and maps results to original input ordering; centralizes the state vocabulary.
 - **Cons / risks:** String coercion for result.name/content_type can normalize malformed values to empty strings rather than fail; API adapter relies on the generated Wails App binding existing at build time.
-- **Tests / validation:** [skip ci]. No explicit new tests in this commit; #328 supplies modal tests using a mocked function.
-- **Follow-up:** #330 adds session lifecycle tests; later generation CI must verify Wails bindings match the new API signature.
+- **Tests / validation:** [skip ci]. No explicit new tests in this commit; #329 supplies modal tests using a mocked function.
+- **Follow-up:** #331 adds session lifecycle tests; later generation CI must verify Wails bindings match the new API signature.
 
-## Commit #330 — specify independent preflight session lifecycle
+## Commit #331 — specify independent preflight session lifecycle
 
 - **SHA:** [b323aa62ddf2b7907d54f596bac923c5078913f5](https://github.com/silicon-valley-mafia/TDrive/commit/b323aa62ddf2b7907d54f596bac923c5078913f5)
 - **Message:** F1: specify independent preflight session lifecycle [skip ci]
@@ -4804,29 +4804,29 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** internal/app/url_import_preflight_test.go (new).
 - **Code changes:** Adds tests requiring distinct preflight session IDs, cancellation of only the selected session, continued liveness of another preflight session, no cancellation of the separate acquisition batch when one preflight session ends, inheritance of parent App cancellation, and rejection of empty/unknown/cancelled session IDs.
 - **Root cause / motivation:** Metadata preflight has its own lifecycle; closing/replacing one modal must cancel only that modal's metadata requests and must not cancel confirmed acquisition or another open preflight session.
-- **Status:** **Test-first lifecycle contract.** The manager implementation is added by #332.
+- **Status:** **Test-first lifecycle contract.** The manager implementation is added by #333.
 - **Classification:** Backend lifecycle tests; cancellation isolation; session identity.
 - **Pros:** Covers independent session cancellation, acquisition-batch isolation and app shutdown propagation.
 - **Cons / risks:** These tests exercise the in-memory manager only; App bridge wiring and frontend lifecycle need separate integration tests.
 - **Tests / validation:** [skip ci]. No local Go test output claimed.
-- **Follow-up:** #331 records the split/recovery constraint; #332 adds the independent manager implementation.
+- **Follow-up:** #332 records the split/recovery constraint; #333 adds the independent manager implementation.
 
-## Commit #331 — record split integration recovery after large-file push blocker
+## Commit #332 — record split integration recovery after large-file push blocker
 
 - **SHA:** [827ce58a8c618702adc264f107bf93f1ae6fdd78](https://github.com/silicon-valley-mafia/TDrive/commit/827ce58a8c618702adc264f107bf93f1ae6fdd78)
 - **Message:** F1: record split integration recovery plan [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:42:00 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records the F1 frontend/session batch position: #328 modal gate/status tests, #329 typed DTO/API adapter, #330 independent preflight lifecycle tests (3/4 code commits). It documents that a larger local integration commit was not pushed because a connector dry-run truncated roughly 60KB responses in large transfer TypeScript files and the connector's push guard denied the attempted push. It states the local integration commit was retained only for reference and no remote changes were made from it. The revised plan was to make #332 the fourth code commit by adding only the manager and tests, without new exported App methods, then wire App/session/UI integration in a separate batch.
+- **Code changes:** Records the F1 frontend/session batch position: #329 modal gate/status tests, #330 typed DTO/API adapter, #331 independent preflight lifecycle tests (3/4 code commits). It documents that a larger local integration commit was not pushed because a connector dry-run truncated roughly 60KB responses in large transfer TypeScript files and the connector's push guard denied the attempted push. It states the local integration commit was retained only for reference and no remote changes were made from it. The revised plan was to make #333 the fourth code commit by adding only the manager and tests, without new exported App methods, then wire App/session/UI integration in a separate batch.
 - **Root cause / motivation:** Avoid incomplete or partial file mutations caused by truncation and stay within the CI trigger cadence.
 - **Status:** **Documentation-only recovery plan.** The failed push attempt did not update the source branch; the fourth code change is deliberately split into a smaller self-contained commit.
 - **Classification:** Workflow/process recovery; connector limitation; commit-splitting plan.
 - **Pros:** Clearly records what was and was not pushed; prevents mistakenly treating the unpushed full integration as part of the source branch.
 - **Cons / risks:** Large-file patch operations remain risky; follow-up work should use small server-side patches and verify final commit contents.
 - **Tests / validation:** [skip ci]. No product code changed. The log attributes the previous run 48395097962 to backend head d4bf9de: frontend, Browser, targeted race, Android, Linux, Windows and static/vulnerability passed; generated bindings failed with the expected DTO/App API diff; Apple jobs were queued.
-- **Follow-up:** #332 is the 4/4 isolated manager implementation; the next batch must add App begin/end/Resolve integration, frontend lifecycle, transfer and modal state wiring, then regenerate bindings through the official generator.
+- **Follow-up:** #333 is the 4/4 isolated manager implementation; the next batch must add App begin/end/Resolve integration, frontend lifecycle, transfer and modal state wiring, then regenerate bindings through the official generator.
 
-## Commit #332 — implement independent cancellable preflight-session manager
+## Commit #333 — implement independent cancellable preflight-session manager
 
 - **SHA:** [4637b875eacede98d82417ef0aec55efa74652b3](https://github.com/silicon-valley-mafia/TDrive/commit/4637b875eacede98d82417ef0aec55efa74652b3)
 - **Message:** F1: add independent preflight session manager
@@ -4838,56 +4838,56 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Backend session manager; context lifecycle; cancellation isolation.
 - **Pros:** Uses cryptographically random opaque IDs; locks map operations; gives each session an independent context and parent cancellation; ends only the requested session.
 - **Cons / risks:** There is no explicit maximum active-session count; expired sessions are pruned on the next begin or context lookup rather than by a timer. Random ID generation errors are returned directly, with no fallback.
-- **Tests / validation:** This is code commit 4/4 after #328–#330 and is the CI-triggering commit. The test-first cases are in #330. No local Go test result claimed.
-- **Follow-up:** #333 records exact-head CI for the manager; next batch wires App APIs and frontend begin/end/preflight lifecycle without reusing the acquisition batch.
+- **Tests / validation:** This is code commit 4/4 after #329–#331 and is the CI-triggering commit. The test-first cases are in #331. No local Go test result claimed.
+- **Follow-up:** #334 records exact-head CI for the manager; next batch wires App APIs and frontend begin/end/preflight lifecycle without reusing the acquisition batch.
 
 
-## Commit #333 — record independent preflight manager CI and next App wiring
+## Commit #334 — record independent preflight manager CI and next App wiring
 
 - **SHA:** [6c39d76b0b581cbc103e99f1564459e0ac77932f](https://github.com/silicon-valley-mafia/TDrive/commit/6c39d76b0b581cbc103e99f1564459e0ac77932f)
 - **Message:** F1: record independent preflight manager CI state [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:43:14 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records F1 cycle 1 as 4/4 code commits, ending with #332's independent cancellable preflight manager. Records exact-head run 48400760419 starting on #332, with Browser, frontend, targeted race, Linux, Windows, Android and static/vulnerability in progress, while generated bindings, Darwin, iOS and WebKit were queued. It also preserves the earlier generated-bindings diff failure on run 48395097962.
+- **Code changes:** Records F1 cycle 1 as 4/4 code commits, ending with #333's independent cancellable preflight manager. Records exact-head run 48400760419 starting on #333, with Browser, frontend, targeted race, Linux, Windows, Android and static/vulnerability in progress, while generated bindings, Darwin, iOS and WebKit were queued. It also preserves the earlier generated-bindings diff failure on run 48395097962.
 - **Root cause / motivation:** Preserve the manager implementation's CI identity and begin the next App/frontend wiring cycle.
 - **Status:** **Documentation only.** Run 48400760419 was still in progress at the first poll.
 - **Classification:** CI handover; batch boundary; generated-bindings risk.
 - **Pros:** Tracks the four-code-commit cadence and separates expected Wails binding failure from the new session-manager verification.
-- **Cons / risks:** No terminal result for run 48400760419 is supplied by this entry; App methods still use the acquisition batch context until #334.
+- **Cons / risks:** No terminal result for run 48400760419 is supplied by this entry; App methods still use the acquisition batch context until #335.
 - **Tests / validation:** [skip ci]. No code changes. Initial run status only.
-- **Follow-up:** #334 moves App preflight onto the independent manager; #337 records the frontend/API state and the resulting job failures.
+- **Follow-up:** #335 moves App preflight onto the independent manager; #338 records the frontend/API state and the resulting job failures.
 
-## Commit #334 — bind App preflight APIs to independent review sessions
+## Commit #335 — bind App preflight APIs to independent review sessions
 
 - **SHA:** [8c7a130008d242f250dea4b21b147607d7e1bed2](https://github.com/silicon-valley-mafia/TDrive/commit/8c7a130008d242f250dea4b21b147607d7e1bed2)
 - **Message:** F1: bind URL preflight to independent review sessions [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:43:57 UTC
 - **Files:** internal/app/app.go only.
 - **Code changes:** Adds an App-owned urlImportPreflightSessions manager field. Adds BeginURLImportPreflight() bound to appContext(), EndURLImportPreflight(preflightID) to cancel only that review, and changes ResolveURLImports to use the independent preflight session context rather than the acquisition-budget batch context. The existing item cap and expected active channel check remain.
-- **Root cause / motivation:** Resolves the lifecycle coupling introduced by #325: a metadata review must be cancellable independently of confirmed uploads and must not consume or cancel the transfer acquisition batch.
+- **Root cause / motivation:** Resolves the lifecycle coupling introduced by #326: a metadata review must be cancellable independently of confirmed uploads and must not consume or cancel the transfer acquisition batch.
 - **Status:** **App bridge lifecycle corrected.** Frontend wrappers and transfer/modal session lifecycle follow in later commits.
 - **Classification:** Backend/App integration; independent session lifecycle; cancellation isolation.
 - **Pros:** Separates review-time metadata requests from acquisition budget/cancellation; retains active-destination validation and max-item cap.
 - **Cons / risks:** The commit changes the ResolveURLImports third argument from batchID to preflightID; frontend wrappers and generated bindings must be updated consistently.
-- **Tests / validation:** [skip ci]. Session-manager unit tests are in #330; no exact-head result for this App change yet.
-- **Follow-up:** #335 records App API progress; #336 updates frontend Begin/End/Resolve bindings and lazy binding access.
+- **Tests / validation:** [skip ci]. Session-manager unit tests are in #331; no exact-head result for this App change yet.
+- **Follow-up:** #336 records App API progress; #337 updates frontend Begin/End/Resolve bindings and lazy binding access.
 
-## Commit #335 — record App preflight bridge and exact manager CI state
+## Commit #336 — record App preflight bridge and exact manager CI state
 
 - **SHA:** [3cca50686309200d822ec52776380e76bc85296f](https://github.com/silicon-valley-mafia/TDrive/commit/3cca50686309200d822ec52776380e76bc85296f)
 - **Message:** F1: record App preflight bridge state [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:45:27 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records #334 as cycle 2 code commit 1/4 and states that ResolveURLImports is now tied to a separately cancellable preflight session. It records that run 48400760419 was still running on the earlier manager-only #332 head; that workflow does not include App commit #334. The next intended change is frontend API wrappers and required modal session identifiers.
+- **Code changes:** Records #335 as cycle 2 code commit 1/4 and states that ResolveURLImports is now tied to a separately cancellable preflight session. It records that run 48400760419 was still running on the earlier manager-only #333 head; that workflow does not include App commit #335. The next intended change is frontend API wrappers and required modal session identifiers.
 - **Root cause / motivation:** Avoid attributing an existing CI run to code that was committed after its head.
 - **Status:** **Documentation only.**
 - **Classification:** CI handover; source-head provenance; integration sequence.
-- **Pros:** Explicitly says run 48400760419 does not cover #334.
-- **Cons / risks:** No test or CI evidence for #334 itself at this point.
-- **Tests / validation:** [skip ci]. Run 48400760419 initial statuses are preserved for the earlier #332 head only.
-- **Follow-up:** #336 implements frontend preflight session wrappers and lazy checked bindings; #337 records the new frontend state and the prior run's terminal failures.
+- **Pros:** Explicitly says run 48400760419 does not cover #335.
+- **Cons / risks:** No test or CI evidence for #335 itself at this point.
+- **Tests / validation:** [skip ci]. Run 48400760419 initial statuses are preserved for the earlier #333 head only.
+- **Follow-up:** #337 implements frontend preflight session wrappers and lazy checked bindings; #338 records the new frontend state and the prior run's terminal failures.
 
-## Commit #336 — expose independent preflight-session API wrappers in the frontend
+## Commit #337 — expose independent preflight-session API wrappers in the frontend
 
 - **SHA:** [c3a4db1a589e32d4b94b1b2b0757dd200bd7b6d7](https://github.com/silicon-valley-mafia/TDrive/commit/c3a4db1a589e32d4b94b1b2b0757dd200bd7b6d7)
 - **Message:** F1: expose independent preflight API session bindings [skip ci]
@@ -4899,26 +4899,26 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Frontend API integration; Wails binding compatibility; review-session lifecycle.
 - **Pros:** Lazy checked lookups avoid module import failures in partial mocks; Begin/End/Resolve operations are exposed through typed wrappers.
 - **Cons / risks:** Any flow that actually calls these wrappers requires the generated App binding and relevant test mocks; missing exports fail at call time by design.
-- **Tests / validation:** [skip ci]. No explicit new tests in this commit; #337 records the prior workflow failure that motivated lazy binding access.
-- **Follow-up:** #337 records API state; #338–#339 wire transfer session lifetime and tests.
+- **Tests / validation:** [skip ci]. No explicit new tests in this commit; #338 records the prior workflow failure that motivated lazy binding access.
+- **Follow-up:** #338 records API state; #339–#340 wire transfer session lifetime and tests.
 
-## Commit #337 — record frontend preflight API adapter state and CI failure analysis
+## Commit #338 — record frontend preflight API adapter state and CI failure analysis
 
 - **SHA:** [8b9583cbcc70632b0a21bc24a19f26d75e8925c8](https://github.com/silicon-valley-mafia/TDrive/commit/8b9583cbcc70632b0a21bc24a19f26d75e8925c8)
 - **Message:** F1: record preflight API adapter state [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 20:54:29 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records cycle 2 progress through #336: App Begin/End/Resolve methods use independent preflight sessions, and frontend Begin/End/Resolve wrappers are now added with lazy checked Wails binding getters. It records run 48400760419 on #332 as Browser, race, Linux, Windows, Android and static/vulnerability passing; Tests/frontend failed on expected preflight modal tests and import-time missing ResolveURLImports in partial Wails mocks; generated bindings failed due to expected Wails API diff; Darwin/iOS/WebKit remained queued. It notes that the run does not include later App/API commits.
+- **Code changes:** Records cycle 2 progress through #337: App Begin/End/Resolve methods use independent preflight sessions, and frontend Begin/End/Resolve wrappers are now added with lazy checked Wails binding getters. It records run 48400760419 on #333 as Browser, race, Linux, Windows, Android and static/vulnerability passing; Tests/frontend failed on expected preflight modal tests and import-time missing ResolveURLImports in partial Wails mocks; generated bindings failed due to expected Wails API diff; Darwin/iOS/WebKit remained queued. It notes that the run does not include later App/API commits.
 - **Root cause / motivation:** Preserve the exact failing-run diagnosis and move on to transfer/session wiring without weakening test contracts.
 - **Status:** **Documentation only.** Cycle 2 code commit 2/4; transfer lifecycle and modal gate/UI are still missing.
 - **Classification:** CI failure handover; frontend integration state; generated-binding gate.
 - **Pros:** Attributes failures to the actual tested head and identifies why eager binding lookup broke partial mocks.
 - **Cons / risks:** The generated-binding failure is still expected until generation output is committed; Tests/frontend failures are not yet verified fixed on a later head.
-- **Tests / validation:** [skip ci]. The recorded run 48400760419 was on #332, not #336. Browser/race/Linux/Windows/Android/static passed; frontend and generated bindings failed; Darwin/iOS/WebKit queued.
-- **Follow-up:** #338 wires independent session start/end around the modal and transfer review lifecycle; #340 implements the modal preflight display/gating.
+- **Tests / validation:** [skip ci]. The recorded run 48400760419 was on #333, not #337. Browser/race/Linux/Windows/Android/static passed; frontend and generated bindings failed; Darwin/iOS/WebKit queued.
+- **Follow-up:** #339 wires independent session start/end around the modal and transfer review lifecycle; #341 implements the modal preflight display/gating.
 
 
-## Commit #338 — bind transfer review lifetime to independent preflight sessions
+## Commit #339 — bind transfer review lifetime to independent preflight sessions
 
 - **SHA:** [4b54830365cc3ecfda3e93873b7e269ff859a858](https://github.com/silicon-valley-mafia/TDrive/commit/4b54830365cc3ecfda3e93873b7e269ff859a858)
 - **Message:** F1: bind URL review lifecycle to cancellable preflight sessions [skip ci]
@@ -4926,29 +4926,29 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** frontend/src/modules/transfers.ts; frontend/src/modules/transfers.dom.test.ts; frontend/src/ui/modals/url-import-modal-store.ts.
 - **Code changes:** The transfer review flow now starts BeginURLImportPreflight before opening the modal, passes the resulting preflightID plus the captured expectedChannelID in the modal payload, and calls EndURLImportPreflight in a finally block after confirm/cancel/close. The modal payload makes both fields required. It re-reads session.items immediately before opening so URL items appended while session creation is pending are included. Tests assert Begin/End calls and the destination-bound payload.
 - **Root cause / motivation:** Complete the frontend lifecycle binding for the backend's independent preflight session. The review must own cancellation of metadata checks without ending or replacing the acquisition batch.
-- **Status:** **Transfer lifecycle wired.** Modal preflight display/gating and full API behavior tests follow in #340.
+- **Status:** **Transfer lifecycle wired.** Modal preflight display/gating and full API behavior tests follow in #341.
 - **Classification:** Frontend session lifecycle; cancellation; destination binding.
 - **Pros:** Uses try/finally to end the review session; captures destination identity; handles an item appended while BeginURLImportPreflight is pending; keeps acquisition budget independent.
 - **Cons / risks:** End failure is surfaced as a warning when the destination is still current; close/unmount races need to ensure the modal resolver settles and finally always executes. The session ID and destination are now required modal payload fields.
 - **Tests / validation:** [skip ci]. Transfer test mocks and assertions cover Begin/End, captured destination and appended URL. No local test result claimed.
-- **Follow-up:** #339 records lifecycle status; #340 adds modal status display and Queue gating.
+- **Follow-up:** #340 records lifecycle status; #341 adds modal status display and Queue gating.
 
-## Commit #339 — record transfer review preflight-session lifecycle
+## Commit #340 — record transfer review preflight-session lifecycle
 
 - **SHA:** [491e14654ea2763df66a3590d7091d02ee7f4e9c](https://github.com/silicon-valley-mafia/TDrive/commit/491e14654ea2763df66a3590d7091d02ee7f4e9c)
 - **Message:** F1: record transfer review session lifecycle state [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:04:47 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records #338 as cycle 2 code commit 3/4, notes preflight session start/end and destination capture, and distinguishes run 48400760419 on the earlier manager-only #332 head from the subsequent transfer/API changes. It records the earlier run's frontend failures (the modal was not yet implemented and partial Wails mocks lacked the lazy binding behavior) and generated-bindings diff failure.
+- **Code changes:** Records #339 as cycle 2 code commit 3/4, notes preflight session start/end and destination capture, and distinguishes run 48400760419 on the earlier manager-only #333 head from the subsequent transfer/API changes. It records the earlier run's frontend failures (the modal was not yet implemented and partial Wails mocks lacked the lazy binding behavior) and generated-bindings diff failure.
 - **Root cause / motivation:** Keep exact CI head provenance and the four-code-commit counter aligned before the modal implementation.
-- **Status:** **Documentation only.** #338 itself is not included in run 48400760419.
+- **Status:** **Documentation only.** #339 itself is not included in run 48400760419.
 - **Classification:** CI handover; commit sequence; test plan.
 - **Pros:** Clearly identifies the exact code head and remaining fourth commit scope.
 - **Cons / risks:** No new CI evidence for the transfer lifecycle code; previous workflow results cannot validate it.
-- **Tests / validation:** [skip ci]. Run 48400760419 is attributed to #332 only; frontend and generated bindings failed on then-current code.
-- **Follow-up:** #340 is the fourth code commit: implement modal preflight scheduling, status/metadata rendering, stale-result invalidation, and Queue gating, with matching tests and architecture documentation.
+- **Tests / validation:** [skip ci]. Run 48400760419 is attributed to #333 only; frontend and generated bindings failed on then-current code.
+- **Follow-up:** #341 is the fourth code commit: implement modal preflight scheduling, status/metadata rendering, stale-result invalidation, and Queue gating, with matching tests and architecture documentation.
 
-## Commit #340 — implement modal preflight statuses, metadata display and Queue gating
+## Commit #341 — implement modal preflight statuses, metadata display and Queue gating
 
 - **SHA:** [3dbcf12862d14c84a48f335f1093befa9e4ee11c](https://github.com/silicon-valley-mafia/TDrive/commit/3dbcf12862d14c84a48f335f1093befa9e4ee11c)
 - **Message:** F1: show URL preflight results and gate confirmation
@@ -4957,75 +4957,75 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Code changes:** Adds frontend API-level test coverage for Begin/Resolve/End preflight calls. Transfer tests cover a URL appended while session creation is pending. The URL parser now preserves syntactically parseable unsupported schemes as candidates for preflight, while still rejecting credentials and malformed lines. The modal uses per-review preflightID and expectedChannelID, queues new URL checks sequentially in groups of at most four, tracks pending/result state, ignores stale results after close/reopen via a generation/session guard, shows sanitized name, status, content type and size, and enables Queue only when every URL item is valid or unknown-size. It displays unsupported/unsafe/inaccessible/too-large states while keeping those rows visible but unconfirmable. Confirm callbacks substitute the resolver's safe display filename. It updates the prior help text to say name/type/size are checked before queuing.
 - **Architecture documentation:** Adds a section explaining independent review sessions, HEAD then one-byte Range fallback, shared pinned DNS/redirect policy, four concurrent checks, ten-second deadlines, queueable states, stale result invalidation and the separation between metadata preflight and acquisition quota.
 - **Root cause / motivation:** Completes frontend Phase F1 integration, making URL metadata and safety classification visible before acquisition and preventing unsafe or too-large links from entering the upload queue.
-- **Status:** **Feature implementation pushed for CI; not yet validated in this commit.** The next log #341 records the exact-head workflow start; #342 records two code-related failures.
+- **Status:** **Feature implementation pushed for CI; not yet validated in this commit.** The next log #342 records the exact-head workflow start; #343 records two code-related failures.
 - **Classification:** Frontend feature; user-facing review state machine; security confirmation gate; architecture documentation.
 - **Pros:** Implements preflight for initial and appended URLs; batches checks at <=4; blocks Queue until every URL has allowed state; invalidates stale results across review lifecycle; separates preflight context from transfer quota.
-- **Cons / risks:** The component uses a native mutable Set for requestedURLs, which violates the repo's Svelte reactivity lint rule and is fixed in #343. The Wails generated bindings were not committed with this batch and CI later detects stale bindings. Resolver errors collapse to inaccessible; status UX depends on localized string support. Network metadata may change between preflight and actual download, so backend acquisition validation remains authoritative.
-- **Tests / validation:** This is cycle 2 code commit 4/4 and omits [skip ci], triggering run 48407072354 on exact head. New tests cover status/gates, typed URL, four-item batches, appended URLs, stale-session response, unsupported schemes and API session lifecycle. The CI failure is documented in #342; no local Svelte/TypeScript run claimed.
-- **Follow-up:** #341 records exact run/string additions; #342 records the SvelteSet lint blocker and precise generated-bindings diff. Fix lint and use generator-produced bindings only.
+- **Cons / risks:** The component uses a native mutable Set for requestedURLs, which violates the repo's Svelte reactivity lint rule and is fixed in #344. The Wails generated bindings were not committed with this batch and CI later detects stale bindings. Resolver errors collapse to inaccessible; status UX depends on localized string support. Network metadata may change between preflight and actual download, so backend acquisition validation remains authoritative.
+- **Tests / validation:** This is cycle 2 code commit 4/4 and omits [skip ci], triggering run 48407072354 on exact head. New tests cover status/gates, typed URL, four-item batches, appended URLs, stale-session response, unsupported schemes and API session lifecycle. The CI failure is documented in #343; no local Svelte/TypeScript run claimed.
+- **Follow-up:** #342 records exact run/string additions; #343 records the SvelteSet lint blocker and precise generated-bindings diff. Fix lint and use generator-produced bindings only.
 
-## Commit #341 — record modal preflight UI CI handover and localization strings
+## Commit #342 — record modal preflight UI CI handover and localization strings
 
 - **SHA:** [49f14b41ffd034a9d94035d96b45500532f3d79d](https://github.com/silicon-valley-mafia/TDrive/commit/49f14b41ffd034a9d94035d96b45500532f3d79d)
 - **Message:** F1: record preflight UI CI handover and strings [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:16:23 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records cycle 2 code commit 4/4 at #340, remote PR head, and exact run 48407072354. At the first poll all 11 jobs were queued. Appends a Strings to localize section covering the updated name/type/size hint and status copy: Checking, Waiting for validation, Ready, Size unknown, Invalid URL, Unsupported URL scheme, Blocked for safety, Could not access URL, File is too large, and Type unknown.
+- **Code changes:** Records cycle 2 code commit 4/4 at #341, remote PR head, and exact run 48407072354. At the first poll all 11 jobs were queued. Appends a Strings to localize section covering the updated name/type/size hint and status copy: Checking, Waiting for validation, Ready, Size unknown, Invalid URL, Unsupported URL scheme, Blocked for safety, Could not access URL, File is too large, and Type unknown.
 - **Root cause / motivation:** Preserve the workflow trigger and identify every new user-facing string for localization.
 - **Status:** **Documentation only.** Initial poll does not establish success or failure.
 - **Classification:** CI handover; localization inventory.
 - **Pros:** Ties the run to the exact modal head and inventories all status copy introduced by the UI.
 - **Cons / risks:** All jobs were merely queued at this first poll; translation/catalog work and generated binding validation remain outstanding.
-- **Tests / validation:** [skip ci]. Run 48407072354 created on #340; no results in this commit.
-- **Follow-up:** #342 records code-caused CI failures and the exact generator output; #343 should use SvelteSet and apply generator-produced files.
+- **Tests / validation:** [skip ci]. Run 48407072354 created on #341; no results in this commit.
+- **Follow-up:** #343 records code-caused CI failures and the exact generator output; #344 should use SvelteSet and apply generator-produced files.
 
-## Commit #342 — record Svelte reactivity lint and generated-binding blockers
+## Commit #343 — record Svelte reactivity lint and generated-binding blockers
 
 - **SHA:** [6b23e8156525bf3dfb0ba39a44278445c9438afb](https://github.com/silicon-valley-mafia/TDrive/commit/6b23e8156525bf3dfb0ba39a44278445c9438afb)
 - **Message:** F1: record lint and generated binding blockers [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:19:27 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records two failures in run 48407072354 on #340. Tests/frontend job 148672133273: TypeScript and svelte-check passed with zero errors/warnings, but ESLint failed at UrlImportModal.svelte line 20, column 27 because requestedURLs used a mutable native Set instead of SvelteSet. Generated bindings job 148672133288 successfully ran Wails generator and found the committed bindings stale: exact generated output adds state/type entries in backend/services/file bindings and BeginURLImportPreflight, EndURLImportPreflight and ResolveURLImports exports in App bindings. Other lanes (Browser, Windows, Linux, static/vulnerability, targeted race, Android) were still active at the 21:18 poll; Darwin/iOS/WebKit queued.
+- **Code changes:** Records two failures in run 48407072354 on #341. Tests/frontend job 148672133273: TypeScript and svelte-check passed with zero errors/warnings, but ESLint failed at UrlImportModal.svelte line 20, column 27 because requestedURLs used a mutable native Set instead of SvelteSet. Generated bindings job 148672133288 successfully ran Wails generator and found the committed bindings stale: exact generated output adds state/type entries in backend/services/file bindings and BeginURLImportPreflight, EndURLImportPreflight and ResolveURLImports exports in App bindings. Other lanes (Browser, Windows, Linux, static/vulnerability, targeted race, Android) were still active at the 21:18 poll; Darwin/iOS/WebKit queued.
 - **Root cause / motivation:** Identify code-related blockers before declaring F1 validated and give exact corrective action.
 - **Status:** **Documentation only.** The modal implementation exists, but exact-head CI is red on lint and generated bindings.
 - **Classification:** CI failure analysis; generated-code drift; Svelte reactivity correction.
 - **Pros:** Separates successful typecheck/svelte-check from ESLint failure and specifies the exact generated-binding change required.
 - **Cons / risks:** Bindings must come from the generator's recorded diff, not manual edits. Other platform jobs were still in progress/queued; no full workflow result.
-- **Tests / validation:** [skip ci]. Run 48407072354 on #340: TypeScript and svelte-check PASS; ESLint FAIL; generated bindings FAIL due stale generator output. Other lanes not terminal at the poll.
-- **Follow-up:** After the commit-spacing window, #343 should replace requestedURLs with SvelteSet and commit only the exact generated three-file diff from job 148672133288; further preflight failure-state tests and validation follow.
+- **Tests / validation:** [skip ci]. Run 48407072354 on #341: TypeScript and svelte-check PASS; ESLint FAIL; generated bindings FAIL due stale generator output. Other lanes not terminal at the poll.
+- **Follow-up:** After the commit-spacing window, #344 should replace requestedURLs with SvelteSet and commit only the exact generated three-file diff from job 148672133288; further preflight failure-state tests and validation follow.
 
 
-## Commit #343 — fix Svelte reactivity lint and regenerate Wails bindings
+## Commit #344 — fix Svelte reactivity lint and regenerate Wails bindings
 
 - **SHA:** [da2a86efa6e3018b19e45e57aeeb94276ec7c2cd](https://github.com/silicon-valley-mafia/TDrive/commit/da2a86efa6e3018b19e45e57aeeb94276ec7c2cd)
 - **Message:** F1: regenerate preflight bindings and fix reactive Set [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:26:04 UTC
 - **Files:** frontend/bindings/TDrive/backend/services/file/index.ts; frontend/bindings/TDrive/backend/services/file/models.ts; frontend/bindings/TDrive/internal/app/app.ts; frontend/src/ui/modals/UrlImportModal.svelte.
 - **Code changes:** Replaces the component's native mutable Set with SvelteSet from svelte/reactivity, resolving the Svelte reactivity lint rule. Applies the exact Wails generator output from run 48407072354: exports URLImportPreflightState and URLImportPreflightResult from backend file bindings and adds BeginURLImportPreflight, EndURLImportPreflight and ResolveURLImports App binding functions with generated call IDs.
-- **Root cause / motivation:** Addresses both exact-head blockers recorded in #342: the new Set must be reactive under Svelte's lint rules, and generated Wails bindings must reflect the backend methods/result DTO.
+- **Root cause / motivation:** Addresses both exact-head blockers recorded in #343: the new Set must be reactive under Svelte's lint rules, and generated Wails bindings must reflect the backend methods/result DTO.
 - **Status:** **Lint and generated binding corrections applied.** This commit itself does not rerun the workflow; a following exact-head run is needed to verify the diff is current and compile succeeds.
 - **Classification:** Lint correction; generated binding regeneration; F1 CI repair.
 - **Pros:** Uses Svelte's reactive collection rather than disabling the lint rule; generated binding files are updated from the CI generator output rather than manually invented.
 - **Cons / risks:** The generated enum contains a zero-value entry alongside the seven semantic states; frontend state validation intentionally uses the string union model. Future regeneration must preserve generator ordering and comments.
 - **Tests / validation:** [skip ci]. The previous run 48407072354 supplied the generator diff and lint diagnostic; no local generator or lint success claimed here.
-- **Follow-up:** #344 records the correction and remaining test scope; later commits add deterministic async modal assertions and other preflight regressions.
+- **Follow-up:** #345 records the correction and remaining test scope; later commits add deterministic async modal assertions and other preflight regressions.
 
-## Commit #344 — record SvelteSet and generated binding correction
+## Commit #345 — record SvelteSet and generated binding correction
 
 - **SHA:** [14132e0f469d0a60a1b0ff280294b9eb10d32dd3](https://github.com/silicon-valley-mafia/TDrive/commit/14132e0f469d0a60a1b0ff280294b9eb10d32dd3)
 - **Message:** F1: record SvelteSet and generated bindings fix [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 21:27:24 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records #343 as the first code commit in the next four-code-commit batch. It states that SvelteSet fixes the ESLint rule and that the exact three-file Wails generator diff from run 48407072354 was applied without unrelated binding changes. It records the earlier run's completed checks: TypeScript/svelte-check, Browser, Windows, Linux, Android, targeted race and static/vulnerability passed; ESLint failed on the Set and generated bindings failed on the three-file diff; Darwin/iOS/WebKit remained queued.
+- **Code changes:** Records #344 as the first code commit in the next four-code-commit batch. It states that SvelteSet fixes the ESLint rule and that the exact three-file Wails generator diff from run 48407072354 was applied without unrelated binding changes. It records the earlier run's completed checks: TypeScript/svelte-check, Browser, Windows, Linux, Android, targeted race and static/vulnerability passed; ESLint failed on the Set and generated bindings failed on the three-file diff; Darwin/iOS/WebKit remained queued.
 - **Root cause / motivation:** Preserve the correction provenance and the remaining preflight-state coverage plan.
-- **Status:** **Documentation only.** #343 is not yet validated on a new exact head.
+- **Status:** **Documentation only.** #344 is not yet validated on a new exact head.
 - **Classification:** CI handover; generated-code provenance; follow-up test plan.
 - **Pros:** Keeps the generated-binding change tied to a specific CI-produced diff and does not claim the correction has passed.
-- **Cons / risks:** The run being described predates #343, so it cannot validate the fix; more invalid/inaccessible UI tests and parser-state semantics remain in scope.
+- **Cons / risks:** The run being described predates #344, so it cannot validate the fix; more invalid/inaccessible UI tests and parser-state semantics remain in scope.
 - **Tests / validation:** [skip ci]. No tests changed.
-- **Follow-up:** Later test commits #346/#347 improve isolation and deterministic rendering; inspect the next workflow/commit sequence for the post-fix result.
+- **Follow-up:** Later test commits #347/#348 improve isolation and deterministic rendering; inspect the next workflow/commit sequence for the post-fix result.
 
-## Commit #345 — delete the branch-local review/control directory
+## Commit #346 — delete the branch-local review/control directory
 
 - **SHA:** [953e2fd8f4185d6ea46a1ed33eb646aae233a650](https://github.com/silicon-valley-mafia/TDrive/commit/953e2fd8f4185d6ea46a1ed33eb646aae233a650)
 - **Message:** Delete .review directory
@@ -5040,7 +5040,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests / validation:** The commit changes only .review documentation and has no [skip ci] marker. No test result or workflow association is supplied in this diff; do not infer product validation from the deletion.
 - **Follow-up:** Preserve the deleted directive/matrix snapshot in the documentation repository (this audit already summarizes its phases and baseline counts); continue auditing feature commits rather than treating cleanup as approval/readiness. Owner-only merge/approval restrictions remain unchanged.
 
-## Commit #346 — reset the preflight resolver mock between modal tests
+## Commit #347 — reset the preflight resolver mock between modal tests
 
 - **SHA:** [5a0cab74330058dffb0c69cb43dcb441f0334dc2](https://github.com/silicon-valley-mafia/TDrive/commit/5a0cab74330058dffb0c69cb43dcb441f0334dc2)
 - **Message:** test: reset the preflight resolver mock between modal tests [skip ci]
@@ -5053,9 +5053,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Clears prior calls/implementations/one-shot responses before configuring the known default behavior.
 - **Cons / risks:** Reset must continue to precede the default mock implementation; it does not repair any production behavior.
 - **Tests / validation:** [skip ci]. One-line test setup change; no test execution result included.
-- **Follow-up:** #347 fixes assertions that checked rendered state before Svelte had completed the UI update.
+- **Follow-up:** #348 fixes assertions that checked rendered state before Svelte had completed the UI update.
 
-## Commit #347 — wait for Svelte preflight state rendering in DOM tests
+## Commit #348 — wait for Svelte preflight state rendering in DOM tests
 
 - **SHA:** [8d386f540ded20c617ef4e240bb425e1c5da156f](https://github.com/silicon-valley-mafia/TDrive/commit/8d386f540ded20c617ef4e240bb425e1c5da156f)
 - **Message:** test: wait for preflight state to render before asserting it [skip ci]
@@ -5068,9 +5068,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Waits on the visible UI contract rather than assuming that API invocation and DOM update happen in the same tick.
 - **Cons / risks:** vi.waitFor can still time out if the production state transition is genuinely broken; it should not be used to mask a missing render. No new user-visible behavior is added.
 - **Tests / validation:** [skip ci]. Six categories of status rendering assertions now wait for the expected result; no local test execution claimed.
-- **Follow-up:** Inspect subsequent CI results and code commits after #347; note that .review was deleted in #345, so branch-local directive and CI log evidence no longer advance after that point.
+- **Follow-up:** Inspect subsequent CI results and code commits after #348; note that .review was deleted in #346, so branch-local directive and CI log evidence no longer advance after that point.
 
-## Commit #348 — extend downloader for platform metadata, aria2c and resumable HTTP
+## Commit #349 — extend downloader for platform metadata, aria2c and resumable HTTP
 
 - **SHA:** [815b11d3d2a44e09381cc7f2b9548f025acf3f3c](https://github.com/silicon-valley-mafia/TDrive/commit/815b11d3d2a44e09381cc7f2b9548f025acf3f3c)
 - **Message:** feat: route URL import through platform resolvers, aria2c and resumable Go HTTP [skip ci]
@@ -5078,14 +5078,14 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** backend/services/file/url_download.go.
 - **Code changes:** Extends URLImportPreflightResult with platform, media and message fields. Adds controls for aria2c threshold/disable switch, X syndication disable switch and test-only endpoints/work directories. Resolve recognizes X/Twitter and YouTube URL shapes and routes platform URLs to a platform resolver. A direct page with text/html or XHTML can also be offered to yt-dlp when available. Refactors newHTTPClient to use the shared policyDialer. Download now uses private staging-directory creation, optionally hands large range-capable files with validators to aria2c, rejects HTML output and reports final size/progress. Go HTTP download attempts Range + If-Range resume after transient interruption when the source advertises ranges and a validator; it allows up to three resume attempts and one full restart if the representation changes, with length checks, idle timeout, byte cap, sync and cleanup.
 - **Root cause / motivation:** Expand direct-file URL import into a common acquisition framework that can use platform resolution, parallel download tools and resilient HTTP streaming while preserving the existing public-address dial policy.
-- **Status:** **Major production implementation, initially untested in this commit.** Platform resolvers and tool execution arrive in #349; focused tests are added in #351; subsequent commits harden the egress proxy, tool lifecycle and byte accounting.
+- **Status:** **Major production implementation, initially untested in this commit.** Platform resolvers and tool execution arrive in #350; focused tests are added in #352; subsequent commits harden the egress proxy, tool lifecycle and byte accounting.
 - **Classification:** Backend feature; download reliability; platform routing; SSRF policy reuse.
 - **Pros:** Direct download and preflight now share the pinned policy dialer; resumes avoid restarting large downloads after short network drops; changed representations restart rather than blindly append; aria2c only takes ownership when the server supplies range support and a validator.
 - **Cons / risks:** An aria2c failure currently fails the item rather than transparently falling back to Go HTTP; this may reduce robustness. The Last-Modified-only resume path deserves a close validator comparison audit in addition to ETag verification, because If-Range behavior is ultimately server-enforced. Platform and aria2c paths materially expand the threat surface and need explicit tool/network tests. The UI's F1-only direct-file preflight still lacks platform-media selection at this point.
-- **Tests / validation:** [skip ci]. No tests changed here. #351 adds resume and platform resolver tests; do not infer that this large implementation passed before those tests ran.
-- **Follow-up:** #349 adds platform resolvers, external acquisition owners and authenticated policy proxy; #351 adds tests for resumability, X/YouTube parsing and proxy policy.
+- **Tests / validation:** [skip ci]. No tests changed here. #352 adds resume and platform resolver tests; do not infer that this large implementation passed before those tests ran.
+- **Follow-up:** #350 adds platform resolvers, external acquisition owners and authenticated policy proxy; #352 adds tests for resumability, X/YouTube parsing and proxy policy.
 
-## Commit #349 — add platform resolvers, helper tools, egress proxy and acquisition owners
+## Commit #350 — add platform resolvers, helper tools, egress proxy and acquisition owners
 
 - **SHA:** [41e1f4ad4c8e5c7c8f3afeb232ee531cf9096d13](https://github.com/silicon-valley-mafia/TDrive/commit/41e1f4ad4c8e5c7c8f3afeb232ee531cf9096d13)
 - **Message:** feat: platform URL resolvers, policy egress proxy and external acquisition owners [skip ci]
@@ -5093,14 +5093,14 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** Adds backend/services/file/url_acquire.go (700 lines), url_egress_proxy.go (334), url_media.go (1,005), url_tools.go (383), url_tools_unix.go and url_tools_windows.go.
 - **Code changes:** Implements X/Twitter status recognition and an unofficial X syndication resolver; accepts only HTTPS media hosted under twimg.com, parses photos and MP4 variants, and falls back to yt-dlp when syndication data is unavailable. Adds yt-dlp metadata parsing for YouTube and generic pages, normalizes muxed/separate video+audio/audio-only variants, excludes DRM/storyboards/live/upcoming streams, and marks merge-required formats unavailable when FFmpeg is absent. Re-resolves the page at acquisition time and selects a media/format by opaque IDs; signed CDN URLs are not exposed to the frontend. Adds three acquisition owners: TDrive Go HTTP, aria2c for qualifying large direct files, and yt-dlp for platform streams. Adds an authenticated loopback HTTP/CONNECT proxy whose outbound dials reuse the same public-IP policy; external tool environment strips ambient proxy variables and passes proxy credentials through private config files. Tool discovery checks explicit TDRIVE_*_PATH overrides, PATH and known install directories, probes versions, caches results, caps tool concurrency at three, bounds stdout/stderr, and uses argument vectors rather than a shell. Adds private temporary workspaces, watchdog checks for staging size/cache headroom/batch budget, FFmpeg processing, progress/stage events, output filename checks, and platform-specific process-tree termination.
 - **Root cause / motivation:** Supply first-class media extraction for web pages rather than only direct file URLs, while ensuring third-party tools cannot independently bypass the application's DNS/public-address policy.
-- **Status:** **Large feature implementation; no tests in this commit.** #351 supplies focused tests. Frontend controls are added in #353. Documentation is in #357.
+- **Status:** **Large feature implementation; no tests in this commit.** #352 supplies focused tests. Frontend controls are added in #354. Documentation is in #358.
 - **Classification:** Platform integration; external process orchestration; SSRF/egress control; media processing; cross-platform process lifecycle.
 - **Pros:** Uses a single acquisition owner per media item; page is resolved again so short-lived CDN URLs are refreshed; signed media URLs remain backend-only; HTTP proxy applies public-address/redirect policy to helper-tool network requests; process concurrency, output, environment and temporary config are bounded; Windows and Unix process cleanup are both considered.
 - **Cons / risks:** This is a very large 2,479-line production addition with no tests in the same commit. X syndication is unofficial and brittle; yt-dlp/FFmpeg/aria2c availability and upstream format changes add operational variability. The proxy applies public-address screening but does not implement the separate WHATWG bad-port and HTTPS-downgrade policy described for Phase F9 at this stage. The earlier retained directive explicitly excluded platform/yt-dlp resolution, aria2c/resumable acquisition and FFmpeg from this PR; this commit brings all of those topics into the branch, a substantial scope change requiring owner acceptance. Native helper behavior also requires platform testing.
-- **Tests / validation:** [skip ci]. No tests included. #351 later tests resume behavior, X/YouTube parsing, egress authentication, private destination blocking and public tunneling; #363 adds further process/proxy tests.
-- **Follow-up:** Inspect #351 and #363 security hardening; verify helper traffic remains inside the policy proxy and process trees die on cancellation. Confirm the scope expansion is intentional.
+- **Tests / validation:** [skip ci]. No tests included. #352 later tests resume behavior, X/YouTube parsing, egress authentication, private destination blocking and public tunneling; #364 adds further process/proxy tests.
+- **Follow-up:** Inspect #352 and #364 security hardening; verify helper traffic remains inside the policy proxy and process trees die on cancellation. Confirm the scope expansion is intentional.
 
-## Commit #350 — route selected platform media through shared import/upload ownership
+## Commit #351 — route selected platform media through shared import/upload ownership
 
 - **SHA:** [ea68a3ab009ae2154e0763696fe9f8c987061492](https://github.com/silicon-valley-mafia/TDrive/commit/ea68a3ab009ae2154e0763696fe9f8c987061492)
 - **Message:** feat: import selected platform media through the shared URL import path [skip ci]
@@ -5113,24 +5113,24 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Direct URLs and platform-selected media use the same destination, cancellation, byte-budget, staging and upload handoff; helper tool availability can be surfaced to Settings.
 - **Cons / risks:** Stage events add another asynchronous signal channel; frontend must subscribe/unsubscribe per item and not let a late event update another row. The App bridge depends on generated Wails bindings that must remain synchronized.
 - **Tests / validation:** [skip ci]. No tests changed in this commit.
-- **Follow-up:** #351 tests acquisition primitives; #353 wires media selection and stage display; #362 regenerates bindings for the new methods and DTOs.
+- **Follow-up:** #352 tests acquisition primitives; #354 wires media selection and stage display; #363 regenerates bindings for the new methods and DTOs.
 
-## Commit #351 — add tests for resumable downloads, platform normalization and egress proxy
+## Commit #352 — add tests for resumable downloads, platform normalization and egress proxy
 
 - **SHA:** [c6edb0fa00bc1a3e0668acab771f9a684bf29921](https://github.com/silicon-valley-mafia/TDrive/commit/c6edb0fa00bc1a3e0668acab771f9a684bf29921)
 - **Message:** test(url-import): cover platform resolution, egress proxy and resume [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:22:31 UTC
 - **Files:** Adds backend/services/file/url_acquire_test.go (218 lines) and url_media_test.go (383).
 - **Code changes:** Tests resumable Go downloads after a cut connection, a source representation changing during resume, absence of resume without a validator, Content-Range parsing, resume validator requirements, safe media filenames, ignoring yt-dlp partial files, and rejecting merged variants when FFmpeg is unavailable. Platform tests cover X/YouTube URL shape recognition, JS-radix token formatting, X syndication parsing into photo/video media, tombstones/unavailable posts, yt-dlp normalization for muxed/audio/video pairs, multi-video expansion, live-stream rejection, default variant selection and unavailable error classification. Egress proxy tests require credentials, block private destinations without dialing, and permit public destinations through an injected dial path.
-- **Root cause / motivation:** Add deterministic test coverage for the substantial #348–#350 downloader/resolver/proxy implementation.
+- **Root cause / motivation:** Add deterministic test coverage for the substantial #349–#351 downloader/resolver/proxy implementation.
 - **Status:** **Test coverage added.** This commit does not alter production logic.
 - **Classification:** Backend regression tests; security tests; platform format parser tests; download reliability.
 - **Pros:** Exercises key SSRF boundaries, source changes during resume and the distinction between missing validators and resumable resources; verifies that the X parser discards a media URL on an unrelated host.
 - **Cons / risks:** Tests use synthetic servers, injected dialers, and representative resolver JSON; they do not prove the live X syndication endpoint, YouTube extractor compatibility, actual installed helper binaries, native process cleanup on all OSes or the policy proxy against all protocol variants. X token tests check deterministic format rather than a live known-good service token.
 - **Tests / validation:** [skip ci]. Adds 601 lines of Go tests; no passing CI result claimed by this commit.
-- **Follow-up:** #363 adds tests for protocol filtering, hop-by-hop headers, process-tree cleanup and tool discovery edge cases.
+- **Follow-up:** #364 adds tests for protocol filtering, hop-by-hop headers, process-tree cleanup and tool discovery edge cases.
 
-## Commit #352 — preserve original yt-dlp playlist positions when entries are unavailable
+## Commit #353 — preserve original yt-dlp playlist positions when entries are unavailable
 
 - **SHA:** [99bf916174de3c72c1fe45c8ba7cb85b7de8ccb7](https://github.com/silicon-valley-mafia/TDrive/commit/99bf916174de3c72c1fe45c8ba7cb85b7de8ccb7)
 - **Message:** fix(url-import): keep yt-dlp playlist positions across unavailable entries [skip ci]
@@ -5142,10 +5142,10 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Playlist indexing correctness; selected-media acquisition.
 - **Pros:** Keeps user-selected media IDs aligned with the original playlist position even when earlier entries are unavailable.
 - **Cons / risks:** If yt-dlp changes its playlist/entry indexing conventions, the 1-based original position assumption needs to be rechecked; this logic depends on preserving null positions in the metadata JSON.
-- **Tests / validation:** [skip ci]. No new test is added in this change; broader playlist parsing tests were added in #351.
+- **Tests / validation:** [skip ci]. No new test is added in this change; broader playlist parsing tests were added in #352.
 - **Follow-up:** Check playlist selection through a live resolver and confirm the backend acquisition command selects the same original entry.
 
-## Commit #353 — add platform media and format selection to the review dialog
+## Commit #354 — add platform media and format selection to the review dialog
 
 - **SHA:** [deef2f43d3d9c764d610e085c5e4a7801b11b928](https://github.com/silicon-valley-mafia/TDrive/commit/deef2f43d3d9c764d610e085c5e4a7801b11b928)
 - **Message:** feat(url-import): platform media and format selection in the review dialog [skip ci]
@@ -5153,14 +5153,14 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** frontend/src/api/files.ts; frontend/src/api/runtime.ts; frontend/src/modules/transfers.ts; frontend/src/modules/url-import-model.ts; frontend/src/ui/modals/UrlImportModal.svelte; frontend/src/ui/modals/url-import-modal.dom.test.ts.
 - **Code changes:** Adds typed URLImportMedia/Variant/Owner DTOs and platform/tool-missing/unavailable preflight states. Frontend API normalization bounds text, media count and variants, validates kind/owner/variant IDs and size values, discards malformed objects and falls back to a real available default variant. Adds a pure model helper to choose a default available variant and expand each selected platform media into an individual URLImportItem while keeping page URL and opaque media/variant IDs (not signed CDN URLs). The modal renders a checkbox per media item, format selector, size/bitrate/container/dimensions labels and unavailable/needs-FFmpeg states. Queue count reflects expanded selected media, and Queue is blocked when all media are deselected or selection expands beyond the 20-item limit. Transfer routing sends media items to ImportURLMediaToDriveFS. Adds url_import_stage events and maps resolving/acquiring/processing to Activity progress labels; standard upload events continue to represent uploading.
 - **Root cause / motivation:** Complete the user-visible platform review contract after backend resolvers and acquisition owners were added.
-- **Status:** **UI implementation added.** Tests are expanded in #354; generated Wails bindings are regenerated in #362.
+- **Status:** **UI implementation added.** Tests are expanded in #355; generated Wails bindings are regenerated in #363.
 - **Classification:** Frontend feature; media-selection UX; input normalization; activity-stage reporting.
 - **Pros:** User chooses which post media to import and which variant; default choices are only available formats; signed CDN URLs remain server-side and are refreshed at acquisition; the UI enforces a 20-item expanded-queue cap.
 - **Cons / risks:** The frontend's 12-variant cap is looser than backend's ten-variant resolver cap but still bounded. User-facing strings such as “needs FFmpeg”, media kinds, and new status messages require localization. Platform media can expand one URL row into multiple queue items and must preserve stable activity IDs across those expanded rows. The UI relies on normalized backend variants and opaque IDs; backend must reject stale or changed variants at acquisition.
-- **Tests / validation:** [skip ci]. Adds modal tests for listing media, changing a variant, selecting/deselecting media and blocking Queue when all media are deselected; #354 adds API normalization and media-import bridge tests.
-- **Follow-up:** #354 validates malformed backend media results and selected media API calls; #355 formats affected Go files; #362 updates generated Wails bindings.
+- **Tests / validation:** [skip ci]. Adds modal tests for listing media, changing a variant, selecting/deselecting media and blocking Queue when all media are deselected; #355 adds API normalization and media-import bridge tests.
+- **Follow-up:** #355 validates malformed backend media results and selected media API calls; #356 formats affected Go files; #363 updates generated Wails bindings.
 
-## Commit #354 — test platform media result normalization and media import API
+## Commit #355 — test platform media result normalization and media import API
 
 - **SHA:** [e33aed06b79f826189c35c0d9bdef8cf2991984b](https://github.com/silicon-valley-mafia/TDrive/commit/e33aed06b79f826189c35c0d9bdef8cf2991984b)
 - **Message:** test(url-import): cover platform preflight normalization and media import API [skip ci]
@@ -5173,9 +5173,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Checks bounded/sanitized model output and the bridge call signature; confirms empty platform results are not shown as selectable media.
 - **Cons / risks:** Uses mocked bindings and representative JSON; does not validate live resolver output or generated App binding behavior.
 - **Tests / validation:** [skip ci]. No test results claimed.
-- **Follow-up:** #355 applies gofmt; #362 regenerates actual bindings; verify the UI and backend stay in sync.
+- **Follow-up:** #356 applies gofmt; #363 regenerates actual bindings; verify the UI and backend stay in sync.
 
-## Commit #355 — gofmt URL-import backend files and adjacent touched code
+## Commit #356 — gofmt URL-import backend files and adjacent touched code
 
 - **SHA:** [e129c9a0304de2e8b798ea9e78f69ff043a0a523](https://github.com/silicon-valley-mafia/TDrive/commit/e129c9a0304de2e8b798ea9e78f69ff043a0a523)
 - **Message:** style(url-import): gofmt [skip ci]
@@ -5188,9 +5188,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Consistent Go formatting across new resolver/downloader code and tests.
 - **Cons / risks:** Broad formatting noise makes later diffs larger to read; it should not be interpreted as semantic validation.
 - **Tests / validation:** [skip ci]. Formatting diff only; no local formatting command independently claimed.
-- **Follow-up:** #356 updates the Go toolchain; #362 regenerates bindings.
+- **Follow-up:** #357 updates the Go toolchain; #363 regenerates bindings.
 
-## Commit #356 — explain platform media unavailability reasons to users
+## Commit #357 — explain platform media unavailability reasons to users
 
 - **SHA:** [4800e4d660df28381e977ebb7feee2b53c04fed3](https://github.com/silicon-valley-mafia/TDrive/commit/4800e4d660df28381e977ebb7feee2b53c04fed3)
 - **Message:** fix(url-import): report why platform media is unavailable (bot check, sign-in, private) [skip ci]
@@ -5201,11 +5201,11 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Status:** **Error classification/UX improvement.**
 - **Classification:** Error taxonomy; user feedback; yt-dlp diagnostic parsing.
 - **Pros:** Specific reasons make failures actionable and ordered matching puts precise conditions before generic ones.
-- **Cons / risks:** Classification is based on upstream stderr text and can drift with yt-dlp/extractor changes; broad phrase matches such as sign-in markers require refinement, which happens in #366.
-- **Tests / validation:** [skip ci]. #359 adds test cases for selected reasons; no passing workflow claimed here.
-- **Follow-up:** #359 tests specific reasons; #366 narrows false-positive markers and separates site HTTP errors from policy refusals.
+- **Cons / risks:** Classification is based on upstream stderr text and can drift with yt-dlp/extractor changes; broad phrase matches such as sign-in markers require refinement, which happens in #367.
+- **Tests / validation:** [skip ci]. #360 adds test cases for selected reasons; no passing workflow claimed here.
+- **Follow-up:** #360 tests specific reasons; #367 narrows false-positive markers and separates site HTTP errors from policy refusals.
 
-## Commit #357 — document platform resolution, helper tools, resume and processing architecture
+## Commit #358 — document platform resolution, helper tools, resume and processing architecture
 
 - **SHA:** [1b158dc02c2becc5bdac28ab5d2bceb68bb255dd](https://github.com/silicon-valley-mafia/TDrive/commit/1b158dc02c2becc5bdac28ab5d2bceb68bb255dd)
 - **Message:** docs(url-import): platform resolution, helper tools, resume and processing [skip ci]
@@ -5216,12 +5216,12 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Status:** **Documentation updated.** Does not test or complete remaining URL import phases.
 - **Classification:** Architecture documentation; implementation handover.
 - **Pros:** Documents the intended threat model and operational assumptions, including proxy-only network access by helpers and no durable resume journal.
-- **Cons / risks:** Documentation describes behavior with platform/dependency assumptions (X syndication, yt-dlp, deno, FFmpeg) that can change independently of TDrive. The new platform/tool/resume/FFmpeg scope directly conflicts with the earlier retained directive's “not in this PR” exclusions, and no approval/change to that directive exists because .review was deleted at #345.
+- **Cons / risks:** Documentation describes behavior with platform/dependency assumptions (X syndication, yt-dlp, deno, FFmpeg) that can change independently of TDrive. The new platform/tool/resume/FFmpeg scope directly conflicts with the earlier retained directive's “not in this PR” exclusions, and no approval/change to that directive exists because .review was deleted at #346.
 - **Tests / validation:** [skip ci]. Documentation only.
 - **Follow-up:** Validate documented claims against later test/CI evidence; confirm the scope expansion was accepted by the PR owner. Keep platform/API errors, media format support and helper installation behavior localized.
 
 
-## Commit #358 — treat yt-dlp formats with unknown codecs as muxed media when metadata supports it
+## Commit #359 — treat yt-dlp formats with unknown codecs as muxed media when metadata supports it
 
 - **SHA:** [a54c5688e6ef46fa84ce48ea2daa8ade4cae8ca5](https://github.com/silicon-valley-mafia/TDrive/commit/a54c5688e6ef46fa84ce48ea2daa8ade4cae8ca5)
 - **Message:** fix(url-import): treat yt-dlp formats with unreported codecs as muxed media [skip ci]
@@ -5233,25 +5233,25 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Format normalization; extractor compatibility.
 - **Pros:** Recovers useful muxed formats where codec metadata is incomplete, without overriding explicit "none".
 - **Cons / risks:** Container/dimensions are heuristics, not proof of actual audio/video tracks; unusual MP4 or WebM files could be misclassified as muxed. Media probing could validate tracks more accurately where needed.
-- **Tests / validation:** [skip ci]. #359 adds a three-format regression with missing codecs and verifies bitrate ordering and no FFmpeg requirement.
-- **Follow-up:** #359 covers unknown-codec variants and specific unavailable messages.
+- **Tests / validation:** [skip ci]. #360 adds a three-format regression with missing codecs and verifies bitrate ordering and no FFmpeg requirement.
+- **Follow-up:** #360 covers unknown-codec variants and specific unavailable messages.
 
-## Commit #359 — test unknown-codec format handling and specific unavailability reasons
+## Commit #360 — test unknown-codec format handling and specific unavailability reasons
 
 - **SHA:** [9b5d299fbed62692df75e0179b3dc3b6c35c51d9](https://github.com/silicon-valley-mafia/TDrive/commit/9b5d299fbed62692df75e0179b3dc3b6c35c51d9)
 - **Message:** test(url-import): unknown-codec formats and specific unavailable reasons [skip ci]
 - **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 16:42:39 UTC
 - **Files:** backend/services/file/url_media_test.go only.
 - **Code changes:** Adds an unknown-codec regression for three MP4/HLS formats with dimensions but empty codec metadata; verifies they are offered as muxed/non-audio-only variants without FFmpeg and sorted by bitrate. Adds classifier assertions for bot check, private, members-only and no-media reasons, plus default fallback.
-- **Root cause / motivation:** Pin the heuristic introduced in #358 and protect the UI's reason-specific status copy from common yt-dlp message changes.
+- **Root cause / motivation:** Pin the heuristic introduced in #359 and protect the UI's reason-specific status copy from common yt-dlp message changes.
 - **Status:** **Regression tests added.**
 - **Classification:** Backend format tests; error mapping tests.
 - **Pros:** Covers both the previously discarded variant class and the user-facing error reasons.
 - **Cons / risks:** Message tests use representative strings rather than an actual yt-dlp binary/version corpus; classifier behavior may need ongoing fixture updates.
 - **Tests / validation:** [skip ci]. No passing test output claimed.
-- **Follow-up:** #366 later adds tests for false-positive phrase matching, site 403 versus policy block and UTF-8-safe diagnostic redaction.
+- **Follow-up:** #367 later adds tests for false-positive phrase matching, site 403 versus policy block and UTF-8-safe diagnostic redaction.
 
-## Commit #360 — format Go files changed by URL-import work
+## Commit #361 — format Go files changed by URL-import work
 
 - **SHA:** [a4229078c6159b0db0184df0b2a9fa8bb12303a9](https://github.com/silicon-valley-mafia/TDrive/commit/a4229078c6159b0db0184df0b2a9fa8bb12303a9)
 - **Message:** style: gofmt files touched by the URL import work [skip ci]
@@ -5264,9 +5264,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Restores consistent Go formatting after multiple feature commits.
 - **Cons / risks:** Includes incidental files and can obscure functional review; no logic change should be attributed to it.
 - **Tests / validation:** [skip ci]. Formatting diff only; no local gofmt command independently claimed.
-- **Follow-up:** #361 updates the Go toolchain baseline; #363 follows with substantive helper/proxy hardening.
+- **Follow-up:** #362 updates the Go toolchain baseline; #364 follows with substantive helper/proxy hardening.
 
-## Commit #361 — update the Go toolchain baseline to 1.26.12
+## Commit #362 — update the Go toolchain baseline to 1.26.12
 
 - **SHA:** [573835356114c5526d480488a2d48edf1a01e50b](https://github.com/silicon-valley-mafia/TDrive/commit/573835356114c5526d480488a2d48edf1a01e50b)
 - **Message:** build: Go 1.26.12 for net/http security fixes [skip ci]
@@ -5281,7 +5281,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests / validation:** [skip ci]. One-line go.mod change; no CI result included here.
 - **Follow-up:** Verify supported CI images use Go 1.26.12 and the complete source build passes.
 
-## Commit #362 — regenerate Wails bindings for platform media import and tool status
+## Commit #363 — regenerate Wails bindings for platform media import and tool status
 
 - **SHA:** [aeff46c45bd722fa7741e546f5ef2d47c5fe5153](https://github.com/silicon-valley-mafia/TDrive/commit/aeff46c45bd722fa7741e546f5ef2d47c5fe5153)
 - **Message:** chore(bindings): regenerate for platform media import
@@ -5296,7 +5296,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests / validation:** This commit has no [skip ci] marker and may trigger workflow under repository configuration; no test result is included in the commit.
 - **Follow-up:** Verify that generated output matches current backend structs/methods and that the full frontend build consumes it.
 
-## Commit #363 — harden helper-tool execution, process cleanup, proxy tunnels and staging budgets
+## Commit #364 — harden helper-tool execution, process cleanup, proxy tunnels and staging budgets
 
 - **SHA:** [5b868f78ccab98c9571b331288cd9d32345d1425](https://github.com/silicon-valley-mafia/TDrive/commit/5b868f78ccab98c9571b331288cd9d32345d1425)
 - **Message:** fix(url-import): harden helper tools and egress proxy [skip ci]
@@ -5310,9 +5310,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Reduces direct-connect bypass paths, bounds idle tunnel lifetime and proxy headers, closes leaked process trees, avoids false "tool missing" from cancellation/slot starvation, and counts yt-dlp fragments.
 - **Cons / risks:** Process-tree guarantees are platform-specific; Windows Job Object assignment can fail and then loses the extra kill-on-close guarantee. The protocol allowlist may drop legitimate formats, trading compatibility for policy enforcement. Helper/proxy tests do not cover all real installed tool combinations.
 - **Tests / validation:** [skip ci]. Adds url_tools_test.go (138 lines) and tests for protocol restrictions and proxy header semantics; no full CI pass claimed here.
-- **Follow-up:** #364 fixes a byte-budget accounting defect found in the aria2c/watchdog and resume-restart integration; confirm helper subprocess lifecycle on supported OSes in CI/manual smoke tests.
+- **Follow-up:** #365 fixes a byte-budget accounting defect found in the aria2c/watchdog and resume-restart integration; confirm helper subprocess lifecycle on supported OSes in CI/manual smoke tests.
 
-## Commit #364 — charge the transfer batch budget exactly once across helper downloads and restarts
+## Commit #365 — charge the transfer batch budget exactly once across helper downloads and restarts
 
 - **SHA:** [ed53160a9f6c15e295b0d59b88cc2989f6584558](https://github.com/silicon-valley-mafia/TDrive/commit/ed53160a9f6c15e295b0d59b88cc2989f6584558)
 - **Message:** fix(url-import): charge the batch budget exactly once
@@ -5325,9 +5325,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Makes aria2c charge deterministic rather than watchdog-sampling-dependent; ensures a restart does not double-consume cumulative byte budget; keeps watchdog enforcement for unexpected growth.
 - **Cons / risks:** Charging the full aria2c validated length before the helper starts is conservative if the helper later fails or transfers fewer bytes; confirm whether the batch budget intentionally counts attempted/reserved bytes or only actual bytes. The Go path uses a high-water mark, so a larger replacement charges only the incremental difference.
 - **Tests / validation:** [skip ci]. Adds TestURLDownloaderRestartDoesNotDoubleChargeBatchBudget and updates watchdog setup. No passing workflow result claimed.
-- **Follow-up:** #365 triggers the hardening workflow; inspect its terminal results and any later corrections.
+- **Follow-up:** #366 triggers the hardening workflow; inspect its terminal results and any later corrections.
 
-## Commit #365 — trigger checks for the URL-import hardening round
+## Commit #366 — trigger checks for the URL-import hardening round
 
 - **SHA:** [bd8ae43d4fb9345b88d84235550f75d08fcb8b32](https://github.com/silicon-valley-mafia/TDrive/commit/bd8ae43d4fb9345b88d84235550f75d08fcb8b32)
 - **Message:** ci: run checks for URL-import hardening round
@@ -5340,9 +5340,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Creates a discrete commit/ref to identify the validation head for the hardening round.
 - **Cons / risks:** The previous directive's workflow budget required one trigger per four code commits; this explicit empty trigger should be evaluated against current CI policy rather than treated as a product change. No run result can be inferred from the commit itself.
 - **Tests / validation:** Commit has no file changes. Exact run/result must come from subsequent workflow evidence.
-- **Follow-up:** #366 and #367 add further correctness fixes after this trigger; the run on #365 cannot validate those later changes.
+- **Follow-up:** #367 and #368 add further correctness fixes after this trigger; the run on #366 cannot validate those later changes.
 
-## Commit #366 — correct platform error reasons, presigned URL preflight and safe filenames
+## Commit #367 — correct platform error reasons, presigned URL preflight and safe filenames
 
 - **SHA:** [722620c5ff9ecbc3180d978a9d3a36eaedf7aeed](https://github.com/silicon-valley-mafia/TDrive/commit/722620c5ff9ecbc3180d978a9d3a36eaedf7aeed)
 - **Message:** fix(url-import): accurate error reasons, presigned preflight, safer names
@@ -5355,9 +5355,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Makes presigned GET-only object links usable; avoids misleading security-block messages for ordinary site 403s; reduces false unavailable classifications; prevents credential/query leakage in diagnostics; retains valid UTF-8.
 - **Cons / risks:** Range GET after 400/403 may still fail on servers requiring signed headers beyond URL query; proxy.blocked is a session-level counter, so an earlier refused request can influence classification of a later yt-dlp failure in the same session. Error parsing remains extractor-version-dependent.
 - **Tests / validation:** [skip ci]. Adds tests for presigned URL HEAD-403 fallback, safe root names/truncation, false-positive classifier phrases, policy-vs-site 403, UTF-8 and credential redaction.
-- **Follow-up:** #367 fixes another deterministic preflight failure: HTML landing pages must not be queueable direct files when no media is extracted.
+- **Follow-up:** #368 fixes another deterministic preflight failure: HTML landing pages must not be queueable direct files when no media is extracted.
 
-## Commit #367 — stop offering HTML landing pages as downloadable files
+## Commit #368 — stop offering HTML landing pages as downloadable files
 
 - **SHA:** [875db9dcf948b7a0d14eb4d4825b38d2a4e2d2ba](https://github.com/silicon-valley-mafia/TDrive/commit/875db9dcf948b7a0d14eb4d4825b38d2a4e2d2ba)
 - **Message:** fix(url-import): web pages without media are not offered as files
@@ -5372,18 +5372,18 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests / validation:** [skip ci]. Adds an httptest asserting an HTML page with no yt-dlp tool is marked inaccessible with a web-page explanation.
 - **Follow-up:** Inspect the hardening-round CI and continue with later preflight edge cases; preserve the documented scope and network-policy caveats.
 
-## Commit #368 — trigger CI after the URL-import error-reason round
+## Commit #369 — trigger CI after the URL-import error-reason round
 
 - **SHA:** [beeae2afaa5f4c78fc80d5eecc385e3cf5aff58f](https://github.com/silicon-valley-mafia/TDrive/commit/beeae2afaa5f4c78fc80d5eecc385e3cf5aff58f)
 - **Message/author/date:** ci: run checks for URL-import error-reason round — svm-mcp-reserve[bot], 2026-12-11 18:27:05 UTC.
 - **Files/code:** No file changes; empty CI-trigger commit.
-- **Motivation/status:** Establishes a validation point after #366–#367 (presigned URL fallback, error-reason refinement, safe filenames and HTML landing-page rejection). CI orchestration only; it does not alter product behavior.
+- **Motivation/status:** Establishes a validation point after #367–#368 (presigned URL fallback, error-reason refinement, safe filenames and HTML landing-page rejection). CI orchestration only; it does not alter product behavior.
 - **Classification:** CI trigger.
-- **Pros/cons:** Easy to associate a run with the hardening round, but the source .review CI log had already been deleted at #345 and this commit has no terminal workflow result. Do not infer success.
+- **Pros/cons:** Easy to associate a run with the hardening round, but the source .review CI log had already been deleted at #346 and this commit has no terminal workflow result. Do not infer success.
 - **Tests/validation:** No changed files; exact workflow outcome is not yet established.
-- **Follow-up:** #369 and later archive commits postdate this trigger and are not validated by a run on #368.
+- **Follow-up:** #370 and later archive commits postdate this trigger and are not validated by a run on #369.
 
-## Commit #369 — implement Internet Archive item, folder and collection import
+## Commit #370 — implement Internet Archive item, folder and collection import
 
 - **SHA:** [185458830138ad82fb060d7f42b9f001ca3965b5](https://github.com/silicon-valley-mafia/TDrive/commit/185458830138ad82fb060d7f42b9f001ca3965b5)
 - **Message:** feat(url-import): Internet Archive item, folder and collection import [skip ci]
@@ -5392,14 +5392,14 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Code changes:** Recognizes archive.org/www.archive.org item detail/download URLs and optional item-relative paths. Leaves direct ia*.us.archive.org file hosts in the normal single-file flow. Validates identifiers and rejects traversal, dot/empty segments, backslashes, controls/bidi controls, encoded separators/dots/NUL, excessive path depth/length. Fetches metadata via shared policy HTTP client (32 MiB cap, 45s timeout); parses flexible metadata fields defensively; classifies original/derivative/metadata/unclassified; excludes private records and unsafe paths; NFC-normalizes and sanitizes display paths, merges case/Unicode-fold equivalent folders and renames collisions. Bounds one item to 5,000 entries and collections to 200 paginated members, deduplicating results and marking truncation. A linked file/folder can be preselected. API normalization independently validates identifiers, paths, groups, MD5 and sizes, and bounds warnings/results.
 - **Acquisition:** Re-reads the item manifest, finds the selected source path, compares expected size/MD5, constructs an escaped Archive download URL, downloads through the shared policy client, verifies final byte count and MD5, and deletes staged output on integrity failure. MD5 is an Archive metadata integrity hint, not proof of authenticity. A global cache keeps up to 16 manifests for two minutes to reduce repeated metadata fetches across files.
 - **Tests:** Eight Go tests cover URL/path recognition, traversal, safe/collision-free listing, metadata typing, item preflight and preselection, collection pagination, manifest/checksum verification and URL escaping. Frontend tests cover model selection/tree and API normalization/bridge args.
-- **Motivation/status:** Adds safe multi-file/archive collection discovery and selection while reusing the existing download policy, budget and upload pipeline. Backend and pure selection model implemented here; picker/queue integration is completed in #371–#375.
+- **Motivation/status:** Adds safe multi-file/archive collection discovery and selection while reusing the existing download policy, budget and upload pipeline. Backend and pure selection model implemented here; picker/queue integration is completed in #372–#375.
 - **Classification:** New source provider; manifest ingestion; path security; multi-file import; collection browsing; integrity validation.
 - **Pros:** Bounded metadata/listing sizes, sanitized collision-free names, no unsafe/private entries, reuses policy client, verifies source manifest and downloaded bytes before upload, supports file/folder/item/collection selection.
 - **Cons/risks:** Acquisition uses a process-wide TTL cache; first acquisition re-fetches after preflight, but subsequent files from the same item may reuse that cached manifest for two minutes, so not literally every file triggers a fresh metadata fetch. MD5 is weak and only compares against Archive metadata. Unicode/case folding and collisions require cross-platform consistency. Collection and item results are intentionally truncated at 200/5,000. Concurrent cache misses may duplicate manifest requests.
 - **Tests/validation:** [skip ci]. Tests added but no CI result attached here; mocked/test-server Archive data does not prove all live Archive variants or throttling behavior.
-- **Follow-up:** #370 regenerates Wails bindings; #371 fixes picker lint; #372 tests nested folders/partial failure; #374 documents caps and flow; #375 completes transfer test mocks. Confirm the scope expansion is accepted and test with real public items/collections.
+- **Follow-up:** #371 regenerates Wails bindings; #372 fixes picker lint; #373 tests nested folders/partial failure; #374 documents caps and flow; #375 completes transfer test mocks. Confirm the scope expansion is accepted and test with real public items/collections.
 
-## Commit #370 — regenerate Wails bindings for Internet Archive import
+## Commit #371 — regenerate Wails bindings for Internet Archive import
 
 - **SHA:** [2b816fd2ff00e4e2f058ceca57cbae55e48ce47c](https://github.com/silicon-valley-mafia/TDrive/commit/2b816fd2ff00e4e2f058ceca57cbae55e48ce47c)
 - **Message/author/date:** chore(bindings): regenerate for Internet Archive import [skip ci] — svm-mcp-reserve[bot], 2026-12-11 19:11:22 UTC.
@@ -5408,9 +5408,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Wails binding regeneration.
 - **Pros/cons:** Allows typed UI calls into the archive APIs; generated IDs and signatures must stay in sync with backend output. Includes a minor test formatting change.
 - **Tests/validation:** [skip ci]. No generator/CI result is included in the commit.
-- **Follow-up:** #371 fixes an archive picker lint issue; #372 tests queue integration and batch sizing.
+- **Follow-up:** #372 fixes an archive picker lint issue; #373 tests queue integration and batch sizing.
 
-## Commit #371 — extract archive collection-member toggle logic for lint
+## Commit #372 — extract archive collection-member toggle logic for lint
 
 - **SHA:** [701602f31ed1cb8e77b2e66cc83df3208787f3dd](https://github.com/silicon-valley-mafia/TDrive/commit/701602f31ed1cb8e77b2e66cc83df3208787f3dd)
 - **Message/author/date:** fix(url-import): lint for archive picker [skip ci] — svm-mcp-reserve[bot], 2026-12-11 19:11:32 UTC.
@@ -5419,9 +5419,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Frontend state-model refactor; lint cleanup.
 - **Pros/cons:** The helper makes behavior reusable and directly testable; normal Set mutation is safe only because the enclosing selection is replaced. No direct helper test was added in this commit.
 - **Tests/validation:** [skip ci]; no test output supplied.
-- **Follow-up:** #372 adds transfer-level nested folder and partial failure tests.
+- **Follow-up:** #373 adds transfer-level nested folder and partial failure tests.
 
-## Commit #372 — test Archive queue hierarchy, folder failures and large batches
+## Commit #373 — test Archive queue hierarchy, folder failures and large batches
 
 - **SHA:** [ad983224502aa3f240a741c75c0e0073da075e20](https://github.com/silicon-valley-mafia/TDrive/commit/ad983224502aa3f240a741c75c0e0073da075e20)
 - **Message/author/date:** test(url-import): Internet Archive queue folders and partial failure [skip ci] — svm-mcp-reserve[bot], 2026-12-11 19:13:17 UTC.
@@ -5473,7 +5473,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files/code:** No file changes; empty CI-trigger commit.
 - **Motivation/status:** Requests workflow validation after Archive backend, model, binding, picker, queue tests and Files-only behavior. CI orchestration only.
 - **Classification:** CI trigger.
-- **Pros/cons:** Separates the Archive validation point; no workflow outcome is included here, and .review CI logs were deleted earlier at #345, so the result must be independently established rather than assumed.
+- **Pros/cons:** Separates the Archive validation point; no workflow outcome is included here, and .review CI logs were deleted earlier at #346, so the result must be independently established rather than assumed.
 - **Tests/validation:** No changed files or result attached to commit.
 - **Follow-up:** #378 adds the first optional destination-picker flow, not covered by this trigger.
 
@@ -5510,7 +5510,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files/code:** No file changes; empty CI-trigger commit.
 - **Motivation/status:** Validation checkpoint after #378–#379. No product change.
 - **Classification:** CI orchestration.
-- **Pros/cons:** Provides a discrete validation ref, but the commit itself does not prove any job passed. The prior source-side .review run log is absent after #345, so a later exact workflow result is needed.
+- **Pros/cons:** Provides a discrete validation ref, but the commit itself does not prove any job passed. The prior source-side .review run log is absent after #346, so a later exact workflow result is needed.
 - **Tests/validation:** No file changes; no terminal result available within this commit.
 - **Follow-up:** #381 contains several new behaviors not covered by this pre-expansion trigger; assess them on later exact heads.
 
@@ -6038,7 +6038,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** go.mod and go.sum; 24 additions and 24 deletions.
 - **Code changes:** Upgrades golang.org/x/net from v0.60.0 to v0.64.0; x/crypto v0.57.0 to v0.60.0; x/sync v0.23.0 to v0.25.0; x/sys v0.48.0 to v0.50.0; x/term v0.46.0 to v0.48.0; x/text v0.42.0 to v0.44.0; and indirect x/mod v0.41.0 to v0.42.0 and x/tools v0.49.0 to v0.52.0. Updates matching go.sum checksums.
 - **Root cause/motivation:** The commit cites two Go vulnerability reports. GO-2026-7051 (CVE-2026-97044) is excessive CPU consumption in IDNA processing for long invalid Unicode hostnames; the report lists affected standard-library net/http releases before Go 1.26.12 and golang.org/x/net before v0.64.0. GO-2026-7052 (CVE-2026-97047) is excessive CPU consumption in ReverseProxy trailer handling; its report lists affected net/http/httputil before Go 1.26.12 and golang.org/x/net/http2 before v0.64.0. See [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) and [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052).
-- **Status:** **Dependency security update at the PR head.** The repository had already raised its Go toolchain directive to 1.26.12 in #361; this final dependency commit updates x/net to the reported fixed v0.64.0 and refreshes related x/* dependencies.
+- **Status:** **Dependency security update at the PR head.** The repository had already raised its Go toolchain directive to 1.26.12 in #362; this final dependency commit updates x/net to the reported fixed v0.64.0 and refreshes related x/* dependencies.
 - **Classification:** Security dependency update; vulnerability remediation; module maintenance.
 - **Pros/cons:** Updates both x/net components identified by the reports and brings the earlier Go directive/toolchain baseline together with the corrected module versions. It also updates several related modules, so the broader compatibility effect should still be covered by repository CI and platform builds.
 - **Tests/validation:** go.mod/go.sum only; no test changes and no exact workflow result is included in the commit. The advisory version ranges support the motivation but do not prove that builds/tests passed.
