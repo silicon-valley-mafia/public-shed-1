@@ -537,3 +537,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Makes cleanup and timestamp paths reject symlinked shard parents. The new test is skipped on Windows and also skips if symlink creation is unavailable. Removing tmp.Sync reduces write durability across sudden power loss/crash; since this is a disposable thumbnail cache, that may be an acceptable performance trade-off, but it is a behavioral change that should be intentional/documented rather than hidden in a symlink-hardening commit.
 - **Tests/validation:** Adds TestCacheRemovalRejectsSymlinkedShardParent; exact-SHA check-runs query returned zero runs.
 - **Follow-up:** Continue with #41; audit other thumbnail operations for parent-component checks and determine whether the dropped Sync is an approved cache durability trade-off.
+
+
+## Commit #41 — validate thumbnail shard parents before chmod/access
+
+- **SHA:** [04427ecaa02c537cb912af17f77187240000cfb0](https://github.com/silicon-valley-mafia/TDrive/commit/04427ecaa02c537cb912af17f77187240000cfb0)
+- **Message/date:** fix: validate thumbnail shard parents before access [skip ci] — Deepesh J, 2026-12-01 03:29:18 UTC.
+- **Files:** backend/thumbnail/cache.go; 15 additions.
+- **Code changes:** Adds checkEntryParentOnRoot to chmodDirectory before operating on any non-root path. Put also runs this helper on the target relative shard and on its parent directory before inspecting or chmodding those paths through the opened root.
+- **Root cause/motivation:** #40 constrained deletion and timestamp updates to verified path components, but chmodDirectory/Put still accepted relative shard names that had not been fully checked for symlinked intermediate parents.
+- **Status:** **Additional thumbnail path-validation hardening.**
+- **Classification:** Symlink traversal defense; directory permission updates; thumbnail shard setup.
+- **Pros/cons:** Makes the opened-root parent walk a prerequisite for directory mode changes and Put's entry-root setup. Adds repeated path validation, which is deliberate defense-in-depth but increases filesystem calls.
+- **Tests/validation:** No new test file in this commit; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #42 applies the opened-root descriptor model to upload sources stored in TDrive's cache.
+
+## Commit #42 — open cache-owned upload sources through a pinned cache root
+
+- **SHA:** [c62ff5c9ab3e96946c147a3f13023fd1f732a70e](https://github.com/silicon-valley-mafia/TDrive/commit/c62ff5c9ab3e96946c147a3f13023fd1f732a70e)
+- **Message/date:** fix: pin uploads to opened cache source files [skip ci] — Deepesh J, 2026-12-01 03:32:06 UTC.
+- **Files:** backend/datadir/datadir.go and tests; backend/services/file/upload_single.go, upload_backup.go and new service_cache_location_test.go; docs/architecture/cache-storage.md; 275 additions and 2 deletions.
+- **Code changes:** Adds datadir.OpenCacheFile(path). It resolves the configured TDrive cache directory, determines whether the supplied path is under that root (also attempting resolved-symlink comparison when the lexical path lies outside), obtains CacheDir, opens it with os.OpenRoot, verifies the root identity, validates the selected volume, walks each parent component with Root.Lstat (rejecting symlinks/non-directories), requires the final entry to be a regular file, opens via Root.Open, checks descriptor/path SameFile identity and revalidates the volume. ErrPathOutsideCache identifies an ordinary external source. Adds openUploadSource in the file service: cache-owned paths use OpenCacheFile; outside paths fall back to os.Open. uploadSingle and encrypted backup size preparation use that helper.
+- **Root cause/motivation:** Photo-backup and other cache-owned staged sources could be unmounted/replaced after the uploader opened them by absolute path. A later open could read an unrelated replacement file at the old pathname.
+- **Status:** **Production source-open hardening and tests added.** #45 adds ownership metadata so the resumable path cannot discard the pinned descriptor.
+- **Classification:** Upload source identity; cross-package cache API; filesystem descriptor pinning; external-source compatibility.
+- **Pros/cons:** Opens bytes from the selected cache volume and retains the descriptor across path replacement; keeps ordinary external files working through the old open path. The ownership detector must handle lexical/canonical path aliases correctly; #49 fixes the macOS /var versus /private/var spelling case. A cache symlink to an external file is rejected rather than treated as a legitimate external source.
+- **Tests/validation:** Adds cache-file descriptor replacement and external-path fallback tests, plus service-level upload-source tests for pinned cache files and ordinary external files. These path replacement tests skip Windows. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #43 cleans imports; #45 carries the cache-owned classification through upload selection so resumable upload cannot reopen by path.
+
+## Commit #43 — format cache-source imports and remove an unused import
+
+- **SHA:** [ff42bb0abedac13fb1209e43254e9f758aadcdb2](https://github.com/silicon-valley-mafia/TDrive/commit/ff42bb0abedac13fb1209e43254e9f758aadcdb2)
+- **Message/date:** fix: format cache source imports and remove unused os — Deepesh J, 2026-12-01 03:32:55 UTC.
+- **Files:** backend/datadir/datadir.go and backend/services/file/upload_backup.go; one import reorder and one import deletion.
+- **Code changes:** Reorders datadir's errors import into gofmt's standard order and removes the now-unused os import from upload_backup.go after the source stat path moved to openUploadSource.
+- **Root cause/motivation:** Import cleanup after #42 introduced the new cache-owned upload source helper.
+- **Status:** **Formatting/unused-import cleanup only.** No behavior change.
+- **Classification:** Go style and build hygiene.
+- **Pros/cons:** Removes an obsolete dependency and keeps import groups formatted. No functional downside.
+- **Tests/validation:** No test change; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #44 fixes the missing io import in the new datadir tests.
+
+## Commit #44 — add the missing io import to cache-file tests
+
+- **SHA:** [fed50e885128bc077f6011de29ab8fe3757beeda](https://github.com/silicon-valley-mafia/TDrive/commit/fed50e885128bc077f6011de29ab8fe3757beeda)
+- **Message/date:** fix: import io in cache file tests — Deepesh J, 2026-12-01 03:35:15 UTC.
+- **Files:** backend/datadir/datadir_test.go; one import addition.
+- **Code changes:** Adds io to the test file's imports for the new io.ReadAll assertions introduced with OpenCacheFile.
+- **Root cause/motivation:** The #42 test code referenced io.ReadAll but did not import io.
+- **Status:** **Test compile correction only.**
+- **Classification:** Go test import/build fix.
+- **Pros/cons:** Minimal compile fix; no runtime change.
+- **Tests/validation:** No new test; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #45 carries source ownership through the uploader and disables path-reopening resumable mode for cache-owned sources.
+
+## Commit #45 — keep cache-owned uploads on pinned descriptors
+
+- **SHA:** [eba7ec4354821c725b9e1bce81c0b7393da4b489](https://github.com/silicon-valley-mafia/TDrive/commit/eba7ec4354821c725b9e1bce81c0b7393da4b489)
+- **Message/date:** fix: keep cache-owned uploads on pinned descriptors [skip ci] — Deepesh J, 2026-12-01 03:36:56 UTC.
+- **Files:** backend/services/file/upload_single.go, upload_backup.go and service_cache_location_test.go; 20 additions and 8 deletions.
+- **Code changes:** Changes openUploadSource to return `(file, cacheOwned, error)`. External files are still opened by os.Open and return cacheOwned=false; successful datadir.OpenCacheFile returns cacheOwned=true. Adds resumableUploadEligible(requested, cacheOwnedSource), and uploadSingleWithObserver now disables resumable mode for cache-owned sources because the resumable path reopens its input by pathname. The ordinary streaming multipart path continues using the already-open descriptor. Encrypted backup's size probe ignores the ownership bool because it only stats/closes its descriptor.
+- **Root cause/motivation:** Pinning the initial open is insufficient if the selected resumable uploader later reopens by the original path. A cache unmount/path swap between those opens could change the bytes being uploaded.
+- **Status:** **Production upload ownership fix; eligibility tests follow in #46.**
+- **Classification:** Upload source lifetime; resumable-vs-streaming path selection.
+- **Pros/cons:** Ensures cache-owned bytes remain bound to the initial descriptor throughout the upload and preserves resumability for external sources. Cache-owned sources lose resumable retry behavior and instead use the ordinary multipart stream, which can affect performance/restart semantics for large staged files.
+- **Tests/validation:** Updates cache-owned/external tests to assert the boolean. No dedicated eligibility test yet; #46 adds it. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #46 isolates the resumable eligibility rule in a named helper and tests both source classes.
+
+## Commit #46 — test resumable-upload eligibility for cache-owned sources
+
+- **SHA:** [c12909e4d570e7102bd3f0e93d5dd0e3c243716a](https://github.com/silicon-valley-mafia/TDrive/commit/c12909e4d570e7102bd3f0e93d5dd0e3c243716a)
+- **Message/date:** test: keep cache-owned uploads off resumable reopen path [skip ci] — Deepesh J, 2026-12-01 03:37:43 UTC.
+- **Files:** backend/services/file/upload_single.go and service_cache_location_test.go; 19 additions and 1 deletion.
+- **Code changes:** Extracts resumableUploadEligible(requested, cacheOwnedSource) to a named helper returning requested && !cacheOwnedSource. Adds TestResumableUploadEligibilityRejectsCacheOwnedSources verifying external sources retain resumable behavior, cache-owned sources do not, and a non-resumable caller stays non-resumable.
+- **Root cause/motivation:** Make the descriptor-vs-path upload decision independently testable rather than leaving it as an inline boolean expression at the call site.
+- **Status:** **Test and small helper refactor.**
+- **Classification:** Upload-mode selection; unit test.
+- **Pros/cons:** Gives an explicit regression for the crucial no-reopen rule. The test isolates the boolean and does not exercise the entire upload pipeline or a live path replacement during a resumable attempt.
+- **Tests/validation:** Adds TestResumableUploadEligibilityRejectsCacheOwnedSources; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #47 verifies how symlink aliases are classified as cache-owned versus external.
+
+## Commit #47 — test cache upload symlink ownership classification
+
+- **SHA:** [c5d9e28367d66161ccf7f4e744bc94573aeb05ac](https://github.com/silicon-valley-mafia/TDrive/commit/c5d9e28367d66161ccf7f4e744bc94573aeb05ac)
+- **Message/date:** test: verify cache upload symlink classification [skip ci] — Deepesh J, 2026-12-01 03:39:44 UTC.
+- **Files:** backend/services/file/service_cache_location_test.go; 78 additions.
+- **Code changes/tests:** Adds TestOpenUploadSourceTreatsExternalSymlinkToCacheAsCacheOwned and TestOpenUploadSourceRejectsCacheSymlinkToOutside. A symlink outside the cache pointing into a cache-owned photo-backup staged file must be resolved/classified as cache-owned and return a pinned descriptor. Conversely a symlink entry under the cache that points outside must be rejected, not followed as a normal external upload path. Both tests skip Windows or skip if symlinks cannot be created.
+- **Root cause/motivation:** openUploadSource selects between strict cache-root open and ordinary os.Open based on path ownership; symlink aliases must not bypass that ownership check or turn an untrusted cache entry into an external path.
+- **Status:** **Test-only symlink classification coverage.**
+- **Classification:** Upload source ownership; symlink boundary; regression tests.
+- **Pros/cons:** Covers both directions of the symlink alias policy. Tests are platform-dependent and may skip in environments without symlink privileges.
+- **Tests/validation:** Adds two Go tests; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #48 moves updater verification of cached release payloads to opened cache roots as well.
+
+## Commit #48 — verify updater payloads through pinned cache roots
+
+- **SHA:** [652aab63a0d1e2dc9943412a3eb4927b7a809e78](https://github.com/silicon-valley-mafia/TDrive/commit/652aab63a0d1e2dc9943412a3eb4927b7a809e78)
+- **Message/date:** fix: verify updater payloads through pinned cache roots — Deepesh J, 2026-12-01 03:43:09 UTC.
+- **Files:** backend/updater/download.go and download_test.go; backend/updater/service.go; 84 additions and 12 deletions.
+- **Code changes:** Adds verifyFileWithValidator(dir, name, size, hash, validate). It rejects non-basename names, opens a validated cache root, requires a regular entry, opens it relative to the root and verifies the path/descriptor identities. It checks the selected volume after opening and again after streaming the file through the hasher, then re-Lstats the name and confirms it still identifies the opened file. Cached-release reuse, first Install verification and the final pre-installer verification call this helper with the service's cache validator. Test TestVerifyFileWithValidatorReadsOpenedRootAfterPathReplacement relocates the opened updater directory during validation, creates a replacement file at the old path, and ensures the pinned original payload still verifies.
+- **Root cause/motivation:** Updater partial creation, publication and cleanup had been pinned, but reuse/install verification still used os.Lstat/os.Open on the absolute payload path. A path swap could make the updater verify different bytes than the cached payload that was previously resolved.
+- **Status:** **Production verification hardening with service integration.**
+- **Classification:** Updater payload integrity; descriptor-pinned verification; pre-install validation.
+- **Pros/cons:** Binds hash/size verification to one opened file under the selected root and checks volume identity during the read. The public path-based verifyFile wrapper remains for callers/tests without a custom cache validator; the service paths now use the root-aware version. Exact live platform behavior still depends on the validator implementation and CI.
+- **Tests/validation:** Adds TestVerifyFileWithValidatorReadsOpenedRootAfterPathReplacement, skipped on Windows due the opened-directory rename requirement. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #49 canonicalizes the cache root to support symlink aliases such as macOS /var and /private/var.
+
+## Commit #49 — canonicalize cache root when classifying symlinked source paths
+
+- **SHA:** [a7ace013e15e6aaf0dfc2a5393e721b0438e474d](https://github.com/silicon-valley-mafia/TDrive/commit/a7ace013e15e6aaf0dfc2a5393e721b0438e474d)
+- **Message/date:** fix: canonicalize cache root for symlinked sources — Deepesh J, 2026-12-01 04:39:28 UTC.
+- **Files:** backend/datadir/datadir.go; 11 additions.
+- **Code changes:** OpenCacheFile now calls filepath.EvalSymlinks on both the computed cache directory and the active CacheDir result before comparing roots and resolving a symlinked source path. The comment specifically cites macOS temporary/cache paths addressed through /var that resolve to /private/var.
+- **Root cause/motivation:** Lexically different but filesystem-equivalent paths could cause a source symlink into the cache to be classified as outside the cache, or cause the active root comparison to fail on macOS aliases.
+- **Status:** **Path canonicalization compatibility fix.**
+- **Classification:** Cross-platform path identity; symlink ownership detection.
+- **Pros/cons:** Normalizes filesystem aliases before the ownership decision and active-cache consistency check. EvalSymlinks requires the cache root to exist and be resolvable; failures are returned rather than treated as ordinary external sources.
+- **Tests/validation:** No test file changed in this commit; #47 supplies symlink ownership cases but this exact macOS alias is not added here. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #50 extends safe cleanup to temporary files staged outside the configured cache directory.
+
+## Commit #50 — safely clean both cache-owned and source-local upload staging files
+
+- **SHA:** [13c83160ef5803e1f721c1b57af11675cecfb9a9](https://github.com/silicon-valley-mafia/TDrive/commit/13c83160ef5803e1f721c1b57af11675cecfb9a9)
+- **Message/date:** fix: clean source-local upload staging safely — Deepesh J, 2026-12-01 04:42:06 UTC.
+- **Files:** backend/datadir/datadir.go and tests; backend/services/file/service.go; 149 additions and 24 deletions.
+- **Code changes:** Generalizes cleanup into RemoveTempFile and an internal removeTempFile(file, cacheOnly). RemoveCacheTemp remains a cache-only wrapper requiring the file to be a direct child of TDrive's cache directory. RemoveTempFile supports either cache-owned files or source-local fallback staging: it captures the descriptor identity, closes it, resolves an absolute path, classifies cache ownership lexically or through EvalSymlinks, opens the parent directory with os.OpenRoot, checks parent SameFile and file SameFile, validates the custom cache volume only for cache-owned files, then removes relative to the pinned parent. Adds relativeToCacheDir/relativePath helpers. File-service discardStagedTemp changes to RemoveTempFile so temporary staging created in a source-local fallback directory can be cleaned even when the selected cache volume is unavailable.
+- **Root cause/motivation:** #34 correctly restricted RemoveCacheTemp to a file directly under the configured cache directory, but the file service can fall back to source-local temp storage. Calling the cache-only cleanup helper on that external fallback would leave the scratch file behind; cleanup should still be safe without depending on the unavailable cache volume.
+- **Status:** **Production API/lifecycle correction and cleanup tests.**
+- **Classification:** Temporary-file ownership; source-local fallback; descriptor-relative deletion; mount-safety.
+- **Pros/cons:** Separates strict cache temp cleanup from general owned temp cleanup while retaining SameFile checks and parent-root pinning. Cache-owned files still require volume validation; external fallback files can be removed when the cache is unavailable. Ownership is based on canonical path containment, so its symlink/alias logic must stay consistent with OpenCacheFile.
+- **Tests/validation:** Adds TestRemoveTempFileRemovesExternalFallbackWhenCacheVolumeIsUnavailable and TestRemoveTempFilePreservesCacheTempWhenVolumeIdentityChanges. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Continue at #51; inspect whether source-local temp ownership and cleanup semantics are consistently applied to all fallback staging callers.
