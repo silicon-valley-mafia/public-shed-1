@@ -6292,3 +6292,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Classification:** Unclassified pending source-patch recovery.
 - **Tests/validation:** Exact-SHA check-runs returned zero; no test result claimed.
 - **Follow-up:** Re-fetch the full commit diff and surrounding agent log before treating the #471–#480 range as fully audited.
+
+
+## Commit #481 — add URI-list drop feedback to the translation queue
+
+- **SHA:** [c25233c160dc1effc4c80855fa4023647554cfc4](https://github.com/silicon-valley-mafia/TDrive/commit/c25233c160dc1effc4c80855fa4023647554cfc4)
+- **Message/date:** T: record URI-list warning strings [skip ci] — Deepesh J, 2026-12-09 07:24:13 UTC.
+- **Files:** .review/AGENT-LOG.md; nine additions.
+- **Code changes:** Adds two URI-list/drop warnings to the translation work queue: “URL drop is too large” and “The pasted URL list exceeds the text limit.” The second string already exists in the URL-import modal and is intended to be reused by the drop path. The log instructs the translation phase to check both strings consistently across every desktop catalog, with English fallback and untranslated locales recorded. No catalog is modified here.
+- **Root cause/motivation:** The URI-list U3 path now emits a size-limit warning that must be covered by the same localization pass as the modal warning.
+- **Status:** **Translation inventory update only.** The actual catalog translations remain outstanding at this commit.
+- **Classification:** Localization queue; UI copy inventory; review log.
+- **Pros/cons:** Avoids duplicate wording for the aggregate paste-limit warning and explicitly records the per-drop warning. Because this commit changes only the agent log, the strings remain untranslated until the later catalog batch.
+- **Tests/validation:** Documentation-only [skip ci]; no catalog parsing or locale coverage tests run. Exact-SHA check-runs query returned zero.
+- **Follow-up:** Include both strings in the desktop catalog sweep, preserve matching keys across catalogs and report any English fallbacks as untranslated.
+
+## Commit #482 — introduce session-start rules and a reviewer prompt for PR #3
+
+- **SHA:** [1e526729366c9a470788f6b3b1f08fb3fb09aa6b](https://github.com/silicon-valley-mafia/TDrive/commit/1e526729366c9a470788f6b3b1f08fb3fb09aa6b)
+- **Message/date:** review: START-HERE standing rules, copy-paste agent prompt, refreshed directive [skip ci] — silicon-valley-mafia, 2026-12-09 07:26:26 UTC.
+- **Files:** .review/DIRECTIVE.md, new .review/PROMPT.md, new .review/START-HERE.md; 82 additions and 38 deletions.
+- **Code changes:** Replaces the earlier PR #3 reviewer workflow instructions with a session-start checklist and an explicit precedence hierarchy. The new START-HERE file requires reading the directive, README and newer reviewer findings before acting; it adds regular heartbeat commits, no `[skip ci]` on code commits, at most one code push per ten minutes, no idling during CI, real timestamps/SHAs, DEFECT-first ordering, owner-only merge/approval/close actions, no force-push, and a ban on touching PR #2's branch. PROMPT.md carries these instructions as the copy/paste bootstrap for new sessions. DIRECTIVE.md is shortened to defer to START-HERE and has its queue refreshed.
+- **Root cause/motivation:** Reviewer sessions and external coding-agent sessions could end abruptly, while older rules were spread across README, DIRECTIVE and agent prompts and contained different CI cadence requirements. A single high-priority bootstrap file is intended to preserve the current process and handover obligations.
+- **Status:** **Reviewer process/documentation change only.** No product code changes.
+- **Classification:** Agent governance; session continuity; CI cadence; reviewer-controlled scope.
+- **Pros/cons:** Establishes one clear process precedence and prohibits unsafe repository/PR actions. It replaces the prior “one workflow per four code commits” rule with CI on every code commit and one code push per ten minutes. Because it is a reviewer-authored policy file, agents must re-read it rather than relying on stale prompt/README excerpts. The branch-specific prompt must not be applied to PR #2.
+- **Tests/validation:** Review-only [skip ci], no product test changes. Exact-SHA check-runs returned zero.
+- **Follow-up:** #483 establishes the equivalent but branch-specific instructions for PR #2; #487/#488 later add AGENTS.md and CONTRIBUTING.md binding and rolling state handovers.
+
+## Commit #483 — introduce the separate session-start rules and prompt for PR #2
+
+- **SHA:** [06c2f347001179a9a61b2d4012f6a86db456cb90](https://github.com/silicon-valley-mafia/TDrive/commit/06c2f347001179a9a61b2d4012f6a86db456cb90)
+- **Message/date:** review: START-HERE standing rules, copy-paste agent prompt, refreshed directive [skip ci] — silicon-valley-mafia, 2026-12-09 07:27:41 UTC.
+- **Files:** .review/DIRECTIVE.md, new .review/PROMPT.md, new .review/START-HERE.md; 91 additions and 55 deletions.
+- **Code changes:** Creates a PR #2-specific bootstrap prompt and START-HERE file for `feature/configurable-cache-location`, with session recovery, regular state/heartbeat entries, every-code-commit CI, one code push per ten minutes, defect-first work, no merges/approvals/closures, no force-push and no work on PR #3. Unlike PR #3's #482 version, this START-HERE explicitly binds the worker to read root AGENTS.md and CONTRIBUTING.md and establishes them as project-rule/commit-format inputs. It also includes AGENT-LOG-RECOVERED.md as read-only history, directs agents to inspect recent CI and reviewer findings, and updates the Phase R queue/history. PROMPT.md carries the PR #2 branch and restrictions; DIRECTIVE.md removes conflicting older CI cadence/workflow text and points to START-HERE.
+- **Root cause/motivation:** PR #2 has its own branch, product scope and reviewer state; the PR #3 bootstrap cannot be reused safely because the two branches have different work queues and must not be edited by the wrong worker.
+- **Status:** **Reviewer process/documentation change only.** No product code changes.
+- **Classification:** Agent governance; branch isolation; project instruction hierarchy; memory-budget work protocol.
+- **Pros/cons:** Makes the PR #2/PR #3 branch boundary explicit and binds coding work to project-level AGENTS/CONTRIBUTING instructions. There are now two similar but intentionally distinct START-HERE/PROMPT pairs; later tooling must not accidentally apply one branch's instructions to the other.
+- **Tests/validation:** Review-only [skip ci], no product tests changed. Exact-SHA check-runs returned zero.
+- **Follow-up:** #487 refreshes the PR #2 instructions for abrupt session termination and rolling handovers; #488 does the same for PR #3.
+
+## Commit #484 — record PR #2 session recovery and CI run 333
+
+- **SHA:** [5750859816f124059c6dffc3cd2935fb72b5cbe3](https://github.com/silicon-valley-mafia/TDrive/commit/5750859816f124059c6dffc3cd2935fb72b5cbe3)
+- **Message/date:** R: record session start and run 333 [skip ci] — Deepesh J, 2026-12-09 07:37:40 UTC.
+- **Files:** .review/AGENT-LOG.md; 39 additions.
+- **Code changes:** Records a PR #2 session-start recovery: fetch/rebase onto the live `feature/configurable-cache-location` branch, clean worktree and agreement between local and remote head; records that START-HERE, DIRECTIVE, README, REVIEW and the previous agent-log handover were read. The entry reports no open reviewer DEFECT at this point. It then records run 48247400632 (run 333) on code head `c830f926ea14464a67085188e0c5b9e1f6eeff87`: Tests/frontend build, targeted race, static/vulnerability, generated bindings, browser contracts, WebKit, Linux, Windows, macOS, Android and iOS all passed; Windows Store sideload was skipped by workflow configuration. It also marks R1 and multiple R2 areas implemented/CI-green at that head while R3 and the final ProcessBudget caller/limit-change bug hunt remain partial.
+- **Root cause/motivation:** Re-establish durable session state after new branch-specific instructions and preserve the last known complete validation result for the PR #2 memory-limit implementation.
+- **Status:** **Agent-log handover and CI record only.** No product source changed.
+- **Classification:** Session continuity; memory-budget acceptance progress; CI closeout evidence.
+- **Pros/cons:** Gives the next worker a per-job result instead of an ambiguous “green” label and calls out the remaining R3 stress/mobile/unknown-RAM audit. The CI result is tied to `c830f92`, not to later commits #485 or the PR #4 head; it cannot be used to validate the subsequently edited stress test.
+- **Tests/validation:** Agent-log-reported run 48247400632: 11 executed jobs passed; Windows Store skipped. Exact-SHA check-runs for #484 returned zero; this was a log-only [skip ci] commit.
+- **Follow-up:** #485 attempts to make the R3 reservation stress test deterministic; #486 records its test plan and later CI run requirement.
+
+## Commit #485 — make the memory-budget stress test deterministic with a first-wave barrier
+
+- **SHA:** [5400736b7cb44d1c1c78166051a89c7600a2eed1](https://github.com/silicon-valley-mafia/TDrive/commit/5400736b7cb44d1c1c78166051a89c7600a2eed1)
+- **Message/date:** R3: make transient budget stress deterministic — Deepesh J, 2026-12-09 07:50:39 UTC.
+- **Files:** backend/memorylimit/budget_test.go; 40 additions and 5 deletions.
+- **Code changes:** Reworks `TestBudgetStressReservationsNeverExceedLimit`: the budget is 256 bytes, each reservation is 16 bytes, and 96 workers each attempt four reservation/release cycles. It derives `firstWave = limit / reservation` (16), adds a buffered `firstWaveAdmitted` channel sized to 16 and a `releaseFirstWave` barrier, and holds the first 16 admitted reservations until the test receives 16 markers and verifies current and peak usage are exactly 256. It then closes the barrier, waits for all workers, checks peak never exceeded the budget and confirms usage returned to zero. A buffered error channel captures reservation failures; a deferred sync.Once close releases the first wave on early test exit.
+- **Root cause/motivation:** The prior stress test used a one-microsecond sleep to encourage overlap, so whether it actually reached full-budget concurrency depended on scheduler timing. A barrier makes the full-budget phase explicit and reproducible.
+- **Status:** **Test-only change with a deadlock defect found immediately by the reviewer in #490.** The product Budget implementation is not modified by this commit.
+- **Classification:** Concurrency stress test; deterministic scheduling; memory reservation invariants.
+- **Pros/cons:** Intends to prove exact peak occupancy and then ensure 96 workers can drain without leaks. However, every worker sends to `firstWaveAdmitted` when `j == 0`, but the test receives only the first 16 notifications. Once the barrier is released, later workers also reach that send; the 16-slot channel eventually fills and further workers block while holding reservations. The test then deadlocks, preventing budget usage from falling and `wg.Wait()` from completing. The setup does not restrict notifications to only the first-wave workers.
+- **Tests/validation:** No local Go test/gofmt was run. The test name remains `TestBudgetStressReservationsNeverExceedLimit`. Run 48255519885 (run 336) was triggered on this exact SHA; #486 initially recorded it queued, and #490 later records a ten-minute Go test timeout in `backend/memorylimit`, with this test blocked. Exact-SHA check-runs returned zero in this audit; CI failure details are attributed to the reviewer log in #490.
+- **Follow-up:** Fix the notification protocol (for example, only signal/hold the initial 16 workers, or make non-first-wave notifications nonblocking) and add a short timeout guard so a deadlock fails promptly. Re-run repeated race tests after the correction. Keep the separate WebKit timeout in #490 distinct from this Go test defect.
+
+## Commit #486 — log the deterministic R3 test design and ProcessBudget/synctest audit
+
+- **SHA:** [2502de604de0253676680ed59c3ead9ecbeefcad](https://github.com/silicon-valley-mafia/TDrive/commit/2502de604de0253676680ed59c3ead9ecbeefcad)
+- **Message/date:** R3: record deterministic budget stress audit [skip ci] — Deepesh J, 2026-12-09 07:54:18 UTC.
+- **Files:** .review/AGENT-LOG.md; 26 additions.
+- **Code changes:** Records the #485 barrier test design and explains its intended invariant: 16 reservations fill the 256-byte test Budget, 80 other workers contend while the first wave is held, and all 96 workers ultimately complete four reservation cycles with peak usage at/below the limit and zero final usage. It also records a call-path audit of synctest usage across memorylimit, file uploads, mountDAV, backup rendition, auth startup, random-access decryption, resumable downloads and mount-write staging, concluding that tested synctest paths either do not reach ProcessBudget or inject a bubble-local `NewBudget`. The log says local Go 1.26.11 was unavailable (local Go 1.23.2) and reports run 48255519885 on #485 was queued at that time.
+- **Root cause/motivation:** Preserve test intent, the synctest/process-global budget audit and verification caveats for the next reviewer session.
+- **Status:** **Agent-log-only checkpoint.** Its assertion that the deterministic stress test is ready is superseded by the concrete deadlock finding in #490.
+- **Classification:** Test design documentation; memory budget concurrency audit; verification handover.
+- **Pros/cons:** Provides a useful map of which test harnesses could signal a process-wide Budget from outside a synctest bubble. However, the log repeats the mistaken assumption that the 96-worker barrier drains correctly; the 16-entry notification channel is only consumed 16 times and is not guarded against later sends.
+- **Tests/validation:** No tests changed. Local Go tests were blocked by toolchain mismatch. Run 48255519885 was queued when this entry was written; #490 later reports the deadlock timeout. Exact-SHA check-runs returned zero.
+- **Follow-up:** Prioritize reviewer defect D-R3-1 from #490; after the test fix, rerun the memorylimit race/stress target and then resume the active-limit/32-bit/mobile/unknown-RAM bug hunt.
+
+## Commit #487 — make PR #2 agent handovers durable across abrupt sessions
+
+- **SHA:** [a09587b0fe35ce77f2aad62712fda4d6b548a374](https://github.com/silicon-valley-mafia/TDrive/commit/a09587b0fe35ce77f2aad62712fda4d6b548a374)
+- **Message/date:** review: rolling state handover (sessions end abruptly), AGENTS.md binding with re-read points [skip ci] — silicon-valley-mafia, 2026-12-09 08:01:53 UTC.
+- **Files:** .review/PROMPT.md and .review/START-HERE.md; 74 additions and 60 deletions.
+- **Code changes:** Rewrites the PR #2 bootstrap for the reality that sessions may end at any time. Requires every push to include a 3–6 line `### <UTC> state` record with post-push head, item/substep, done/remaining work, exact next action, open questions and last CI ID/result. Adds rules for small pushes, no more than ten minutes of unpushed work, no idle waiting during CI, and AGENTS.md binding: read full AGENTS.md and CONTRIBUTING.md at session start; reread the task's “Read by task” row and linked architecture docs before each new item; reread “Commands and generated files” and “Verification” before each code push; skim AGENTS.md roughly hourly. Keeps PR #2 branch isolation and all owner-only PR actions.
+- **Root cause/motivation:** The prior six-step session-end handover was unreliable because sessions can stop abruptly before a planned final entry. Each push must therefore carry a resumable state by itself, and project-level agent rules must be binding alongside reviewer directives.
+- **Status:** **Reviewer workflow/prompt update only.** No product code changed.
+- **Classification:** Session continuity; agent governance; project architecture and verification policy.
+- **Pros/cons:** Makes partial progress recoverable from the latest pushed commit and improves compliance with repo-specific code-generation and verification instructions. Adds a more demanding heartbeat/state-writing overhead; the prompt must be read on the correct branch. The PR #2-specific START-HERE must not be copied over PR #3's files.
+- **Tests/validation:** Review-only [skip ci]; no product tests changed. Exact-SHA check-runs returned zero.
+- **Follow-up:** #488 mirrors the rolling handover/AGENTS binding for PR #3; #490 supplies a new reviewer DEFECT that takes priority over the normal PR #2 queue.
+
+## Commit #488 — apply rolling state handovers and AGENTS.md binding to PR #3
+
+- **SHA:** [887d15baee827a6be90df5d4183eb206577625dc](https://github.com/silicon-valley-mafia/TDrive/commit/887d15baee827a6be90df5d4183eb206577625dc)
+- **Message/date:** review: rolling state handover (sessions end abruptly), AGENTS.md binding with re-read points [skip ci] — silicon-valley-mafia, 2026-12-09 08:01:54 UTC.
+- **Files:** .review/PROMPT.md and .review/START-HERE.md; 73 additions and 58 deletions.
+- **Code changes:** Applies the same abrupt-session/rolling-state model to PR #3's `feature/url-import` branch. Every push must carry a 3–6 line state entry with the exact head, task/substep, completed and remaining work, next step, open questions and last CI result. It binds the agent to root AGENTS.md and CONTRIBUTING.md and adds the same re-read checkpoints for each task and code push. The prompt is updated with the session-recovery model and preserves the rule not to touch PR #2's branch.
+- **Root cause/motivation:** PR #3's previous session-start/stop checklist assumed a planned end-of-session handover; reviewer wants a recoverable checkpoint on every push and project instructions checked before changes.
+- **Status:** **Reviewer workflow/prompt update only.** No product code changed.
+- **Classification:** Agent governance; branch isolation; rolling handover; project-level verification binding.
+- **Pros/cons:** Aligns PR #3 with the more resilient PR #2 session model while retaining branch-specific ownership and scope. The two START-HERE variants are intentionally similar but their branch restriction and queue differ.
+- **Tests/validation:** Review-only [skip ci]; no product test changes. Exact-SHA check-runs returned zero.
+- **Follow-up:** #489 records the PR #3 agent's session start and prior all-green workflow; future work must continue to honor the PR #3 branch restriction.
+
+## Commit #489 — record PR #3 session start, prior CI closeout and timestamp correction
+
+- **SHA:** [aa530a163d3fe42ecc11f039f5f8381efe0dfb4b](https://github.com/silicon-valley-mafia/TDrive/commit/aa530a163d3fe42ecc11f039f5f8381efe0dfb4b)
+- **Message/date:** D: log session start and rolling state [skip ci] — Deepesh J, 2026-12-09 08:05:57 UTC.
+- **Files:** .review/AGENT-LOG.md; 18 additions.
+- **Code changes:** Logs recovery on PR #3's `feature/url-import` branch at head `1e526729...`, confirms fetch/rebase and clean/up-to-date worktree, records the reviewer-file/project-file read checklist and says no new review entries or active CI DEFECTs were found. It records run 48251548361 on head `43556251429859ee38ad834b3bbbc6104cb40d0b`: all 11 executed jobs passed (Tests/frontend build, generated bindings, static/vulnerability, targeted race, browser, WebKit, Android, Linux, Windows, macOS and iOS); Windows Store sideload skipped by workflow. It also corrects the earlier baseline/design timestamp: commit `b2b742c` was written at 2026-12-08 18:53:50 UTC, not the future-dated time in its log text.
+- **Root cause/motivation:** Provide a durable post-#488 branch handover, close the prior URL-input/drag fixture CI gate and correct a factual timestamp error in the PR #3 agent log.
+- **Status:** **Agent-log-only session state and validation record.**
+- **Classification:** Session recovery; CI closeout; audit timestamp correction; platform caveat.
+- **Pros/cons:** Records all completed validation jobs separately from the Store skip and documents that the earlier fixture failure is closed. The platform statement applies to the #435 code head, not automatically to #481–#490 or to later URL File/drop changes. It retains manual per-OS validation questions for webpage URL/HTML-only drops on WKWebView and WebKitGTK.
+- **Tests/validation:** Agent-log-reported run 48251548361: 11/11 executed jobs passed, Windows Store skipped. Exact-SHA check-runs returned zero; no code changed in #489.
+- **Follow-up:** Continue remaining U3 drop support, translations, sweep and wrap-up under the PR #3-specific directive; keep the macOS/WebKit manual delivery question open.
+
+## Commit #490 — reviewer identifies a deadlock in the deterministic budget stress test
+
+- **SHA:** [d8e52fb35f0fa98c06982f8866b193fe8888b88a](https://github.com/silicon-valley-mafia/TDrive/commit/d8e52fb35f0fa98c06982f8866b193fe8888b88a)
+- **Message/date:** review: DEFECT D-R3-1, budget stress test deadlocks on a 16-slot admit channel [skip ci] — silicon-valley-mafia, 2026-12-09 08:08:50 UTC.
+- **Files:** .review/REVIEW.md; 14 additions.
+- **Code changes:** Adds DEFECT D-R3-1, placing the test defect at the top of the PR #2 queue. It records run 48255519885 on #485: Tests/frontend Go test timed out after ten minutes in `TDrive/backend/memorylimit`, with `TestBudgetStressReservationsNeverExceedLimit` still running. The reported goroutine dump has the main test blocked in `wg.Wait()` and many worker goroutines blocked sending to `firstWaveAdmitted` at the new channel send. The reviewer explains the cause: channel capacity and number of receives are both 16, but all 96 workers send once when `j == 0`; after the test consumes the first 16 signals, later waves eventually fill the buffer, then further workers block while holding 16-byte reservations. That prevents those reservations draining, so the wait group never completes. The suggested repair is to restrict notification to the first wave or make later sends nonblocking, and add a short timeout guard (for example, a 10-second select around wg.Wait). It also flags a separate WebKit failure in `e2e/biometric.spec.ts:295` for a desktop-language cleanup-guidance test timeout; the reviewer says to observe whether it reproduces before treating it as related. Other completed jobs were reported green; Darwin and iOS were still running at the note timestamp.
+- **Root cause/motivation:** #485 attempted to force deterministic peak overlap but only consumed 16 channel notifications even though every worker emits one. The test's synchronization channel becomes a second admission bottleneck, and blocked senders retain the very budget reservations whose release the test is waiting for.
+- **Status:** **Open reviewer DEFECT; test-only concurrency bug, not a product-budget failure.** No source fix is present in this commit.
+- **Classification:** Reviewer finding; deadlocked stress test; channel-capacity bug; independent WebKit test timeout.
+- **Pros/cons:** Identifies a concrete deterministic cause and gives minimal fix options and a shorter failure bound. The reviewer separates the unrelated WebKit test failure rather than prematurely attributing it to memory-budget changes. Until the test is fixed and rerun repeatedly, R3 stress verification remains blocked; run 48247400632 from #484 does not cover this later test revision.
+- **Tests/validation:** Review-only [skip ci]. Reviewer-reported run 48255519885 (#336) timed out after 10 minutes in the Go test package due to the stress test deadlock. Other completed checks were reported green; Darwin/iOS were still running when #490 was written. Exact-SHA check-runs for #490 returned zero.
+- **Follow-up:** Fix D-R3-1 before other PR #2 Phase R work; prove `go test -count=20 -race ./backend/memorylimit/` completes, check the peak invariant and zero residual reservations, and separately recheck the WebKit biometric timeout.
