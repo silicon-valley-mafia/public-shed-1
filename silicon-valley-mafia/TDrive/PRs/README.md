@@ -35,7 +35,8 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | #17 | [PR-17/](PR-17/) | Pending | Pending | Pending |
 | #18 | [PR-18/](PR-18/) | Pending | Pending | Pending |
 
-* PR #4's exact base/head compare reports 1,079 commits ahead. Its ledger has 1,078 numbered records; one compare SHA remains unmatched.\n* PR #7's exact base/head compare reports 953 commits ahead. The inherited integration ledger has 952 detailed records through its head `e996883b3bc883ed0d43fb16c09762ab19704d5b` (PR #4 ledger commit #952); one source compare SHA is still unmatched. PR #7 therefore remains in progress, not complete.
+* PR #4's exact base/head compare reports 1,079 commits ahead. Its ledger has 1,078 numbered records; one compare SHA remains unmatched.
+* PR #7's exact base/head compare reports 953 commits ahead. The inherited integration ledger has 952 detailed records through its head `e996883b3bc883ed0d43fb16c09762ab19704d5b` (PR #4 ledger commit #952); one source compare SHA is still unmatched. PR #7 therefore remains in progress, not complete.
 
 See [PROJECT-TRACKER.md](PROJECT-TRACKER.md) for the cross-session checkpoint and [METHODOLOGY.md](METHODOLOGY.md) for the required commit template.
 
