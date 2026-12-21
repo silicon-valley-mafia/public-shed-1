@@ -9222,3 +9222,352 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Run 48351341134 is only a partial poll in the source log. Current Actions retrieval of the historical run ID is unavailable in this audit; final result remains unverified. The owner-specific C-U3-7 acceptance set includes more than the tests introduced in these seven commits, so it should not be marked complete based on this handover alone.
 - **Tests / validation:** [skip ci]. No test or production code changed. Source log reports run 48351341134 on e69bbd2 with no failures at first poll; exact terminal conclusion was not independently obtained.
 - **Follow-up:** Reconcile the final state of 48351341134, especially frontend coverage and Apple/WebKit lanes. Then continue the chronological PR #4 audit with the next source commit; the source log says U3 bug hunt continues before F1 pinned-client/SSRF policy work.
+
+
+## Commit #680 — test invalid contenteditable values inherit the nearest valid ancestor state
+
+- **SHA:** [acc16905d4def200040076eefde60ac8e342f3a2](https://github.com/silicon-valley-mafia/TDrive/commit/acc16905d4def200040076eefde60ac8e342f3a2)
+- **Parent:** eafa8e79da50dcdd015d049cdba2e83aee8e9f63 (#679).
+- **Message:** U3: test inherited contenteditable values [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:43:15 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (31 additions).
+- **Code changes:** Adds a DOM test with two cases. First, a parent with contenteditable=false contains a child with an invalid contenteditable value; the invalid child should inherit the non-editable state and accept a browser File drop. Second, a contenteditable=true parent contains an invalid-value child; the child should inherit the editable state and must not be captured/imported. The test keeps stale state.dragState present, dispatches File drops to both nested targets, and checks captureBrowserFileImport call count plus absence of folder import on the blocked case.
+- **Root cause / motivation:** The production helper introduced in #676 treated every nearest contenteditable attribute value other than false as editable. HTML uses enumerated contenteditable states; invalid values inherit from the nearest ancestor with a valid state. Therefore an invalid child under a false island should be eligible for file import, while an invalid child under an editing host must remain excluded.
+- **Status:** **Test-first regression added; it exposes a production semantic gap.** The current implementation is explicitly expected to fail the allowed drop under the false ancestor because it interprets the invalid value as editable.
+- **Classification:** Frontend DOM regression test; HTML contenteditable inheritance; drag/drop eligibility.
+- **Pros:** Captures both directions of inherited behavior rather than only a single invalid-value case; asserts the observable File-import side effect with stale drag state.
+- **Cons / risks:** One invalid keyword is used for both cases. The tests do not yet cover invalid values at the root, plaintext-only inheritance or ASCII case insensitivity; these are added by #683 and #686.
+- **Tests / validation:** [skip ci]. No local Vitest or exact-SHA CI result for #680. It is a test-only commit and does not itself correct production behavior.
+- **Follow-up:** #681 changes isEditableSurface to walk ancestors until a valid enumerated state is found; #683 adds root-default/plaintext-only coverage.
+
+## Commit #681 — make invalid contenteditable values inherit rather than force an editable state
+
+- **SHA:** [c75224545b0183a370e824fc094168244dfaef63](https://github.com/silicon-valley-mafia/TDrive/commit/c75224545b0183a370e824fc094168244dfaef63)
+- **Parent:** acc16905d4def200040076eefde60ac8e342f3a2 (#680).
+- **Message:** U3: inherit invalid contenteditable values [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:43:47 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.ts (15 additions, 5 deletions).
+- **Code changes:** Reworks isEditableSurface. It still treats input, textarea and select ancestors as editable. Instead of selecting only the nearest [contenteditable] element and treating any value except false as editable, it now walks from the target element through its ancestors. On each contenteditable attribute it lowercases the value and stops at the first recognized state: false returns not editable; empty, true and plaintext-only return editable. Unrecognized values are skipped so the next ancestor can provide the inherited state. If no valid contenteditable state is found, the function returns false.
+- **Root cause / motivation:** The regression in #680 showed that invalid enumerated values inherit from the nearest valid ancestor. Treating every non-false attribute as an editing host incorrectly blocked File import on invalid-value descendants under a false island, and could produce the wrong result for invalid values under true/plaintext-only hosts.
+- **Status:** **Production editable-target semantics corrected in source.** This implements nearest-valid-ancestor inheritance for the supported enumerated contenteditable states. No exact CI result is attached to this [skip ci] commit.
+- **Classification:** Frontend bug fix; DOM state semantics; drag/drop target classification refactor.
+- **Pros:** Matches the enumerated-value inheritance rule; correctly handles false islands and editable ancestors; retains form-control exclusions; uses one helper to govern File-drop eligibility.
+- **Cons / risks:** The implementation explicitly recognizes false, empty, true and plaintext-only, treating other strings as invalid and continuing upward. Browser DOM normalization and unusual custom elements still need platform coverage. Case-insensitive recognition is tested separately in #686.
+- **Tests / validation:** [skip ci]. The test-first regression is #680; #683 then adds root-default and plaintext-only cases. No local Vitest or exact-SHA test result was available for #681.
+- **Follow-up:** #683 and #686 complete the test matrix for inherited/default and case-insensitive values; #687 records the batch handover.
+
+## Commit #682 — record the contenteditable inheritance fix and CI handover
+
+- **SHA:** [b5d69969f3100be07fb81ee3f83bab4808d68a1a](https://github.com/silicon-valley-mafia/TDrive/commit/b5d69969f3100be07fb81ee3f83bab4808d68a1a)
+- **Parent:** c75224545b0183a370e824fc094168244dfaef63 (#681).
+- **Message:** U3: record contenteditable inheritance fix [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:44:34 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (7 additions, 1 deletion).
+- **Code changes:** Removes the no-newline condition at the previous log end and records the current U3 editable-state batch. It notes #680's test-first invalid-value inheritance cases and #681's ancestor walk for recognized enumerated states. It records run 48349029697 on #671 as terminal with several core jobs successful and Linux/Darwin/iOS/WebKit/Windows Store cancelled before completion, and run 48351341134 on #679 with Android, bindings and static successful while other checks remained active/queued. It also lists the exact next step: add invalid-value-at-root and invalid-under-plaintext-only cases.
+- **Root cause / motivation:** Preserve the code/test sequence and prevent the next session from treating the implementation as fully tested before the remaining inheritance cases and exact-head CI are complete.
+- **Status:** **Review-log update only; no runtime or test behavior changed.** The code fix is in #681.
+- **Classification:** Agent-log update; CI handover; test-matrix sequencing.
+- **Pros:** Records which source commit contains the production fix and identifies the missing cases; keeps cancelled platform lanes separate from passed jobs.
+- **Cons / risks:** Workflow states are agent-log snapshots and were not independently retrieved through Actions in this audit. The new #681 implementation is not validated by the older #671/#679 runs.
+- **Tests / validation:** [skip ci]. No product/test source changed; no test run applies to this commit.
+- **Follow-up:** #683 adds the stated root/default and plaintext-only inheritance cases. #687 later records the completed four-code-commit batch.
+
+## Commit #683 — test invalid contenteditable values at the root and under plaintext-only editors
+
+- **SHA:** [f51bfc6036ef9193941da7377d2192428441c673](https://github.com/silicon-valley-mafia/TDrive/commit/f51bfc6036ef9193941da7377d2192428441c673)
+- **Parent:** b5d69969f3100be07fb81ee3f83bab4808d68a1a (#682).
+- **Message:** U3: cover default and plaintext contenteditable inheritance [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:45:09 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (26 additions).
+- **Code changes:** Adds a test with an invalid contenteditable value directly under the non-editable document default and another invalid-valued child nested under a parent with contenteditable=plaintext-only. With stale drag state present, it drops a File on each. The root invalid case must reach captureBrowserFileImport, while the plaintext-only descendant must not be captured because it inherits editable state.
+- **Root cause / motivation:** #680/#681 cover invalid values with explicit true/false ancestors. These additional cases define the fallback boundaries: no valid ancestor means the default non-editable state applies; a valid plaintext-only ancestor remains an editing host through an invalid child.
+- **Status:** **Additional regression tests added; no production code changed.** They exercise the ancestor-walk implementation from #681.
+- **Classification:** Frontend DOM regression test; inherited editable-state matrix.
+- **Pros:** Completes two important edge cases beyond explicit true/false parents; checks actual capture behavior rather than only helper internals.
+- **Cons / risks:** It still does not establish native WebView interpretation of enumerated values. Case-insensitive attribute keywords remain untested until #686.
+- **Tests / validation:** [skip ci]. No local Vitest or exact-SHA CI result for #683.
+- **Follow-up:** #686 tests uppercase TRUE and PLAINTEXT-ONLY; #687 records the four-commit batch and exact-head CI trigger.
+
+## Commit #684 — record editable-state inheritance coverage and next CI trigger
+
+- **SHA:** [91487eb6eb727540382956088ef1a5955e4e6c7a](https://github.com/silicon-valley-mafia/TDrive/commit/91487eb6eb727540382956088ef1a5955e4e6c7a)
+- **Parent:** f51bfc6036ef9193941da7377d2192428441c673 (#683).
+- **Message:** U3: record editable value inheritance coverage [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:45:57 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Adds a 16:45 UTC state entry. It records the four-code-commit U3 sequence so far: #680 test-first invalid-value inheritance, #681 nearest-valid-ancestor implementation, #683 invalid-root/plaintext-only tests, and the next planned case-insensitive keyword test. It attributes the earlier run 48351341134 to #679 and reports frontend/Go, Browser, Android, bindings and static checks as successful at that poll, with race and Linux/Windows platform checks still active and Apple/WebKit queued. It also notes the prior run 48349029697 terminal results and the outstanding P6-12 evidence.
+- **Root cause / motivation:** Maintain the CI/test sequence so the final batch commit can trigger an exact-head validation rather than repeatedly running CI on each test-only commit.
+- **Status:** **Documentation only; no product or test behavior changed.** The next test is #686.
+- **Classification:** Agent-log update; CI handover; batch tracking.
+- **Pros:** Distinguishes test-first, production implementation and remaining case-insensitive coverage; keeps partial platform status explicit.
+- **Cons / risks:** All workflow statuses are attributed source-log reports and not independent test results for #680–#683. Queued/in-progress jobs are not passes.
+- **Tests / validation:** [skip ci]. No source behavior changed.
+- **Follow-up:** #686 adds the case-insensitive keyword test; #687 records the exact-head trigger and next phase.
+
+## Commit #685 — add the missing io import required by upload/download cancellation test fixtures
+
+- **SHA:** [e142e5f87696c5664637fd34c05337dc901b4ba6](https://github.com/silicon-valley-mafia/TDrive/commit/e142e5f87696c5664637fd34c05337dc901b4ba6)
+- **Parent:** a10c30c30f59bd551307261433308ffe3175aee3 (#672); this commit is on the W-05/W-07 test branch, parallel to the U3 contenteditable branch.
+- **Message:** W-05: import io for write-path cancellation fixtures [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 16:46:31 UTC.
+- **Files changed:** .review/AGENT-LOG.md; backend/datadir/writepaths_test.go (9 additions, no deletions overall).
+- **Code changes:** Adds the standard-library io import to writepaths_test.go. The same commit records that W-05 and W-07 wrapper test fixtures use io interfaces and had not compiled because the import was missing. No test body, production package or runtime logic changes.
+- **Root cause / motivation:** A compile gate on run 48349600678 for #672 reported a missing io import used by the new cancellation fixtures. The W-05 encrypted-upload cancellation and W-07 destination-local download-cancellation tests therefore could not compile until the import was declared.
+- **Status:** **Test compilation defect corrected at source level.** The import fixes the missing symbol dependency but must be validated by a subsequent exact-head build/test run.
+- **Classification:** Test harness compile fix; import-only correction; CI failure remediation.
+- **Pros:** Minimal and tightly scoped; makes the new io.Writer/io.WriterAt wrappers compile without altering their behavior.
+- **Cons / risks:** The test suite still requires a later CI run; the previous run had several compile-dependent lanes fail due the same import error, so successful earlier jobs do not validate the fixed head.
+- **Tests / validation:** [skip ci]. Source AGENT-LOG says run 391 (48349600678) failed Static, Tests/frontend, race, Linux and Windows compile on #672 for the missing import; Browser, bindings and Android passed on that earlier SHA; Darwin/WebKit/iOS were queued. No local Go test was executed here.
+- **Follow-up:** #689 adds W-08 preview/range-cache coverage; the source log expects the next bounded four-code-commit batch to trigger a fresh CI run. Recheck W-05/W-07 on a later exact head.
+
+## Commit #686 — test that contenteditable keywords are recognized case-insensitively
+
+- **SHA:** [8a8b565517bec062c1a0ba7d657b0b935c317da3](https://github.com/silicon-valley-mafia/TDrive/commit/8a8b565517bec062c1a0ba7d657b0b935c317da3)
+- **Parent:** 91487eb6eb727540382956088ef1a5955e4e6c7a (#684).
+- **Message:** U3: test case-insensitive contenteditable keywords
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:46:36 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (23 additions).
+- **Code changes:** Adds a DOM test with a contenteditable=TRUE ancestor and a contenteditable=PLAINTEXT-ONLY ancestor, sets stale dragState and dispatches File drops at each. It asserts neither File capture nor folder import is called. The test validates the case-folding behavior already used by the production helper added in #681.
+- **Root cause / motivation:** The HTML contenteditable keywords are ASCII case-insensitive. A case-sensitive comparison could incorrectly classify uppercase valid editing states as invalid and inherit a non-editable parent, allowing File import to intercept an editor's drop.
+- **Status:** **Case-insensitive regression coverage added; no production code changed.** The helper's lowercase comparison is in #681.
+- **Classification:** Frontend DOM regression test; HTML attribute semantics; drag/drop editable-boundary.
+- **Pros:** Covers uppercase forms of both true and plaintext-only; complements explicit false/empty/plaintext/invalid inheritance tests.
+- **Cons / risks:** Synthetic DOM coverage does not prove every WebView exposes/normalizes attributes identically, though DOM attribute lookup and lowercasing are deterministic in the test environment.
+- **Tests / validation:** No [skip ci] marker. The source agent log records this as the fourth code commit after #680/#681/#683 and says it triggered exact-head run 48353346344. No failures were reported at the first poll; core checks later were reported green while iOS/Darwin/WebKit remained queued. Exact final run status was not retrieved in this audit.
+- **Follow-up:** #687 records the run and the handoff. Keep U3/P6-12 unclosed until the required exact-head frontend/Browser checks and native WebView constraints are reconciled.
+
+## Commit #687 — record the editable-state batch and exact-head CI handover
+
+- **SHA:** [3c52ed2b55aa85ee0cee4bf2bbab878e8f5642a9](https://github.com/silicon-valley-mafia/TDrive/commit/3c52ed2b55aa85ee0cee4bf2bbab878e8f5642a9)
+- **Parent:** 8a8b565517bec062c1a0ba7d657b0b935c317da3 (#686).
+- **Message:** U3: record editable inheritance CI handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:47:27 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Adds a 16:48 UTC handover entry. It summarizes the code batch #680 test-first invalid-value inheritance, #681 nearest valid ancestor production fix, #683 default/plaintext-only cases and #686 case-insensitive valid keyword test. It says #686 intentionally omitted [skip ci] and triggered run 48353346344 on exact SHA 8a8b565. It reports the run as terminal for frontend, Browser contracts, targeted race, generated bindings, static/vulnerability, Android, Windows Wails and Linux Wails/AppImage; iOS, Darwin and WebKit remained queued, not passed. It also records the earlier run 48351341134 exact SHA e69bbd2 as core-green except an external AppImage apt 404, and states that P6-12/U3 still required exact-head validation and owner-manual native WKWebView/WebKit checks.
+- **Root cause / motivation:** Preserve the complete editable-content state matrix and the exact CI head before moving on to the folder-row stale-drag bug.
+- **Status:** **Documentation/handover only; no code or tests changed.** The runtime fix is #681, tests #680/#683/#686.
+- **Classification:** Agent-log update; CI handover; test batch completion record.
+- **Pros:** Records the code-commit sequence and terminal core-lane states while avoiding a false all-platform green claim.
+- **Cons / risks:** The report is source-agent-log evidence; the Actions run could not be independently fetched in this audit. Three platform lanes (iOS, Darwin and WebKit) remained queued in the last report.
+- **Tests / validation:** [skip ci]. No code changed. The source log reports core jobs successful for run 48353346344; final Apple/WebKit result remains unverified.
+- **Follow-up:** #688 begins a separate U3 issue: stale state.dragState causes folder-row drop logic to claim external browser File/URL payloads before the global importer receives them.
+
+## Commit #688 — add a folder-row regression for external File drops with stale internal drag state
+
+- **SHA:** [dcd4cac2c98d1d5cadf8958daf8ecb9ac46def2c](https://github.com/silicon-valley-mafia/TDrive/commit/dcd4cac2c98d1d5cadf8958daf8ecb9ac46def2c)
+- **Parent:** 3c52ed2b55aa85ee0cee4bf2bbab878e8f5642a9 (#687).
+- **Message:** U3: test external drops bypass stale folder moves [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:50:27 UTC.
+- **Files changed:** frontend/src/modules/file-list.desktop.dom.test.ts (32 additions, 3 deletions).
+- **Code changes:** Adds dragWithPayload, a test helper that creates a cancelable bubbled event and attaches a synthetic DataTransfer with chosen types/getData values. Updates existing internal row-drop tests to provide text/plain=tdrive-move explicitly. Adds a folder-row regression with stale state.dragState and a DataTransfer offering Files plus a text/plain HTTPS preview URL. It dispatches drop on a folder row and asserts the event is not prevented, canDropOnFolder and performDropMove are not called, and the event reaches a window-level drop listener exactly once.
+- **Root cause / motivation:** The file-list folder-drop handler previously treated a non-nil dragState and folder target as sufficient to claim a drop. Since stale drag state can outlive a cancelled/finished internal drag, external File/URL drops onto a folder row can be consumed before the top-level importer sees them.
+- **Status:** **Test-first regression added; production behavior not fixed in this commit.** The new test is intended to fail against the state-only folder drop handler.
+- **Classification:** Frontend desktop DOM regression test; external/internal drag separation; event propagation.
+- **Pros:** Reproduces the folder-row edge case with a mixed Files + non-sentinel text/plain payload; asserts both no internal move side effects and that the event bubbles to the global importer; updates existing internal-drop tests to send the intended sentinel explicitly.
+- **Cons / risks:** The initial test covers external File plus preview text on drop; URI-list/plain-URL dragover and the exact private marker are added later. Synthetic DOM events do not prove native OS drag payload fidelity.
+- **Tests / validation:** [skip ci]. No local Vitest or exact-SHA CI result for #688.
+- **Follow-up:** #692 adds a text/plain sentinel guard for folder drops; #695 records the plan for a stronger private marker required on both dragover and drop.
+
+## Commit #689 — measure image preview and in-memory video range caching under default and custom cache roots
+
+- **SHA:** [a3ab948984604029d7272099e1eee0953b3c65a4](https://github.com/silicon-valley-mafia/TDrive/commit/a3ab948984604029d7272099e1eee0953b3c65a4)
+- **Parent:** e142e5f87696c5664637fd34c05337dc901b4ba6 (#685), W-write-path branch.
+- **Message:** W-08: measure image preview and in-memory video range caching [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 16:50:47 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (169 additions).
+- **Code changes:** Adds a counting wrapper around tgclient.RangeClient to track Telegram range calls/bytes and a disabled video thumbnailer to isolate the range-cache test. Adds TestWritePathHarnessImagePreviewAndVideoRangeCacheDoNotWriteDisk. For default and custom cache cases, it uploads a tiny PNG fixture and a 1 MiB video fixture through the shared test service. PreviewFile must return image/png and base64 bytes identical to the uploaded PNG. It then opens the video with media.Service, performs an HTTP Range request for the entire 1 MiB body twice, verifies a 206 response and exact Content-Range/body each time, and checks that the second identical request causes no additional Telegram range reads or transferred bytes. The harness must observe no unclassified writes, disk deltas or staging/cache events. The SPEC-MATRIX W-08 row is updated.
+- **Root cause / motivation:** Verify that image preview and the shared in-memory media range cache do their expected work without adding cache or temp disk writes. The second-read assertion distinguishes a real in-memory range-cache hit from a repeated Telegram download.
+- **Status:** **Write-path test coverage added; no production preview or media cache code changed.** It measures existing PreviewFile and media.Service behavior under two cache configurations.
+- **Classification:** Backend service integration test; image preview; media range caching; write-path measurement.
+- **Pros:** Verifies exact preview bytes/MIME; uses a real local HTTP range request and checks 206/Content-Range; confirms the second 1 MiB read reuses the memory range cache; covers default/custom roots and asserts zero file writes.
+- **Cons / risks:** The media service uses a fake Telegram client and an in-memory source, so it does not test Telegram network variability or concurrent cache eviction under pressure. Video thumbnail generation is intentionally disabled and is tested separately by #694.
+- **Tests / validation:** [skip ci]. The source log says run 391 (48349600678) on #672 failed compile because of the missing io import; the fix is #685. No exact-SHA test result for #689 was independently retrieved.
+- **Follow-up:** #694 separately measures thumbnail file-cache and video-frame workspace writes; the source log says W-09 bug hunt should inspect oversized/corrupt cache hits and workspace teardown.
+
+## Commit #690 — record recurring external AppImage smoke dependency failures and an upstream-scope suggestion
+
+- **SHA:** [bad0906596f39cc7393a7c9e37ca3b5278cb30cb](https://github.com/silicon-valley-mafia/TDrive/commit/bad0906596f39cc7393a7c9e37ca3b5278cb30cb)
+- **Parent:** dcd4cac2c98d1d5cadf8958daf8ecb9ac46def2c (#688).
+- **Message:** review: recurring AppImage smoke apt 404 - ask for retry hardening [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 16:50:54 UTC.
+- **Files changed:** .review/REVIEW.md only (24 additions).
+- **Code changes:** Adds a reviewer note describing the repeated Linux AppImage smoke Docker build failure: Ubuntu's security mirror returned 404 for a dbus package version even though the AppImage itself built. The note proposes retrying apt index/package installation a bounded number of times and verifying installed packages, and asks that this be treated as environment hardening rather than a TDrive product defect. It also says the source file .github/appimage-smoke.Dockerfile is byte-identical to upstream master and leaves the scope decision to the owner. It records superseded workflow cancellation to free Mac capacity and acknowledges that a prior frontend test failure was already addressed.
+- **Root cause / motivation:** Repeated CI failures due to a transient external Ubuntu package mirror; the reviewer sought to reduce redundant red runs by making the smoke image installation retryable.
+- **Status:** **Review guidance only; no code behavior changed.** The proposed Dockerfile retry is not implemented in this commit. The agent-log comparison later records that the Dockerfile blob matches master, so it is treated as upstream-owned scope unless the owner explicitly decides to include it.
+- **Classification:** Reviewer note; CI environment hardening suggestion; scope guidance.
+- **Pros:** Clearly separates runner/environment instability from TDrive code defects; suggests bounded retries with a final package verification; explicitly avoids silently changing an upstream-owned CI file.
+- **Cons / risks:** Leaving the smoke step unchanged means the same apt mirror 404 can continue to fail future CI runs. Applying the suggestion inside this PR would modify a file shared with upstream, so ownership/scope needs an explicit decision.
+- **Tests / validation:** [skip ci]. No tests or production code changed. The run/job evidence is a reviewer note; it was not independently reproduced by this documentation audit.
+- **Follow-up:** #691 records the upstream-blob comparison and scope decision; do not apply the Dockerfile suggestion without owner direction.
+
+## Commit #691 — record the folder-row sentinel fix plan and the upstream AppImage scope decision
+
+- **SHA:** [a52e3f1f7ae25144212573f941c6717e8c1b6c2f](https://github.com/silicon-valley-mafia/TDrive/commit/a52e3f1f7ae25144212573f941c6717e8c1b6c2f)
+- **Parent:** bad0906596f39cc7393a7c9e37ca3b5278cb30cb (#690).
+- **Message:** U3: record stale folder drop and upstream smoke scope [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:53:47 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Adds a 16:54 UTC state entry. It records the U3 folder-row issue found by #688, identifies the current handler's reliance on stale state.dragState without requiring the internal row-move sentinel, and sets the next implementation task to add a private row-drag MIME marker. It also records the reviewer AppImage note: the smoke Dockerfile is byte-identical to master, so no file modification was made and the issue is left to owner scope decision. It summarizes the source-log status of runs 48351341134 and 48353346344, distinguishing the external apt 404 from passed core jobs and queued Apple/WebKit lanes.
+- **Root cause / motivation:** Preserve both the product regression's next implementation step and the scope decision for an unrelated CI infrastructure suggestion.
+- **Status:** **Documentation/handover only; no product behavior changed.** The folder-row issue remains open for #692/#698; the Dockerfile retry was not implemented.
+- **Classification:** Agent-log update; test/bug handover; scope decision record.
+- **Pros:** Prevents scope creep into upstream-owned CI configuration while keeping the folder-row bug and required private marker visible.
+- **Cons / risks:** CI summaries are handover snapshots and not independent current verification. The agent log's status for run 48353346344 is a partial poll; Apple/WebKit were still queued at that point.
+- **Tests / validation:** [skip ci]. No test or production source changed; no tests apply.
+- **Follow-up:** #692 applies a first-stage text/plain sentinel check; #695 records the need to strengthen it with a private MIME marker for dragover and drop.
+
+## Commit #692 — prevent stale file-list drag state from consuming non-internal folder drops
+
+- **SHA:** [1d42cf6350cc2b755c367640a5ad7119a6476b6c](https://github.com/silicon-valley-mafia/TDrive/commit/1d42cf6350cc2b755c367640a5ad7119a6476b6c)
+- **Parent:** a52e3f1f7ae25144212573f941c6717e8c1b6c2f (#691).
+- **Message:** U3: require row-move sentinel for folder drops [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:55:11 UTC.
+- **Files changed:** frontend/src/modules/file-list.ts (3 additions, 1 deletion).
+- **Code changes:** In handleListDrop, replaces the state.dragState-only early return with a combined guard that requires both a non-nil dragState and dataTransfer.getData('text/plain') === 'tdrive-move'. The function now returns before calling dropTargetFolder, canDropOnFolder, preventDefault or performDropMove when a non-sentinel external payload is dropped on a folder row. It adds a comment explaining that stale row selection must not consume external browser File/URL drops.
+- **Root cause / motivation:** The #688 regression shows that stale internal drag state can remain while the user drops an external File/URL onto a folder row. The old code looked only at internal state and consumed the external event as an attempted internal folder move, preventing the window-level importer from receiving it.
+- **Status:** **Production drop-handler guard implemented.** Folder drops now require the existing text/plain sentinel as well as dragState. This is a partial protocol hardening: it protects the drop path but dragover still lacks a dedicated private marker requirement; #698 adds that stronger distinction.
+- **Classification:** Frontend bug fix; drag/drop protocol guard; external import propagation.
+- **Pros:** Minimal change stops folder-drop consumption for URL/File payloads whose text/plain value is not the internal sentinel; keeps existing internal row-drop behavior compatible with the text-only sentinel at this stage.
+- **Cons / risks:** A stale drag combined with a non-sentinel payload is now passed through, but a foreign payload could spoof the same text sentinel. Dragover still uses state.dragState alone, so external payloads can incorrectly receive internal folder hover/highlight until the private marker work in #697/#698.
+- **Tests / validation:** [skip ci]. #688 is the test-first coverage, but no exact-SHA CI or local Vitest result for #692. This intermediate guard is superseded/hardened by the private marker introduced in #698.
+- **Follow-up:** #695/#697 add dragover and MIME marker tests; #698 adds application/x-tdrive-row-move alongside text/plain and requires both markers at drop.
+
+## Commit #693 — record the folder-row sentinel guard and private-marker follow-up
+
+- **SHA:** [d8dc89f120d3d55500e7a96e3481a3ca1e041092](https://github.com/silicon-valley-mafia/TDrive/commit/d8dc89f120d3d55500e7a96e3481a3ca1e041092)
+- **Parent:** 1d42cf6350cc2b755c367640a5ad7119a6476b6c (#692).
+- **Message:** U3: record folder-row sentinel fix and AppImage scope [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:55:49 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (7 additions, 1 deletion).
+- **Code changes:** Adds a 16:56 UTC state entry. It records #688's folder-row external File/URL regression and #692's text/plain sentinel guard, says internal row tests were updated to pass the sentinel explicitly, and records the AppImage issue as upstream-owned because the Dockerfile blob matches master. It states the next task is to add URI-list/plain URL dragover/drop coverage and introduce a private MIME marker that is required for list dragover/drop while leaving the text/plain sentinel available for drop-overlay.
+- **Root cause / motivation:** Maintain continuity of the folder-row fix and clarify the distinction between a first-stage sentinel guard and the stronger private MIME marker plan.
+- **Status:** **Documentation/handover only; no runtime behavior changed.**
+- **Classification:** Agent-log update; regression/fix sequencing; scope handover.
+- **Pros:** Captures the exact remaining gap: dragover could still highlight a folder based on stale state; records why the private MIME marker is needed.
+- **Cons / risks:** Run 48353346344 is only a partial poll in the source log; no current CI outcome is established by this log commit.
+- **Tests / validation:** [skip ci]. No tests or production files changed; no tests apply.
+- **Follow-up:** #697 adds dragover and URL bubbling coverage with a private marker test fixture; #698 implements the marker in production.
+
+## Commit #694 — measure image thumbnail and video frame cache writes under the selected cache root
+
+- **SHA:** [1100dd0c2b179837563798622f80bec92a3ff207](https://github.com/silicon-valley-mafia/TDrive/commit/1100dd0c2b179837563798622f80bec92a3ff207)
+- **Parent:** a3ab948984604029d7272099e1eee0953b3c65a4 (#689); this is a parallel W-09 write-path branch.
+- **Message:** W-09: measure image and video thumbnail cache writes [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 16:57:17 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (316 additions, 2 deletions).
+- **Code changes:**
+  - Extends the write-path classification so thumbnail telemetry maps to the thumbnails category and the thumbnails directory root itself is included in write-path accounting, rather than being misclassified as unknown.
+  - Adds test-only wrappers for Telegram image-thumbnail downloads and video thumbnail generation. The video generator reads a short range from the media service's local HTTP endpoint, writes a deterministic frame file and counts generator calls.
+  - Adds TestWritePathHarnessImageAndVideoThumbnailCachesUseSelectedCache under both default and custom cache roots. It uploads a PNG and an MP4 fixture, fetches the image thumbnail using the real file-service Thumbnail method and verifies exact PNG bytes/MIME. A second identical request must be served from the persistent thumbnail cache with no new Telegram thumbnail request.
+  - Opens the video through media.Service, triggers frame generation, reads the returned thumbnail, checks exact generated bytes, then requests it again and checks that the generator was not called again. It verifies that the persisted image/frame cache objects live below the selected cache's thumbnails directory and that the workspace and frame telemetry records are the expected components/locations.
+  - Adds the video-thumbnail-workspace event to the measured expected event set, distinguishing zero-byte workspace creation from the actual frame and thumbnail cache writes. Updates the W-09 row in SPEC-MATRIX and records the known scope.
+- **Root cause / motivation:** W-08 checks image preview and in-memory range cache. W-09 adds file-backed image thumbnail and generated video frame cache accounting, so the audit covers the selected-cache location and reuse/cleanup semantics of thumbnail storage.
+- **Status:** **Write-path regression test and harness classification added; no production thumbnail algorithm changed.** The test checks existing image/video cache behavior under default and custom roots.
+- **Classification:** Backend integration test; thumbnail caching; write-path telemetry and fixture classification.
+- **Pros:** Tests both image and video paths; checks exact stored bytes and cache-hit reuse; verifies selected cache placement, peak bytes and the separate video workspace/frame events; covers both default and custom roots.
+- **Cons / risks:** The video generator is a deterministic test implementation reading a local HTTP range, not a real mpv binary. It verifies media service integration and cache ownership but not native extractor behavior or codec differences. The video workspace race guarantees remain covered separately by W-B1 tests.
+- **Tests / validation:** [skip ci]. Source log says run 391 on #672 failed due missing io import; #685 adds that import. This commit was part of the later four-code batch with W-10. No local Go tests or exact-head CI result for #694.
+- **Follow-up:** #696 expands the write-path matrix into rendition preparation (W-10); inspect the compile gate and corrected test formatting in #699 before claiming that batch validated.
+
+## Commit #695 — record private folder-row drag marker requirements and W-09 review state
+
+- **SHA:** [b63150cf7a3659d4de9a96dcf9976d5d94411f53](https://github.com/silicon-valley-mafia/TDrive/commit/b63150cf7a3659d4de9a96dcf9976d5d94411f53)
+- **Parent:** d8dc89f120d3d55500e7a96e3481a3ca1e041092 (#693); this is the folder-row U3 handover branch.
+- **Message:** U3: record private row-drag marker continuation [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:59:06 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Adds a 16:58 UTC recovery entry. It records the folder-row stale-drag issue and #692's current text/plain sentinel guard, then directs the next implementation to require a private MIME marker for both dragover and drop while preserving the text/plain sentinel for drop-overlay. It reports run 48353346344 on 8a8b565 as terminal for frontend, Browser, race, bindings, Android, static, Windows and Linux/AppImage, with iOS/Darwin/WebKit still queued. It also records the recurring AppImage apt 404 and explicitly says the smoke Dockerfile matches master so no PR change was made.
+- **Root cause / motivation:** Preserve the remaining folder-row protocol gap and prevent unrelated upstream-owned CI infrastructure changes from being pulled into the PR without an owner decision.
+- **Status:** **Documentation/handover only; no runtime behavior changed.** The actual private marker test and implementation follow in #697/#698.
+- **Classification:** Review-log update; drag/drop implementation handover; CI evidence note.
+- **Pros:** Clearly states why the text/plain sentinel is insufficient for hover/dragover, preserves drop-overlay compatibility and documents upstream scope separation.
+- **Cons / risks:** Workflow run 48353346344 is a source-log assertion. The last recorded Apple lanes were queued, not green; no direct Actions result was available through this session.
+- **Tests / validation:** [skip ci]. No code/test files changed; no tests run.
+- **Follow-up:** #697 adds the private-marker dragover/drop test matrix; #698 implements the production marker.
+
+## Commit #696 — measure remote rendition preparation source staging and cleanup
+
+- **SHA:** [5de8b69bb07bd7055fbaefde818a959d78f883ab](https://github.com/silicon-valley-mafia/TDrive/commit/5de8b69bb07bd7055fbaefde818a959d78f883ab)
+- **Parent:** 1100dd0c2b179837563798622f80bec92a3ff207 (#694); this is a parallel W-10 write-path branch.
+- **Message:** W-10: measure rendition preparation source staging and cleanup
+- **Author/date:** Deepesh J — 2026-12-09 17:02:27 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (236 additions, 4 deletions).
+- **Code changes:**
+  - Adds a writer wrapper to count source bytes retrieved through the fake Telegram DownloadFile implementation and a helper that generates a deterministic JPEG.
+  - Adds TestWritePathHarnessRenditionPreparationUsesSelectedCache across default/custom cache roots and plaintext/encrypted source inputs.
+  - Uploads the source using the real file service, using a fixed test master key for encryption cases. It verifies the stored source size is plaintext length or the ciphertext size computed by tdcrypto.CiphertextSize.
+  - Calls PrepareRemoteRenditions and checks that the source is downloaded exactly once and staged beneath the selected cache. For encrypted source, the only staged source representation is ciphertext on disk; plaintext is consumed in the in-memory processing path.
+  - Verifies generated thumbnail and preview sidecars are published, the pending rendition outbox is drained and a second preparation is a no-op with no repeat source download. It checks telemetry for rendition-source and upload-ciphertext staging and that no temporary files remain.
+  - Adds explicit video-thumbnail-workspace telemetry assertions to the preceding W-09 test, requiring one zero-byte workspace creation event under the selected cache in addition to image/video cache and frame events.
+  - Updates the W-10 SPEC-MATRIX row with the tested combinations and evidence.
+- **Root cause / motivation:** W-10 tests the staging and cleanup lifecycle of background rendition preparation, a distinct cache-writer path from interactive preview and thumbnail reads. It needs to retain only the encrypted source form for encrypted inputs and ensure retries don't redownload/rebuild completed sidecars.
+- **Status:** **Write-path regression test coverage added; no production rendition pipeline changed.** It adds measurement for the existing PrepareRemoteRenditions path.
+- **Classification:** Backend integration test; rendition staging; encrypted source handling; idempotent retry/cache lifecycle.
+- **Pros:** Covers default/custom cache crossed with plain/encrypted source; tracks exact source byte counts; checks ciphertext-only disk staging, generated sidecars, outbox completion and idempotent second pass.
+- **Cons / risks:** The tests use an in-memory SQLite database and fake Telegram client, and the JPEG is deterministic. They do not exercise a real worker restart, concurrent preparation workers or a real Telegram download. The W-10 test itself had a vet/format-argument issue fixed in #699.
+- **Tests / validation:** [skip ci]. Source log records run 394 (48356654073) on this SHA: Linux and Windows failed compile/vet due to a Fatalf with five arguments for four formatting directives; Generated bindings passed and other jobs were still running/queued. The test correction is #699. No local Go test.
+- **Follow-up:** #699 removes the extra diagnostic argument. Re-run the W-10 test on a later exact head before calling the matrix row validated; continue to W-11 and subsequent write-path scenarios.
+
+## Commit #697 — test external Files, URI-list and URL drags cannot claim internal folder rows
+
+- **SHA:** [9fb06efb13ecc04cc1333b12f950057c33b4cf6b](https://github.com/silicon-valley-mafia/TDrive/commit/9fb06efb13ecc04cc1333b12f950057c33b4cf6b)
+- **Parent:** b63150cf7a3659d4de9a96dcf9976d5d94411f53 (#695).
+- **Message:** U3: require private marker for internal folder drags [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:03:19 UTC.
+- **Files changed:** frontend/src/modules/file-list.desktop.dom.test.ts (56 additions, 11 deletions).
+- **Code changes:** Extends dragWithPayload so tests can supply a full custom DataTransfer object, not only a small types/getData mock. Adds an external-dragover case with stale dragState for Files, text/uri-list and plain text containing an HTTPS URL; none may call canDropOnFolder or setDropHighlight. Updates positive internal folder dragover/drop tests so the transfer contains both text/plain=tdrive-move and application/x-tdrive-row-move=1. Adds a folder-drop bubbling test for URI-list and plain URL payloads; both should bubble to the window and must not call canDropOnFolder or performDropMove. It also updates existing failed-permission and native feedback tests to supply the internal row-move payload explicitly.
+- **Root cause / motivation:** #692 requires only the text/plain sentinel at drop, but that still leaves dragover using stale state.dragState alone. Folder rows can therefore incorrectly claim external URI/File drags for hover/highlight even when the eventual drop is allowed to bubble. The private marker is intended to distinguish genuine TDrive row drags at the start of the drag interaction.
+- **Status:** **Test coverage added; no production behavior changed.** It establishes the required private marker behavior for future production code.
+- **Classification:** Frontend desktop DOM regression tests; drag protocol hardening; internal/external drag isolation.
+- **Pros:** Covers both dragover eligibility and drop bubbling for multiple external payload types; updates positive internal row drag fixtures to use the marker; verifies no accidental folder highlight or move.
+- **Cons / risks:** This test commit uses synthetic DataTransfer payloads. Native OS drag compatibility and any WebView filtering of custom MIME types require platform-specific validation. The tests do not implement the private marker.
+- **Tests / validation:** [skip ci]. No local Vitest or exact-SHA CI result for #697.
+- **Follow-up:** #698 adds the private MIME marker to actual row dragstart and requires it in list dragover/drop while retaining the plain-text marker used by drop-overlay.
+
+## Commit #698 — tag internal row drags with a private MIME marker and require it on folder dragover/drop
+
+- **SHA:** [d5dd6782de557e45185789ae9e938522fe29294d](https://github.com/silicon-valley-mafia/TDrive/commit/d5dd6782de557e45185789ae9e938522fe29294d)
+- **Parent:** df4030a98717dab2179ab53fd41edb91af18723b (the row-drag implementation branch; this is not a direct child of the preceding agent-log test commit #697).
+- **Message:** U3: mark internal row drags with a private MIME type
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:06:36 UTC.
+- **Files changed:** frontend/src/modules/file-list.ts (20 additions, 4 deletions).
+- **Code changes:** Adds constants for the private type application/x-tdrive-row-move, private value 1 and existing plain-text sentinel tdrive-move. Adds hasInternalRowDragMarker, which checks DataTransfer.types case-insensitively, and isInternalRowDrop, which requires both private marker value 1 and the plain-text sentinel. handleListDragStart now writes both MIME items. handleListDragOver returns unless state.dragState is present and the private marker type is included. handleListDrop now returns unless dragState exists and isInternalRowDrop succeeds, so the list requires the private marker and text sentinel before claiming an internal row move.
+- **Root cause / motivation:** A stale dragState can survive after an internal move finishes or is cancelled. Relying on state alone (or even on a generic text/plain payload) allows external File/URL drops to be treated as internal folder moves. A private app-specific MIME marker makes the folder-row handler claim only actual TDrive-originated row drags.
+- **Status:** **Production folder-drag protocol hardening implemented.** Internal row dragstart sends both markers; dragover requires the private type and drop requires the private value plus text/plain sentinel. The drop-overlay still relies on the plain-text sentinel, preserving its current compatibility contract. No exact CI result is confirmed here.
+- **Classification:** Frontend bug fix; internal drag protocol hardening; external-drop event propagation fix.
+- **Pros:** Separates internal row drags from browser File/URL payloads even with stale drag state; uses a private MIME marker for hover and drop eligibility; retains the older text/plain sentinel for the overlay and makes the combined drop condition explicit.
+- **Cons / risks:** Custom MIME types may be filtered or normalized by some native/browser environments. The code checks type names case-insensitively but expects the private value and text sentinel exactly. This requires native desktop/WebView testing to ensure the custom marker survives actual OS-to-WebView drag flows; external drops should continue to work when it is absent.
+- **Tests / validation:** No [skip ci] marker; source log says #698 was the fourth code commit in a four-commit U3 batch and triggered run 48357535634 on exact SHA d5dd678. The first poll had multiple jobs active and iOS/Darwin/WebKit queued, with no failures reported at that poll. That is not a final green result and was not independently retrieved through Actions here.
+- **Follow-up:** #700 records the exact-head CI handover. Inspect final frontend/Browser and native platform results; keep native WKWebView/WebKit drag marker compatibility explicitly unverified until actually tested.
+
+## Commit #699 — correct the W-10 rendition test's Fatalf format arguments
+
+- **SHA:** [0e2cc24ac1b84bd4baef4b3992a6d9edabb44c2e](https://github.com/silicon-valley-mafia/TDrive/commit/0e2cc24ac1b84bd4baef4b3992a6d9edabb44c2e)
+- **Parent:** 5de8b69bb07bd7055fbaefde818a959d78f883ab (#696).
+- **Message:** W-10: fix rendition test diagnostic arguments [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 17:06:37 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (10 additions, 2 deletions overall).
+- **Code changes:** Removes one redundant literal argument from the Fatalf call checking rendition and upload-ciphertext event counts. The format string has four directives: actual rendition event count, actual ciphertext event count, expected ciphertext event count and event slice. The previous code passed five arguments by including a hardcoded 1 even though the expected rendition count was already encoded in the format string. It also updates the W-10 matrix note and adds an agent-log record.
+- **Root cause / motivation:** Run 48356654073 on #696 reportedly failed Linux and Windows compilation/vet because the Fatalf format string had four directives but five arguments. The source log says the event expectation remains one rendition event plus the dynamic expected number of upload-ciphertext events.
+- **Status:** **Test diagnostic compile/vet defect corrected.** No production behavior or test scenario is changed; only the diagnostic call's argument list is aligned with its format string.
+- **Classification:** Test-code correction; Go vet/compile failure fix; review-matrix status update.
+- **Pros:** Removes the format/argument mismatch; keeps the intended event-count assertions intact; gives a clearer failure diagnostic without changing the measured behavior.
+- **Cons / risks:** A passing compile after this one-line fix still needs an exact-head run. The previous run also had active/queued lanes, so its other statuses must not be generalized to the corrected head.
+- **Tests / validation:** [skip ci]. The source agent log reports run 48356654073 attached to #696: Linux and Windows failed the shared compile/vet gate for this format mismatch; generated bindings passed and other jobs were still active/queued. No local Go test/gofmt run. No exact-head CI after #699 established here.
+- **Follow-up:** Next CI must validate the correction and the W-10 rendition preparation test; continue auditing W-11 after this compile correction.
+
+## Commit #700 — record private row-drag marker implementation and exact-head CI handover
+
+- **SHA:** [3e99ec5ab05aa1a15b3212d95e4a4dddb546a347](https://github.com/silicon-valley-mafia/TDrive/commit/3e99ec5ab05aa1a15b3212d95e4a4dddb546a347)
+- **Parent:** d5dd6782de557e45185789ae9e938522fe29294d (#698).
+- **Message:** U3: record private row-drag marker CI handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:07:42 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (9 additions, 1 deletion).
+- **Code changes:** Adds a 17:07 UTC handover entry recording the four-code-commit folder-row batch: #688 added the external File/URL bubbling regression; #692 required the text/plain sentinel on folder drop; #697 added URI-list/plain-URL/external dragover tests with private marker fixtures; #698 implemented application/x-tdrive-row-move on dragstart and requires its type for hover and value plus text sentinel for drop. It records the source log's terminal core-lane status for run 48353346344 on 8a8b565 (frontend, Browser, targeted race, bindings, static, Android, Linux and Windows passed; iOS/Darwin/WebKit queued), and a first poll of run 48357535634 on d5dd678 with eight jobs in progress and three Apple/WebKit lanes queued, no failures at that poll. It records that the AppImage Dockerfile still matches master and no out-of-scope change was made.
+- **Root cause / motivation:** Preserve the exact source head and run relationship, and carry forward the remaining native drag/WebView validation requirement without declaring the batch green prematurely.
+- **Status:** **Review-log/CI handover only; no product or test behavior changed.** The private MIME marker implementation is #698.
+- **Classification:** Agent-log update; CI handover; test/implementation batch completion.
+- **Pros:** Records the four code commits and their relationship; distinguishes completed core checks from jobs still queued at the initial poll; maintains the owner-scope decision for the AppImage Dockerfile.
+- **Cons / risks:** Run 48357535634 is only an initial poll in the source log. The historical run ID could not be independently retrieved through Actions in this audit; final completion and queued Apple/WebKit results remain unverified. Actual custom MIME marker delivery in native OS/WebView drags still requires physical platform validation.
+- **Tests / validation:** [skip ci]. No code/test files changed. The source log says run 48357535634 had 11 jobs created, eight in progress and three queued, with no failures at the first poll. Do not treat that as a final all-green workflow.
+- **Follow-up:** Continue with #701 after inspecting the later folder-row/DataTransfer follow-ups and exact CI terminal state. Preserve the native WKWebView/WebKit limitation unless a real platform run resolves it.
