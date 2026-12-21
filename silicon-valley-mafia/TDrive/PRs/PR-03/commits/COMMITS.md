@@ -4504,3 +4504,49 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Initial no-failure poll is not a completed CI result; C-U3-7/P6-12 should remain unclosed until a terminal result and matrix update are inspected.
 - **Tests / validation:** [skip ci]. Run 48386121416 was created on exact SHA e8e7530; first poll reports 11 jobs and no failures, with multiple core jobs still in progress and Apple jobs queued.
 - **Follow-up:** Inspect later source logs/reviewer notes for run 48386121416's terminal status, update the requirements matrix only with verified evidence, and continue the ordered U3/F1 workflow.
+
+
+## Commit #311 — update SPEC-MATRIX for mixed review and clipboard File paste
+
+- **SHA:** [99de275a2075815ecf9a5ad8b0c4969eee0f43ca](https://github.com/silicon-valley-mafia/TDrive/commit/99de275a2075815ecf9a5ad8b0c4969eee0f43ca)
+- **Message:** U3: mark mixed review and clipboard paste requirements tested [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:35:31 UTC
+- **Files:** .review/SPEC-MATRIX.md only.
+- **Code changes:** Changes P6-12 from C to T and records the mixed-source review evidence: tests for removed File never acquired, selective URL/File/data-URI review confirmation, appending another dropped File to the active modal, settings default/restart persistence, and exact-head run 48386121416 Tests/frontend success on e8e7530. Changes P6-13 from U to T, citing the FileList and item-only clipboard File paste test reaching the importer and the same exact-head frontend run.
+- **Root cause / motivation:** Consolidate the completed frontend proof for user review of mixed batches and clipboard image/file paste, rather than leaving rows incomplete despite new behavioral coverage.
+- **Status:** **Requirements matrix updated to T.** This is a review-only matrix change; implementation and tests were committed in #302/#304/#307/#309.
+- **Classification:** Requirements traceability; evidence closure; documentation.
+- **Pros:** Names concrete tests and ties them to a specific head/run; distinguishes P6-12 mixed review from P6-13 clipboard File paste.
+- **Cons / risks:** The evidence is for the frontend Tests/frontend job; platform lanes on run 48386121416 were still running or queued in the contemporaneous log, so T here means the frontend requirement has demonstrated test evidence, not that every platform is green.
+- **Tests / validation:** [skip ci]. Source log #312 reports Tests/frontend and Browser green on run 48386121416; other jobs had not all completed.
+- **Follow-up:** #312 records the exact CI state; #313 records the C-U3-7/R-U3-3 closeout and transitions to Phase F1.
+
+## Commit #312 — record mixed-review verification and stale-drag completion
+
+- **SHA:** [f662e949937c6fe16dfbc178a8745d70962dc191](https://github.com/silicon-valley-mafia/TDrive/commit/f662e949937c6fe16dfbc178a8745d70962dc191)
+- **Message:** U3: record mixed review and stale drag verification [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:37:08 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #311's matrix change and marks C-U3-7 and R-U3-3 complete at frontend scope on exact-head run 48386121416 / SHA e8e7530. It records Tests/frontend success (typecheck, lint, full coverage, build, Go tests/vet) and Browser contracts success. Android, bindings, race and static/vulnerability were also green; Linux, Windows and Darwin were active; iOS and WebKit queued. It documents mixed source review behavior and tests, with a reminder that the overall platform matrix was not yet complete.
+- **Root cause / motivation:** Preserve concrete evidence for the U3 workstream and stop treating tested frontend requirements as unresolved.
+- **Status:** **Documentation-only closeout for C-U3-7 and R-U3-3 frontend scope.** It does not assert all platforms passed.
+- **Classification:** Requirement closure; CI handover; bug-hunt summary.
+- **Pros:** Provides test names, exact head/run and a structured summary of cleanup, capacity, destination ownership, clipboard, editor boundaries and internal drag filtering.
+- **Cons / risks:** Native browser-tab/physical OS drag delivery remains a manual verification requirement; iOS/WebKit were queued and Linux/Windows/Darwin active at the stated poll.
+- **Tests / validation:** [skip ci]. Exact-head run 48386121416 on e8e7530: Tests/frontend PASS; Browser PASS; Android, bindings, race, static/vulnerability PASS; Linux, Windows, Darwin active; iOS/WebKit queued.
+- **Follow-up:** #313 expands the closeout note and specifies Phase F1 as the next work item; implement URL preflight test-first through existing pinned transport and SSRF policy.
+
+## Commit #313 — record C-U3-7/R-U3-3 closeout and transition to Phase F1
+
+- **SHA:** [a3b1cd73855ea8e49115f5edc43f9c1fd36917b9](https://github.com/silicon-valley-mafia/TDrive/commit/a3b1cd73855ea8e49115f5edc43f9c1fd36917b9)
+- **Message:** U3: record review and stale drag completion
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:38:10 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Expands the U3 closeout. Lists the six owner-required mixed review behaviors (default Review, confirm-time acquisition, removal/cancel cleanup, Immediate mode, restart persistence, appended drops), additional mixed URL/File/data-URI selective confirmation, clipboard FileList/items import path, editable/disabled target edges, private marker precedence and Wails runtime cancellation attribution. Records P6-12/P6-13 T in SPEC-MATRIX and R-U3-3 tests for stale dragState URL handling. It attributes exact-head frontend success to run 48386121416 on e8e7530, while noting other platform lanes were active/queued.
+- **Root cause / motivation:** Close out the completed U3 workstream with evidence and hand over the next planned phase.
+- **Status:** **Documentation-only closeout and phase transition.** C-U3-7/R-U3-3 are marked DONE for the frontend evidence scope; the wider cross-platform / native drag matrix is not marked fully green.
+- **Classification:** Workstream closeout; defect review summary; phase handover.
+- **Pros:** Captures review state, tests and follow-up in one durable source log entry; explicitly distinguishes tested frontend behavior from manual native platform verification.
+- **Cons / risks:** Native WKWebView/WebKitGTK drag delivery remains owner-manual; some CI jobs were still pending/queued in the snapshot. The AppImage apt retry remains an owner decision because the Dockerfile was unchanged from master.
+- **Tests / validation:** [skip ci]. Run 48386121416 on e8e7530: frontend/Browser successful and several other lanes green; Linux/Windows/Darwin active; iOS/WebKit queued in the 19:36 UTC poll.
+- **Follow-up:** Phase F1 is next: inspect backend URL downloader ownership and introduce httptest coverage for metadata classification, timeouts and SSRF non-contact before implementing through the shared pinned transport/dialer.
