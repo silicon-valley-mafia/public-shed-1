@@ -9891,3 +9891,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** This is an injected file-hook error, not a physically quota-limited or genuinely full volume. It validates error propagation and post-failure accounting, not filesystem ENOSPC behavior or partial low-level writes.
 - **Tests / validation:** [skip ci]. Source AGENT-LOG records run 399 (48366084536) active on the #719 head when #720 was prepared. #720 itself is skip-CI and has no exact-head CI evidence in the inspected record. No local Go test was run in this documentation task.
 - **Follow-up:** Continue W-19's follow-up commits and inspect W-20 crash/restart cleanup next. The #711–#720 cache-path matrix is not yet validated by a terminal run covering this exact sequence.
+
+## Commit #721 — verify restart cleanup removes only TDrive-owned cache temporaries
+
+- **SHA:** [ec80d96e84110bf119fee1be52de7d99939ac497](https://github.com/silicon-valley-mafia/TDrive/commit/ec80d96e84110bf119fee1be52de7d99939ac497)
+- **Parent:** b0d7d1bf432f990793f53abcd12be2eb6929dba6 (#720).
+- **Message:** W-20: verify restart cleanup removes only owned cache temps [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 17:53:48 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/datadir/writepaths_test.go (143 additions).
+- **Code changes:** Adds TestWritePathHarnessCrashRestartCleansOnlyOwnedCacheTemps. In a selected custom cache it creates five real temporary artifacts using TDrive-owned prefixes: rendition-source, upload-ciphertext, upload-part, encryption-ciphertext and WebDAV PUT buffer. It logs exact component/byte events, writes the selected-volume marker and persisted cache-location preference, creates a foreign foreign.keep file, resets process-local cache selection and reloads the preference to simulate restart, then calls datadir.CleanupCacheTemps (the cleanup routine invoked from core.New). The test asserts all five owned artifacts are removed, the foreign file remains byte-for-byte intact, and the selected-cache contents are reduced to the foreign file while the marker and preference remain in their respective locations. The path classifier now accounts for otherwise-unclassified files under selected-cache as other.
+- **Root cause / motivation:** W-20 checks restart orphan cleanup at the boundary between TDrive-owned temporary naming patterns and unrelated files in a user-selected cache. Startup cleanup must remove only known owned scratch files.
+- **Status:** **Test and write-path classification coverage; no production cleanup implementation changed.**
+- **Classification:** Restart cleanup regression; cache-temp ownership; write telemetry.
+- **Pros:** Exercises five actual temp-file naming families and explicitly protects foreign cache content, selected-volume marker and persisted preference.
+- **Cons / risks:** Restart is simulated by clearing and reloading package-level state in-process, not by starting a fresh daemon or app process. It verifies the existing cleanup routine, not process-crash timing or filesystem power-loss behavior.
+- **Tests / validation:** [skip ci]. Source AGENT-LOG records run 399 (48366084536) still active/queued on the prior #719 head at its last poll; no terminal result is established. No local Go test was run in this audit.
+- **Follow-up:** #722 records the Windows W-18 path-spelling failure; #730 later adjusts path comparisons by filesystem identity.
+
+## Commit #722 — record the Windows W-18 cache-path assertion failure
+
+- **SHA:** [3c306c2b3d19beb92be5d77d20133719779bd082](https://github.com/silicon-valley-mafia/TDrive/commit/3c306c2b3d19beb92be5d77d20133719779bd082)
+- **Parent:** ec80d96e84110bf119fee1be52de7d99939ac497 (#721).
+- **Message:** review: W-18 Windows CI failure is a short-name test defect [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 18:01:22 UTC.
+- **Files changed:** .review/REVIEW.md only (11 additions).
+- **Code changes:** Adds a reviewer finding for run 48366084536: the Windows Wails job failed three cache-location daemon tests because expected and actual directory strings used different spellings of the same path (RUNNER~1 versus runneradmin). The test constructed its temporary directory under the short 8.3 path, while product cache-location canonicalization expanded it to the long path. The note recommends comparing canonical paths or using filesystem identity (os.SameFile) across all relevant assertions. It also reiterates the CI-triggering-commit rule and notes a gofmt whitespace nit already identified in the reviewer discussion.
+- **Root cause / motivation:** The three Windows failures were attributed to the test comparing path strings rather than directory identity; the reviewer explicitly classifies this as a test defect, not a production cache-location failure.
+- **Status:** **Reviewer documentation only; no source/test code changed.**
+- **Classification:** Review finding; Windows path normalization; CI handover.
+- **Pros:** Identifies all three affected tests and a portable comparison strategy; avoids misclassifying the failure as a production cache-location failure.
+- **Cons / risks:** The source log's broader run status was a point-in-time report; Linux was still running when checked. The suggested identity helper must itself be correctly implemented and used.
+- **Tests / validation:** [skip ci]. The reviewer attributes the three failures to run 48366084536 and says other listed jobs were green at that point; Linux Wails was still running. The Actions run was not independently retrieved as a terminal result in this audit.
+- **Follow-up:** #730 applies an os.SameFile helper to the daemon cache tests. The exact-head compile/test result of that correction must be checked.
+
+## Commit #723 — type the remaining mixed external folder-drop test fixtures
+
+- **SHA:** [3f87463c241fa5d6caa17d906cfb7a305d610f78](https://github.com/silicon-valley-mafia/TDrive/commit/3f87463c241fa5d6caa17d906cfb7a305d610f78)
+- **Parent:** 18398bed4a18ff9787383a10b34709122688bb2e (#717); parallel U3 correction branch.
+- **Message:** U3: type external folder-drop test payloads [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:02:52 UTC.
+- **Files changed:** frontend/src/modules/file-list.desktop.dom.test.ts (2 additions, 2 deletions).
+- **Code changes:** Adds explicit { types: string[]; values: Record<string, string> }[] annotations to two mixed payloads arrays in the external File-drop and incomplete-private-marker tests. This prevents TypeScript from widening absent DataTransfer MIME-value properties to optional undefined, which was incompatible with the dragWithPayload helper's Record<string, string> contract.
+- **Root cause / motivation:** Run 48359974356 failed frontend typecheck at the two untyped mixed-fixture arrays (lines 644 and 693 in the earlier source snapshot). The reviewer identified the same fixture inference issue already fixed elsewhere in the test file.
+- **Status:** **Frontend test-fixture type correction; no production drag/drop behavior changed.**
+- **Classification:** TypeScript test compile fix; DataTransfer fixture typing.
+- **Pros:** Makes the fixture's runtime shape explicit and matches the neighboring typed test data.
+- **Cons / risks:** This fixes compilation only; it does not resolve the stale text/plain URL-drag behavior addressed by later commits.
+- **Tests / validation:** [skip ci]. The source log attributes the TS2345 failure to run 48359974356; no local TypeScript typecheck was run in this documentation task.
+- **Follow-up:** #724 records this correction and its associated CI status; #725 starts a separate stale plain-text URL drag regression.
+
+## Commit #724 — record the U3 fixture typecheck correction and prior CI result
+
+- **SHA:** [ea5031836dc9c74c4329530b89808916c04e1da9](https://github.com/silicon-valley-mafia/TDrive/commit/ea5031836dc9c74c4329530b89808916c04e1da9)
+- **Parent:** 3f87463c241fa5d6caa17d906cfb7a305d610f78 (#723).
+- **Message:** U3: record typecheck fixture correction [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:03:28 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (7 additions, 1 deletion).
+- **Code changes:** Updates the handover log to record the two explicit TypeScript payload-array annotations in #723 and reconcile run 48359974356. The log states that frontend failed only at typecheck due to those TS2345 fixtures, while Browser, race, generated bindings, static/vulnerability analysis, Android, Linux and Windows passed; Darwin, iOS and WebKit were queued/not run. It also records that the AppImage smoke Dockerfile remained identical to master and was left unchanged pending owner scope decision.
+- **Root cause / motivation:** Preserve the corrected CI diagnosis and avoid retaining the earlier incomplete first-poll status as though the workflow had been fully green.
+- **Status:** **Agent-log/CI handover only; no runtime or test code changed.**
+- **Classification:** CI status correction; U3 test handover.
+- **Pros:** Separates the known frontend typecheck failure from the successful jobs and explicitly marks unrun platform lanes.
+- **Cons / risks:** These are historical source-log claims, not independent Actions verification. A later run is needed after #723 and subsequent code changes.
+- **Tests / validation:** [skip ci]. The source log attributes the terminal core statuses to run 48359974356. No tests were executed by this documentation audit.
+- **Follow-up:** #725 adds a test-first stale-dragState case for URLs offered only as text/plain.
+
+## Commit #725 — add a stale-dragState regression for plain-text URL drags
+
+- **SHA:** [ace50625110afe663bfaf801b4f0b21772f39f44](https://github.com/silicon-valley-mafia/TDrive/commit/ace50625110afe663bfaf801b4f0b21772f39f44)
+- **Parent:** ea5031836dc9c74c4329530b89808916c04e1da9 (#724).
+- **Message:** U3: cover stale plain-text URL dragover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:05:54 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (23 additions).
+- **Code changes:** Adds a DOM test that seeds stale internal dragState, dispatches dragover and drop events whose sole DataTransfer type is text/plain, and provides a direct HTTPS URL. It expects dragover to be accepted, drop to reach importURLsForCurrentFolder with that URL, and no unsupported-payload notification to appear.
+- **Root cause / motivation:** Browsers can expose address-bar or direct URL drags only as text/plain. The stale internal-drag-state bypass previously recognized URI-list, Mozilla URL and HTML, but not plain text, so the external URL drag could be rejected before the importer received it.
+- **Status:** **Test-first regression only; no production handler changed in this commit.** The accompanying source log describes the test as an expected failing baseline.
+- **Classification:** Frontend DOM regression; browser text/plain URL drag intake.
+- **Pros:** Captures the specific regression through both dragover and drop and asserts the intended importer callback.
+- **Cons / risks:** Synthetic DOM/DataTransfer coverage does not establish native WebView/OS delivery behavior; actual browser payload type availability remains platform-dependent.
+- **Tests / validation:** [skip ci]. Source AGENT-LOG describes this as a test-first case expected to fail against the existing handler. No local Vitest run was performed here.
+- **Follow-up:** #727 changes drop-overlay payload classification; #728 adds the inverse negative case for internal marker-bearing row drags after dragState clears.
+
+## Commit #726 — record the stale plain-text URL test-first state
+
+- **SHA:** [98311d23e052f02a2ec5327f5d9c0c590960da1a](https://github.com/silicon-valley-mafia/TDrive/commit/98311d23e052f02a2ec5327f5d9c0c590960da1a)
+- **Parent:** ace50625110afe663bfaf801b4f0b21772f39f44 (#725).
+- **Message:** U3: record stale plain-text URL drag regression [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:06:16 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Records the state after #725: the regression test checks dragover acceptance and importer delivery, while the current handler still excludes text/plain from the stale-state external payload set. The log preserves the earlier run 48359974356 result (frontend typecheck failure later corrected in #723; other core listed jobs successful, Apple/WebKit jobs queued) and sets out the next work: accept plain text only when the private row-move marker is absent, without reading protected DataTransfer contents during dragover.
+- **Root cause / motivation:** Keep the test-first expected-failure state and implementation plan explicit before changing the classifier.
+- **Status:** **Documentation/handover only; no source or test behavior changed.**
+- **Classification:** Agent-log update; U3 regression handover.
+- **Pros:** States the inverse constraints clearly: allow external text/plain, but keep internal row moves excluded based on the private marker.
+- **Cons / risks:** The described failing baseline is not a separately run test result from this documentation pass.
+- **Tests / validation:** [skip ci]. No test code changed in this commit; no local TypeScript/Vitest command was run.
+- **Follow-up:** #727 applies the private-marker-aware classifier; #728 adds an explicit negative regression when row drag state has already cleared.
+
+## Commit #727 — distinguish external plain-text drags from private TDrive row moves
+
+- **SHA:** [e7dbf8ffece6b4438eef6dd2b5b5e75a7e01e3ad](https://github.com/silicon-valley-mafia/TDrive/commit/e7dbf8ffece6b4438eef6dd2b5b5e75a7e01e3ad)
+- **Parent:** 98311d23e052f02a2ec5327f5d9c0c590960da1a (#726).
+- **Message:** U3: distinguish plain-text URL drags from row moves [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:07:05 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.ts (13 additions, 9 deletions).
+- **Code changes:** Normalizes the DataTransfer type names to lowercase and changes the external type set's Files entry to lowercase files. Adds the private marker constant application/x-tdrive-row-move. The stale-state external-payload classifier now treats text/plain as external only when that private marker is absent. The supported-drag classifier likewise accepts a plain-text drag on the file-list target only when the private marker is absent. It does not call getData() during dragover, when browser drag data is protected.
+- **Root cause / motivation:** Allow address-bar/direct URL drags that expose only text/plain to reach the importer while preserving the private marker as the discriminator for internal row moves, including after drag state has been cleared.
+- **Status:** **Production frontend drag-classification change with a preceding test-first regression.**
+- **Classification:** Browser drag/drop behavior; MIME type normalization; private-versus-external payload discrimination.
+- **Pros:** Resolves the missing text/plain external path without reading protected drag payload contents and gives the private internal marker precedence.
+- **Cons / risks:** Relies on the custom MIME marker being preserved through relevant browser/native drag bridges. Unit/DOM tests do not establish that the marker survives every OS/WebView integration. Type normalization should be checked against all supported DataTransfer implementations.
+- **Tests / validation:** [skip ci]. No exact-head CI result for #727 is recorded here; no local Vitest test was run in this audit.
+- **Follow-up:** #728 adds the negative test for private-marker internal drags when dragState is null; #729 records the completed four-commit correction batch and its CI trigger.
+
+## Commit #728 — prevent cleared internal row drags from showing the browser import overlay
+
+- **SHA:** [b5f9495ece25ef442434bb15d60df396c3154256](https://github.com/silicon-valley-mafia/TDrive/commit/b5f9495ece25ef442434bb15d60df396c3154256)
+- **Parent:** e7dbf8ffece6b4438eef6dd2b5b5e75a7e01e3ad (#727).
+- **Message:** U3: keep cleared row drags out of the import overlay
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:08:28 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (24 additions).
+- **Code changes:** Adds a regression test that sets dragState to null but supplies both text/plain=tdrive-move and application/x-tdrive-row-move=1. It expects dragover not to be default-prevented, the browser import overlay to remain hidden, drop not to be captured by the external importer, and no File, URL, data-URL or notification callbacks to fire.
+- **Root cause / motivation:** The external text/plain exception must not reclassify an internal row move as an external browser drag after the application's transient drag state has been cleared.
+- **Status:** **Negative regression test only; no production code changed in this commit.**
+- **Classification:** Frontend DOM regression; private-marker precedence; stale drag-state handling.
+- **Pros:** Covers the inverse case to #725 and verifies the absence of overlay/import side effects, not just a type-level classifier result.
+- **Cons / risks:** The synthetic test uses the expected custom MIME marker and sentinel; native transport preservation of both remains a platform-specific concern.
+- **Tests / validation:** No [skip ci] marker. Source AGENT-LOG says a new exact-head run 48370213039 was created on this batch head and queued at the first poll. This is not a terminal CI result; no local Vitest run was performed here.
+- **Follow-up:** #729 records the exact-head handover and remaining native WebView checks.
+
+## Commit #729 — record the completed U3 plain-text URL/private-marker correction batch
+
+- **SHA:** [f3a4f4298d6df81869495d58c07c1a4222781a5d](https://github.com/silicon-valley-mafia/TDrive/commit/f3a4f4298d6df81869495d58c07c1a4222781a5d)
+- **Parent:** b5f9495ece25ef442434bb15d60df396c3154256 (#728).
+- **Message:** U3: record plain-text URL and private-marker batch [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:09:31 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Records the four-commit U3 correction batch: #723 adds explicit payload-array typing after the TS2345 failure, #725 adds the stale text/plain URL test, #727 changes the classifier to accept external text/plain only without the private row marker, and #728 adds the inverse internal-drag negative test. The log says run 48370213039 was created on #728 and queued at first poll; git diff --check and working-tree checks were recorded clean. It preserves native WKWebView/WebKitGTK drag delivery as owner-manual.
+- **Root cause / motivation:** Preserve the exact code batch and CI trigger SHA, and ensure first-poll queued status is not confused with a completed platform run.
+- **Status:** **Handover documentation only; no behavior changed.**
+- **Classification:** Agent-log update; CI handover; U3 batch closure candidate.
+- **Pros:** Records the exact commit grouping and keeps native platform delivery separate from synthetic DOM coverage.
+- **Cons / risks:** The exact-head workflow had only been observed queued at the first poll. This commit does not prove the implementation passed.
+- **Tests / validation:** [skip ci]. The recorded git diff --check is an agent-log report; not independently run in this audit. No local frontend or Go tests were run here.
+- **Follow-up:** #730 applies the Windows cache-directory identity correction on the parallel W-18 branch; retrieve the final status of run 48370213039 before treating U3 as validated.
+
+## Commit #730 — compare daemon cache directories by filesystem identity
+
+- **SHA:** [62054e68d0ffd4bab00a6e5450e919a2aadb173b](https://github.com/silicon-valley-mafia/TDrive/commit/62054e68d0ffd4bab00a6e5450e919a2aadb173b)
+- **Parent:** 3c306c2b3d19beb92be5d77d20133719779bd082 (#722); parallel W-18 Windows test-fix branch.
+- **Message:** W-18: compare daemon cache directories by identity [skip ci]
+- **Author/date:** Deepesh J — 2026-12-09 18:12:29 UTC.
+- **Files changed:** .review/AGENT-LOG.md; .review/SPEC-MATRIX.md; backend/daemon/cache_location_test.go (26 additions, 7 deletions).
+- **Code changes:** Adds an assertSameDirectory test helper using os.Stat, checks both paths are directories, then compares filesystem identity with os.SameFile. It replaces seven pathname-string comparisons in the daemon cache-location tests, covering selected cache roots, staging-temp parents and default/custom transition destinations. The SPEC-MATRIX records the Windows 8.3 path issue and this test-side correction.
+- **Root cause / motivation:** Windows CI exposed that filepath.Clean string equality is not a reliable directory identity test when the runner supplies an 8.3 short path and the product canonicalizes to a long path. Both spellings can refer to the same directory.
+- **Status:** **Intended test-only portability correction, but the diff as committed contains a compile-level defect:** assertSameDirectory is declared with no return value, while its call sites use !assertSameDirectory(...) as a boolean condition. The helper's declaration and its uses are inconsistent, so this commit requires a follow-up before it can compile.
+- **Classification:** Windows test portability; path identity assertion; CI follow-up.
+- **Pros:** os.SameFile is the appropriate identity check for two existing directories and avoids false failures from short/long path spellings.
+- **Cons / risks:** The helper currently has a void signature while call sites negate its result. Until the signature returns a boolean (or the call sites are restructured), this test file will not compile. The changed assertions also need exact-head Windows and cross-platform verification.
+- **Tests / validation:** [skip ci]. The source log records run 399 (48366084536) as failing three W-14/W-15/W-16 assertions on Windows because of short/long path spelling. No validation result for #730 is available in the inspected source log; no local Go test was run in this documentation task.
+- **Follow-up:** Inspect #731 for the helper-signature correction and subsequent W-21 logout cleanup work. Do not treat the W-18 Windows test correction as validated until a later exact-head run passes.
