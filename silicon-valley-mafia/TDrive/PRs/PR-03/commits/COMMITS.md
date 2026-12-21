@@ -4443,3 +4443,64 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Apple/Darwin/WebKit jobs are not passes; the requirements matrix has not yet been updated here; native WKWebView/WebKitGTK delivery remains manual.
 - **Tests / validation:** [skip ci]. No product tests changed. CI result is attributed to reviewer/source log: run 48381508936 on #300, all 8 non-macOS jobs green.
 - **Follow-up:** Continue C-U3-7 evidence review and inspect/update the requirements matrix only against demonstrated behavior; then proceed through the current directive's next phase. Do not mark P6-12 complete solely from this handover.
+
+
+## Commit #307 — assert clipboard File paste reaches the shared File importer
+
+- **SHA:** [73212d8c3a60d609e40e417f7536250ad6bde274](https://github.com/silicon-valley-mafia/TDrive/commit/73212d8c3a60d609e40e417f7536250ad6bde274)
+- **Message:** U3: assert clipboard File pastes reach importer [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:25:12 UTC
+- **Files:** frontend/src/modules/drop-overlay.dom.test.ts only.
+- **Code changes:** Strengthens the clipboard FileList and item-only File paste test. In addition to asserting captureBrowserFileImport receives each File, it now asserts importBrowserFilesForCurrentFolder is called for the first FileList paste and second file-kind DataTransfer.items paste. URL and data-URI import handlers must remain unused.
+- **Root cause / motivation:** Earlier clipboard tests proved a File was captured/staged but did not prove that the shared File import callback actually ran.
+- **Status:** **Test assertion strengthened; no production behavior changed.**
+- **Classification:** Browser clipboard regression; importer routing.
+- **Pros:** Confirms both common clipboard File representations reach the shared File importer rather than stopping at capture.
+- **Cons / risks:** Synthetic ClipboardEvent coverage cannot prove every Wails/WebView clipboard bridge exposes both FileList and items consistently.
+- **Tests / validation:** [skip ci]. No local test result claimed.
+- **Follow-up:** #308 records the extended clipboard evidence; #309 verifies selective acquisition in a mixed URL/File/data-URI review.
+
+## Commit #308 — record clipboard File paste importer-path coverage
+
+- **SHA:** [266cb0aceeb993b9ed087a499c8a3df1b2a49666](https://github.com/silicon-valley-mafia/TDrive/commit/266cb0aceeb993b9ed087a499c8a3df1b2a49666)
+- **Message:** U3: record clipboard File paste path test [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:25:37 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #307's explicit callback assertions and a current test batch 3/4 after run 48381508936: #302 settings persistence across module restart, #304 removal/discard of staged File, and #307 clipboard FileList/items importer routing. It records the prior run on #300 as eight non-macOS jobs passed; iOS, Darwin and WebKit remained queued at the last poll.
+- **Root cause / motivation:** Keep test evidence and CI budget position current before finalizing mixed source review behavior.
+- **Status:** **Documentation only.** It does not claim a workflow was triggered on #307.
+- **Classification:** Review/test handover; CI evidence.
+- **Pros:** Ties the tests to the correct last validated code head and leaves Apple/WebKit jobs explicitly unverified.
+- **Cons / risks:** The three test commits are not yet validated by a newer exact-head workflow.
+- **Tests / validation:** [skip ci]. Source log attributes the eight non-macOS successes to run 48381508936 on #300, not #307.
+- **Follow-up:** #309 adds selective mixed-source confirmation; #310 records the new exact-head CI run.
+
+## Commit #309 — verify selective confirmation of a mixed URL, File and data-URI review
+
+- **SHA:** [e8e7530111d0272c34126acfc0aec348a7d60a61](https://github.com/silicon-valley-mafia/TDrive/commit/e8e7530111d0272c34126acfc0aec348a7d60a61)
+- **Message:** U3: verify selective mixed-source review confirmation
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:27:26 UTC
+- **Files:** frontend/src/modules/transfers.dom.test.ts only.
+- **Code changes:** Adds an integration test that opens one review containing a URL, a staged browser File and a staged data URI. The test resolves the modal with only the URL and data-URI rows selected. It verifies the URL import and data-URI acquisition/import run, the File stage is discarded, the File stage is never taken, and the browser File importer is not invoked. All sources share the same review session/modal.
+- **Root cause / motivation:** Existing separate tests covered File row removal and source discard, but did not prove that selective confirmation of one mixed-source review consumes only retained sources across URL, File and data-URI categories.
+- **Status:** **Integration regression coverage added; no product behavior changed.**
+- **Classification:** Mixed-source review integration; selection semantics; staged source lifecycle.
+- **Pros:** Covers one open review session with three source types and verifies both acquisition and discard side effects for the selected/unselected rows.
+- **Cons / risks:** The test mocks backend stages and importer callbacks; real backend staging cleanup and native clipboard/drop delivery remain complementary validation areas.
+- **Tests / validation:** No [skip ci] marker; code commit 4/4 in the batch after #300, intended to trigger run 48386121416. No local test execution claimed.
+- **Follow-up:** #310 records run 48386121416 and its initial job state; inspect the terminal result before changing P6-12 or C-U3-7 status.
+
+## Commit #310 — record mixed-source review evidence and exact-head CI
+
+- **SHA:** [43d6e84ffb0b45993a59e0a3cd85b1088ea95288](https://github.com/silicon-valley-mafia/TDrive/commit/43d6e84ffb0b45993a59e0a3cd85b1088ea95288)
+- **Message:** U3: record mixed-source review evidence and CI [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:29:05 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records a completed 4/4 batch: #302 fresh-module Review/Immediate preference rehydration, #304 removed File stage not acquired from a mixed review, #307 clipboard FileList/items actually invoking the shared importer, and #309 selective URL/File/data-URI review confirmation. It records exact-head run 48386121416 on #309, with 11 jobs created and no initial failures; frontend, Linux, Browser, Android, Windows, bindings, race and static jobs were active, while iOS, Darwin and WebKit were queued.
+- **Root cause / motivation:** Preserve the exact code-head/CI association for the expanded C-U3-7 test batch.
+- **Status:** **Documentation only.** At this commit's first poll the workflow was still active; there is no terminal pass result here.
+- **Classification:** CI handover; requirement-evidence tracking.
+- **Pros:** Lists the four code commits covered and keeps queued Apple/WebKit distinct from running checks.
+- **Cons / risks:** Initial no-failure poll is not a completed CI result; C-U3-7/P6-12 should remain unclosed until a terminal result and matrix update are inspected.
+- **Tests / validation:** [skip ci]. Run 48386121416 was created on exact SHA e8e7530; first poll reports 11 jobs and no failures, with multiple core jobs still in progress and Apple jobs queued.
+- **Follow-up:** Inspect later source logs/reviewer notes for run 48386121416's terminal status, update the requirements matrix only with verified evidence, and continue the ordered U3/F1 workflow.
