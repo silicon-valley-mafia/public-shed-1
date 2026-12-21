@@ -8097,3 +8097,84 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The CI statuses are agent-log snapshots. Actions lookups for these run IDs were not independently retrievable in this audit. The branch head in this note is already behind subsequent source commits and must not be treated as the current PR head.
 - **Tests / validation:** [skip ci]. No code changed. The log contains historical workflow claims for runs 48325124145, 48325978725 and 48326924551; no test result is claimed for #610.
 - **Follow-up:** #611 is the next source commit. Inspect the Svelte destroy-callback closure correction and its test, then reconcile CI status on the latest code head rather than carrying forward this historical in-progress snapshot.
+
+## Commit #611 — invoke the current Cancel callback only when the URL-import modal is still open
+
+- **SHA:** [3d356ab3614754589de5ac206322b1f0b1078f51](https://github.com/silicon-valley-mafia/TDrive/commit/3d356ab3614754589de5ac206322b1f0b1078f51)
+- **Message:** C-U3-7: cancel open modal through current destroy callback [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:45:36 UTC.
+- **Files changed:** frontend/src/ui/modals/UrlImportModal.svelte; .review/AGENT-LOG.md.
+- **Code changes:** Replaces the direct onDestroy(onCancel) registration from #601 with an onDestroy closure. The closure checks the current modal state through $view.open and invokes onCancel only if the modal is still open. This makes teardown depend on the current open/closed state rather than blindly calling the original callback for every component destruction.
+- **Root cause / motivation:** #601 added cancellation on destroy, but unconditionally invoking onCancel for an already-confirmed or explicitly closed modal risks settling an already-completed review a second time. The agent log also records the need to use the current callback/state at destruction rather than capturing an outdated callback value.
+- **Status:** **Teardown behavior narrowed and made state-aware.** The component now cancels only an open review at destruction. This is a corrective refinement to #601, not a new import feature.
+- **Classification:** Bug fix; Svelte lifecycle hardening; cancellation idempotency; callback capture correction.
+- **Pros:** Avoids calling Cancel after the modal has already closed or confirmed; uses one existing cancellation path for genuine pending reviews; keeps the destroy behavior conditional on the latest modal state.
+- **Cons / risks:** Correctness still depends on the modal store's open flag being updated before component destruction after confirmation/explicit close. A teardown race where the component is destroyed before the store reflects completion should be covered by the modal-controller tests.
+- **Tests / validation:** [skip ci]. No test file changed in this commit. The agent log says the latest C-U3-7 workflow on #608 was still in progress; that run ID/status is historical agent-log evidence and was not independently retrieved in this audit. No local test execution.
+- **Follow-up:** #611 should be covered by the pending-review teardown test from #600 plus a new confirm-then-unmount/no-extra-cancel test if the current suite does not already establish it.
+
+## Commit #612 — pin legacy browser-import tests to the immediate mode they were written for
+
+- **SHA:** [b172d2a38c17e3b492dec18231afc31e84a2fb9f](https://github.com/silicon-valley-mafia/TDrive/commit/b172d2a38c17e3b492dec18231afc31e84a2fb9f)
+- **Message:** C-U3-7: pin legacy browser import tests to immediate mode [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:48:32 UTC.
+- **Files changed:** frontend/src/modules/transfers.dom.test.ts; .review/AGENT-LOG.md.
+- **Code changes:** Adds window.localStorage.setItem('tdrive.dropped-paste-mode.v1', 'immediate') at the start of four older browser-drop/paste tests: dropped File bytes upload through the shared queue and Activity; two File drops captured close together both queue; a valid pasted image data URI uses the bounded browser staging/upload path; and a browser staging failure is reported as a failed import while the batch is released. These tests were written for the pre-review immediate path, so the preference is set explicitly rather than depending on the default.
+- **Root cause / motivation:** The persisted preference now defaults to review. Legacy tests that were intended to test the direct upload path did not pin the preference, so after the C-U3-7 change they were implicitly testing the review-first flow instead. The agent log records four such Vitest failures in run 48326924551.
+- **Status:** **Test setup correction only.** It restores the original intent of those tests and does not change production preference or routing behavior.
+- **Classification:** Test isolation; regression-suite migration; explicit feature-mode selection.
+- **Pros:** Makes test intent explicit and independent of localStorage defaults; keeps review-default acceptance tests separate from immediate-mode compatibility tests.
+- **Cons / risks:** These four tests no longer validate the default review behavior; that must remain covered by the newer dedicated review-first tests. The persisted preference itself is shared browser state, so each relevant test suite must continue to reset or deliberately set it.
+- **Tests / validation:** [skip ci]. Four existing DOM tests changed. The agent log attributes the failures to run 48326924551 on #608: 2,532/2,536 passed, with four legacy immediate-mode tests failing; typecheck/lint passed but Vitest failure caused frontend build and Go tests/vet to be skipped. This workflow result was not independently retrieved through Actions in this audit. No local Vitest run.
+- **Follow-up:** The next batch must verify these four tests pass while the default-review test cases continue to assert review mode when no preference is set.
+
+## Commit #613 — add test-first requirements for mountdav resume scratch under the selected cache
+
+- **SHA:** [bd67560c8968d3db41d93dae21e6163e779f5299](https://github.com/silicon-valley-mafia/TDrive/commit/bd67560c8968d3db41d93dae21e6163e779f5299)
+- **Message:** test: require mountdav resume scratch to use selected cache [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:49:46 UTC.
+- **Files changed:** backend/mountdav/resume_test.go; .review/SPEC-MATRIX.md; .review/AGENT-LOG.md.
+- **Code changes:** Adds a test-only newResumeStoreInCache adapter that currently delegates to the old newResumeStoreInTemp implementation, making the selected-cache tests fail against the pre-fix production path. Adds four requirements:
+  1. TestResumeStoreInCacheUsesSelectedCacheRootAndCleansOnClose: selected cache root must be a direct child of CacheDir, have 0700 permissions, support scratch-file creation/write through mountscratch.Store, and be removed on store.Close.
+  2. TestResumeStoreInCacheRejectsUnavailableSelectedVolume: configure a custom cache marker, replace its contents, then require store creation to fail and verify a controlled OS-temp sentinel directory remains empty (no fallback).
+  3. TestResumeStoreInCacheClosePreservesReplacementDirectory: create the store, rename its original workspace, create a replacement directory with keep.txt at the old pathname, write through the store, then verify the write landed in the detached original root and Close did not remove or mutate the replacement.
+  4. TestResumeStoreInCacheCloseLeavesWorkspaceWhenVolumeDisappears: change the custom volume marker after creation, require Close to fail, and assert the original workspace is left untouched rather than being deleted through a stale mount path.
+- **Root cause / motivation:** W-B3 inventory identified mountdav resumable-upload scratch as another OS-temp writer, despite the new selected-cache storage policy. Because resume scratch is used while receiving PUT bodies and is cleaned as a store lifecycle operation, placement, permission mode, path replacement and removable-volume behavior must all be tested.
+- **Status:** **Test-first regressions added; production resume-store constructor remains unchanged in this commit.** The adapter deliberately calls the old temp-based constructor, so the new expectations are not established as passing here.
+- **Classification:** Backend regression tests; storage-policy audit; pinned-root filesystem semantics; fail-closed behavior; SPEC-MATRIX update.
+- **Pros:** Tests both positive placement and private mode, rejects cache-volume fallback, verifies root-handle pinning across pathname replacement, and checks that cleanup does not destroy a replacement path or delete data after volume identity changes.
+- **Cons / risks:** The temporary baseline adapter is test scaffolding and must be replaced with the real cache-backed constructor; leaving it in production test helpers after implementation would mask whether tests exercise the correct constructor. The tests cover store create/use/close but not every WebDAV request sequence, concurrent PUTs, crash recovery or mount unmount while a write is active.
+- **Tests / validation:** [skip ci]. Adds tests only; no local Go test was run. The agent log says W-B2 run 380 / 48326956520 on #609 had Generated bindings and Android passing, Windows native tests passing, and Tests/frontend, Static, Browser, WebKit, Linux and race still running at that snapshot. This is agent-log evidence, not W-B3 validation; the Actions record was not independently retrieved here.
+- **Follow-up:** Implement a real cache-backed resume store using CreateCacheDir and a reopened/validated OpenCacheDir root passed to mountscratch.Store as ParentRoot/RootRelative. Pin create/open/delete to the root, make Close close the pinned root and identity-remove only the owned directory, wire server startup and assembled-file cleanup to that store, and update docs. W-B3 remains partial.
+
+## Commit #614 — release retained browser File/data-URI sources immediately when a review row is removed
+
+- **SHA:** [f426c2a90d27a4b84e34a6449eaf4a986a8da528](https://github.com/silicon-valley-mafia/TDrive/commit/f426c2a90d27a4b84e34a6449eaf4a986a8da528)
+- **Message:** C-U3-7: release staged sources when review rows are removed [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:52:23 UTC.
+- **Files changed:** frontend/src/modules/modals/url-import.ts; frontend/src/ui/modals/UrlImportModal.svelte; frontend/src/ui/modals/url-import-modal.dom.test.ts; .review/AGENT-LOG.md.
+- **Code changes — removal API:** Imports discardBrowserFileReviewStage into the URL-import modal controller and adds removeURLImportReviewItem(id). The function reads the current modal store; it returns false when the modal is not open, has no payload, or contains no row with that ID. When a matching row has a stage property, it discards that retained File/data-URI stage immediately, then updates the modal payload without the removed item and returns true.
+- **Code changes — Svelte UI:** UrlImportModal.removeItem now delegates staged/payload-row removal to removeURLImportReviewItem. If the controller returns false, it falls back to the existing parsed URL-list removal behavior by filtering parsed items and rebuilding the text value. This separates the two storage models while using one remove control.
+- **Tests added:** Adds a mounted modal test that stages a real browser File reference, opens the modal with the stage, removes the displayed row, and verifies takeBrowserFileReviewStage(stage) returns null afterwards. This confirms the retained source was released at removal rather than waiting until final Confirm/Cancel.
+- **Root cause / motivation:** #606 verified that a staged File can be removed from the modal payload, but it did not verify that the File reference was discarded from the module-level map. A user removing a large File/data URI should release the retained reference immediately instead of holding it until the whole review session ends.
+- **Status:** **Production immediate-release path implemented for staged modal rows.** The controller now discards a staged handle when its row is removed, and the new DOM test verifies the File case. Data-URI-specific release is not yet tested in this commit; #615 adds that paired regression.
+- **Classification:** Bug fix; resource lifecycle; source-reference release; modal-controller/UI refactor; regression test.
+- **Pros:** Releases retained File/data-URI references as soon as the row is removed; keeps URL text parsing/removal separate; gives modal UI a central operation for staged-row mutation; reduces peak retained memory during a long review session.
+- **Cons / risks:** The new controller imports browser-file-import into the modal module; review the dependency graph for cycles as the feature grows. The function returns false for URL rows and relies on Svelte's local parsed text path for those; ensure payload rows and parsed URL rows cannot accidentally share IDs or be removed from the wrong store. The test covers a File and does not prove the data-URI branch until #615.
+- **Tests / validation:** [skip ci]. Adds one mounted DOM regression. The agent log records previous run 48326924551 on #608 with four legacy immediate-mode test failures, fixed by #612; this test was not part of that run. No exact-SHA CI result or local Vitest result for #614.
+- **Follow-up:** #615 adds data-URI source release coverage. Verify the new controller behavior and the existing mixed-item remove/confirm tests in the next exact-head workflow.
+
+## Commit #615 — add a paired regression for immediate release of removed data-URI sources
+
+- **SHA:** [ad3fb33091493374bfada56b68c7b266373863db](https://github.com/silicon-valley-mafia/TDrive/commit/ad3fb33091493374bfada56b68c7b266373863db)
+- **Message:** C-U3-7: test releasing data URI sources on review removal
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:54:03 UTC.
+- **Files changed:** frontend/src/ui/modals/url-import-modal.dom.test.ts; .review/AGENT-LOG.md.
+- **Code changes:** Extends the modal DOM test imports with stageBrowserDataURIForReview. Adds a test that creates a valid PNG data URI, stages it into the browser source map, builds a staged data-URI review row, opens the modal, clicks the accessible Remove Dropped image button, waits for the UI update, and asserts takeBrowserFileReviewStage(stage) returns null. This is the data-URI counterpart to the File-removal test introduced with #614.
+- **Root cause / motivation:** #614's removeURLImportReviewItem handles both staged File and data-URI rows through the stage property, but its new regression only exercised a File. The paired test checks the alternate retained-source variant rather than assuming both variants release through the same branch.
+- **Status:** **Test coverage added; production code unchanged.** Together with #614, the removal contract is exercised for both File and data-URI sources at the controller/map boundary.
+- **Classification:** Regression test; browser-source lifecycle; data-URI release on row removal.
+- **Pros:** Closes the gap in #614's test coverage and verifies that a removed data-URI row does not retain its string/source handle in the stage map.
+- **Cons / risks:** Like the File test, it tests removal in the mounted modal/controller path but does not directly test the entire BrowserImportReviewSession after multiple successive appends, removal, destination change and concurrent confirmation.
+- **Tests / validation:** The commit is the fourth code commit in the batch after #608 and intentionally triggers the next workflow according to the agent log; no [skip ci] marker is present. The log reports run 48326924551 on #608 with TypeScript/lint pass and four legacy immediate-mode failures, fixed by #612; it expected the new workflow to validate the paired source-release tests. The run after #615 was not independently retrieved in this audit. No local Vitest run.
+- **Follow-up:** Inspect the workflow attached to the #615-containing head. Ensure both File and data-URI removal tests pass, then update the C-U3-7 feature status only when all required review, confirmation, cancel, teardown, immediate-mode and URL-list acceptance cases are verified. Native WKWebView/WebKitGTK non-file drop delivery remains separately unverified.
