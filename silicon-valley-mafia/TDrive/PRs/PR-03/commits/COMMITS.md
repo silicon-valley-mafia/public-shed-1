@@ -2269,9 +2269,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Covers URL-path/Content-Disposition, browser File and data-URI naming boundaries; consolidates device-alias expectations and proves the double-decode case.
 - **Cons / risks:** These are unit/integration boundary tests; they do not themselves validate OS file creation for every bidi/C1 codepoint. The baseline run also contains an independent C-U3-7 frontend failure.
 - **Tests / validation:** Source log reports run 48294438513 on this test-only head: D7 tests failed in Linux, Windows and race jobs; Static, Generated bindings, Browser and Android passed; frontend coverage failed separately on the C-U3-7 modal baseline (2,517 passed, one failed); Darwin, iOS and WebKit were cancelled; Store sideload skipped. No local Go run claimed.
-- **Follow-up:** #163 captures the baseline; #165 updates the shared sanitizer and reserved-name helper.
+- **Follow-up:** #164 captures the baseline; #165 updates the shared sanitizer and reserved-name helper.
 
-## Commit #163 — record D-U3-7 test-first baseline and session recovery
+## Commit #164 — record D-U3-7 test-first baseline and session recovery
 
 - **SHA:** [09c107757901749889736a524315509eac7a7ce0](https://github.com/silicon-valley-mafia/TDrive/commit/09c107757901749889736a524315509eac7a7ce0)
 - **Message:** U3: record D-U3-7 recovery state [skip ci]
