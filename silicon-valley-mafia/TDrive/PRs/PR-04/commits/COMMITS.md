@@ -7493,3 +7493,70 @@ No commit has been documented yet. The section will be populated only after the 
 - **Tests/validation:** Adds TestBudgetWaiterCanBeCancelledAfterLimitDecrease. The agent log says this is code commit 2/4 of the D-R4-4 batch and runs 368/369 had been cancelled before Go tests; no red baseline result is available yet. Exact-SHA check-runs returned zero.
 - **Follow-up:** Add the separate boundary regression for a new request made after limit reduction, then trigger the batch's fourth code commit and record main/race/static results. Do not change budget.go until the test-first failure is confirmed.
 
+
+
+## Commit #571 — record the D-R4-4 test-first batch and four-code-commit CI budget
+
+- **SHA:** [c6d16b818a4ddc40b150ce2af195ab3b3f85debe](https://github.com/silicon-valley-mafia/TDrive/commit/c6d16b818a4ddc40b150ce2af195ab3b3f85debe)
+- **Message/date:** D-R4-4: record CI budget update and batch state [skip ci] — svm-mcp-reserve bot, 2026-12-09 12:54:04 UTC.
+- **Files:** .review/AGENT-LOG.md; 9 additions.
+- **Code changes:** Appends a PR #2 state entry confirming D-R4-4 test-first commits 113581c and 3d7994b are pushed, the regression tests have no execution result, and runs 48303540066/48303828901 were reviewer-cancelled before Go tests/Static finished. Re-states owner's current CI budget: code commit 1/4 already exists, so the next three code commits should end in [skip ci] and the fourth triggers the only workflow in the batch. The entry says the next work is a separate boundary regression for a new request after the limit reduction, then the production fix.
+- **Root cause/motivation:** Persist the exact batch counter and prevent extra cancelled workflows after the owner's 2026-12-09 reconfirmation of the four-code-commit rule.
+- **Status:** **Agent-log-only handover.** No product or test change.
+- **Classification:** Session state; CI cadence; D-R4-4 test-first handover.
+- **Pros/cons:** Records the prior cancellations as cancellations, not failures/passes, and tells the next worker the correct batch position. The stated 1/4 count is a point-in-time branch state; future pushes must recalculate it from the current code batch.
+- **Tests/validation:** No tests changed. Exact-SHA check-runs returned zero.
+- **Follow-up:** #572 is the production fix (code commit 2/4); #574–#579 belong to a separate PR #3 and PR #2 implementation/test stream, so do not confuse their CI count.
+
+## Commit #572 — preserve already-admitted memory-budget waiters after a limit reduction
+
+- **SHA:** [69293427352335c25e6b406df9aa026b51cbf526](https://github.com/silicon-valley-mafia/TDrive/commit/69293427352335c25e6b406df9aa026b51cbf526)
+- **Message/date:** D-R4-4: retain admitted waiters when the budget limit falls [skip ci] — svm-mcp-reserve bot, 2026-12-09 12:56:10 UTC.
+- **Files:** .review/AGENT-LOG.md; backend/memorylimit/budget.go; docs/architecture/transfers-and-mounts.md; 79 additions and 5 deletions in product/doc sources, plus a large agent-log restoration.
+- **Code changes:** Moves the ErrReservationTooLarge check to the start of Reserve, while b.mu is held, after an initial context check. It snapshots admissionLimit := b.limit and rejects only when the requested reservation exceeds the limit at admission. The wait loop still checks context and admits only when current used bytes and current limit permit it, but it no longer returns ErrReservationTooLarge just because SetLimit later lowers b.limit beneath this already-admitted request. A limit reduction therefore changes available capacity but does not invalidate a waiter already accepted under the older limit. Context cancellation remains a wake/exit condition. Updates transfers-and-mounts architecture docs to spell out the distinction between requests created before and after a limit reduction.
+- **Root cause/motivation:** The previous Reserve loop repeated bytes > b.limit on every wake. A 60-byte request admitted under limit 100, while 80 bytes were already held, was waiting correctly; SetLimit(50) woke it and the repeated comparison incorrectly converted it into an impossible request instead of preserving its place until capacity or cancellation.
+- **Status:** **Production D-R4-4 semantic fix implemented.** The test-only regressions #563/#570 describe the two critical waiter cases; the exact CI result is not present in this range.
+- **Classification:** Memory-budget admission; dynamic limit changes; waiter fairness/liveness; context cancellation.
+- **Pros/cons:** Separates admission feasibility from later scheduling/capacity and preserves already-admitted work when limits are reduced. New requests are still checked against the reduced limit immediately, while old waiters can remain queued until the limit rises/capacity frees or their context is canceled. A waiter may therefore stay blocked indefinitely if the limit remains below its admitted size and its context is not cancelled; callers must provide sensible cancellation/lifecycle contexts.
+- **Tests/validation:** The source commit message says tests 113581c and 3d7994b are the red baseline, but the agent log records runs 368/369 were cancelled before Go tests/Static completed; no test-first red result had been observed yet. #572 itself is [skip ci] as code commit 2/4 of the batch; exact-SHA check-runs returned zero. The accompanying architecture doc explains the contract.
+- **Follow-up:** Need a batch-triggered Go/race/Static result for TestBudgetWaiterSurvivesLimitDecreaseWithinStartingLimit and TestBudgetWaiterCanBeCancelledAfterLimitDecrease; D-R4-4 cannot close based on source inspection alone. Continue with the new-request-after-reduction boundary case.
+
+## Commit #573 — restore append-only agent-log history after a handover correction
+
+- **SHA:** [240337a508ac277a7ab88a34249018061f652176](https://github.com/silicon-valley-mafia/TDrive/commit/240337a508ac277a7ab88a34249018061f652176)
+- **Message/date:** D-R4-4: restore append-only agent log after handover correction [skip ci] — svm-mcp-reserve bot, 2026-12-09 12:56:58 UTC.
+- **Files:** .review/AGENT-LOG.md; 1,139 additions and 57 deletions.
+- **Code changes:** The diff is limited to the agent log. Its patch restores a large amount of previously present review/session history while adding the latest D-R4-4 state. The preceding #572 had an unexpectedly large deletion count in AGENT-LOG.md (1,135 deleted lines), despite only a small logical memory-budget change; #573 restores the history and leaves a much larger append.
+- **Root cause/motivation:** Correct a non-append-only agent-log handover edit so the history is preserved, consistent with the review process requirement that prior agent/reviewer entries remain available.
+- **Status:** **Review-log history restoration only.** No product source or tests changed.
+- **Classification:** Audit-log integrity; history restoration; session state.
+- **Pros/cons:** Restores the earlier review/session context instead of leaving a truncated/replaced handover. The unusual #572/#573 large line churn is a documentation-history risk and should be interpreted as an append-only recovery, not as product-code modifications. The restored history should be checked for completeness if a future review finds a missing state entry.
+- **Tests/validation:** No product tests changed; exact-SHA check-runs returned zero.
+- **Follow-up:** Keep agent-log edits append-only; do not rewrite or truncate earlier entries when fixing a current state note.
+
+## Commit #574 — test that cancelling review-first browser File drops deletes staged bytes
+
+- **SHA:** [d177b1328a160451728c846a4fc864572125129d](https://github.com/silicon-valley-mafia/TDrive/commit/d177b1328a160451728c846a4fc864572125129d)
+- **Message/date:** C-U3-7: test staged browser file review cancellation [skip ci] — Deepesh J, 2026-12-09 12:57:49 UTC.
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts; 34 additions and one deletion.
+- **Code changes:** Adds a mounted DOM test in a new “review before importing dropped browser files” suite. It clears the dropped-paste-mode localStorage key to exercise the default. It stages a real File through the mocked stageBrowserFileForReview API, makes openURLImportModal resolve Cancel/null, then requires the modal to open once, the File stage helper to receive the browser File, and neither the immediate browser File/data-URI importer nor the App Wails upload bridge to run. It waits for discardBrowserFileReviewStage to be called with the exact staged object.
+- **Root cause/motivation:** Owner requirement says review is the default and Cancel must remove staged content without starting upload/acquisition. The earlier code accepted and imported dropped bytes immediately.
+- **Status:** **Test-first only; no production code changed.** The default File-drop review/cancel acceptance case is now represented.
+- **Classification:** Browser File review flow; cancellation cleanup; staged-byte ownership; DOM regression.
+- **Pros/cons:** Verifies that a real browser File is staged before modal review and that Cancel discards the precise stage rather than sending it to the upload bridge. The test uses mocks for the stage/discard backend API, so a separate Go test must continue to prove physical temp directory deletion and transfer-context ownership. It does not test confirmation/import yet.
+- **Tests/validation:** Adds test “stages a dropped File for review and removes the stage when the user cancels”. This is code commit 1/4 of the C-U3-7 test-only batch and [skip ci]. No local Vitest was run; exact-SHA check-runs returned zero.
+- **Follow-up:** #575 adds data-URI review/cancel and immediate File mode; #576 covers URL removal and second-drop append; #577 adds Settings default/persistence.
+
+## Commit #575 — test data-URI review/cancel and preserve immediate File mode
+
+- **SHA:** [d9c09ebb6bd4735ca31510fae1778ed45ea42381](https://github.com/silicon-valley-mafia/TDrive/commit/d9c09ebb6bd4735ca31510fae1778ed45ea42381)
+- **Message/date:** C-U3-7: test data URL review and immediate mode [skip ci] — Deepesh J, 2026-12-09 12:58:39 UTC.
+- **Files:** .review/AGENT-LOG.md; frontend/src/modules/transfers.dom.test.ts; 37 additions.
+- **Code changes:** Adds a review-mode data URI test: with default localStorage preference, inspect a small PNG data URL, stage it with stageBrowserDataURIForReview, return null/Cancel from the shared review modal, require the staged data URI to be discarded and ensure importBrowserDataURI is never called. Adds an explicit immediate-mode File test with localStorage set to immediate, requiring the immediate importBrowserFile path to be invoked once and no review modal/staging function to run.
+- **Root cause/motivation:** Owner ruling requires both review-first default and a working immediate option; C-U3-7 must not satisfy review mode by breaking existing immediate imports.
+- **Status:** **Test-first only; no production code changed.** Two more owner acceptance behaviors are now pinned.
+- **Classification:** Data URI review lifecycle; immediate-mode compatibility; DOM regression.
+- **Pros/cons:** Covers review/cancel cleanup for pasted image data and protects the existing immediate File import. This does not yet test immediate data URI paste (added in #580), URL-list review under immediate mode (URL lists must always be reviewed), or Settings persistence.
+- **Tests/validation:** Adds two DOM tests. Code commit 2/4 of the C-U3-7 test-only batch, [skip ci]. No local Vitest execution claimed; exact-SHA check-runs returned zero.
+- **Follow-up:** #576 tests selection removal and append-to-open-review; #577 tests the persisted Settings mode; #580 covers immediate data URI import.
+
