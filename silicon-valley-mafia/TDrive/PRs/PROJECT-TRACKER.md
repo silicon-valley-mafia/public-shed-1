@@ -888,3 +888,39 @@ At session end, update completed totals, last audited SHA, next SHA, gaps and de
 | #5 | — | Pending |
 | #6 | 7/7 | Complete |
 | #7–#18 | — | Pending |
+
+
+## Cross-session checkpoint — 2026-12-21, PR #5 complete
+
+This checkpoint supersedes the older global status table above where it conflicts with the later per-PR audit records.
+
+### Verified progress
+
+| PR | Source commit count | Documented | Status |
+|---:|---:|---:|---|
+| #1 | 35 | 35 | Complete |
+| #2 | 522 | 522 | Complete |
+| #3 | 423 | 423 | Complete |
+| #4 | 1,079 | 1,078 | In progress — one compare SHA remains unmatched |
+| #5 | 423 | 423 | Complete — scratch baseline; not a merge candidate |
+| #6 | 7 | 7 | Complete |
+| #7–#18 | — | — | Pending |
+
+### PR #5 exact-history reconciliation
+
+- Source head: `44fd5662d66da797778df3a58a6f1a14f37856a1`; base: `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`.
+- PR #5 is closed, unmerged and draft. Its title/body explicitly mark it `[DO NOT MERGE]` and describe it as a temporary PR #3 timing baseline.
+- Compare against PR #3 head `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` returned one commit ahead and one behind, with shared merge base `7c34ae191c3bcf945a80a91be1033a966411efe6`. Therefore commits #1–#422 are shared; PR #5's unique #423 replaces PR #3's dependency-security update with a temporary test instrumentation commit.
+- Unique commit #423 (`44fd5662...`) adds elapsed-time markers to `frontend/e2e/biometric.spec.ts` and intentionally throws after the assertions to print the timing string. The timing probe is implemented, but it deliberately makes the test fail if fully traversed; no measured timing result or performance diagnosis is in the commit.
+- Exact-SHA workflow-run and combined-status queries returned empty results; no CI pass is claimed. PR comments, reviews and review threads were empty at the time checked.
+- Target documentation: `PR-05/commits/COMMITS.md` reuses the 422 fully audited common records from PR-03 and substitutes the unique #423 record; `PR-05/analysis/DEEP-ANALYSIS.md` documents its scope, scratch nature, status and risks.
+
+### PR #4 reconciliation remains open
+
+- Source PR #4 is open, unmerged and not draft at head `aa116db5aac68eb72e04f0a2c99f4c89200811dd`, base `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`.
+- GitHub PR metadata and exact base-to-head compare report 1,079 commits ahead. The target ledger has 1,078 sequential numbered records ending at the live head SHA. The last record's count mismatch is still unresolved.
+- The custom branch commit listing returned at most 1,000 records, and the later REST paging route did not provide a usable full list. Do not infer or invent the missing commit. Reconcile against the complete compare/commit graph when a complete source sequence is available.
+
+### Next work
+
+Continue with PR #7 (PR #6 is already complete), unless a complete source commit sequence becomes available to close PR #4's single-SHA reconciliation. Preserve the source repository as read-only and write only to `silicon-valley-mafia/public-shed-1` on `main`. Use `README.md`, this tracker and `METHODOLOGY.md` as the active handoff set.
