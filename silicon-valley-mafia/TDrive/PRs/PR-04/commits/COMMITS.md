@@ -8178,3 +8178,79 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Like the File test, it tests removal in the mounted modal/controller path but does not directly test the entire BrowserImportReviewSession after multiple successive appends, removal, destination change and concurrent confirmation.
 - **Tests / validation:** The commit is the fourth code commit in the batch after #608 and intentionally triggers the next workflow according to the agent log; no [skip ci] marker is present. The log reports run 48326924551 on #608 with TypeScript/lint pass and four legacy immediate-mode failures, fixed by #612; it expected the new workflow to validate the paired source-release tests. The run after #615 was not independently retrieved in this audit. No local Vitest run.
 - **Follow-up:** Inspect the workflow attached to the #615-containing head. Ensure both File and data-URI removal tests pass, then update the C-U3-7 feature status only when all required review, confirmation, cancel, teardown, immediate-mode and URL-list acceptance cases are verified. Native WKWebView/WebKitGTK non-file drop delivery remains separately unverified.
+
+## Commit #616 — record the review-session capacity leak after a row is removed
+
+- **SHA:** [64e0b95c7234bf9c89298a2ee9ed74d70b5e5d83](https://github.com/silicon-valley-mafia/TDrive/commit/64e0b95c7234bf9c89298a2ee9ed74d70b5e5d83)
+- **Message:** U3: record review-session slot reuse follow-up [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:56:36 UTC.
+- **Files changed:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a recovery entry describing the current C-U3-7 status: immediate-mode legacy tests pinned; modal destruction cancellation guarded; removing staged File/data-URI rows releases their source references immediately. It then identifies a remaining session-accounting defect: BrowserImportReviewSession.items still retains removed rows, so after a 20-item review removes one visible row, another drop may still be rejected because available capacity is computed from the stale in-memory list. The log directs the next implementation to prune session tracking to the currently visible modal payload before calculating the remaining capacity.
+- **Root cause / motivation:** #614 releases the staged File/data-URI source and removes the row from the modal payload, but the separate BrowserImportReviewSession.items array still tracks the original row set. UI capacity and session capacity can therefore disagree.
+- **Status:** **Review finding documented; implementation defect not fixed by this commit.** This is a handover-only record.
+- **Classification:** Review documentation; resource-capacity bug identification; session-state consistency.
+- **Pros:** Names a reproducible sequence (20 rows → remove one → add one) and states exactly which two representations are inconsistent.
+- **Cons / risks:** The note does not add a regression or modify the session code. The stale count can still reject a valid additional drop until #617 is applied.
+- **Tests / validation:** [skip ci]. No product or test files changed. The log attributes prior CI run 48326924551 on #608 as having four legacy immediate-mode failures, fixed in #612 but not yet rerun at this checkpoint; that status is historical and not independently verified here.
+- **Follow-up:** #617 prunes the session list from the current visible modal payload and adds a regression for removing one of 20 rows then appending a replacement.
+
+## Commit #617 — reclaim an open review-session slot when a row is removed
+
+- **SHA:** [e7397119a54758b7ce6c8d440a75d4f946875c21](https://github.com/silicon-valley-mafia/TDrive/commit/e7397119a54758b7ce6c8d440a75d4f946875c21)
+- **Message:** C-U3-7: reclaim removed slots in an open review
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:58:13 UTC.
+- **Files changed:** frontend/src/modules/transfers.dom.test.ts; frontend/src/modules/transfers.ts.
+- **Code changes — session capacity:** In queueBrowserImportReview, after confirming that the existing review session still targets the current destination, the code reads the current urlImportModal store. If the modal is open, it builds a Set of IDs from the currently visible payload items and filters current.items to only those IDs. It then computes the available capacity as MAX_URL_IMPORT_ITEMS minus the pruned session count and accepts as many of the newly dropped items as fit. This makes the session's accounting reflect rows the user actually sees, rather than preserving entries removed from the modal.
+- **Code changes — regression test:** Adds a DOM test that opens a review with 20 URL rows, obtains the current modal payload, removes one row from that payload, and submits a replacement URL list. It asserts appendURLImportReviewItems is called with the replacement URL, that the original modal is not reopened, and that the URL is not acquired before confirmation. The test closes the modal in finally cleanup.
+- **Root cause / motivation:** #616 identifies a mismatch between the modal's visible items and BrowserImportReviewSession.items. A removed row could continue consuming one of the 20 slots in the session, preventing a replacement drop from being appended.
+- **Status:** **Session-capacity correction implemented with a regression test.** The session now prunes entries not present in the visible modal payload before calculating available capacity. Exact-head Vitest verification remains necessary.
+- **Classification:** Bug fix; review-session state synchronization; capacity accounting; regression test.
+- **Pros:** Restores a freed slot without reopening the modal; derives capacity from the UI's authoritative current payload; preserves the no-acquisition-before-confirmation behavior.
+- **Cons / risks:** The test mutates the modal store directly to simulate the removed row rather than clicking the Svelte Remove control, so the full UI → removeURLImportReviewItem → session synchronization chain is not exercised end-to-end in this one test. The implementation prunes only while the modal is open; stale entries when the modal closes are expected to be cleared by the existing session-finalization path and should remain covered separately.
+- **Tests / validation:** Adds one transfer DOM regression. No [skip ci] marker in the commit subject; the agent log states CI runs 48329554935 and 48330400975 were active on nearby heads and no new workflow should be triggered until four code commits accrue. The reported results are agent-log snapshots, not independently verified here; no local Vitest run was performed.
+- **Follow-up:** Inspect the two cited workflows at an exact available head and continue reviewing drag-state interactions. The next commits introduce R-U3-3 stale URI dragover coverage.
+
+## Commit #618 — record the stale drag-state regression plan for external URI drops
+
+- **SHA:** [6686fdd9fb10aa3fb45140c397f1f8aac6706bb7](https://github.com/silicon-valley-mafia/TDrive/commit/6686fdd9fb10aa3fb45140c397f1f8aac6706bb7)
+- **Message:** U3: record R-U3-3 stale drag regression plan [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:02:38 UTC.
+- **Files changed:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a review/implementation checkpoint stating that session capacity now prunes to visible modal rows. It then introduces R-U3-3: a stale dragState may still exist from an internal row drag when an external text/uri-list dragover arrives. The existing onDragOver guard returns before preventDefault, so the browser does not consider the external URI payload a valid drop target. The plan is to first add a real text/uri-list dragover regression, then update onDragOver to accept supported external payload types while retaining the internal tdrive-move handling boundary.
+- **Root cause / motivation:** Preserve the next reported issue in the browser drag/drop state machine. An old internal drag marker can incorrectly suppress external URI-list dragover handling, preventing a later drop from being accepted by the UI.
+- **Status:** **Planning/handover only; defect remains present.** No application or test file changes in this commit.
+- **Classification:** Review documentation; regression planning; drag/drop boundary analysis.
+- **Pros:** Separates the external-payload regression from internal row-move semantics and defines a test-first sequence.
+- **Cons / risks:** The note alone neither proves the root cause nor changes event handling. The external MIME types and the internal sentinel must remain distinguished to avoid treating internal moves as external imports.
+- **Tests / validation:** [skip ci]. No code changed. The agent log attributes CI runs 48329554935 and 48330400975 as active/queued on earlier heads; their exact completed states are not independently established in this audit.
+- **Follow-up:** #619 adds the text/uri-list dragover assertion. Subsequent production changes must accept supported external types while preserving the internal tdrive-move sentinel.
+
+## Commit #619 — assert that a text/uri-list dragover is accepted despite stale internal drag state
+
+- **SHA:** [3f2d969c63b743f5d0aa8baae89133ca2ecce74e](https://github.com/silicon-valley-mafia/TDrive/commit/3f2d969c63b743f5d0aa8baae89133ca2ecce74e)
+- **Message:** U3: assert URI dragover survives stale row-drag state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:03:01 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts.
+- **Code changes:** In the drop-overlay test for a URI list after stale row-drag state, adds a distinct dragover event carrying text/uri-list and the external URL. It dispatches that dragover before dispatching the actual drop and explicitly asserts dragover.defaultPrevented is true. The original drop assertion remains and continues to check the final URI-list event is prevented/accepted.
+- **Root cause / motivation:** #618 identified that the existing test only checked drop handling; the browser's dragover acceptance handshake happens first. If stale dragState causes onDragOver to return without preventDefault, the subsequent external drop may never reach the intended import path in a real browser.
+- **Status:** **Test-first regression added; production dragover behavior not fixed here.** The assertion is expected to fail until the overlay handler is corrected.
+- **Classification:** Frontend DOM regression test; browser dragover/drop contract; stale internal drag-state handling.
+- **Pros:** Tests the actual external URI-list dragover stage rather than inferring it from the later drop event; preserves the existing drop check.
+- **Cons / risks:** Covers one supported external MIME type, text/uri-list. Other external payload forms such as Files, text/x-moz-url and text/html still need to be considered; internal tdrive-move dragover behavior also needs a protection test when the guard is changed.
+- **Tests / validation:** [skip ci]. One DOM regression added. No exact-SHA workflow result or local Vitest result was available for this commit.
+- **Follow-up:** #620 records the failing test-first state. The next production commit should update onDragOver to allow supported external payloads through despite stale row-drag state without weakening internal move handling.
+
+## Commit #620 — record the R-U3-3 stale URI dragover regression
+
+- **SHA:** [158479c6a17e53fe15828a143127c589f2dc07f6](https://github.com/silicon-valley-mafia/TDrive/commit/158479c6a17e53fe15828a143127c589f2dc07f6)
+- **Message:** U3: record stale URI dragover regression [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:03:32 UTC.
+- **Files changed:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a handover record for R-U3-3. It states that drop-overlay.dom.test.ts now dispatches a text/uri-list dragover while stale state.dragState is present and asserts defaultPrevented before sending the drop. It records that the current handler's early return means the new assertion is expected to fail without production changes. It then specifies the intended repair: allow supported external payload types through while preserving the internal tdrive-move sentinel in the drop handler. The log reports runs 48329554935 and 48330400975 as still under observation, with frontend checks on ad3fb33 passed and no failures reported yet on e739711.
+- **Root cause / motivation:** Preserve the test-first state and the precise boundary between external URI import and internal row movement for the next session/agent.
+- **Status:** **Documentation/handover only; no behavior fixed.** The dragover guard defect remains open at this commit.
+- **Classification:** Review documentation; test-state recording; drag/drop implementation handover.
+- **Pros:** Records the exact new assertion and cautions against breaking internal move handling when fixing external payload acceptance.
+- **Cons / risks:** Workflow statuses are transient agent-log snapshots and were not independently retrieved in this audit. The new dragover test has not yet been shown passing.
+- **Tests / validation:** [skip ci]. No source or test file changed. The stated CI run statuses are attributed to the log, not independently verified.
+- **Follow-up:** #621 is the next source commit in the verified sequence. Inspect the production dragover fix and any added MIME-type/internal-move tests; maintain manual WKWebView/WebKitGTK delivery as separately unverified.
