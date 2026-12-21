@@ -8018,3 +8018,82 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** extractArchiveToWorkspace uses a path-based os.Lstat/SameFile precheck, then downstream extraction writes through path-based file operations; if the cache path is replaced or the mount disappears after that precheck, there may be a time-of-check/time-of-use window before/during file creation. The identity-safe deferred removal protects against deleting a replacement directory but does not itself pin every extraction write. This needs a targeted race/unmount audit. Also, each archive gets a separate workspace; imports with many archives can hold several plaintext workspaces until the shared upload flush completes, so aggregate disk usage and cleanup under repeated failures/cancellation need coverage.
 - **Tests / validation:** No test file changes in this implementation commit; it relies on #604's test-first Go regressions. The agent log states no local tests were run and SPEC-MATRIX W-B2 is partial pending exact-head CI run 376. The only described prior run 375 was on #596, not this commit; the Actions connector returned 404 for 48322935188 in this audit. No passing result is claimed for #605.
 - **Follow-up:** Add/run tests for multiple archives in one import, extraction failure/raw-archive fallback, cancellation after some archives are staged, cache-volume identity changing during extraction, workspace replacement after the initial Lstat, and safe cleanup after fatal/task-flush errors. Verify run 376 on the exact #605-containing head before marking W-B2 resolved.
+
+## Commit #606 — test removal of a staged browser File from the mixed review modal
+
+- **SHA:** [9b19cc600664cf5651cd80be2ed5abef9517abf2](https://github.com/silicon-valley-mafia/TDrive/commit/9b19cc600664cf5651cd80be2ed5abef9517abf2)
+- **Message:** C-U3-7: test removing staged files from review
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:36:42 UTC.
+- **Files changed:** frontend/src/ui/modals/url-import-modal.dom.test.ts; .review/AGENT-LOG.md.
+- **Code changes:** Adds a mounted DOM test with one staged File row and one URL row. It opens the mixed review modal, locates the staged File's Remove button by its accessible label, clicks it, waits for the UI update, and asserts the File row disappears while the URL remains. It then clicks Queue and asserts onConfirm receives only the URL row. The agent log records this as separate coverage from the existing URL-row removal test.
+- **Root cause / motivation:** The mixed modal has two removal paths: URL text rows are removed from the manually entered URL list, while staged browser Files/data URIs are removed from the modal's stored payload. The earlier modal test covered URL removal but did not prove that a staged File can be independently removed before confirmation.
+- **Status:** **Test coverage added; staged-source cleanup is not proven by this test.** It verifies the modal payload and confirmation result, not that the underlying browserFileReviewSources map releases the removed File reference.
+- **Classification:** Frontend regression test; mixed modal item removal; staged File selection.
+- **Pros:** Exercises the mounted modal and ensures the removed File is not passed to confirmation while an unrelated URL remains queued.
+- **Cons / risks:** Uses a synthetic stage token and does not test the production transfer-session cleanup path. It also does not test data-URI removal, although data URIs share the same staged branch.
+- **Tests / validation:** The subject has no [skip ci] marker. The agent log associates run 48325124145 with this head and reports typecheck/lint passed but Vitest had three failures in other cases (URL-only summary and preference leakage). The Actions run was not independently verified in this audit; no local Vitest run was performed.
+- **Follow-up:** #608 fixes the two reported frontend failures. Later commits should verify that removing staged rows also releases their source-map entries.
+
+## Commit #607 — add multiple-archive lifetime and raw-fallback cleanup tests for W-B2
+
+- **SHA:** [516d514fb616d0e4985179a6b123090a6abdc9a7](https://github.com/silicon-valley-mafia/TDrive/commit/516d514fb616d0e4985179a6b123090a6abdc9a7)
+- **Message:** test: cover archive workspace lifetime and fallback cleanup [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:39:12 UTC.
+- **Files changed:** backend/services/file/import_test.go; backend/services/file/import_batch_test.go; .review/AGENT-LOG.md; .review/SPEC-MATRIX.md.
+- **Code changes — multiple archives:** Adds TestRunImportMultipleArchivesKeepWorkspacesThroughUploadFlush. It selects a custom cache base, enables TDRIVE_CACHE_TRACE, builds two ZIPs, imports both with extraction enabled, and requires two uploaded files. It parses archive-import-workspace log lines, requires exactly two workspace events under the selected cache root, and asserts no tdrive-import-* child remains after import. This checks that each archive gets a workspace and both workspaces survive until the shared upload flush consumes the extracted paths.
+- **Code changes — fallback cleanup:** Extends the existing corrupt-archive/raw-file fallback test with a selected-cache override and calls assertNoArchiveImportWorkspaces after RunImport. The helper enumerates the selected cache directory and flags any tdrive-import-* child, checking cleanup when extraction fails and the original archive is uploaded as a file.
+- **Tracker changes:** Updates SPEC-MATRIX W-B2 to include multiple-archive-through-flush and raw-fallback cleanup tests. Agent log records this as code commit 3/4 in the W-B2 batch.
+- **Root cause / motivation:** #605 replaced one shared OS-temp root with per-archive workspaces. Multiple queued extracted files must remain readable until upload flush, and the raw-archive fallback must clean the unused extracted workspace.
+- **Status:** **Additional test coverage added; no production behavior changed.** Passing status is not established by the test addition alone.
+- **Classification:** Backend regression tests; multi-archive lifecycle; upload-flush retention; cleanup on raw-archive fallback; audit-matrix update.
+- **Pros:** Tests multiple workspace creation, uploaded result count, telemetry placement and aggregate cleanup; covers fallback separately from successful extraction.
+- **Cons / risks:** Does not simulate partial upload failure, cancellation, workspace replacement or cache-volume loss after workspace creation. Cleanup scans for the known workspace prefix.
+- **Tests / validation:** [skip ci]. Adds Go tests; no local Go commands were run. Run 375 / 48322935188 cited in the agent log is a partial W-B1 result on #596, not W-B2 validation; it was not independently retrieved.
+- **Follow-up:** #609 adds cancellation cleanup coverage. W-B2 remains partial pending exact-head CI and a focused bug hunt.
+
+## Commit #608 — preserve URL-specific failure summaries and isolate the persisted drop preference in tests
+
+- **SHA:** [a788c61ddf0a2506a653b3a6334e8bb6e05e8950](https://github.com/silicon-valley-mafia/TDrive/commit/a788c61ddf0a2506a653b3a6334e8bb6e05e8950)
+- **Message:** C-U3-7: preserve URL summaries and isolate drop preference tests
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:41:17 UTC.
+- **Files changed:** frontend/src/modules/transfers.dom.test.ts; frontend/src/modules/transfers.ts; .review/AGENT-LOG.md.
+- **Code changes — test isolation:** Transfer DOM test beforeEach now removes tdrive.dropped-paste-mode.v1 from localStorage, preventing a previous test's persisted immediate preference from leaking into later cases that expect review mode.
+- **Code changes — source classification:** BrowserImportItem gains sourceKind with url, file or data-uri variants. URL review items, staged/immediate Files and data URIs all assign their proper kind.
+- **Code changes — failure notification:** The shared upload queue now tests whether every item in a failed batch has sourceKind url. URL-only batches use the established URL-specific title/body (“Some URL imports failed” and “{failed} of {total} URLs could not be imported.”). Mixed or browser-byte batches use the generic browser-import summary.
+- **Root cause / motivation:** The agent log attributes three failures in run 48325124145: one URL-only failure test received browser-item wording, and two later tests inherited a persisted immediate-mode preference and unexpectedly skipped review. Queue unification caused the summary regression; localStorage persistence made tests order-dependent.
+- **Status:** **Both reported frontend defects addressed in source.** The notification branch now distinguishes URL-only from mixed/browser batches and test setup resets the persistent preference. A subsequent run is required to verify both.
+- **Classification:** Bug fix; test isolation; failure-notification regression; source classification in the shared upload queue.
+- **Pros:** Restores accurate URL-specific error reporting while preserving general mixed-item messaging; decouples tests from persisted localStorage state.
+- **Cons / risks:** Array.every() is true for an empty array; the surrounding error branch should guarantee non-empty items. Resetting storage in this test suite does not itself test persistence; other tests must continue to cover that behavior.
+- **Tests / validation:** No [skip ci] marker. Agent log says runs 48325978725 (#606) and 48326924551 (#608) were queued within two code commits due to missing skip markers. It reports run 48325124145 with typecheck/lint passing, Vitest 2,532 pass / 3 fail, Browser/Generated bindings/Static/Android/race and Windows pass, Ubuntu AppImage smoke failed due to a security-mirror 404 for dbus packages, and Darwin/iOS/WebKit queued. These are attributed agent-log snapshots; the Actions records were not independently retrievable here. No local frontend tests were run.
+- **Follow-up:** Verify a later exact-head CI run passes the URL-specific summary and preference-isolation tests. Distinguish external package-mirror failures from source failures.
+
+## Commit #609 — add a cancellation regression for archive workspace cleanup
+
+- **SHA:** [bb3304f9e487fba21ee9213683a409d34b39a940](https://github.com/silicon-valley-mafia/TDrive/commit/bb3304f9e487fba21ee9213683a409d34b39a940)
+- **Message:** test: cover archive workspace cleanup on cancellation
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:41:27 UTC.
+- **Files changed:** backend/services/file/import_test.go; .review/SPEC-MATRIX.md; .review/AGENT-LOG.md.
+- **Code changes:** Adds TestRunImportArchiveCancellationRemovesWorkspace. The test selects a custom cache base and enables staging trace, creates a ZIP, injects a cancellable context, and overrides CreateFolder to cancel after the archive folder-creation callback is reached. It requires RunImport to return context.Canceled, verifies folder creation was reached, checks the fake Telegram client sent no files, requires an import_complete event, checks exactly one archive-import-workspace telemetry entry under the selected cache root, and asserts no tdrive-import-* directory remains. SPEC-MATRIX W-B2 now includes selected-cache, fail-closed, multiple-archive, raw-fallback and cancellation-cleanup coverage.
+- **Root cause / motivation:** #605 retains cache workspaces until delayed upload flush and defers identity cleanup at RunImport scope. Cancellation after workspace creation must not leave plaintext archive entries behind or continue sending extracted files.
+- **Status:** **Cancellation cleanup regression added; production implementation unchanged.** The test covers one cancellation point after workspace creation and before traversal/upload proceeds; it does not establish every cancellation window.
+- **Classification:** Backend regression test; cancellation; temporary plaintext workspace cleanup; SPEC-MATRIX update.
+- **Pros:** Verifies no Telegram payload is sent, checks import_complete, and asserts workspace telemetry plus cleanup rather than only the returned error.
+- **Cons / risks:** Cancellation is injected in the archive-root CreateFolder callback; it does not cancel during extraction streaming, nested traversal, partial upload, or a volume/path swap. Those need separate fault-injection coverage.
+- **Tests / validation:** No [skip ci] marker; agent log says this is code commit 4/4 and the W-B2 CI-triggering push. Run 375 / 48322935188 is a W-B1 run on #596, not validation of #609. No local Go tests were run.
+- **Follow-up:** Inspect exact run 376 for W-B2 and add tests for cancellation during extraction/upload flush and cache-volume loss after workspace creation.
+
+## Commit #610 — record CI-budget deviation and recovery state after the C-U3-7 test fixes
+
+- **SHA:** [779f9d501481fa48436335de2aba72786616ef26](https://github.com/silicon-valley-mafia/TDrive/commit/779f9d501481fa48436335de2aba72786616ef26)
+- **Message:** U3: record CI budget deviation and latest recovery state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 14:44:12 UTC.
+- **Files changed:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a recovery entry recording the source branch head at a788c61 and an explicit workflow-budget deviation: #606 and #608 were both pushed without [skip ci], causing runs 48325978725 and 48326924551 to be queued within two code commits. It records run 48325124145's frontend/Vitest result (2,532 passed, three failed) and attributes the failures to URL-only summary wording and persisted-preference leakage, both addressed in #608. It also preserves the partial job matrix for #606 and #608 and says the next step is to poll 48326924551 before adding a Svelte destroy-callback closure fix with focused tests.
+- **Root cause / motivation:** Preserve the test failure/correction chronology and make the extra workflow consumption visible rather than presenting it as normal four-code-commit cadence.
+- **Status:** **Documentation/CI handover only; no product behavior changed.** It records a workflow-policy deviation but adds no source or test change.
+- **Classification:** Review documentation; CI process deviation; test-result attribution; session handover.
+- **Pros:** Preserves the exact branch checkpoint, identifies the three Vitest failures and their fixes, and prevents multiple early workflows from being mistaken for a normal budgeted run.
+- **Cons / risks:** The CI statuses are agent-log snapshots. Actions lookups for these run IDs were not independently retrievable in this audit. The branch head in this note is already behind subsequent source commits and must not be treated as the current PR head.
+- **Tests / validation:** [skip ci]. No code changed. The log contains historical workflow claims for runs 48325124145, 48325978725 and 48326924551; no test result is claimed for #610.
+- **Follow-up:** #611 is the next source commit. Inspect the Svelte destroy-callback closure correction and its test, then reconcile CI status on the latest code head rather than carrying forward this historical in-progress snapshot.
