@@ -1454,3 +1454,134 @@ No commit has been documented yet. The section will be populated only after the 
 - **Pros/cons:** Detects stale paths and recreates the workspace, and prevents Close from intentionally deleting a different directory generation. The helper still performs Lstat/SameFile then path-based RemoveAll, leaving a possible replacement window between the check and deletion; an opened-root relative RemoveAll would close that final race. It also relies on identity checks while the workspace path is shared between producer/Close goroutines, so the stored path/FileInfo must be captured consistently.
 - **Tests/validation:** Adds TestVideoThumbnailerRecreatesWorkspaceRemovedByAnotherProcess. Exact-SHA check-runs query returned zero runs.
 - **Follow-up:** Continue with #111; recheck cacheUnavailable and explicit override semantics across CLI, media, file staging and platform-owned cache initializers.
+
+
+## Commit #111 — include media workspace tests in the native desktop CI matrix
+
+- **SHA:** [9c7835cb1e60992b335762785f3bbfff031f490e](https://github.com/silicon-valley-mafia/TDrive/commit/9c7835cb1e60992b335762785f3bbfff031f490e)
+- **Message/date:** ci: test media workspaces on desktop platforms — Deepesh J, 2026-12-01 23:43:10 UTC.
+- **Files:** .github/workflows/ci.yml; two additions and two deletions.
+- **Code changes:** Extends the native Wails build-matrix Go test step from ./backend/datadir and ./backend/thumbnail to include ./backend/media. The job runs on Linux, Windows and macOS, so video-thumbnail workspace lifecycle tests are also exercised natively.
+- **Root cause/motivation:** #110 introduced cross-process removal/recreation behavior for video-thumbnail temp workspaces, whose filesystem semantics are platform-dependent like the custom cache.
+- **Status:** **CI package coverage expansion.**
+- **Classification:** Native Go tests; cross-platform media workspace lifecycle.
+- **Pros/cons:** Expands native coverage to the package containing the new workspace identity/recreation code. Increases per-platform Wails job duration; Windows platform skips still need to be interpreted as skipped cases, not proof of those exact operations.
+- **Tests/validation:** Adds ./backend/media to the CI command; no workflow outcome returned for this exact SHA (zero check runs).
+- **Follow-up:** #112 documents Windows profile/environment boundaries after cache selection was separated from persistent config.
+
+## Commit #112 — document Windows persistent-profile and cache-root boundaries
+
+- **SHA:** [469c74a8498a7e499457d486038eb8f2fd216e7a](https://github.com/silicon-valley-mafia/TDrive/commit/469c74a8498a7e499457d486038eb8f2fd216e7a)
+- **Message/date:** docs: clarify Windows cache profile boundaries — Deepesh J, 2026-12-01 23:43:57 UTC.
+- **Files:** docs/architecture/cache-storage.md; 25 additions.
+- **Code changes:** Adds a Windows profile/process-boundary section. `%APPDATA%` supplies persistent TDrive configuration and therefore the cache-location preference; `%LOCALAPPDATA%` supplies Go's default cache. The GUI-launched daemon inherits the GUI environment and loads the same preference. A separately launched process with a different APPDATA gets a different TDrive config/profile; without a preference it uses the default LOCALAPPDATA cache. If both profiles share LOCALAPPDATA, they may still share disposable cache files even though persistent data and process-lock paths differ. Launchers that require isolation should separate both roots. The text reiterates that an unreadable persistent preference disables cache-dependent operations rather than silently falling back.
+- **Root cause/motivation:** The newly shared GUI/CLI preference loader exposes the distinction between Windows config and cache environment roots; a multi-profile or service launcher could otherwise assume APPDATA also controls cache location.
+- **Status:** **Architecture documentation only.**
+- **Classification:** Windows environment/profile semantics; cache storage documentation.
+- **Pros/cons:** Clarifies that parent environment is inherited at process launch and a child process cannot change its parent's environment. Calls out the subtle case where separate persistent profiles still share LOCALAPPDATA cache storage. Does not implement profile isolation automatically.
+- **Tests/validation:** Documentation-only; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #113 makes the video-thumbnail workspace replacement test portable to filesystems that reuse an inode after deletion.
+
+## Commit #113 — stop requiring a newly recreated thumbnail workspace to have a different inode
+
+- **SHA:** [25446536e2303599a8bdcfddc2e110f400292135](https://github.com/silicon-valley-mafia/TDrive/commit/25446536e2303599a8bdcfddc2e110f400292135)
+- **Message/date:** test: allow filesystem inode reuse for thumbnail workspace — Deepesh J, 2026-12-01 23:46:30 UTC.
+- **Files:** backend/media/video_thumbnails_test.go; seven deletions.
+- **Code changes:** Removes the test's initial os.Lstat/FileInfo capture and the final os.SameFile assertion after the workspace is removed and recreated. The test still requires ensureDir to return a different path and confirms that the replacement path exists as a directory.
+- **Root cause/motivation:** A filesystem may legally reuse an inode number immediately after the old directory is deleted; requiring SameFile to be false can therefore make the recreation test flaky or invalid on filesystems with inode reuse.
+- **Status:** **Test oracle portability correction.** Production workspace identity logic is unchanged.
+- **Classification:** Filesystem test portability; inode reuse.
+- **Pros/cons:** Removes an invalid assumption about inode allocation. It no longer independently asserts that the new directory has a different inode; instead the test validates path recreation and the production code's Lstat/expected identity checks.
+- **Tests/validation:** Updates TestVideoThumbnailerRecreatesWorkspaceRemovedByAnotherProcess; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #114 disables disk thumbnail caching when even the OS-default cache root cannot be resolved.
+
+## Commit #114 — disable disk thumbnails when the default cache root is unavailable
+
+- **SHA:** [cd0bed7524bb4677d33b8d5dc20999c46d9905ea](https://github.com/silicon-valley-mafia/TDrive/commit/cd0bed7524bb4677d33b8d5dc20999c46d9905ea)
+- **Message/date:** fix: disable thumbnails when default cache is unavailable — Deepesh J, 2026-12-01 23:48:35 UTC.
+- **Files:** internal/app/media.go, cache_location_test.go and docs/architecture/cache-storage.md; 27 additions and 7 deletions.
+- **Code changes:** thumbnailCacheDir no longer falls back to a shared `os.TempDir()/TDrive` path when datadir.CacheDir returns an error or empty path. It now returns an empty path for all such errors, keeping the disposable disk thumbnail cache disabled whether the selected removable cache or the OS-default cache cannot be resolved. Adds TestThumbnailCacheDisablesDiskCacheWhenDefaultCacheRootIsUnavailable for Windows LocalAppData, Linux XDG_CACHE_HOME and macOS HOME cases; docs clarify the no-temp-spill rule.
+- **Root cause/motivation:** The previous fallback to a shared system temp directory could place thumbnail data on a different volume when the OS cache root itself was unavailable, contrary to the fail-closed policy already established for explicit custom-cache selections.
+- **Status:** **Disk thumbnail cache now disables instead of spilling to shared temp.**
+- **Classification:** Thumbnail cache fallback policy; default cache availability; docs/tests.
+- **Pros/cons:** Prevents unexpected writes to a shared temp volume and makes failure behavior consistent. It trades cache hit availability for storage-location certainty; callers must tolerate no disk cache path and use non-disk/disabled behavior.
+- **Tests/validation:** Adds TestThumbnailCacheDisablesDiskCacheWhenDefaultCacheRootIsUnavailable, with OS-specific environment setup; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #115 applies persistent-data overlap checks to the OS-default cache path, not only an explicitly selected cache.
+
+## Commit #115 — reject an OS-default cache directory that overlaps persistent TDrive data
+
+- **SHA:** [21ce56cdd06ee5997159bfbe7259a2ab5df8e2b3](https://github.com/silicon-valley-mafia/TDrive/commit/21ce56cdd06ee5997159bfbe7259a2ab5df8e2b3)
+- **Message/date:** fix: reject default cache overlap with persistent data — Deepesh J, 2026-12-01 23:55:20 UTC.
+- **Files:** backend/datadir/datadir.go and datadir_test.go; 101 additions and 1 deletion.
+- **Code changes:** CacheDir now calls resolveDefaultCacheDir when no explicit override exists. The helper obtains os.UserCacheDir and the persistent datadir, rejects lexical overlap between the default TDrive cache child and persistent data, resolves the persistent root, and resolves existing cache-base/cache-child symlink aliases before allowing cache creation. The test covers same root, cache nested inside persistent data and persistent data nested inside cache, using Windows APPDATA/LOCALAPPDATA and Linux XDG_CONFIG_HOME/XDG_CACHE_HOME.
+- **Root cause/motivation:** #57/#104 protect an explicit custom cache from overlapping persistent data, but the OS-default cache could also overlap when a launcher or service manager set Windows APPDATA and LOCALAPPDATA to the same/nested paths or Linux XDG roots to overlapping directories.
+- **Status:** **Default cache now subject to persistent-data separation checks.**
+- **Classification:** Default cache path validation; durable-vs-disposable data separation.
+- **Pros/cons:** Applies the same separation principle to the default cache instead of assuming OS-provided roots are always independent. At this revision, EvalSymlinks is attempted on the cache base and child only if they already exist; a missing final cache child beneath an existing symlink/junction may evade the check. #116 handles existing symlinked prefixes even when descendants are missing.
+- **Tests/validation:** Adds TestDefaultCacheDirRejectsPersistentDataOverlap with same/nested cases on Windows and Linux. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #116 resolves the longest existing prefix so missing child components below a symlink/junction are still checked.
+
+## Commit #116 — detect default-cache overlap through a symlinked parent with missing descendants
+
+- **SHA:** [b9a6a68090b4358605966b9d0e7e66d8269a93dd](https://github.com/silicon-valley-mafia/TDrive/commit/b9a6a68090b4358605966b9d0e7e66d8269a93dd)
+- **Message/date:** fix: detect cache overlap through missing symlink parents — Deepesh J, 2026-12-01 23:56:20 UTC.
+- **Files:** backend/datadir/datadir.go and datadir_test.go; 69 additions and 16 deletions.
+- **Code changes:** Adds resolveExistingPath(path): makes the path absolute, then repeatedly calls EvalSymlinks while walking to the longest existing ancestor. Missing path components are collected and appended to the resolved ancestor in reverse order. resolveDefaultCacheDir uses this for the TDrive default cache child and rejects lexical/canonical overlap with persistent data before any directory creation. Adds TestDefaultCacheDirRejectsMissingChildBelowSymlinkIntoPersistentData, which places XDG_CACHE_HOME under a symlink into the persistent data tree while the final cache path does not yet exist; CacheDir must reject it and never create the missing child.
+- **Root cause/motivation:** #115 could canonicalize a complete cache root only when it existed. A symlinked/junction parent into persistent data followed by a not-yet-created child caused EvalSymlinks on the full cache path to fail with ENOENT and the overlap might not be detected before MkdirAll.
+- **Status:** **Default cache overlap detection now handles missing descendant components.**
+- **Classification:** Symlink/junction canonicalization; path-prefix resolution; persistent-data protection.
+- **Pros/cons:** Resolves the longest existing prefix and reattaches missing suffixes, catching a symlinked parent even when the eventual child is absent. It treats errors other than ENOENT as fatal rather than bypassing the check; broken symlink and platform-specific junction semantics should remain covered independently.
+- **Tests/validation:** Adds TestDefaultCacheDirRejectsMissingChildBelowSymlinkIntoPersistentData; Windows skip because symlink creation may require elevated privileges. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #117 corrects the test target to point its cache symlink at the actual persistent TDrive data directory, not merely the parent base.
+
+## Commit #117 — target the actual persistent data directory in the symlink-overlap test
+
+- **SHA:** [bfc832a1d564906dc23dd727debf2d4dc6ed9c77](https://github.com/silicon-valley-mafia/TDrive/commit/bfc832a1d564906dc23dd727debf2d4dc6ed9c77)
+- **Message/date:** test: target cache symlink into persistent data — Deepesh J, 2026-12-01 23:56:43 UTC.
+- **Files:** backend/datadir/datadir_test.go; five additions and six deletions.
+- **Code changes:** Changes the symlink fixture in TestDefaultCacheDirRejectsMissingChildBelowSymlinkIntoPersistentData to set XDG_CONFIG_HOME first, resolve `dataDir := Dir()`, and make the cache-parent symlink point to that actual persistent TDrive directory. Previously it pointed at the XDG config base parent, which was not the exact target the new overlap check was intended to protect.
+- **Root cause/motivation:** The #116 test fixture's symlink target was one directory level above the actual persistent TDrive data root, weakening the specificity of the regression.
+- **Status:** **Test fixture precision correction only.**
+- **Classification:** Symlink overlap test setup.
+- **Pros/cons:** Ensures the symlink resolves directly into the persistent application-data directory under test. No product behavior changes.
+- **Tests/validation:** Updates the existing symlink-overlap test; exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #118 separates Windows auth-test config and cache roots and adds auth logout tests to the native desktop matrix.
+
+## Commit #118 — isolate Windows auth config/cache test roots and run auth tests natively
+
+- **SHA:** [2da856f8994b92c557f8ad48e97a4bec643505bd](https://github.com/silicon-valley-mafia/TDrive/commit/2da856f8994b92c557f8ad48e97a4bec643505bd)
+- **Message/date:** test: isolate Windows config and cache roots — Deepesh J, 2026-12-02 00:45:10 UTC.
+- **Files:** .github/workflows/ci.yml and backend/auth/logout_test.go; 13 additions and 11 deletions.
+- **Code changes:** Extends the native cache/media test step to run ./backend/auth as well, renaming it “Run native cache, auth logout, and media workspace tests.” In setupConfigDir for auth logout tests, creates separate dataRoot and cacheRoot temp dirs and sets XDG_CONFIG_HOME/HOME/APPDATA to dataRoot and XDG_CACHE_HOME/LOCALAPPDATA to cacheRoot. This avoids triggering the new default-cache-vs-persistent-data overlap guard on Windows, where UserConfigDir resolves from APPDATA and UserCacheDir resolves from LOCALAPPDATA.
+- **Root cause/motivation:** The older auth tests set config and cache environment roots to the same temp directory, which was previously tolerated but is now correctly rejected as a durable-data/cache overlap by #115.
+- **Status:** **Test fixture correction and native auth coverage expansion.**
+- **Classification:** Test environment isolation; native cross-platform Go coverage.
+- **Pros/cons:** Reflects the production distinction between durable config and disposable cache and prevents Windows auth tests from failing setup for the newly enforced safety policy. The broader auth test suite is added to each native Wails runner, increasing CI workload.
+- **Tests/validation:** Updates setupConfigDir and expands the native matrix command to include ./backend/auth. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #119 prevents updater initialization from using its own fallback cache when datadir rejects the OS-default cache due to overlap.
+
+## Commit #119 — disable updater fallback when the default cache path conflicts with persistent data
+
+- **SHA:** [3db96002d827041aac39dd70a63ba3d3edc569f8](https://github.com/silicon-valley-mafia/TDrive/commit/3db96002d827041aac39dd70a63ba3d3edc569f8)
+- **Message/date:** fix: prevent updater cache fallback on path conflicts — Deepesh J, 2026-12-02 00:46:36 UTC.
+- **Files:** internal/app/updates.go and updates_test.go; 44 additions and 4 deletions.
+- **Code changes:** UpdateService.initUpdater now returns without constructing updater.New on any datadir.CacheDir error, not only when CustomCacheConfigured is true. This ensures updater.New cannot independently resolve os.UserCacheDir after datadir has rejected the OS-default cache as unavailable/overlapping persistent data. Adds TestUpdaterDoesNotFallBackWhenDefaultCacheOverlapsPersistentData with Windows and Linux environment setup, requiring updater service to remain nil and no `updates` directory to be created under persistent data.
+- **Root cause/motivation:** #115 makes datadir.CacheDir the policy authority for default cache separation, but initUpdater still allowed updater.New to pick its own OS cache when the datadir lookup failed and no custom marker-backed override was configured.
+- **Status:** **Updater no longer bypasses datadir default-cache validation.**
+- **Classification:** Updater startup; cache fallback prevention; data separation.
+- **Pros/cons:** Makes updater cache ownership consistent with the rest of the app and avoids writes under persistent data when OS config/cache roots overlap. Automatic updates are unavailable until CacheDir succeeds, which is the intended fail-closed result.
+- **Tests/validation:** Adds TestUpdaterDoesNotFallBackWhenDefaultCacheOverlapsPersistentData; skips unsupported OS environment setups. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** #120 adapts the symlink-overlap regression to macOS's actual UserCacheDir location rather than relying on XDG_CACHE_HOME.
+
+## Commit #120 — exercise the default-cache symlink guard using macOS Library/Caches
+
+- **SHA:** [e16237180ea9c60bf8bcd6d22c3b3bb38da565a1](https://github.com/silicon-valley-mafia/TDrive/commit/e16237180ea9c60bf8bcd6d22c3b3bb38da565a1)
+- **Message/date:** test: exercise cache symlink guard on macOS — Deepesh J, 2026-12-02 01:14:06 UTC.
+- **Files:** backend/datadir/datadir_test.go; 28 additions and 6 deletions.
+- **Code changes:** TestDefaultCacheDirRejectsMissingChildBelowSymlinkIntoPersistentData now limits environment-controlled roots to Linux and macOS. It sets the persistent data base through datadir.Set. On macOS it sets HOME, creates Library and makes `Library/Caches` a symlink into the resolved TDrive persistent data directory, matching Go's actual UserCacheDir behavior. On Linux it retains the XDG_CACHE_HOME symlink case.
+- **Root cause/motivation:** macOS ignores XDG_CACHE_HOME for Go's UserCacheDir and uses `$HOME/Library/Caches`; the previous symlink test therefore did not exercise the real default-cache path on Darwin.
+- **Status:** **Platform test fidelity correction.**
+- **Classification:** macOS filesystem semantics; symlink-overlap regression test.
+- **Pros/cons:** Exercises the actual macOS default cache path, not a Linux-specific environment variable that macOS ignores. Tests remain dependent on local symlink privileges and skip where symlink creation is unavailable; they do not prove every APFS/volume configuration.
+- **Tests/validation:** Updates TestDefaultCacheDirRejectsMissingChildBelowSymlinkIntoPersistentData. Exact-SHA check-runs query returned zero runs.
+- **Follow-up:** Continue at #121; verify default-cache and custom-cache overlap guards remain aligned across Windows, Linux and macOS.
