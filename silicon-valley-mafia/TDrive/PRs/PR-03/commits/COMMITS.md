@@ -3657,3 +3657,169 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** No job results for 48353346344 are present here; U3 and P6-12 cannot be called complete on this evidence alone.
 - **Tests / validation:** [skip ci]. No product tests changed in this commit.
 - **Follow-up:** Inspect run 48353346344 and any subsequent source log updates; then continue U3 bug hunt before moving to F1. Apple/WebKit remain unverified until separately demonstrated.
+
+
+## Commit #255 — test external drops bubbling from stale folder-row drag state
+
+- **SHA:** [dcd4cac2c98d1d5cadf8958daf8ecb9ac46def2c](https://github.com/silicon-valley-mafia/TDrive/commit/dcd4cac2c98d1d5cadf8958daf8ecb9ac46def2c)
+- **Message:** U3: test external drops bypass stale folder moves [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:50:27 UTC
+- **Files:** frontend/src/modules/file-list.desktop.dom.test.ts only.
+- **Code changes:** Adds a payload-aware DOM drag helper. Updates internal folder-move tests to send the text/plain tdrive-move sentinel explicitly. Adds a regression where an external File plus non-sentinel text/plain preview URL is dropped on a folder row while stale state.dragState exists; the file-list handler must not prevent the event, call canDropOnFolder/performDropMove, or stop the event from bubbling to the window importer.
+- **Root cause / motivation:** File-list folder drop handler claimed any event when stale dragState existed, so it could consume external drops before the shared window-level browser importer.
+- **Status:** **Test-first regression.** Existing production code still fails until #258 adds a sentinel check.
+- **Classification:** Regression test; drag-and-drop event propagation; stale internal state.
+- **Pros:** Tests the real conflict between stale app state and external browser payload; explicitly checks window bubbling.
+- **Cons / risks:** Initial case covers File + preview text on drop; external URI-list/plain-URL dragover and private marker follow in #261–#263.
+- **Tests / validation:** [skip ci], code commit 1/4 after run 48353346344. No local DOM test run claimed.
+- **Follow-up:** #258 guards the drop handler; later tests harden dragover and require an explicit private MIME marker.
+
+## Commit #256 — reviewer flags recurring upstream AppImage apt-index failure
+
+- **SHA:** [bad0906596f39cc7393a7c9e37ca3b5278cb30cb](https://github.com/silicon-valley-mafia/TDrive/commit/bad0906596f39cc7393a7c9e37ca3b5278cb30cb)
+- **Message:** review: recurring AppImage smoke apt 404 - ask for retry hardening [skip ci]
+- **Author/date:** silicon-valley-mafia — 2026-12-09 16:50:54 UTC
+- **Files:** .review/REVIEW.md only.
+- **Code changes:** Adds a reviewer note that run 48351341134 had green frontend, Browser, race, binding, static and Android/Windows checks, but Linux AppImage smoke failed during Docker apt install because security.ubuntu.com returned 404 for pinned Ubuntu package versions (libdbus-1-3, dbus, dbus-x11). The AppImage itself built. Reviewer proposes bounded apt retries/fresh index and asks this to be a small environment-hardening change if the smoke Dockerfile belongs in this PR; also notes superseded runs cancelled to free Mac capacity.
+- **Root cause / motivation:** Repeated external package mirror 404s caused avoidable red CI runs and reviewer overhead.
+- **Status:** **Review/process note only; no CI config or product changes.** #257 verifies .github/appimage-smoke.Dockerfile is identical to master and keeps it out of this feature PR pending owner decision.
+- **Classification:** Reviewer feedback; CI infrastructure/environment issue; scope-control note.
+- **Pros:** Gives reproducible failure context and a concrete mitigation suggestion while distinguishing a successful AppImage build from the failed smoke container setup.
+- **Cons / risks:** The suggested Dockerfile change may be out of scope because the file is upstream-identical; package mirror availability remains an external CI dependency.
+- **Tests / validation:** [skip ci]. No tests changed. The CI evidence is stated in the reviewer note.
+- **Follow-up:** #257 compares the smoke Dockerfile blob with master and records the owner-scope question; no change should be inferred from the proposed snippet.
+
+## Commit #257 — record stale folder-drop defect and upstream-owned smoke issue
+
+- **SHA:** [a52e3f1f7ae25144212573f941c6717e8c1b6c2f](https://github.com/silicon-valley-mafia/TDrive/commit/a52e3f1f7ae25144212573f941c6717e8c1b6c2f)
+- **Message:** U3: record stale folder drop and upstream smoke scope [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:53:47 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records the 16:55 UTC reviewer note and verifies .github/appimage-smoke.Dockerfile is byte-identical to master at base d1f8b257f2aecebbbc2da542b2f4d17df86d3c24 (blob b2a2c213...). No unrelated infrastructure change is introduced. Records run 48351341134 on #246 with frontend/Go, Browser, race, Android, bindings, static and Windows successful; Linux AppImage smoke failed only due external apt 404; Darwin/iOS/WebKit queued. Also records run 48353346344 on #253 with bindings and Android successful, other core lanes active, Apple/WebKit queued, and no failures at that poll.
+- **Root cause / motivation:** Preserve new reviewer feedback and document the U3 folder-row stale-drag issue without expanding scope into inherited CI infrastructure.
+- **Status:** **Documentation only.** Starts a new 4-code-commit folder-row batch with #255.
+- **Classification:** CI evidence; reviewer handover; defect-tracking note.
+- **Pros:** Separates external CI infrastructure failure from product defects and keeps platform-queued states explicit.
+- **Cons / risks:** #533 run status was only a point-in-time poll; not all jobs had finished. The AppImage issue remains unresolved upstream.
+- **Tests / validation:** [skip ci]. No product tests changed.
+- **Follow-up:** #258 guards folder drops; #261 adds URI-list/plain-URL and internal marker coverage; do not fold AppImage Dockerfile changes into PR without owner approval.
+
+## Commit #258 — require the internal row-move sentinel for folder drops
+
+- **SHA:** [1d42cf6350cc2b755c367640a5ad7119a6476b6c](https://github.com/silicon-valley-mafia/TDrive/commit/1d42cf6350cc2b755c367640a5ad7119a6476b6c)
+- **Message:** U3: require row-move sentinel for folder drops [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:55:11 UTC
+- **Files:** frontend/src/modules/file-list.ts only.
+- **Code changes:** handleListDrop now returns unless dataTransfer.getData('text/plain') equals 'tdrive-move' and state.dragState is present. Adds a comment explaining that stale row selection must not consume external browser File/URL drops. Internal test fixtures are updated by #255 to carry the sentinel.
+- **Root cause / motivation:** Fixes the test-first bug in #255. Stale app drag state is not enough to claim that an incoming drop is an internal folder move.
+- **Status:** **Initial production guard implemented.** Later #263 strengthens it with a private MIME marker and validates that marker's value.
+- **Classification:** Bug fix; drag/drop source discrimination; stale state safety.
+- **Pros:** Prevents most ordinary external drops from being treated as internal moves and leaves their event available to bubble.
+- **Cons / risks:** The public text/plain sentinel is not strong proof of app origin; an external payload could coincidentally contain the same text. Dragover was not yet guarded by this change.
+- **Tests / validation:** [skip ci], code commit 2/4. #255 adds the failing external drop test; no local test output claimed.
+- **Follow-up:** #261 expands dragover/drop cases and adds private marker expectations; #263 implements the marker.
+
+## Commit #259 — record first folder-row sentinel guard and environment scope
+
+- **SHA:** [d8dc89f120d3d55500e7a96e3481a3ca1e041092](https://github.com/silicon-valley-mafia/TDrive/commit/d8dc89f120d3d55500e7a96e3481a3ca1e041092)
+- **Message:** U3: record folder-row sentinel fix and AppImage scope [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:55:49 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #255 as the external File folder-row bubbling regression and #258 as the text/plain sentinel guard. Confirms the AppImage smoke Dockerfile is byte-identical to master and no CI infrastructure change was made. Records #253 run 48353346344 with frontend, Browser, race, bindings, Android, static/vulnerability and Windows successful, Linux package/smoke and Windows package active at that poll, and Apple jobs queued.
+- **Root cause / motivation:** Update the test/fix handover and CI snapshot before continuing the batch.
+- **Status:** **Documentation only.**
+- **Classification:** CI handover; implementation log; scope management.
+- **Pros:** Clearly distinguishes exact completed checks from active/queued lanes and records the no-change decision on upstream-owned smoke infrastructure.
+- **Cons / risks:** Run 48353346344 was not yet terminal at this commit's poll; no full cross-platform completion claim is justified here.
+- **Tests / validation:** [skip ci]. No product tests changed.
+- **Follow-up:** #260 refreshes the rolling batch note; #261 adds URI-list/plain-URL and private marker assertions.
+
+## Commit #260 — record row-move sentinel continuation and next test scope
+
+- **SHA:** [b63150cf7a3659d4de9a96dcf9976d5d94411f53](https://github.com/silicon-valley-mafia/TDrive/commit/b63150cf7a3659d4de9a96dcf9976d5d94411f53)
+- **Message:** U3: record private row-drag marker continuation [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 16:59:06 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records a clean head at #258, the 2/4 code-commit batch state, and the next step to add URI-list/plain-URL folder-row bubbling plus dragover coverage. Repeats the exact CI state for run 48353346344 and the upstream-identical AppImage Dockerfile decision.
+- **Root cause / motivation:** Maintain the four-code-commit cadence and preserve the remaining regression scope.
+- **Status:** **Documentation only.** Run 48353346344 is recorded as frontend, Browser, race, bindings, Android, static and vulnerability green; Linux and Windows jobs active; Apple/WebKit queued.
+- **Classification:** Process handover; CI evidence.
+- **Pros:** Keeps code batch count and next test explicit.
+- **Cons / risks:** Does not add the missing URI-list-only folder drop or dragover checks itself; Apple/WebKit remain unverified.
+- **Tests / validation:** [skip ci]. No product tests changed.
+- **Follow-up:** #261 adds broad external payload tests and private marker fixtures; #262 records the resulting batch status.
+
+## Commit #261 — test that only private-marked internal drags claim folder rows
+
+- **SHA:** [9fb06efb13ecc04cc1333b12f950057c33b4cf6b](https://github.com/silicon-valley-mafia/TDrive/commit/9fb06efb13ecc04cc1333b12f950057c33b4cf6b)
+- **Message:** U3: require private marker for internal folder drags [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:03:19 UTC
+- **Files:** frontend/src/modules/file-list.desktop.dom.test.ts only.
+- **Code changes:** Extends the drag helper to accept a DataTransfer-like object. Adds external dragover cases for Files, text/uri-list and plain URL; none may call folder permission/highlight logic with stale dragState. Adds URI-list and plain-URL folder-drop bubbling checks. Updates all positive internal dragover/drop fixtures to carry application/x-tdrive-row-move plus text/plain: tdrive-move, and asserts dragstart writes both formats.
+- **Root cause / motivation:** The #258 text/plain-only check was insufficient as an origin discriminator, and external dragovers could still be claimed/highlighted before drop.
+- **Status:** **Test-first coverage.** The private marker is expected by positive tests but production only gains it in #263.
+- **Classification:** Regression tests; DnD source authentication; event routing.
+- **Pros:** Covers File, URI-list and plain-URL external payloads on both hover and drop; asserts the internal drag-start contract.
+- **Cons / risks:** A synthetic DataTransfer does not establish native behavior of every browser/WebView; marker interoperability needs platform testing.
+- **Tests / validation:** [skip ci], code commit 3/4. No local test output claimed.
+- **Follow-up:** #263 implements the private marker and its checks; #262 records the CI snapshot and batch position.
+
+## Commit #262 — record folder-drag marker CI handover
+
+- **SHA:** [df4030a98717dab2179ab53fd41edb91af18723b](https://github.com/silicon-valley-mafia/TDrive/commit/df4030a98717dab2179ab53fd41edb91af18723b)
+- **Message:** U3: record folder drag marker CI handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:05:33 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #255, #258 and #261 as the 3/4 code batch: external File-folder drop regression, text/plain sentinel guard, and broader external File/URI-list/plain-URL dragover/drop tests with private marker expectations. Records run 48353346344 as terminal for core lanes: frontend, Browser contracts, targeted race, generated bindings, static/vulnerability, Android, Linux Wails/AppImage and Windows Wails all successful; iOS, Darwin and WebKit remained queued, not passed. It notes the previous #246 run's Linux smoke failure was external apt 404 and the newer Linux run passed.
+- **Root cause / motivation:** Capture CI outcome and prepare the final code change without exceeding the owner-imposed four-code-commit cadence.
+- **Status:** **Documentation only.** Core Windows/Linux and test lanes green at the cited run; Apple/WebKit still queued.
+- **Classification:** CI evidence; process handover.
+- **Pros:** Explicit terminal status for core checks and distinguishes still-queued platforms.
+- **Cons / risks:** Apple/WebKit jobs are not proven; CI is not the same as real native OS/WebView verification.
+- **Tests / validation:** [skip ci]. No product tests changed.
+- **Follow-up:** #263 is the final 4/4 code commit and should trigger run 48357535634 on its exact SHA.
+
+## Commit #263 — add a private MIME marker for internal row moves
+
+- **SHA:** [d5dd6782de557e45185789ae9e938522fe29294d](https://github.com/silicon-valley-mafia/TDrive/commit/d5dd6782de557e45185789ae9e938522fe29294d)
+- **Message:** U3: mark internal row drags with a private MIME type
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:06:36 UTC
+- **Files:** frontend/src/modules/file-list.ts only.
+- **Code changes:** Adds INTERNAL_ROW_DRAG_TYPE application/x-tdrive-row-move, marker value 1, and text sentinel tdrive-move. Row dragstart now writes both the existing text/plain sentinel and the private MIME marker. hasInternalRowDragMarker checks the DataTransfer type list case-insensitively. List dragover now requires state.dragState and the private type; list drop requires state.dragState plus both the private marker value and text sentinel. Drop-overlay continues to rely on the existing text/plain sentinel.
+- **Root cause / motivation:** Resolves two problems: external dragovers were still claiming folder targets, and text/plain alone could be spoofed/coincidentally match. A private type/value pair better distinguishes TDrive row moves.
+- **Status:** **Production fix implemented.** First exact-head CI later exposed a fixture typing issue in #265, which is a test-only TypeScript correction.
+- **Classification:** Bug fix; DnD source discrimination; internal marker protocol.
+- **Pros:** Checks both drag type and payload value; preserves compatibility with drop-overlay's plain-text sentinel; external browser payloads no longer win solely because app dragState is stale.
+- **Cons / risks:** Custom MIME transfer formats may be filtered or transformed by some native browser/WebView/OS drag bridges; confirm actual dragstart/drop delivery on supported platforms. The helper's Array.from(types) assumes a readable DataTransfer types collection.
+- **Tests / validation:** Code commit 4/4, intentionally omits [skip ci], triggering run 48357535634 on the exact SHA. #261 contains the positive and negative DOM regressions. No local test result claimed.
+- **Follow-up:** #264 records initial workflow status; #265 fixes TypeScript inference in the new test fixtures; verify CI on the corrected head.
+
+## Commit #264 — record private row-marker CI trigger
+
+- **SHA:** [3e99ec5ab05aa1a15b3212d95e4a4dddb546a347](https://github.com/silicon-valley-mafia/TDrive/commit/3e99ec5ab05aa1a15b3212d95e4a4dddb546a347)
+- **Message:** U3: record private row-drag marker CI handover [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:07:42 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records run 48357535634 triggered on exact SHA d5dd678 after the 4/4 code commit. Initial poll had frontend, Browser, race, bindings, static, Android, Linux and Windows active; Darwin/iOS/WebKit queued. It records run 48353346344 on #253 core lanes green (including Linux/Windows), Apple/WebKit queued.
+- **Root cause / motivation:** Preserve the workflow trigger and distinguish the previous complete core run from the newly started marker-validation run.
+- **Status:** **Documentation only.** This is a point-in-time poll, not a passing result for run 48357535634.
+- **Classification:** CI handover; process log.
+- **Pros:** Records exact run and commit association.
+- **Cons / risks:** No terminal results are in this entry; a following compile/type failure is described by #265.
+- **Tests / validation:** [skip ci]. No test or product code changed.
+- **Follow-up:** #265 corrects the TypeScript fixture shape after the run found a compile-time inference issue; inspect the subsequent CI run before treating the batch as green.
+
+## Commit #265 — give mixed drag payload fixtures explicit TypeScript types
+
+- **SHA:** [2efb0d85c3118d899a2b016d5d1566a874521207](https://github.com/silicon-valley-mafia/TDrive/commit/2efb0d85c3118d899a2b016d5d1566a874521207)
+- **Message:** U3: type external drag payload test fixtures [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 17:10:01 UTC
+- **Files:** frontend/src/modules/file-list.desktop.dom.test.ts only.
+- **Code changes:** Adds the explicit fixture type { types: string[]; values: Record<string, string> }[] to the two mixed payload arrays used by external dragover and drop tests. No behavior or production code changes.
+- **Root cause / motivation:** The exact-head CI run on #263 inferred optional undefined properties for missing DataTransfer formats in heterogeneous object literals; this caused a TypeScript error. Explicit fixture typing keeps absent MIME payload values represented by an empty record.
+- **Status:** **Test-only compile correction.** It does not modify the drag/drop marker implementation.
+- **Classification:** TypeScript test-fixture fix; CI correction.
+- **Pros:** Narrows fixture shape to the intended data contract and avoids widened optional properties.
+- **Cons / risks:** This fixes compile-time inference only; it does not demonstrate the full exact-head test/CI suite passed after the change.
+- **Tests / validation:** [skip ci], beginning of the next code batch after #263's CI trigger. The commit message records the first run finding; no independent local test execution claimed.
+- **Follow-up:** Inspect the post-#265 CI record in later commits; ensure the original marker tests, dragover bubbling and drop bubbling all pass.
