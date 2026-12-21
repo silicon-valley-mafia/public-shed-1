@@ -19,7 +19,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | #1 | [PR-01/](PR-01/) | 35 | 35 | Complete |
 | #2 | [PR-02/](PR-02/) | 522 | 522 | Complete |
 | #3 | [PR-03/](PR-03/) | 423 | 423 | Complete |
-| #4 | [PR-04/](PR-04/) | 1,079* | 898 | In progress |
+| #4 | [PR-04/](PR-04/) | 1,079* | 1,078 (1 unmatched) | In progress |
 | #5 | [PR-05/](PR-05/) | Pending | Pending | Pending |
 | #6 | [PR-06/](PR-06/) | 7 | 7 | Complete |
 | #7 | [PR-07/](PR-07/) | Pending | Pending | Pending |
@@ -35,7 +35,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | #17 | [PR-17/](PR-17/) | Pending | Pending | Pending |
 | #18 | [PR-18/](PR-18/) | Pending | Pending | Pending |
 
-* PR #4's 1,079 count is verified by comparing the exact base and head: GitHub reports ahead_by=1079, total_commits=1079, and the merge base equals the recorded base SHA. Re-run the comparison if the head changes.
+* PR #4's exact base/head compare reports 1,079 commits ahead. The commit ledger currently has 1,078 contiguous, unique numbered records ending at the head SHA; one compare-entry SHA is still unmatched, so the documentation is deliberately marked in progress. Re-run and reconcile the compare list before declaring completion.
 
 See [PROJECT-TRACKER.md](PROJECT-TRACKER.md) for the cross-session checkpoint and [METHODOLOGY.md](METHODOLOGY.md) for the required commit template.
 

@@ -9,9 +9,9 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 - Destination: `silicon-valley-mafia/public-shed-1`, branch `main`, under `silicon-valley-mafia/TDrive/PRs/`.
 - Source: `silicon-valley-mafia/TDrive`, branch `master`; source remains read-only for this documentation task.
 - Completed audits: PR #1 (35/35), PR #2 (522/522), PR #3 (423/423), and PR #6 (7/7).
-- In progress: PR #4. The destination commit ledger contains records #1–#898. This checkpoint extends the previous #720 checkpoint through #898, including parallel parent branches. Last inspected source commit: #898, `ff5c0f9661d9f630706da97009007fa49eb0f524`. Next source commit #899: `4d58656496fac000e28a4310253ba89978a87bd6`.
-- Live PR #4 metadata at this checkpoint: base `master` at `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`; head `integration/pr2-pr3` at `aa116db5aac68eb72e04f0a2c99f4c89200811dd`; 1,079 commits, 663 changed files, +90,198/−2,458; open, unmerged, not draft and marked mergeable. The exact base-to-head compare returned `ahead_by=1079`, `total_commits=1079`, and a merge base equal to the recorded base SHA; the count is verified for this head.
-- PR #4 deep analysis remains an interim architecture/status summary. Commit-level records run through #898 / 1,079; 181 commits remain to be inspected and documented. Earlier ledger entries were not all independently re-audited in this session.
+- In progress: PR #4. The destination commit ledger now contains 1,078 contiguous, uniquely SHA-labelled numbered records (#1–#1078), ending at the live PR head `aa116db5aac68eb72e04f0a2c99f4c89200811dd`. This checkpoint extends the previous #898 checkpoint through #1078, including parallel parent branches. The compare inventory still reports 1,079; one compare-list SHA is unmatched to the numbered ledger, so no #1079 record is invented until it is identified.
+- Live PR #4 metadata at this checkpoint: base `master` at `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`; head `integration/pr2-pr3` at `aa116db5aac68eb72e04f0a2c99f4c89200811dd`; 1,079 commits, 663 changed files, +90,198/−2,458; open, unmerged, not draft and marked mergeable. The exact base-to-head compare returned `ahead_by=1079`, `total_commits=1079`, and the expected merge base. The numbered ledger has 1,078 entries; one SHA-level mismatch remains under reconciliation.
+- PR #4 deep analysis remains an interim architecture/status summary. Commit-level records run through #1078, which is the current head SHA. The compare count is 1,079; one compare SHA remains unmatched to the numbered ledger. Earlier ledger entries were not all independently re-audited in this session.
 - CI limitation: historical Actions statuses in the source history are attributed to AGENT-LOG/REVIEW snapshots unless independently retrieved terminally. This documentation pass did not independently verify terminal all-platform results for the #721–#898 URL-import, Archive, import-tools or Storage changes. Many commits are `[skip ci]` or empty CI triggers; neither is evidence of a pass. No local Go, frontend, race, build or Wails-generation tests were run in this documentation pass.
 - Outstanding after PR #4: PR #5 and PR #7–#18. PR #5 is a closed, unmerged, draft scratch timing baseline for PR #3; it must not be treated as an integration PR.
 - PR #3's later completion entry and its 423-heading ledger supersede the stale earlier checkpoint below. Its final audit count is 423/423, not 112/423.
@@ -40,7 +40,7 @@ Document every commit in fork PRs #1–#18 with a deep analysis per PR and detai
 | #1 | `727859742a5fb217bc80ed8018e73d85521413ee` | 35 | Complete |
 | #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 522/522 diff-audited; complete |
 | #3 | `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` | 423 | 423/423 diff-audited; complete |
-| #4 | `aa116db5aac68eb72e04f0a2c99f4c89200811dd` | 1079 | 898/1079 documented; count and merge base verified; in progress |
+| #4 | `aa116db5aac68eb72e04f0a2c99f4c89200811dd` | 1079 | 1078 uniquely numbered records; one compare-entry mismatch under reconciliation |
 | #5 | `44fd5662d66da797778df3a58a6f1a14f37856a1` | 423 | Not started; scratch timing baseline for #3 |
 | #6 | `f326ed332eb84fd7de4fc7455a11306ffc729b96` | 7 | Complete |
 | #7 | `e996883b3bc883ed0d43fb16c09762ab19704d5b` | 953 | Not started; CI-only check, fast-forwarded integration/pr2-pr3 |

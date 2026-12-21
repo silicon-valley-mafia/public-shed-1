@@ -1,15 +1,15 @@
 # PR #4 — commit-by-commit documentation
 
 - **Source PR:** https://github.com/silicon-valley-mafia/TDrive/pull/4
-- **Audit status:** Not started.
-- **Commit inventory:** Pending retrieval from the GitHub compare endpoint; no count is assumed here.
+- **Audit status:** In progress; numbered records #1–#1078 have been written. The final numbered record is the live PR head SHA.
+- **Commit inventory:** GitHub's exact base-to-head compare reports 1,079 commits ahead. The numbered ledger has 1,078 contiguous entries with distinct SHA labels; one compare-entry SHA remains unmatched and must be reconciled before the audit is marked complete.
 
 ## Audit policy
 Every commit in the verified compare series will receive an individual record with its full SHA, subject, author/date when available, source link, files changed, behavior-level code changes, motivation/root cause (distinguishing stated from inferred), fixed/partially fixed/unfixed/unverified status, classification, pros/cons, test and CI evidence, and relationship to later commits. Missing or truncated evidence will be stated explicitly.
 
 ## Commit records
 
-No commit has been documented yet. The section will be populated only after the source commit inventory and actual diffs are retrieved.
+The numbered commit records below document the source history in sequence. The compare-count discrepancy described above remains open; do not infer full inventory closure from the presence of the head commit as #1078.
 
 
 ## Commit #1 — add a desktop-configurable cache location
@@ -15539,7 +15539,7 @@ No commit has been documented yet. The section will be populated only after the 
 
 ## Commit #1074 — fix pending DAV creates, post-commit hard delete, Android picker identity and notification actions
 
-- **SHA:** [05b5435378ec766fadf4dbeae2aba6f14f27396f](https://github.com/silicon-valley-mafia/TDrive/commit/05b5435378ec766fadf4dbeae2aba6a14f27396f)
+- **SHA:** [05b5435378ec766fadf4dbeae2aba6f14f27396f](https://github.com/silicon-valley-mafia/TDrive/commit/05b5435378ec766fadf4dbeae2aba6f14f27396f)
 - **Parent:** cbc8692236fdf06eaa2960df69e1280b84110673 (#1073).
 - **Message:** fix: pending mount creates, hard delete after commit, Android pick ids and notification actions, strict channels e2e
 - **Author/date:** silicon-valley-mafia — 2026-12-16 22:56:05 UTC.
