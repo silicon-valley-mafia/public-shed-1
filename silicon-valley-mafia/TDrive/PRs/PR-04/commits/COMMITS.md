@@ -12736,3 +12736,83 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** No behavior change is intended; compile/test validation is still required to ensure there are no external package-local uses not visible in the changed file.
 - **Tests / validation:** [skip ci]. No local Go test was run in this documentation task.
 - **Follow-up:** Continue from #899 and preserve the parallel ancestry of the playlist, cache-storage and import-workflow branches.
+
+## Commit #899 — report when no cache data is old enough to clear
+
+- **SHA:** [4d58656496fac000e28a4310253ba89978a87bd6](https://github.com/silicon-valley-mafia/TDrive/commit/4d58656496fac000e28a4310253ba89978a87bd6)
+- **Parent:** ff5c0f9661d9f630706da97009007fa49eb0f524 (#898).
+- **Message:** Say when nothing was old enough to clear
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:41:22 UTC.
+- **Files changed:** frontend/src/ui/settings/CacheStoragePanel.svelte (3 additions, 1 deletion).
+- **Code changes:** After ClearCache returns, the Storage panel distinguishes a zero-file/zero-byte result from an actual cleanup. The empty result displays "Nothing old enough to clear yet."; otherwise it retains the cleared-size/category message.
+- **Root cause / motivation:** A clear request may legitimately find no eligible stale temporary/update data. Reporting "Cleared 0" is ambiguous.
+- **Status:** **Frontend Storage feedback correction; no backend cleanup policy changed.**
+- **Classification:** Cache housekeeping; empty-result feedback.
+- **Pros:** Makes a no-op cleanup explicit without implying protected/in-flight data was deleted.
+- **Cons / risks:** The status depends on the backend files/bytes counters; keep the UI condition aligned with future category result semantics.
+- **Tests / validation:** No local frontend test was run in this documentation task.
+- **Follow-up:** #900 adds a browser journey and default Wails mocks for the Storage panel.
+
+## Commit #900 — cover Storage housekeeping in browser journeys
+
+- **SHA:** [8da5b0a6b68cea67ca59dcc295d413b5afb0b564](https://github.com/silicon-valley-mafia/TDrive/commit/8da5b0a6b68cea67ca59dcc295d413b5afb0b564)
+- **Parent:** 4d58656496fac000e28a4310253ba89978a87bd6 (#899).
+- **Message:** Mock the Storage housekeeping bindings in browser journeys and cover the panel
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:12:47 UTC.
+- **Files changed:** frontend/e2e/settings.spec.ts (25 additions); frontend/e2e/wails-mock.ts (26 additions).
+- **Code changes:** Adds an end-to-end browser journey that opens Settings > Storage, checks displayed 50 MB usage, clears thumbnails and verifies call arguments/status, then runs the storage health probe and checks reported read/write throughput. Adds default Wails mock responses for cache usage/categories, clearing, maintenance settings, cache health, thumbnail copy, staging location and diagnostics.
+- **Root cause / motivation:** The Storage panel had component-level coverage but needed an integrated browser journey and stable defaults for newly exported Wails methods.
+- **Status:** **Browser-test and mock coverage only; no production Storage behavior changed.**
+- **Classification:** Storage Settings browser journey; Wails mock completeness.
+- **Pros:** Verifies navigation, user-visible usage, clear action and health-probe flow through the browser UI.
+- **Cons / risks:** Filesystem writes, free-space behavior and native folder selection remain mocked; this does not replace backend or OS-specific testing.
+- **Tests / validation:** Browser journey was added but not run locally in this documentation task.
+- **Follow-up:** #901 records the browser-journey test scope in cache-storage architecture docs.
+
+## Commit #901 — record Storage browser-journey coverage in the architecture guide
+
+- **SHA:** [819f7364c588ec517f3dcbb474275dbd44f7e3b5](https://github.com/silicon-valley-mafia/TDrive/commit/819f7364c588ec517f3dcbb474275dbd44f7e3b5)
+- **Parent:** 8da5b0a6b68cea67ca59dcc295d413b5afb0b564 (#900).
+- **Message:** Note browser-journey coverage for the Storage panel [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:21:45 UTC.
+- **Files changed:** docs/architecture/cache-storage.md (6 additions).
+- **Code changes:** Adds a Tests subsection listing datadir, thumbnail, App, CLI, Settings DOM and browser-journey test files, and notes that each new Wails binding has a default response plan in wails-mock.ts.
+- **Root cause / motivation:** Connect Storage architecture docs to the unit, DOM, CLI and browser test locations.
+- **Status:** **Documentation-only; no runtime code changed.**
+- **Classification:** Cache architecture; test inventory.
+- **Pros:** Makes verification locations easier to find.
+- **Cons / risks:** Listing tests is not proof that suites pass; coverage existence and CI execution must remain distinct.
+- **Tests / validation:** No tests apply to this documentation-only change.
+- **Follow-up:** #902 hardens URL download handling for partial responses, timeouts, numeric hosts and invisible filename characters.
+
+## Commit #902 — harden partial responses, transport timeouts, numeric hosts and invisible filenames
+
+- **SHA:** [da4adee151b908b30f96876bff899f6d97a3cf2d](https://github.com/silicon-valley-mafia/TDrive/commit/da4adee151b908b30f96876bff899f6d97a3cf2d)
+- **Parent:** 323aa6296e21e1287fcf6b03e98a2e8839a586ce (#895); URL-download security branch.
+- **Message:** url import: harden partial responses, header timeouts, numeric hosts, invisible filename chars [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:31:37 UTC.
+- **Files changed:** backend/services/file/url_download.go (58 additions, 3 deletions).
+- **Code changes:** Adds ErrURLDownloadPartialResponse and rejects a 206 Partial Content response to an ordinary GET unless Content-Range starts at zero, covers the full representation and agrees with Content-Length when present. Classifies net.Error timeouts (including TLS/response-header/dial timeouts) as URL download timeouts. Refuses non-canonical numeric-looking hostnames that legacy inet_aton-style resolvers may interpret as IPv4 literals, such as shortened, integer or hexadecimal forms, while retaining canonical IP literals. Filename sanitation also strips Unicode line/paragraph separators and invisible zero-width, word-joiner, BOM and soft-hyphen characters.
+- **Root cause / motivation:** A non-conforming server could return a fragment while the importer treated it as the whole file; transport timeouts can occur below context deadline handling; legacy numeric host spellings can undermine public-IP validation; invisible characters can disguise or collide filenames.
+- **Status:** **Production URL download and security hardening.**
+- **Classification:** HTTP partial-response validation; timeout classification; SSRF host normalization; filename sanitization.
+- **Pros:** Fails closed on incomplete 206 bodies, catches transport timeout variants, rejects inet_aton-style hosts before resolution and removes invisible filename characters.
+- **Cons / risks:** Numeric-host rejection is conservative and may reject unusual numeric DNS names. Full-response 206 acceptance requires coherent headers. The egress dialer must enforce the same rule; #904 adds it.
+- **Tests / validation:** [skip ci]. Adversarial/server, fuzz and Windows tests are added in #905; no local Go test was run here.
+- **Follow-up:** #903 removes a duplicate blocked-error branch; #904 carries numeric-host refusal into the policy egress dialer.
+
+## Commit #903 — remove a duplicate blocked-download error check
+
+- **SHA:** [a41c223f71503e9aa4b2dacbc8bd17aed88177c8](https://github.com/silicon-valley-mafia/TDrive/commit/a41c223f71503e9aa4b2dacbc8bd17aed88177c8)
+- **Parent:** da4adee151b908b30f96876bff899f6d97a3cf2d (#902).
+- **Message:** url import: drop duplicate blocked check [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 22:31:47 UTC.
+- **Files changed:** backend/services/file/url_download.go (3 deletions).
+- **Code changes:** Removes a second, unreachable ErrURLDownloadBlocked check after an earlier branch already returns that error in Download's transport-error handling.
+- **Root cause / motivation:** The #902 change moved blocked-error handling ahead of timeout classification, leaving the old later check redundant.
+- **Status:** **Dead-branch cleanup only; no intended behavior change.**
+- **Classification:** URL download error-path cleanup.
+- **Pros:** Simplifies error mapping without changing the blocked result.
+- **Cons / risks:** None expected; error ordering remains security-sensitive.
+- **Tests / validation:** [skip ci]. No local Go test was run in this documentation task.
+- **Follow-up:** #904 applies numeric-host refusal in the shared egress policy dialer.
