@@ -27,9 +27,9 @@ The merge base is PR #11's commit #1026 (`2bb26c6`). PR #11's own final screensh
 
 ### Inherited ledger coverage
 
-The common source ancestry before PR #12 contains 1,026 commits. Existing detailed records for that prefix comprise 955 records from PR #8, 27 shared commits from PR #9 (#957–#983), two PR #10 commits (#984–#985), and 41 PR #11 commits (#986–#1026). That is **1,025 documented records for 1,026 common source commits**. PR #11's non-ancestor workflow commit #1027 is excluded.
+The common source ancestry before PR #12 contains 1,026 commits. Existing detailed SHA records for that prefix comprise all 956 PR #8 source SHAs (955 numbered legacy records plus the supplemental source-position #698 entry), 27 shared commits from PR #9 (#957–#983), two PR #10 commits (#984–#985), and 41 PR #11 commits (#986–#1026). That is **1,026 documented SHAs for 1,026 common source commits**. PR #11's non-ancestor workflow commit #1027 is excluded.
 
-Adding PR #12's three new commits gives **1,028 detailed records for 1,029 source compare commits**. The single unmatched SHA inherited from the PR #8 compare remains unresolved; it is not guessed or silently replaced.
+Adding PR #12's three new commits gives **1,029 detailed SHAs for 1,029 source compare commits**. The formerly unmatched PR #8 SHA is documented in the supplemental source-position #698 entry; no source SHA is missing.
 
 ## Screenshot refresh (#1027)
 
@@ -79,6 +79,6 @@ The workflow at PR #12 head has blob SHA `3cd10af9ba8b5a1d6f282ad16f4dcc5c02469d
 | CI/artifact | **Unverified.** No exact-head checks, matching Actions run or named screenshot artifact were found. |
 | Runtime behavior | #1028 is a styling-only change; it does not alter the encryption preference's behavior. |
 | Branch accounting | PR #11's workflow commit #1027 is not an ancestor. PR #12 has its own different #1027 commit and its own #1029 workflow replacement. |
-| Inherited inventory | One compare SHA remains unmatched in the prefix inherited from PR #8. |
+| Inherited inventory | Complete: the prefix inherited from PR #8 covers all source compare SHAs, including the supplemental source-position #698 entry. |
 
-**Final disposition:** historical screenshot/CI stage, closed, draft and unmerged; do not merge. PR #12's own incremental segment is documented 3/3 (#1027–#1029). Cumulative coverage is 1,028/1,029 because of the inherited unmatched SHA. The Mount screenshot is present, but it predates the inset fix; workflow execution and artifact publication remain unverified.
+**Final disposition:** historical screenshot/CI stage, closed, draft and unmerged; do not merge. PR #12's own incremental segment is documented 3/3 (#1027–#1029). Cumulative compare-SHA coverage is 1,029/1,029. The Mount screenshot is present, but it predates the inset fix; workflow execution and artifact publication remain unverified.

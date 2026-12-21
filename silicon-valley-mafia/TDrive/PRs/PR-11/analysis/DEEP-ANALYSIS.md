@@ -25,9 +25,9 @@ The common ancestry runs through PR #10 commit #985 (ec679917). PR #10 commit #9
 
 ### Inherited ledger coverage
 
-The common history before PR #11 contains 985 source compare commits. The inherited documentation comprises 955 PR #8 records for its 956-commit compare, 27 PR #9 incremental records (#957–#983), and PR #10's two commits (#984–#985). This is 984 documented entries for 985 inherited source commits; the original unmatched SHA from PR #8 remains unresolved.
+The common history before PR #11 contains 985 source compare commits. The inherited documentation comprises all 956 PR #8 source SHAs (955 numbered records plus the supplemental source-position #698 entry), 27 PR #9 incremental records (#957–#983), and PR #10's two commits (#984–#985). This is 985 documented SHAs for 985 inherited source commits.
 
-PR #9's #984 workflow commit is excluded because it is not an ancestor of PR #11. PR #10's #984 screenshot commit and #985 folder-copy fix are inherited. Adding PR #11's 42 commits yields **1,026 detailed records for 1,027 source compare commits**; the single inherited mismatch is preserved rather than guessed.
+PR #9's #984 workflow commit is excluded because it is not an ancestor of PR #11. PR #10's #984 screenshot commit and #985 folder-copy fix are inherited. Adding PR #11's 42 commits yields **1,027 documented SHAs for 1,027 source compare commits**.
 
 ## Screenshot refresh (#986)
 
@@ -115,6 +115,6 @@ The file has the same Git blob SHA as PR #10's final screenshot workflow. It rem
 | Plaintext mount mode | New/replaced plaintext files can remain plaintext by preference; plaintext rename-over-encrypted is rejected so the setting cannot silently downgrade an existing encrypted file. |
 | Cache/data safety | Staging/cache overlap is refused; unrelated user-owned TDrive directories are not adopted; deferred logout cleanup is allowlisted and excludes mount-write staging. |
 | Resource budget | Shared range cache can reclaim idle cached blocks for image/HLS admissions, but retains active-reader charges and does not discard cache when unrelated work makes the request impossible. |
-| Inherited inventory | One compare SHA remains unmatched in the first 956 commits inherited through PR #8. |
+| Inherited inventory | Complete: all 956 PR #8 source SHAs are documented, including the supplemental source-position #698 entry; no inherited compare SHA is unmatched. |
 
-**Final disposition:** historical screenshot/CI stage, closed, draft, unmerged; do not merge. PR #11's own incremental segment is documented 42/42 (#986–#1027). Cumulative coverage is 1,026/1,027 because of the inherited unmatched SHA. Committed screenshot files are present; screenshot workflow execution and artifact publication remain unverified.
+**Final disposition:** historical screenshot/CI stage, closed, draft, unmerged; do not merge. PR #11's own incremental segment is documented 42/42 (#986–#1027). Cumulative compare-SHA coverage is 1,027/1,027. Committed screenshot files are present; screenshot workflow execution and artifact publication remain unverified.

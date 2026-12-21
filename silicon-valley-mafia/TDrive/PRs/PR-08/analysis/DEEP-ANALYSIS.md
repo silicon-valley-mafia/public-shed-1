@@ -4,7 +4,7 @@
 - **Title:** [CI only] Settings polish
 - **Base/head:** master at d1f8b257f2aecebbbc2da542b2f4d17df86d3c24 → settings-polish at 9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f.
 - **PR state:** Closed, unmerged and draft. GitHub metadata reports 956 commits, 345 changed files, +57,274/−1,011.
-- **Audit status:** In progress: 955 detailed numbered records are present through the PR head; exact base-to-head compare reports 956 commits. One compare-listed SHA is still unmatched.
+- **Audit status:** Complete compare-SHA coverage: all 956 source SHAs are documented by 955 numbered legacy records plus the supplemental unnumbered record for `df4030a98717dab2179ab53fd41edb91af18723b` at source compare position #698. Existing record IDs are preserved.
 - **PR description:** “Temporary draft to run full CI on the Settings polish before fast-forwarding integration/pr2-pr3 (upstream PR jeetrex17/TDrive#217). Will be closed.”
 - **Relationship to PR #7:** Comparing PR #7 head e996883b3bc883ed0d43fb16c09762ab19704d5b to PR #8 head returns 3 commits ahead, 0 behind, with PR #7 head as merge base. These three commits are Settings polish #953–#955 in the shared integration-history numbering.
 
@@ -47,7 +47,7 @@ The follow-up references in these records to later PR #4 commits are not include
 | Settings keyboard journey | E2E assertions are added for the new Imports section and navigation order. |
 | Backend or data behavior | No new backend/data behavior in the three incremental commits. |
 | CI outcome | Not independently established for the PR #8 head; the PR body states its purpose was to run CI, but current exact-head workflow lookups returned no run records. |
-| Commit inventory | Not complete: 956 compare commits versus 955 detailed numbered records; one SHA remains unmatched. |
+| Commit inventory | Complete: 956/956 source compare SHAs documented by 955 numbered legacy records plus the supplemental unnumbered source-position #698 record. |
 | Merge/resolution | Closed unmerged draft, consistent with its temporary CI-only purpose. Closure is not evidence that the aggregate inherited feature set was merged or accepted. |
 
 ## Pros, cons and risks
@@ -81,6 +81,6 @@ PR #8 head is the three-commit descendant of PR #7 head. The later PR #4 integra
 
 ## Final disposition
 
-PR #8 is documented as a temporary closed, unmerged Settings-polish CI snapshot. Its incremental Settings work is covered by commits #953–#955 and its inherited commit records are retained individually through #955. The PR is **not marked audit-complete** because one compare-listed SHA remains unmatched. No approval, merge, reopen, retarget or ready-for-review action was taken. Source TDrive remains read-only.
+PR #8 is documented as a temporary closed, unmerged Settings-polish CI snapshot. Its incremental Settings work is covered by commits #953–#955. All 956 compare SHAs are now documented by 955 numbered legacy records plus the supplemental source-position #698 handover entry. No approval, merge, reopen, retarget or ready-for-review action was taken. Source TDrive remains read-only.
 
 See [the commit ledger](../commits/COMMITS.md), [PR #7 direct-link intake analysis](../../PR-07/analysis/DEEP-ANALYSIS.md), [the PR index](../../README.md), and [the project tracker](../../PROJECT-TRACKER.md).

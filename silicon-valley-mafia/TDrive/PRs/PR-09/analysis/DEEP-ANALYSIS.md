@@ -22,7 +22,7 @@ The branch contains a broad integration snapshot. GitHub reports 984 commits and
 | Changed files / aggregate diff | 434; +68,048 / −2,955 |
 | Created / closed | 2026-12-14 17:18:51 / 19:12:59 UTC |
 
-The PR body says it is based on `integration/pr2-pr3` at `f868619`, and references upstream `jeetrex17/TDrive#217`. The inherited PR #8 ledger has 955 detailed records for its 956-commit prefix, leaving one unmatched SHA. Adding this PR's 28 incremental records yields 983/984 cumulative coverage. The unmatched SHA is retained as unresolved, not guessed.
+The PR body says it is based on `integration/pr2-pr3` at `f868619`, and references upstream `jeetrex17/TDrive#217`. The inherited PR #8 ledger now covers all 956 source SHAs through 955 numbered legacy records plus the supplemental source-position #698 handover entry. Adding PR #9's 28 incremental records yields 984/984 cumulative coverage.
 
 ## Intended screenshot operation
 
@@ -78,4 +78,4 @@ This audit verified PR metadata, ancestry, all 28 incremental commit records/sta
 
 ## Final disposition
 
-**Historical CI-only screenshot snapshot — closed, unmerged, do not merge.** The 28 incremental records are in `PR-09/commits/COMMITS.md`; shared history links to PR #8's ledger. Cumulative lineage coverage is 983/984 because of one inherited unmatched SHA. Screenshot execution and artifact delivery remain unverified.
+**Historical CI-only screenshot snapshot — closed, unmerged, do not merge.** The 28 incremental records are in `PR-09/commits/COMMITS.md`; shared history links to PR #8's ledger. Cumulative lineage SHA coverage is 984/984, including the recovered supplemental PR #8 handover record. Screenshot execution and artifact delivery remain unverified.

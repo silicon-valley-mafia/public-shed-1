@@ -6,8 +6,8 @@
 - **Base:** master — d1f8b257f2aecebbbc2da542b2f4d17df86d3c24
 - **Head at this checkpoint:** integration/pr2-pr3 — aa116db5aac68eb72e04f0a2c99f4c89200811dd
 - **Live PR metadata:** 1,079 commits; 663 changed files; +90,198 / −2,458; open, unmerged, not draft, and reported mergeable.
-- **Audit status:** In progress. The destination ledger now contains 1,078 contiguous, uniquely SHA-labelled numbered records (#1–#1078), with #1078 equal to the live head SHA. The GitHub compare reports 1,079 commits ahead, so one compare-list SHA remains unmatched to the numbered ledger. No #1079 entry is being invented while that identity is unresolved.
-- **Count qualification:** The exact base-to-head compare for the recorded base and head returned `ahead_by=1079`, `total_commits=1079`, and a merge base equal to the exact base SHA. The compare count is verified for this head, but a full source/ledger SHA-set reconciliation is still needed before claiming 1,079/1,079 documentation. Re-run the compare if the PR head moves. Earlier commit entries were present before this session or covered by previous checkpoints; they have not all been independently re-audited in this session.
+- **Audit status:** Complete compare-SHA coverage. All 1,079 source compare SHAs are documented by 1,078 existing numbered legacy records plus the supplemental unnumbered record for `df4030a98717dab2179ab53fd41edb91af18723b` at source compare position #698. Existing numbered identifiers remain unchanged for cross-reference stability.
+- **Count qualification:** The exact base-to-head compare returned `ahead_by=1079`, `total_commits=1079`, and the expected merge base. A Git-level SHA-set comparison against the live PR ref found all 1,079 source SHAs in the destination ledger after adding the supplemental record, with no missing or extra SHA. Re-run the comparison if the PR head moves. Earlier commit entries predate this session or were covered by previous checkpoints; they have not all been independently re-audited in this session.
 
 ## Objective and scope
 
@@ -157,7 +157,7 @@ No local Go, frontend, race, build or platform tests were run as part of this do
 
 - **Documented through:** numbered commit #1078, SHA aa116db5aac68eb72e04f0a2c99f4c89200811dd (the live PR head).
 - **Numbered ledger:** 1,078 contiguous entries, 1,078 distinct SHA labels, no numbered gaps or duplicates.
-- **Compare discrepancy:** GitHub's base-to-head compare reports 1,079 commits ahead. One compare-list SHA remains unmatched to the numbered ledger. Identify it before adding a supplemental numbered record or declaring the audit complete.
+- **Compare-SHA reconciliation:** The previously unmatched SHA is `df4030a98717dab2179ab53fd41edb91af18723b`, a documentation-only `[skip ci]` CI handover commit on `.review/AGENT-LOG.md`. It is now documented at source compare position #698, between `9fb06ef…` and its child `d5dd678…`. The SHA-set comparison found no missing or extra source SHAs after the supplemental entry was added.
 - **PR state at last check (2026-12-21):** open, unmerged, not draft, reported mergeable; 663 changed files, +90,198 / −2,458.
 - **Validation:** No local Go, frontend, race, build, Android or Wails-generation tests were run during this documentation pass. No terminal all-platform CI result for the exact head was independently established.
 

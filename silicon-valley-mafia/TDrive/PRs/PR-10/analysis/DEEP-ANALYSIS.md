@@ -23,7 +23,7 @@ The PR has an important ancestry distinction from PR #9. PR #10's full compare f
 
 The shared history runs through PR #9 commit #983 (`66d94e7b`). PR #9 commit #984 (`b9d4558`, its screenshot-only workflow replacement) is the single commit on the PR #9 side that PR #10 does not inherit. PR #10 independently reapplies the same screenshot workflow content in its own final commit; the two workflow files have the same Git blob SHA `3cd10af9ba8b5a1d6f282ad16f4dcc5c02469d96`.
 
-The inherited PR #8 ledger has 955 detailed records against 956 source commits. PR #9 contributes 27 commits (#957–#983) to PR #10's shared ancestry; its #984 entry is excluded because it is not an ancestor. Thus the inherited PR #10 history has 982 documented records for 983 source commits. Adding PR #10's three commits gives **985 documented records for 986 compare commits**, with the same one unmatched SHA in the inherited prefix. No missing SHA is invented.
+The inherited PR #8 ledger now covers all 956 source SHAs through 955 numbered legacy records plus the supplemental source-position #698 record. PR #9 contributes 27 commits (#957–#983) to PR #10's shared ancestry; its #984 entry is excluded because it is not an ancestor. Thus the inherited PR #10 history has 983 documented SHAs for 983 source commits. Adding PR #10's three commits gives **986/986 compare-SHA coverage**.
 
 ## Screenshot set (#984)
 
@@ -74,6 +74,6 @@ No local Playwright, Go or frontend tests were executed during this documentatio
 | Folder-copy retry | The new persisted failure state and resume path address the no-file-jobs dead end; retryability depends on the failed-folder status write succeeding. |
 | Cancellation | The operation cancel flag is propagated to jobs recorded after folder creation; the new test checks that no body sends occur. |
 | Vault mount | The broader close condition addresses a mode-change race; the commit does not add a targeted test for that transition. |
-| Inherited audit gap | One compare SHA remains unmatched in the first 956 commits inherited from PR #8. |
+| Inherited audit gap | Resolved: PR #8's 956 source SHAs are all documented, with the supplemental source-position #698 entry preserving the legacy numbering. |
 
-**Final disposition:** historical screenshot/CI stage, closed, draft and unmerged; do not merge. PR #10's own incremental segment is documented 3/3 (#984–#986); cumulative coverage is 985/986 because of the inherited unmatched SHA. The committed screenshots are present; CI and artifact publication remain unverified.
+**Final disposition:** historical screenshot/CI stage, closed, draft and unmerged; do not merge. PR #10's own incremental segment is documented 3/3 (#984–#986); cumulative compare-SHA coverage is 986/986. The committed screenshots are present; CI and artifact publication remain unverified.

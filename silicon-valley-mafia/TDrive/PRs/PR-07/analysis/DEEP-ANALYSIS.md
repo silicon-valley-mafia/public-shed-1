@@ -4,7 +4,7 @@
 - **Title:** `[CI check] Import dropped, pasted and typed links straight into the queue`
 - **Base/head:** `master` at `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24` → `feat/direct-link-import` at `e996883b3bc883ed0d43fb16c09762ab19704d5b`.
 - **PR state:** Closed, unmerged and draft. GitHub metadata reports 953 commits, 341 changed files, +57,059/−1,003. The PR body says the integration branch was fast-forwarded to `e996883`.
-- **Audit status:** In progress: 952 detailed commit records are present in the target ledger; the exact compare reports 953 commits. One compare-listed commit SHA remains unmatched to the detailed numbered ledger.
+- **Audit status:** Complete compare-SHA coverage: all 953 source SHAs are documented by 952 numbered legacy records plus the supplemental unnumbered record for `df4030a98717dab2179ab53fd41edb91af18723b` at source compare position #698. Existing record IDs are preserved.
 - **Unique head commit:** `e996883b3bc883ed0d43fb16c09762ab19704d5b`, titled “Import dropped, pasted and typed links straight into the queue.” This commit is recorded as commit #952 in the shared integration-history ledger.
 
 ## Objective and PR context
@@ -48,7 +48,7 @@ The head commit's stated goal is to reduce the steps required for common link in
 | Unsafe/invalid/no-space/too-large links | Excluded from direct queue and surfaced through skipped-reason notices. |
 | Link-only search Enter | Implemented; mixed text/link queries remain ordinary search. |
 | Unfocused paste | Implemented when no modal is active; modal ownership is respected. |
-| Full PR commit inventory | Not complete: 953 source compare commits versus 952 detailed numbered records; one SHA remains unmatched. |
+| Full PR commit inventory | Complete: 953/953 source compare SHAs documented by 952 numbered legacy records plus the supplemental unnumbered source-position #698 record. |
 | CI verification | PR body says tests passed, but exact-head Actions/status queries in this audit returned no workflow runs or status entries. |
 
 ## Pros, cons and risks
