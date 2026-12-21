@@ -12568,3 +12568,171 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The global token bucket and external-tool rate-share accounting are concurrency-sensitive. Prefetch must not exceed the shared batch item/byte budget or leave staged files on cancellation. Checksums are only available when servers publish supported digest headers and do not prove publisher identity. Link-history query-key detection is heuristic and may miss unusual credential parameters or exclude benign URLs using common names. Playlist listing is capped at 50 and unavailable/private entries are intentionally omitted. Pause is between items; it does not promise to stop an active network transfer mid-file.
 - **Tests / validation:** Adds url_import_limits_test.go and frontend import-review-tools DOM tests; no local Go/Vitest/typecheck was run in this documentation task. No [skip ci] marker is shown in this commit; a later exact-head run is needed.
 - **Follow-up:** Continue from #889. Inspect subsequent validation and implementation commits for playlist UI, rate-limiter/checksum behavior, prefetch cleanup, generated bindings and Settings integration.
+
+## Commit #889 — regenerate bindings for import options, prefetch, speed limits and playlists
+
+- **SHA:** [1840540d08e6335d7860871bc496abd7eaaec86e](https://github.com/silicon-valley-mafia/TDrive/commit/1840540d08e6335d7860871bc496abd7eaaec86e)
+- **Parent:** 052513f6f1c64c5d6585b00b241062b73b4f2355 (#888).
+- **Message:** Regenerate bindings for URL import options, prefetch, speed limit and playlists
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:08:40 UTC.
+- **Files changed:** Generated file-service index/models and App index/models/bindings (96 additions, 1 deletion).
+- **Code changes:** Adds generated URLImportPlaylist and URLImportPlaylistEntry DTOs and the playlist preflight state in file-service bindings. Adds the shared URLImportRequest model carrying URL, media ID, variant ID, optional replacement name, parent, encryption flag, expected channel and batch ID. Adds App bindings for ImportURLWithOptions, PrefetchURLImport, PrefetchArchiveFile and SetURLImportSpeedLimit; updates EndURLImportBatch's generated documentation to mention unused prefetch cleanup.
+- **Root cause / motivation:** Reflect the new Go API surface from #888 in the generated TypeScript bindings so the frontend can use prefetch, configurable speed, playlist DTOs and per-item import options through typed calls.
+- **Status:** **Generated Wails binding update only; no backend or frontend runtime logic changed.**
+- **Classification:** Wails generated API; playlist DTO; prefetch and rate-control bindings.
+- **Pros:** Exposes one request shape for direct URLs and platform variants, plus typed prefetch and speed-limit methods.
+- **Cons / risks:** Generated call IDs and DTO shapes must match the generator output and exported Go methods; future API changes require regeneration.
+- **Tests / validation:** No local Wails generator or generated-bindings CI run was performed in this documentation task.
+- **Follow-up:** #892 fixes the playlist-state enum placement and the URL modal filter-select styling; #893 documents the new workflow.
+
+## Commit #890 — add cache storage management, staging folders, portable mode and CLI commands
+
+- **SHA:** [97814a7eeececdb09c2b879ee64f226915864786](https://github.com/silicon-valley-mafia/TDrive/commit/97814a7eeececdb09c2b879ee64f226915864786)
+- **Parent:** 1c2633742eb7ed0c138fafb614845a2c552b5080 (#866); parallel cache/storage branch.
+- **Message:** Cache storage management: usage, clearing, limits, health, staging, portable, CLI
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:21:56 UTC.
+- **Files changed:** Adds backend/datadir/cache_maintenance.go and tests; free-space implementations for other, Unix and Windows; portable.go; staging.go; thumbnail cache maintenance; daemon startup staging load; tdrive cache CLI commands/help/machine output; frontend cache-maintenance API and CacheStoragePanel.svelte. Overall 2,897 additions and 15 deletions.
+- **Code changes:** Introduces cache usage measurement rooted at a pinned os.Root and a no-follow filesystem walk capped at 500,000 entries. Usage is grouped into thumbnails, updates, temporary, photo-backup staging, mount staging and other, with a clearable flag per category and cache-volume free space. Thumbnails, update downloads and stale temporary files are clearable; photo-backup and mount staging are intentionally not, because they may contain data not yet delivered to Telegram. Stale temp cleanup uses a 24-hour cutoff; update cleanup uses a one-hour cutoff. Removals are root-relative and re-check regular-file identity before deletion; thumbnail clearing is routed through the live thumbnail cache to keep its index synchronized.
+
+  Adds persisted cache-maintenance settings: thumbnail limit (64 MiB to 64 GiB, with zero meaning the built-in desktop 1 GiB/mobile 256 MiB default), thumbnail age limit (7–180 days, zero meaning never) and clear-on-logout. New limits apply to the live LRU cache; age cleanup runs shortly after startup and then periodically, alongside stale-temp cleanup. Full sign-out clears cache; the preference also clears cache on a session-preserving sign-out.
+
+  Adds a storage health probe that writes, syncs, reads back and removes an 8 MiB test file, reporting write/read throughput and free space. Cache folder selection refuses disks with less than 1 GiB free and warns when free space is below 5 GiB. The Settings panel exposes usage, clear actions, thumbnail/age settings, folder health test, cache-change restart, thumbnail copy to the new folder, "choose again" when the selected folder is missing and storage diagnostics.
+
+  Adds an independently configurable large-temporary-files staging folder, saved separately from the cache location. CreateCacheTemp uses the staging directory first and falls back to cache when it is unavailable or fails identity checks. The chosen folder must be absolute, an actual directory and non-overlapping with the persistent data directory. It is loaded for GUI and daemon at startup; changes can require restart. Cleanup is scoped to owned direct-child files in the pinned root.
+
+  Adds portable mode when a real TDrive-portable directory exists next to the desktop program, placing data and cache under that portable root; the CLI applies it before resolving paths and mobile ignores it. Adds local-only tdrive cache path/usage/clear commands in text and JSON modes, and exposes them in machine-readable command listing. The CLI does not start the daemon; clearing thumbnails is refused while an app backend holds the process lock.
+- **Root cause / motivation:** Give users visibility and control over disposable cache storage, allow large temporary writes to use a separate disk, make storage diagnostics reproducible and enable portable deployments without weakening path ownership or cleanup boundaries.
+- **Status:** **Major production storage-management feature spanning backend, daemon, desktop Settings, thumbnail cache and CLI.**
+- **Classification:** Cache usage/cleanup; thumbnail budget/age; low-space guard; staging location; portable mode; storage diagnostics; CLI.
+- **Pros:** Uses pinned-root/no-follow measurement and removal, bounds scans, protects in-flight or user-data staging from manual clear, retains the live thumbnail index, and falls back from a failed staging disk to cache.
+- **Cons / risks:** Usage scans can truncate at 500,000 entries and report a partial count; free-space availability may be unknown. The asynchronous periodic cleanup and cache-selection restart/copy path need cross-platform validation. A staging-root fallback must retain the same ownership/identity checks and must never overlap persistent data. Portable-mode directory detection and path semantics are platform-sensitive.
+- **Tests / validation:** Adds datadir cache-maintenance tests, thumbnail maintenance tests, CLI cache command tests and later Settings DOM coverage in #891. No local Go or frontend tests were run in this documentation task.
+- **Follow-up:** #891 adds Settings panel DOM tests; #894 fixes the health-probe block and waits for the save state; #896 adds generated Wails cache-maintenance bindings; #897 documents the storage architecture.
+
+## Commit #891 — test the Storage housekeeping panel
+
+- **SHA:** [6ed3598fc64e3801e38ea4c0b6aa79458c0888f3](https://github.com/silicon-valley-mafia/TDrive/commit/6ed3598fc64e3801e38ea4c0b6aa79458c0888f3)
+- **Parent:** 97814a7eeececdb09c2b879ee64f226915864786 (#890).
+- **Message:** Test the Storage housekeeping panel [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:22:31 UTC.
+- **Files changed:** frontend/src/ui/settings/settings-window.dom.test.ts (129 additions).
+- **Code changes:** Adds Settings DOM coverage for the Storage panel, including category usage/clearable state, storage controls and user actions. It checks the cache-health test path and its reported throughput, thumbnail housekeeping settings, custom staging-folder selection/default reset and restart-required state. The panel is exercised through mocked storage APIs rather than real disk operations.
+- **Root cause / motivation:** The new Storage panel has multiple backend operations and settings states; the UI needs regression coverage for the main management paths and pending-restart affordance.
+- **Status:** **Frontend Settings DOM tests only; no production behavior changed.**
+- **Classification:** Storage panel; Settings DOM coverage; cache/staging controls.
+- **Pros:** Exercises the user-visible surface for cache cleanup, limits, health testing and staging selection.
+- **Cons / risks:** These tests validate the frontend's interaction contract with mocked APIs, not actual disk usage, cache cleanup, free-space detection or cross-platform folder selection.
+- **Tests / validation:** [skip ci]. No local Vitest run was performed in this documentation task.
+- **Follow-up:** #894 corrects the health probe data block and waits for the saved setting state before invoking the test-folder action.
+
+## Commit #892 — place playlist state in the main enum block and separate filter styling
+
+- **SHA:** [d8bbc55dd202149698ca3e2cf04522b2c8eb31c7](https://github.com/silicon-valley-mafia/TDrive/commit/d8bbc55dd202149698ca3e2cf04522b2c8eb31c7)
+- **Parent:** 1840540d08e6335d7860871bc496abd7eaaec86e (#889); parallel playlist UI/binding branch.
+- **Message:** Keep the playlist preflight state in the main enum block; separate filter select from variant selects [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:23:50 UTC.
+- **Files changed:** backend/services/file/url_media.go; url_playlist.go; frontend/src/ui/modals/UrlImportModal.svelte (5 additions, 5 deletions).
+- **Code changes:** Moves URLImportPreflightPlaylist into the main URLImportPreflightState constant block instead of declaring it separately in url_playlist.go. In the URL modal, assigns the largest-file filter its own url-import-select class instead of reusing url-import-variant, and gives the new class the same base and focus-visible styles.
+- **Root cause / motivation:** Keep state constants and generated enum ordering consistent, and avoid coupling filter-select styling to media-variant selectors in the modal.
+- **Status:** **Small backend constant-placement and frontend styling correction; no new feature behavior.**
+- **Classification:** Preflight enum organization; URL modal styling.
+- **Pros:** Keeps the generated state model easier to maintain and isolates filter-control styling.
+- **Cons / risks:** The enum's source order affects generated binding output and should be followed by regeneration; #895 performs that generated model update.
+- **Tests / validation:** [skip ci]. No local Go/TypeScript/Vitest run was performed in this documentation task.
+- **Follow-up:** #893 updates playlist/prefetch architecture documentation; #895 regenerates the enum output.
+
+## Commit #893 — document playlist import, prefetch, speed limits, checksums and review tools
+
+- **SHA:** [8010ac8e3294f83bdbf4164bb86d742c56f46241](https://github.com/silicon-valley-mafia/TDrive/commit/8010ac8e3294f83bdbf4164bb86d742c56f46241)
+- **Parent:** d8bbc55dd202149698ca3e2cf04522b2c8eb31c7 (#892).
+- **Message:** Document playlists, prefetch, speed limits, checksums and review tools [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:24:36 UTC.
+- **Files changed:** docs/architecture/transfers-and-mounts.md (34 additions).
+- **Code changes:** Documents YouTube playlist/channel preflight using flat yt-dlp listing capped at 50, without media download. It explains per-video selection and individual format choices; prefetch while an upload runs with no more than two pending per batch and the same batch byte budget; unused prefetched files are removed when the batch ends or is replaced. Documents the shared token-bucket speed limit (minimum 32 KiB/s), aria2c and yt-dlp rate options, split rate for concurrent helpers and longer overall timeout, while idle timeout remains. Describes server-published checksum support and the skip rule for encoded responses/restarted Go downloads. Also describes rename, type/size filters, safe recent-link history, keyboard shortcuts and Open folder notification action.
+- **Root cause / motivation:** Bring the transfer architecture guide up to date with #888 and make the limits and shared resource policies visible to future maintainers.
+- **Status:** **Architecture documentation only; no runtime behavior changed.**
+- **Classification:** Transfer architecture; playlist, prefetch and download controls.
+- **Pros:** Captures the 50-item playlist cap, shared batch budget, pending prefetch ceiling, global rate-control mechanism and checksum limitations.
+- **Cons / risks:** This is a point-in-time description of implementation. If limits or retry semantics change, code and documentation need to be reconciled.
+- **Tests / validation:** [skip ci]. No tests apply to this documentation-only change.
+- **Follow-up:** #895 regenerates playlist enum bindings; #897 documents the storage-management feature set.
+
+## Commit #894 — make the cache health probe write non-uniform data and wait for settings save
+
+- **SHA:** [9a2f6b66e25700dcb4b34f07cbe0efa2e480da8b](https://github.com/silicon-valley-mafia/TDrive/commit/9a2f6b66e25700dcb4b34f07cbe0efa2e480da8b)
+- **Parent:** 6ed3598fc64e3801e38ea4c0b6aa79458c0888f3 (#891); parallel Storage-panel test branch.
+- **Message:** Fix health probe block size; wait for the save before testing the folder [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:29:09 UTC.
+- **Files changed:** backend/datadir/cache_maintenance.go (4 additions, 1 deletion); frontend/src/ui/settings/settings-window.dom.test.ts (2 additions).
+- **Code changes:** Replaces the repeated short health-probe pattern with a 1 MiB deterministic non-uniform byte block, generated from each byte index, before writing the full 8 MiB probe. In the Settings DOM test, waits until "Cache settings saved." appears and until the cache-health action is no longer disabled before clicking it.
+- **Root cause / motivation:** A repetitive probe block can be compressed/cached by some storage layers and may not exercise real media write/read throughput. The DOM test also raced the asynchronous preference-save operation and invoked the health check too early.
+- **Status:** **Production health-probe test-data correction plus frontend test timing correction.** The health check still creates, syncs, reads and removes the temporary probe file.
+- **Classification:** Cache health probe; storage throughput measurement; asynchronous Settings test.
+- **Pros:** Uses deterministic non-uniform bytes to make the write/read measurement more representative and synchronizes the test with the visible saved-state contract.
+- **Cons / risks:** Synthetic write/read speed is still only a practical local probe and should not be treated as a comprehensive storage benchmark. It does not model concurrent transfer load.
+- **Tests / validation:** [skip ci]. No local Go/Vitest run was performed in this documentation task.
+- **Follow-up:** #896 regenerates Storage App/model bindings; #897 adds the cache-storage architecture details.
+
+## Commit #895 — regenerate the playlist preflight state binding
+
+- **SHA:** [323aa6296e21e1287fcf6b03e98a2e8839a586ce](https://github.com/silicon-valley-mafia/TDrive/commit/323aa6296e21e1287fcf6b03e98a2e8839a586ce)
+- **Parent:** 8010ac8e3294f83bdbf4164bb86d742c56f46241 (#893); playlist generated-binding branch.
+- **Message:** Regenerate bindings
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:29:12 UTC.
+- **Files changed:** frontend/bindings/TDrive/backend/services/file/models.ts (1 addition, 5 deletions).
+- **Code changes:** Moves URLImportPreflightPlaylist into the generated URLImportPreflightState enum's main value block, matching the Go source constant placement from #892. Removes the stale separately positioned generated enum documentation/value and adds the playlist state in the same ordering as source generation.
+- **Root cause / motivation:** Synchronize generated TypeScript models with the revised Go enum declaration so regenerated output remains deterministic.
+- **Status:** **Generated binding correction only; no runtime behavior changed.**
+- **Classification:** Wails generated model synchronization; playlist state enum.
+- **Pros:** Restores source/generated order parity and avoids a future generator diff.
+- **Cons / risks:** A future enum edit must regenerate bindings from the generator rather than hand-maintain ordering.
+- **Tests / validation:** No local Wails generation or generated-bindings check was run in this documentation task.
+- **Follow-up:** #896 adds generated Storage/cache-maintenance APIs; #897 documents their behavior.
+
+## Commit #896 — regenerate Wails bindings for cache maintenance and staging APIs
+
+- **SHA:** [490dd63046acbe3680a6d75e5b5a9949c03f6641](https://github.com/silicon-valley-mafia/TDrive/commit/490dd63046acbe3680a6d75e5b5a9949c03f6641)
+- **Parent:** 9a2f6b66e25700dcb4b34f07cbe0efa2e480da8b (#894); parallel Storage generated-binding branch.
+- **Message:** Regenerate bindings for cache maintenance
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:34:03 UTC.
+- **Files changed:** frontend/bindings/TDrive/internal/app/app.ts (86 additions); index.ts (8 additions); models.ts (128 additions).
+- **Code changes:** Adds generated App methods for ClearCache, CopyThumbnailsToSelectedLocation, GetCacheMaintenance, GetCacheUsage, GetStagingLocation, GetStorageDiagnostics, RestartApp, SelectStagingLocation, SetCacheMaintenance, TestCacheLocation and UseDefaultStagingLocation. Adds typed DTOs for cache category usage, clear results, health reports, maintenance settings, usage reports, staging location, storage diagnostics and thumbnail-copy results. Extends CacheLocation with free-space and warning fields.
+- **Root cause / motivation:** Expose the new Go storage-management methods and data models to the desktop frontend through the generated Wails bridge.
+- **Status:** **Generated binding update only; no application behavior changed.**
+- **Classification:** Wails generated API; Storage settings DTOs and App exports.
+- **Pros:** Gives the frontend typed bindings for the full Storage panel, staging-folder management and cache diagnostics.
+- **Cons / risks:** The generated surface must stay aligned with the exported App methods and DTOs; it needs a generator consistency check in CI.
+- **Tests / validation:** No local Wails generator or generated-bindings CI run was performed in this documentation task.
+- **Follow-up:** #897 documents the storage maintenance/staging/portable/CLI architecture; #898 removes an unused thumbnail-cache constructor.
+
+## Commit #897 — document cache housekeeping, staging folders, portable mode and CLI
+
+- **SHA:** [3872d0d579b629306a1c846ec3fcf9e0213c2d04](https://github.com/silicon-valley-mafia/TDrive/commit/3872d0d579b629306a1c846ec3fcf9e0213c2d04)
+- **Parent:** 490dd63046acbe3680a6d75e5b5a9949c03f6641 (#896).
+- **Message:** Document cache housekeeping, staging folder, portable mode and CLI [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:36:07 UTC.
+- **Files changed:** docs/architecture/cache-storage.md (68 additions).
+- **Code changes:** Documents cache usage categorization through a pinned os.Root walk capped at 500,000 entries; thumbnail/update/temp/photo-backup/mount/other categories; clearability boundaries; 24-hour temp and one-hour update cleanup; cache maintenance settings and default limits; age cleanup schedule; health probe; low-space selection thresholds; thumbnail-copy/restart flow; storage diagnostics; separate staging folder and cache fallback; portable mode; and local-only tdrive cache commands. The docs state the 8 MiB health probe and that thumbnail clear goes through the live cache object. They also describe photo-backup/mount staging as protected because it may not yet have reached Telegram.
+- **Root cause / motivation:** Keep the cache-storage architecture description aligned with the new Settings and CLI implementation from #890.
+- **Status:** **Architecture documentation only; no runtime code changed.**
+- **Classification:** Cache architecture; maintenance and cleanup policy; staging; portable mode; CLI.
+- **Pros:** Makes ownership rules, cleanup boundaries, size/age limits, portable path behavior and CLI scope inspectable.
+- **Cons / risks:** Documentation must track implementation constants and platform differences. The no-follow/pinned-root claims and staging fallback are security-sensitive and require continued tests when implementation changes.
+- **Tests / validation:** [skip ci]. No tests apply to this documentation-only commit.
+- **Follow-up:** #898 removes an unused thumbnail-cache constructor; #899 is the next source-history entry.
+
+## Commit #898 — remove the unused default thumbnail-cache constructor
+
+- **SHA:** [ff5c0f9661d9f630706da97009007fa49eb0f524](https://github.com/silicon-valley-mafia/TDrive/commit/ff5c0f9661d9f630706da97009007fa49eb0f524)
+- **Parent:** 3872d0d579b629306a1c846ec3fcf9e0213c2d04 (#897).
+- **Message:** Remove the unused default thumbnail constructor [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-11 21:38:06 UTC.
+- **Files changed:** internal/app/media.go (4 deletions).
+- **Code changes:** Removes the unused package-level newThumbnailCache wrapper that delegated to newThumbnailCacheWithBudget(thumbnailCacheBudget()). The managed App constructor and explicit-budget constructor remain.
+- **Root cause / motivation:** Remove dead code after thumbnail-cache creation was consolidated through the managed cache path with configured limits.
+- **Status:** **Dead-code cleanup only; no runtime behavior changed for existing call sites.**
+- **Classification:** Thumbnail cache constructor cleanup.
+- **Pros:** Eliminates an unused alternate construction path and reduces ambiguity about how the App's thumbnail cache is configured.
+- **Cons / risks:** No behavior change is intended; compile/test validation is still required to ensure there are no external package-local uses not visible in the changed file.
+- **Tests / validation:** [skip ci]. No local Go test was run in this documentation task.
+- **Follow-up:** Continue from #899 and preserve the parallel ancestry of the playlist, cache-storage and import-workflow branches.
