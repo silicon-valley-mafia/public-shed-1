@@ -2299,7 +2299,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Removes bidi/C1 spoofing/control runes; one shared device-alias rule for file paths and URL staging names; keeps names valid UTF-8 within existing length cap; prevents double percent-decoding; guarantees a usable URL-path fallback when the server name cleans empty.
 - **Cons / risks:** unicode.IsControl plus the Bidi_Control property does not cover all Unicode Cf format characters or Zl/Zp separators; reviewer flags this in #165. Literal percent in plain filename= and browser File names is a deliberate semantic change that must be documented, not later reverted.
 - **Tests / validation:** Run 48294438513 on #162 records failing-parent evidence for the new cases. Fix-head run 48299674446 on #164 reports targeted race, Linux and Windows Go tests, Static/vulnerability, generated bindings, Browser and Android passing; the main frontend suite still failed only the separate C-U3-7 modal baseline (2,517 passed, one failed). Darwin/iOS/separate WebKit remained queued/cancelled. No local Go/gofmt run claimed.
-- **Follow-up:** #165 closes D-U3-7 and adds R-U3-9 (Cf/Zl/Zp, preserving ZWNJ/ZWJ); #166 records closure and the new C-U3-7 next task.
+- **Follow-up:** #165 closes D-U3-7 and adds R-U3-9 (Cf/Zl/Zp, preserving ZWNJ/ZWJ); #167 records closure and the new C-U3-7 next task.
 
 ## Commit #165 — close D-U3-7 and identify remaining Unicode format/separator risk R-U3-9
 
@@ -2314,9 +2314,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Recognizes the security fix as complete for its stated cases without overstating full Unicode normalization; supplies a targeted exception rule for valid joined scripts/emoji.
 - **Cons / risks:** If the remaining Cf/Zl/Zp codepoints remain, filenames can look identical or split UI/log lines. Overbroad deletion would damage legitimate ZWNJ/ZWJ spellings.
 - **Tests / validation:** Reviewer cites run 48299674446: race/Linux/Windows and other code jobs passed; frontend coverage had one known C-U3-7 modal failure; Darwin/iOS/separate WebKit remained queued. No code changed.
-- **Follow-up:** #166 records D7 done and carries R-U3-9 into X; #161 owner decision for C-U3-7 review/immediate mode remains the next product task.
+- **Follow-up:** #167 records D7 done and carries R-U3-9 into X; #161 owner decision for C-U3-7 review/immediate mode remains the next product task.
 
-## Commit #166 — record D-U3-7 closure and C-U3-7 implementation handover
+## Commit #167 — record D-U3-7 closure and C-U3-7 implementation handover
 
 - **SHA:** [a86691599f71a72359daf14b1f06002fe6edd4a8](https://github.com/silicon-valley-mafia/TDrive/commit/a86691599f71a72359daf14b1f06002fe6edd4a8)
 - **Message:** U3: record D-U3-7 closure and C-U3-7 next step [skip ci]
