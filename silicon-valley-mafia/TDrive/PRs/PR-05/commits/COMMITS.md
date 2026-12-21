@@ -1,11 +1,11 @@
-# PR #3 — commit-by-commit documentation
+# PR #5 — commit-by-commit documentation
 
-- **Source PR:** https://github.com/silicon-valley-mafia/TDrive/pull/3
+- **Source PR:** https://github.com/silicon-valley-mafia/TDrive/pull/5
 - **Base:** `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`
-- **Head:** `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a`
-- **Inventory:** 423 PR-specific commits, verified by paging branch commit history back to the exact base commit. The compare endpoint arrays returned by the connector were incomplete, so the branch history reconciled the count and sequence.
-- **Audited:** commits 1–24 / 423. Commits 25–423 remain pending.
-- Dates are UTC. GitHub reports Deepesh J as author for all records in this batch. Each record separates source changes from review-log claims.
+- **Head:** `44fd5662d66da797778df3a58a6f1a14f37856a1` (`scratch/pr3-timing`; branch ref no longer resolves)
+- **Inventory:** 423 commits reported by PR metadata. Compare PR #3 head `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` with this head: `ahead_by=1`, `behind_by=1`, merge base `7c34ae191c3bcf945a80a91be1033a966411efe6`. The common history is commits #1–#422; PR #5 replaces PR #3's final dependency-update commit with one temporary timing-probe commit.
+- **Audited:** 423 / 423. Commits #1–#422 are byte-for-byte shared with PR #3 and retain their already audited detailed records; the PR-specific replacement commit #423 is documented below.
+- Dates are UTC. The inherited records retain PR #3's commit metadata and diff analysis. PR #5's unique commit is attributed to `svm-mcp-reserve[bot]`.
 
 Every commit has its own record. File paths and behavioral changes below are taken from the commit diffs; where the commit only adds review metadata, it is not described as a product fix.
 
@@ -6045,15 +6045,18 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests/validation:** Generated bindings only; no workflow result attached.
 - **Follow-up:** Future URLImportPreflightState values must be declared in the single Go const block and regenerated, not hand-appended in a different order.
 
-## Commit #423 — upgrade Go networking and related modules for GO-2026-7051 and GO-2026-7052
+## Commit #423 — add temporary timing instrumentation to the canceled-enrollment WebKit test (scratch-only)
 
-- **SHA:** [e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a](https://github.com/silicon-valley-mafia/TDrive/commit/e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a)
-- **Message/date:** deps: fix GO-2026-7051 and GO-2026-7052 (x/net v0.64.0) — svm-mcp-reserve[bot], 2026-12-12 11:42:38 UTC.
-- **Files:** go.mod and go.sum; 24 additions and 24 deletions.
-- **Code changes:** Upgrades golang.org/x/net from v0.60.0 to v0.64.0; x/crypto v0.57.0 to v0.60.0; x/sync v0.23.0 to v0.25.0; x/sys v0.48.0 to v0.50.0; x/term v0.46.0 to v0.48.0; x/text v0.42.0 to v0.44.0; and indirect x/mod v0.41.0 to v0.42.0 and x/tools v0.49.0 to v0.52.0. Updates matching go.sum checksums.
-- **Root cause/motivation:** The commit cites two Go vulnerability reports. GO-2026-7051 (CVE-2026-97044) is excessive CPU consumption in IDNA processing for long invalid Unicode hostnames; the report lists affected standard-library net/http releases before Go 1.26.12 and golang.org/x/net before v0.64.0. GO-2026-7052 (CVE-2026-97047) is excessive CPU consumption in ReverseProxy trailer handling; its report lists affected net/http/httputil before Go 1.26.12 and golang.org/x/net/http2 before v0.64.0. See [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) and [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052).
-- **Status:** **Dependency security update at the PR head.** The repository had already raised its Go toolchain directive to 1.26.12 in #362; this final dependency commit updates x/net to the reported fixed v0.64.0 and refreshes related x/* dependencies.
-- **Classification:** Security dependency update; vulnerability remediation; module maintenance.
-- **Pros/cons:** Updates both x/net components identified by the reports and brings the earlier Go directive/toolchain baseline together with the corrected module versions. It also updates several related modules, so the broader compatibility effect should still be covered by repository CI and platform builds.
-- **Tests/validation:** go.mod/go.sum only; no test changes and no exact workflow result is included in the commit. The advisory version ranges support the motivation but do not prove that builds/tests passed.
-- **Follow-up:** Verify the final PR head against the full CI matrix, including Windows URL hardening tests and generated bindings. The source PR history ends at this commit; do not infer approval or merge readiness from the final dependency update.
+- **SHA:** [44fd5662d66da797778df3a58a6f1a14f37856a1](https://github.com/silicon-valley-mafia/TDrive/commit/44fd5662d66da797778df3a58a6f1a14f37856a1)
+- **Parent / shared-history boundary:** `7c34ae191c3bcf945a80a91be1033a966411efe6` (PR #3 ledger commit #422). PR #5 and PR #3 share history through this commit; PR #3 then adds its dependency-update commit `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a`, while PR #5 adds this timing probe instead.
+- **Message:** `TEMP: time the canceled-enrollment test steps (PR #3 baseline)`
+- **Author / date:** `svm-mcp-reserve[bot]`; 2026-12-12 01:19:51 UTC.
+- **Files changed:** `frontend/e2e/biometric.spec.ts` (14 additions, no deletions).
+- **Code changes:** Modifies the existing Playwright test `canceled enrollment saves cleanup guidance that follows the selected desktop language`. It raises that test's timeout to 90 seconds; captures a start timestamp with `Date.now()`; adds a `marks` array and helper that records elapsed milliseconds; and adds checkpoints named `boot`, `encryptionOpen`, `enrollCanceled`, `languageOpen`, `released`, `hindiSaved`, `english`, `reloaded` and `done`. The checkpoints bracket app startup, opening encryption settings, canceling the biometric enrollment UI, switching to Hindi, releasing the mocked native cleanup failure, verifying the Hindi message is displayed and persisted without exposing the private native error, switching back to English, reloading, and verifying the English notification detail. After the final assertions, it throws `Error("TEMP-TIMINGS " + marks.join(" "))` so the timing string is emitted as a test failure.
+- **Root cause / motivation:** The commit subject explicitly says this is a temporary timing probe for the canceled-enrollment test as a PR #3 baseline. The PR description says the scratch branch was intended to compare a WebKit test's timing with the PR #2 + PR #3 integration branch (#4). This commit measures one test's stages; it does not itself contain the comparison results.
+- **Status:** **Diagnostic objective encoded; not a product fix.** If the test reaches its final line, the intentional throw makes the test fail after the functional assertions pass. The change therefore leaves a deliberately red E2E test in the branch and must not be treated as mergeable production/test-suite code without removing or gating the probe. No timing values are included in the commit itself.
+- **Classification:** Temporary test instrumentation; performance/timing diagnostic; deliberate test failure.
+- **Pros:** Exposes per-stage elapsed time in a deterministic named sequence; increases the timeout to tolerate a slow WebKit run; retains the existing behavior and privacy assertions so timings are only emitted after those assertions complete.
+- **Cons / risks:** The unconditional throw guarantees failure when the test reaches the end and can block a green E2E suite. `Date.now()` is wall-clock time rather than a monotonic timer, so clock adjustments can distort intervals. The probe covers only one test, adds no machine-readable artifact or persistent timing report, and the commit does not show measured values or a resulting performance diagnosis. A timeout or earlier assertion failure prevents the timing summary from being emitted.
+- **Tests / CI evidence:** The changed file is an E2E test. The exact commit's workflow-run lookup returned no runs and its combined-status lookup returned no status entries at the time queried (2026-12-21). This is **no observed CI evidence**, not a pass. No local test was run during this documentation task.
+- **Follow-up / relationship:** PR #5 is explicitly marked `[DO NOT MERGE]`, was closed unmerged as a scratch timing baseline, and is still marked draft in GitHub metadata. The source branch ref `scratch/pr3-timing` was no longer resolvable when checked, consistent with the stated branch-deletion plan. Do not carry this intentional throw into PR #3 or PR #4.
