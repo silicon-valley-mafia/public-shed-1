@@ -4204,3 +4204,135 @@ No commit has been documented yet. The section will be populated only after the 
 - **Tests/validation:** Updates one DOM test and one Go assertion. No run is associated with this commit; it was committed after the reviewer hold was lifted.
 - **Follow-up:** Continue at #321; verify later CI results include the #314 global-memory-limit test restoration and the #315 dashboard teardown/detached import regression.
 
+
+
+## Commit #321 — record R1-CI-2 findings from run 48102388719
+
+- **SHA:** [5435ef0c9dc2d51ef899fb8167de08ad52f0c458](https://github.com/silicon-valley-mafia/TDrive/commit/5435ef0c9dc2d51ef899fb8167de08ad52f0c458)
+- **Message/date:** review: R1-CI-2 notes from run 48102388719 [skip ci] — silicon-valley-mafia, 2026-12-08 16:19:41 UTC.
+- **Files:** .review/REVIEW.md; 14 additions.
+- **Code changes:** Reviewer records three remaining issues after run 48102388719. First, internal/app still exits with a bare package FAIL in the race job, with no named failing test, panic or failure output; the reviewer points out the same package passed under the targeted race job in PR #3 run 48088166739, so the cause is specific to this branch. Potential causes include tests that call Wails Quit or a process-fatal path in a goroutine. Second, auth_startup_test checks appliedLimit <= 0, which is ineffective because an unlimited Go memory target is MaxInt64 and positive; it should compare against the pre-test value. Third, another assertion hard-codes MaxInt64, which is invalid when CI/user environment has GOMEMLIMIT configured. The reviewer requests a diagnostic verbose race run of internal/app and says the next CI-triggering push should contain the corrections.
+- **Root cause/motivation:** A silent race-test binary exit remained unexplained, and two memory-limit assertions did not correctly compare against the process's prior runtime state.
+- **Status:** **Reviewer findings only.** No product code or tests changed in this commit.
+- **Classification:** R1 test correctness; race diagnostics; runtime-global state preservation.
+- **Pros/cons:** Correctly rejects a positive-only assertion and a hard-coded system default, and asks for a named failing test before speculating about the process exit. The potential Wails Quit/log.Fatal path is only a hypothesis; the review notes the source scan found no definitive cause.
+- **Tests/validation:** Review-only [skip ci]. Run 48102388719 is the evidence source; its package job outcomes are described in #323 and #326. No local race run is claimed.
+- **Follow-up:** #328 captures/restores the original Go memory limit; #329 isolates internal/app race tests in a separate verbose job so any repeat exit prints the test name and terminal output.
+
+## Commit #322 — append direct proposal research findings and document the filename-policy deviation
+
+- **SHA:** [4e9b7e3addf5d9ce10e98ac478b12868447472b4](https://github.com/silicon-valley-mafia/TDrive/commit/4e9b7e3addf5d9ce10e98ac478b12868447472b4)
+- **Message/date:** D: record URL import research delta [skip ci] — Deepesh J, 2026-12-08 16:20:03 UTC.
+- **Files:** .review/AGENT-LOG.md; 23 additions.
+- **Code changes:** Corrects baseline/design timestamps append-only and records direct reading of the supplied security/reliability, verification-matrix and browser intake/drop/clipboard files. Reiterates U1 HTTP(S)-only behavior, userinfo rejection, resolved-IP/redirect validation, request/body timeouts, streamed-byte caps, private randomized cache staging, remote-name sanitation, logout transfer draining and no retry of unknown Telegram outcomes. It records an explicit design deviation: the proposal prefers app-generated opaque storage basenames with the remote name retained as display metadata, but U1 currently uses the sanitized remote filename as the physical staged basename because the existing uploader derives the Telegram filename from the local path. A strict opaque basename requires a separate trusted display-name parameter through UploadWithFailures. Also records the 20-item selection limit, 2 GB per-file cap, 1 GiB free-space reserve, sequential URL acquisition and missing aggregate U2 byte budget. Repeats the U3 payload priority and desktop WebView manual-test requirements.
+- **Root cause/motivation:** Bring the implementation assessment into line with the actual supplied proposal and expose where implementation semantics diverge from the written target.
+- **Status:** **Research/traceability log only.** No product code changed.
+- **Classification:** Requirements traceability; filename/storage design deviation; resource-budget review; U3 research.
+- **Pros/cons:** The explicit storage-name deviation avoids accidentally changing the uploaded filename while trying to make the staging filename opaque. It documents an interface constraint: the current uploader couples physical path basename and uploaded display name. It does not resolve that coupling.
+- **Tests/validation:** Review log only [skip ci]; no application tests changed.
+- **Follow-up:** A future API extension should pass trusted display metadata separately from the staging path before switching to opaque generated temp basenames. U2 also needs an aggregate byte quota, not just a per-file limit and sequential execution.
+
+## Commit #323 — record R1 CI run 48102388719 and its follow-up
+
+- **SHA:** [4aa12456a14110e082d0a12930406f35a926e990](https://github.com/silicon-valley-mafia/TDrive/commit/4aa12456a14110e082d0a12930406f35a926e990)
+- **Message/date:** docs: record R1 CI follow-up and validation state [skip ci] — Deepesh J, 2026-12-08 16:20:10 UTC.
+- **Files:** .review/AGENT-LOG.md; 46 additions.
+- **Code changes:** Records the completion snapshot for run 48102388719 on head 0eb76fa. Tests/frontend failed two Vitest cases: German Memory Maximum still used the English fallback, and the AppRoot Hindi notice's Open Settings action did not reflect the selected locale. Static/vulnerability analysis failed U1000 for the unused randomMemoryPreferenceSuffix helper after the writer reverted to os.CreateTemp. Windows Wails failed TestBackendConstructionFailureReleasesReadinessAndLock; targeted race reached the same assertion before cancellation. Browser contracts, Android and generated bindings passed. The run was cancelled after later commits superseded the head; Linux, macOS, WebKit and iOS did not all complete.
+- **Corrections described:** #317 removes the dead random helper; #318 translates German/Dutch memory maximum; #319 derives all notice labels from active locale; #320 scopes notice DOM selectors and changes the Go assertion to compare against a captured previous runtime limit. The log explains the debug.SetMemoryLimit API: negative input sets unlimited, while the function returns the prior limit.
+- **Root cause/motivation:** Preserve run-48102388719 diagnostics and distinguish a real test assertion error from an application startup regression.
+- **Status:** **Review/evidence log only.** The cited run was cancelled after supersession and is not an all-green final validation.
+- **Classification:** CI follow-up; R1 test diagnosis; localization and lint cleanup handover.
+- **Pros/cons:** Captures concrete failing tests and maps each to a targeted fix. It explicitly says no full run conclusion can be drawn from the cancelled workflow.
+- **Tests/validation:** Review log only [skip ci]; job states are attributed to the source AGENT-LOG. The correction batch was validated only by the subsequent run 48104272784 snapshot in #326.
+- **Follow-up:** #326 records the successful completed jobs on the next head; #328 makes the Go runtime setting preservation helper correct for pre-existing GOMEMLIMIT.
+
+## Commit #324 — document Linux GTK3 interception of HTTP(S) URI-list drags
+
+- **SHA:** [234885bbaa322cb4956c121a3d13c6561109a493](https://github.com/silicon-valley-mafia/TDrive/commit/234885bbaa322cb4956c121a3d13c6561109a493)
+- **Message/date:** U3: document GTK3 URI-list interception [skip ci] — Deepesh J, 2026-12-08 16:27:12 UTC.
+- **Files:** .review/AGENT-LOG.md; 11 additions.
+- **Code changes:** Records a further source-level finding in Wails beta.22 GTK3: native GTK drag classification treats text/uri-list as a file drag; its drop callback requests that target, converts filesystem file:// URIs to local paths, then calls gtk_drag_finish(success) even if no local path was extracted. The alternate disable-DND handler also claims and completes URI-list drops. Toggling TDrive's SetFileDropEnabled(false) only stops the App from forwarding WindowFilesDropped paths after the native event and cannot undo GTK's earlier drag-target interception. A browser webpage drag containing HTTPS-only URI-list may therefore be consumed before the WebKit DOM drop handler receives it. A payload that also advertises text/html might be distinguishable, but depends on browser/GTK target types.
+- **Root cause/motivation:** Determine whether a product-level file-drop toggle can bypass the native GTK3 interception discovered in earlier U3 source inspection.
+- **Status:** **Research finding; Linux URL-only webpage drag remains a blocker/unresolved acceptance item.** A reviewer decision is needed on a scoped Wails beta.22 patch/fork versus an explicit paste/link fallback.
+- **Classification:** Native GTK drag/drop interception; platform architecture; U3 requirement decision.
+- **Pros/cons:** Shows why TDrive's app-level event forwarding cannot make GTK deliver a drop that native GTK already consumed. It distinguishes native file-manager drops from URL/HTML browser drops. It remains source inspection and requires an actual WebKitGTK/browser test before declaring exact payload behavior.
+- **Tests/validation:** Review log only [skip ci]; no manual native Linux drop is claimed.
+- **Follow-up:** Preserve ordinary file:// native path delivery while enabling HTTP(S)/HTML URL-only payloads if the reviewer authorizes a focused Wails fork/patch. Otherwise state the Linux URL-only limitation clearly.
+
+## Commit #325 — record interim U1 run 48102973808 job progress
+
+- **SHA:** [636e22ea524e127075eb9a371d3e898186299797](https://github.com/silicon-valley-mafia/TDrive/commit/636e22ea524e127075eb9a371d3e898186299797)
+- **Message/date:** U1: record CI run 292 progress [skip ci] — Deepesh J, 2026-12-08 16:28:15 UTC.
+- **Files:** .review/AGENT-LOG.md; 18 additions.
+- **Code changes:** Records the interim job-state snapshot for run 48102973808 on the URL transfer-cancellation changes. Targeted race, browser frontend contracts, static/vulnerability analysis, generated bindings, Windows Wails, WebKit media contracts, Tests/frontend and Android were complete and successful. Linux Wails was still in progress; iOS was in progress; macOS Wails was queued. It explicitly says the run was not complete, so U1 remained open and no queued platform job is counted as a pass.
+- **Root cause/motivation:** Preserve a timestamped job snapshot while remaining platform builds were still running.
+- **Status:** **Interim CI log only.** The final state is not given by this commit.
+- **Classification:** CI status evidence; platform validation tracking.
+- **Pros/cons:** Distinguishes completed from in-progress/queued jobs. The count of seven passes in this snapshot is interim; #326 records a later, different run and should not be combined with it.
+- **Tests/validation:** Review log only [skip ci]; statuses are from AGENT-LOG, not a new workflow run.
+- **Follow-up:** #326 records run 48104272784 for the R1 correction head; #327 adds U2 progress-accounting findings.
+
+## Commit #326 — record R1-CI-2 validation progress and remaining runtime-limit test requirements
+
+- **SHA:** [8069f58bbba7bfe0aeb8ff27df0a3164f9d42d79](https://github.com/silicon-valley-mafia/TDrive/commit/8069f58bbba7bfe0aeb8ff27df0a3164f9d42d79)
+- **Message/date:** docs: record R1 race and validation checkpoint [skip ci] — Deepesh J, 2026-12-08 16:29:33 UTC.
+- **Files:** .review/AGENT-LOG.md; 28 additions.
+- **Code changes:** Records interim run 48104272784 on head 3f4be8b. Tests/frontend including typecheck, lint, coverage, frontend build, Go tests and go vet passed. Targeted race passed and ended with the package result ok TDrive/internal/app 48.459s; Windows Wails, Android, browser contracts, static/vulnerability and generated bindings passed. Linux was still running; macOS Wails, iOS and WebKit were queued. It explicitly avoids a full-workflow conclusion. The reviewer asks for the memory-limit test helper to return the pre-existing GOMEMLIMIT, restore it immediately after observing it, and compare applied limits with that captured baseline rather than hard-coded MaxInt64. It also asks for internal/app race coverage to run separately with -v so any silent exit reports the last test.
+- **Root cause/motivation:** Provide a validation snapshot after #314/#320 and improve the test harness to respect pre-existing runtime configuration and make any future silent race failure diagnosable.
+- **Status:** **Progress log only.** The executed test/frontend/race/Windows groups are green on this snapshot; macOS/Linux/iOS/WebKit full matrix is incomplete.
+- **Classification:** CI evidence; Go runtime test cleanup; race-test diagnostics.
+- **Pros/cons:** Records a successful internal/app race result and makes clear it was not verbose enough to identify a final test if it were to recur. The test improvements requested in this log are implemented in #328/#329.
+- **Tests/validation:** Review log only [skip ci]; job outcomes from AGENT-LOG. No local go test -race run claimed.
+- **Follow-up:** #328 improves memory-limit baseline preservation; #329 separates internal/app race tests in verbose output.
+
+## Commit #327 — identify U2 batch progress accounting and aggregate intake quota gaps
+
+- **SHA:** [e43b0d97b81fe34fc09ec125c4f3a09c9db7b0f3](https://github.com/silicon-valley-mafia/TDrive/commit/e43b0d97b81fe34fc09ec125c4f3a09c9db7b0f3)
+- **Message/date:** U2: record batch progress accounting findings [skip ci] — Deepesh J, 2026-12-08 16:31:25 UTC.
+- **Files:** .review/AGENT-LOG.md; 16 additions.
+- **Code changes:** Static review finds transfers.ts sends bytes = completed count + failure count and total = item count after URLs settle, but the notification system interprets them as byte quantities and monotonically accumulates them. During per-file progress the same aggregate transfer ID receives only the current file's received/total, not cumulative completed-plus-current bytes. The transfer renderer separately supports itemsDone/itemsTotal, but the URL batch runner never supplies those fields. An immediate 404 can display “1 B of 2 B”, and later progress can reset or understate cumulative bytes.
+- **Root cause/motivation:** U2 uses one aggregate Activity row for sequential URL acquisitions but feeds a file count into byte fields and fails to preserve cumulative bytes across item boundaries.
+- **Status:** **Bug-hunt finding only.** No product code or tests changed.
+- **Classification:** Transfer Activity progress semantics; aggregate byte/file counters; U2 regression specification.
+- **Pros/cons:** Gives concrete source references and the expected fix: cumulative completed bytes plus current received bytes; omit total unless a true batch byte total is known; provide itemsDone/itemsTotal for file count. Also notes U2 has no backend-enforced cumulative 8 GiB batch quota; serial downloads and 1 GiB reserve reduce simultaneous pressure but do not equal an aggregate limit.
+- **Tests/validation:** Review log only [skip ci]. Calls for tests covering failure before progress and two differently sized sequential files. No test execution claimed.
+- **Follow-up:** #330 adds paused-queue admission and queue-full findings; U2 needs coordinated progress, quota and backpressure corrections.
+
+## Commit #328 — preserve an existing GOMEMLIMIT around startup tests
+
+- **SHA:** [cb651825c2be7e480db074165cebda068231ca0c](https://github.com/silicon-valley-mafia/TDrive/commit/cb651825c2be7e480db074165cebda068231ca0c)
+- **Message/date:** test: preserve pre-existing Go memory limit baseline [skip ci] — Deepesh J, 2026-12-08 16:31:41 UTC.
+- **Files:** internal/app/auth_startup_test.go; 29 additions and 7 deletions.
+- **Code changes:** Changes preserveGoMemoryLimit(t) to return the pre-existing Go memory limit. It reads it by calling debug.SetMemoryLimit(-1), immediately restores that value so an externally configured GOMEMLIMIT is not discarded, registers t.Cleanup restoration and returns the captured baseline. Adds TestPreserveGoMemoryLimitReturnsAndRestoresPreviousValue with an injected 256 MiB runtime limit. Successful backend startup now asserts the applied limit is positive and less than the captured baseline; failed backend construction asserts the runtime limit is unchanged from that exact baseline rather than hard-coded MaxInt64.
+- **Root cause/motivation:** #321 identified a positive-only assertion that could never detect unlimited MaxInt64 and a hard-coded default that failed if CI/user environment set GOMEMLIMIT. The Go API returns the previous value, and a negative argument sets the target to unlimited; the helper must restore that previous value immediately.
+- **Status:** **Test-harness correction.** Production memory-limit application is unchanged.
+- **Classification:** Go runtime global-state test isolation; environment-aware assertions.
+- **Pros/cons:** Preserves externally configured heap ceilings across tests and compares startup behavior against the actual baseline. The helper temporarily sets unlimited before restoring; it does so synchronously and restores on the same goroutine, but tests still need to avoid concurrent mutation of the process-wide memory target.
+- **Tests/validation:** Adds TestPreserveGoMemoryLimitReturnsAndRestoresPreviousValue and updates successful/failed startup tests. [skip ci]; no workflow result claimed at this commit.
+- **Follow-up:** #329 separates internal/app race diagnostics; next R1 CI should include these baseline tests.
+
+## Commit #329 — isolate verbose internal/app race diagnostics in CI
+
+- **SHA:** [94a661daa5debbcd275f73194099b8395aa2d7a9](https://github.com/silicon-valley-mafia/TDrive/commit/94a661daa5debbcd275f73194099b8395aa2d7a9)
+- **Message/date:** ci: isolate verbose internal app race diagnostics [skip ci] — Deepesh J, 2026-12-08 16:31:59 UTC.
+- **Files:** .github/workflows/ci.yml; 21 additions and 1 deletion.
+- **Code changes:** Replaces one targeted race command over RACE_GO_PACKAGES with shell expansion. It parses configured patterns, expands ./internal/... via go list while excluding TDrive/internal/app, runs the rest of the targeted race packages normally, then runs go test -race -v -count=1 ./internal/app separately. This isolates app-package output so a future silent exit prints individual test names and terminal output.
+- **Root cause/motivation:** #321/#326 identify a historical bare FAIL in the app race job with no failed assertion/panic and request one verbose run of internal/app while retaining race coverage for the other packages.
+- **Status:** **CI diagnostic workflow change.** No product code change.
+- **Classification:** GitHub Actions test strategy; race diagnostics; package isolation.
+- **Pros/cons:** Preserves race coverage for the remaining packages and makes internal/app failures easier to locate. It assumes the shell runner supports arrays and process substitution, and the go list expansion excludes the exact internal/app package from the wildcard to avoid running it twice.
+- **Tests/validation:** Workflow configuration only [skip ci]; no new race result attached to this commit.
+- **Follow-up:** Verify the next CI-triggering run includes both non-app race packages and the verbose internal/app command.
+
+## Commit #330 — identify paused-queue admission and queue-full error handling defects in U2
+
+- **SHA:** [98fec6a0b6464cc145b25c860c463131e2e19705](https://github.com/silicon-valley-mafia/TDrive/commit/98fec6a0b6464cc145b25c860c463131e2e19705)
+- **Message/date:** U2: record queue admission and backpressure findings [skip ci] — Deepesh J, 2026-12-08 16:33:04 UTC.
+- **Files:** .review/AGENT-LOG.md; 16 additions.
+- **Code changes:** Finds that the shared upload queue's canRun predicate does not include uploadsPaused. setUploadsPaused toggles the store after calling backend PauseUploads, but URL acquisition runs before UploadWithFailures enters the service pause gate. A URL batch queued while uploads are paused can therefore start downloading and stage bytes even though upload sending is paused. Also finds upload-queue.ts throws synchronously when ten batches are waiting, while enqueueUpload calls void queue.add without try/catch and withUploadSelection has only finally; the URL modal path can consequently raise an unhandled rejection and leave the user without an actionable queue-full notification or Activity state.
+- **Root cause/motivation:** U2 reuses the normal upload queue but URL acquisition happens outside the backend upload service's pausable turn. It also assumes a rejected queue.add will surface to UI although the enqueue call is fire-and-forget.
+- **Status:** **Bug-hunt findings only.** No product code changes.
+- **Classification:** Queue admission/backpressure; paused-state semantics; error handling; U2 UX.
+- **Pros/cons:** Supplies precise source locations and regression plan. Paused admission should hold a not-yet-started URL batch until resume, without restarting an already active acquisition; queue-full must be caught and shown without a ghost Activity. The missing aggregate 8 GiB backend quota remains a separate issue.
+- **Tests/validation:** Review log only [skip ci]. Specifies tests for paused enqueue, active-item behavior during pause, eleventh-batch failure, no unhandled rejection, no ghost Activity and a clear notice. No test run claimed.
+- **Follow-up:** U2 correction should cover aggregate progress, paused admission, queue-full behavior and cumulative byte budget before being considered robust.
