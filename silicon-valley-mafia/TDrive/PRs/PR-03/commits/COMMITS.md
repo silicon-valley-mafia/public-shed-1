@@ -2254,7 +2254,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Closes two earlier defects with exact CI evidence, finds a practical file-list/display spoofing issue and directs the implementation to shared path policy rather than a third divergent list.
 - **Cons / risks:** Until fixed, malicious Content-Disposition/URL names can carry bidi/C1 characters into staged names and user-facing metadata. The double-decode issue can change literal percent sequences in filenames.
 - **Tests / validation:** Documentation-only; no code changed. Cites exact test-first and fix-head runs for D-U3-5/6; D7 tests are the next required action.
-- **Follow-up:** #162 adds failing-parent tests for D-U3-7 and R-U3-8; #164 implements the sanitizer; #165 adds R-U3-9 for other Unicode format/separator characters.
+- **Follow-up:** #162 adds failing-parent tests for D-U3-7 and R-U3-8; #165 implements the sanitizer; #165 adds R-U3-9 for other Unicode format/separator characters.
 
 ## Commit #162 — add test-first bidi/C1, shared-device-name and RFC 2231 regressions
 
@@ -2264,12 +2264,12 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** .review/AGENT-LOG.md; backend/mountpath/path_test.go; backend/services/file/url_download_test.go; internal/app/browser_file_import_test.go.
 - **Code changes:** Adds URL sanitizer tests for RLO U+202E (invoice%E2%80%AEgpj.exe -> invoicegpj.exe), bidi isolate controls U+2066/U+2069, C1 U+0085, empty-after-cleaning fallback to the URL basename, shared Windows aliases CLOCK$, CONIN$ and CONOUT$, and RFC 2231 double decode (100%2525.txt must remain 100%25.txt). Adds tests proving safeURLImportDisplayName sanitizes browser/data-URI display names through the shared name boundary, including a direct browser-stage test. Extends mountpath.IsWindowsReservedComponent's test cases for CONIN$/CONOUT$ and case/extension variants.
 - **Root cause / motivation:** Test-first proof required for D-U3-7: current URL code retains bidi/C1 characters, the local reserved-name switch lacks CLOCK$, the shared path helper lacks CONIN$/CONOUT$, a cleaned empty value needs fallback, and mime.ParseMediaType already decodes RFC 2231 filename*.
-- **Status:** **Test-only regressions added; the source review log reports baseline failures on the current code.** #164 implements the fix.
+- **Status:** **Test-only regressions added; the source review log reports baseline failures on the current code.** #165 implements the fix.
 - **Classification:** Test-first security regression; filename sanitization; parser correctness; shared policy consistency.
 - **Pros:** Covers URL-path/Content-Disposition, browser File and data-URI naming boundaries; consolidates device-alias expectations and proves the double-decode case.
 - **Cons / risks:** These are unit/integration boundary tests; they do not themselves validate OS file creation for every bidi/C1 codepoint. The baseline run also contains an independent C-U3-7 frontend failure.
 - **Tests / validation:** Source log reports run 48294438513 on this test-only head: D7 tests failed in Linux, Windows and race jobs; Static, Generated bindings, Browser and Android passed; frontend coverage failed separately on the C-U3-7 modal baseline (2,517 passed, one failed); Darwin, iOS and WebKit were cancelled; Store sideload skipped. No local Go run claimed.
-- **Follow-up:** #163 captures the baseline; #164 updates the shared sanitizer and reserved-name helper.
+- **Follow-up:** #163 captures the baseline; #165 updates the shared sanitizer and reserved-name helper.
 
 ## Commit #163 — record D-U3-7 test-first baseline and session recovery
 
@@ -2284,9 +2284,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Pros:** Keeps exact parent head, test failure causes and next source action together; distinguishes unrelated failing requirements.
 - **Cons / risks:** The status is a point-in-time CI snapshot; queued/cancelled platform jobs are not passes.
 - **Tests / validation:** Source log reports D7 tests red in Linux/Windows/race; 2,517 frontend tests passed with one C-U3-7 failure. No local Go execution claimed.
-- **Follow-up:** #164 applies the D7/R-U3-8 fix; #165 reviews its diff and raises R-U3-9.
+- **Follow-up:** #165 applies the D7/R-U3-8 fix; #165 reviews its diff and raises R-U3-9.
 
-## Commit #164 — sanitize bidi/C1 runes, reuse shared device list and avoid double decoding
+## Commit #165 — sanitize bidi/C1 runes, reuse shared device list and avoid double decoding
 
 - **SHA:** [8d59872037a5bd37a0d0c58ebe6fb3e2c84110e5](https://github.com/silicon-valley-mafia/TDrive/commit/8d59872037a5bd37a0d0c58ebe6fb3e2c84110e5)
 - **Message:** U3: sanitize bidi and C1 characters in imported names
@@ -2298,7 +2298,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Security fix; filename sanitization; shared policy refactor; RFC 2231 parsing correction.
 - **Pros:** Removes bidi/C1 spoofing/control runes; one shared device-alias rule for file paths and URL staging names; keeps names valid UTF-8 within existing length cap; prevents double percent-decoding; guarantees a usable URL-path fallback when the server name cleans empty.
 - **Cons / risks:** unicode.IsControl plus the Bidi_Control property does not cover all Unicode Cf format characters or Zl/Zp separators; reviewer flags this in #165. Literal percent in plain filename= and browser File names is a deliberate semantic change that must be documented, not later reverted.
-- **Tests / validation:** Run 48294438513 on #162 records failing-parent evidence for the new cases. Fix-head run 48299674446 on #164 reports targeted race, Linux and Windows Go tests, Static/vulnerability, generated bindings, Browser and Android passing; the main frontend suite still failed only the separate C-U3-7 modal baseline (2,517 passed, one failed). Darwin/iOS/separate WebKit remained queued/cancelled. No local Go/gofmt run claimed.
+- **Tests / validation:** Run 48294438513 on #162 records failing-parent evidence for the new cases. Fix-head run 48299674446 on #165 reports targeted race, Linux and Windows Go tests, Static/vulnerability, generated bindings, Browser and Android passing; the main frontend suite still failed only the separate C-U3-7 modal baseline (2,517 passed, one failed). Darwin/iOS/separate WebKit remained queued/cancelled. No local Go/gofmt run claimed.
 - **Follow-up:** #165 closes D-U3-7 and adds R-U3-9 (Cf/Zl/Zp, preserving ZWNJ/ZWJ); #167 records closure and the new C-U3-7 next task.
 
 ## Commit #166 — reviewer confirms D-U3-7 sanitizer review and opens R-U3-9
@@ -2321,13 +2321,13 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Message:** U3: record D-U3-7 closure and C-U3-7 next step [skip ci]
 - **Author/date:** Deepesh J — 2026-12-09 12:26:33 UTC
 - **Files:** .review/AGENT-LOG.md only.
-- **Code changes:** Records D-U3-7 completion and the exact test-first/CI mapping: #162 parent tests failed in 48294438513; #164 fix-head 48299674446 had race/Linux/Windows/Static/bindings/Browser/Android green. The main Tests/frontend job failed only on the C-U3-7 URL-list drop modal baseline: 2,517 passed, one failed because openURLImportModal was not called. Logs that browser File and data-URI display names route through the shared safe name sanitizer; plain filename= percent escapes and browser literal percent names are preserved. Adds the next queue: implement the six test-first review/immediate Settings cases; then U3 stale drag-state confirmation; V spec verification; X starting with R-U3-9; T translations; integrated sweep and wrap-up.
+- **Code changes:** Records D-U3-7 completion and the exact test-first/CI mapping: #162 parent tests failed in 48294438513; #165 fix-head 48299674446 had race/Linux/Windows/Static/bindings/Browser/Android green. The main Tests/frontend job failed only on the C-U3-7 URL-list drop modal baseline: 2,517 passed, one failed because openURLImportModal was not called. Logs that browser File and data-URI display names route through the shared safe name sanitizer; plain filename= percent escapes and browser literal percent names are preserved. Adds the next queue: implement the six test-first review/immediate Settings cases; then U3 stale drag-state confirmation; V spec verification; X starting with R-U3-9; T translations; integrated sweep and wrap-up.
 - **Root cause / motivation:** Close the D7 task in the cross-session log and ensure the known frontend failure is attributed to the next owner-directed feature, not the sanitizer.
 - **Status:** **D-U3-7 done in source log; C-U3-7 still unimplemented.**
 - **Classification:** CI evidence; bug-hunt closure; session handover.
 - **Pros:** Preserves exact fix-head evidence and the separate C-U3-7 failure; creates a clear next task.
 - **Cons / risks:** WebKit/macOS/iOS manual delivery remains unknown; R-U3-9 is still open and queued for adversarial review.
-- **Tests / validation:** Run 48299674446 on #164: race, Linux, Windows, Static, generated bindings, Browser and Android passed. Frontend coverage failure only at C-U3-7 modal baseline; 2,517 tests passed / 1 failed. Darwin/iOS/WebKit queued/cancelled; Store skipped.
+- **Tests / validation:** Run 48299674446 on #165: race, Linux, Windows, Static, generated bindings, Browser and Android passed. Frontend coverage failure only at C-U3-7 modal baseline; 2,517 tests passed / 1 failed. Darwin/iOS/WebKit queued/cancelled; Store skipped.
 - **Follow-up:** #168 adds Phase F1–F10 and Phase Z final acceptance criteria; #169 corrects the CI workflow budget rule.
 
 ## Commit #168 — add Phase F feature build-out and Phase Z rigorous final testing
@@ -2374,7 +2374,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Session recovery; CI evidence; implementation planning.
 - **Pros:** Keeps product policy, known baseline failure and six acceptance cases explicit; distinguishes C-U3-7 from the previously closed D-U3-7 sanitizer.
 - **Cons / risks:** A state record is not product implementation or validation. The review-first workflow must clean all source references if the modal closes or destination changes.
-- **Tests / validation:** No code/test change. It cites run 48299674446 on #164: race/Linux/Windows/static/bindings/browser/Android passed; frontend had one C-U3-7 failure; Apple/WebKit jobs incomplete.
+- **Tests / validation:** No code/test change. It cites run 48299674446 on #165: race/Linux/Windows/static/bindings/browser/Android passed; frontend had one C-U3-7 failure; Apple/WebKit jobs incomplete.
 - **Follow-up:** #171–#178 build test-first coverage; then implement the settings preference and shared review session.
 
 ## Commit #171 — add test-first browser File review and Cancel cleanup
