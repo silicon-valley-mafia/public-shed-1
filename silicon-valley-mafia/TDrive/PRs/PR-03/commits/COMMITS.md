@@ -4550,3 +4550,79 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Cons / risks:** Native WKWebView/WebKitGTK drag delivery remains owner-manual; some CI jobs were still pending/queued in the snapshot. The AppImage apt retry remains an owner decision because the Dockerfile was unchanged from master.
 - **Tests / validation:** [skip ci]. Run 48386121416 on e8e7530: frontend/Browser successful and several other lanes green; Linux/Windows/Darwin active; iOS/WebKit queued in the 19:36 UTC poll.
 - **Follow-up:** Phase F1 is next: inspect backend URL downloader ownership and introduce httptest coverage for metadata classification, timeouts and SSRF non-contact before implementing through the shared pinned transport/dialer.
+
+
+## Commit #314 — add the test-first URL preflight contract
+
+- **SHA:** [17184926275105ee65d1e8ab7715c08e5655c281](https://github.com/silicon-valley-mafia/TDrive/commit/17184926275105ee65d1e8ab7715c08e5655c281)
+- **Message:** F1: add test-first URL preflight baseline [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:43:47 UTC
+- **Files:** backend/services/file/url_download.go; backend/services/file/url_download_test.go.
+- **Code changes:** Adds URLImportPreflightState values valid, unknown-size, invalid, unsupported-scheme, unsafe, inaccessible and too-large, plus a result structure containing URL, state, suggested name, content type and size. Adds a Resolve method as an intentionally incomplete stub returning invalid. Adds httptest cases for HEAD metadata without body acquisition, fallback to GET Range bytes=0-0 when HEAD is refused, unsupported/invalid URLs, private DNS rejection without dialing, HTTP failures, oversized content and redirect-to-private-address revalidation.
+- **Root cause / motivation:** Begins Phase F1 by defining a metadata-only validation stage before a user confirms a URL import. The review UI needs size/name/type and per-URL classifications without staging the content.
+- **Status:** **Test-first scaffold, not a working implementation.** Resolve deliberately returns invalid and the tests are expected to fail behaviorally until later implementation commits.
+- **Classification:** Backend API contract; SSRF defense; test-first design.
+- **Pros:** Establishes the result vocabulary and security-sensitive behavior with local httptest servers and injected resolver/dialer; explicitly tests that unsafe private addresses are never contacted.
+- **Cons / risks:** Result naming and fallback semantics still need to align with shared HTTP transport, redirect handling and frontend bindings. This commit itself performs no network preflight.
+- **Tests / validation:** [skip ci]. New Go tests cover HEAD, Range fallback, URL classification, private DNS, HTTP failure, size cap and private redirect. No passing test result claimed.
+- **Follow-up:** #315 adds a timeout configuration; #316 covers unknown size, DNS failure and timeout; #318 adds bounded ResolveMany scheduling.
+
+## Commit #315 — define a ten-second per-URL preflight timeout
+
+- **SHA:** [fcde60122d9c6fbe3c788efd2c69644ac75fa33e](https://github.com/silicon-valley-mafia/TDrive/commit/fcde60122d9c6fbe3c788efd2c69644ac75fa33e)
+- **Message:** F1: pin per-URL preflight timeout contract [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:45:05 UTC
+- **Files:** backend/services/file/url_download.go only.
+- **Code changes:** Adds urlDownloadPreflightTimeout = 10 seconds and a PreflightTimeout field to URLDownloader. The Resolve method remains a deliberately incomplete stub.
+- **Root cause / motivation:** A metadata endpoint may stall even before download begins; each URL needs a bounded independent preflight budget.
+- **Status:** **Configuration contract only.** No functional timeout is enforced in the stub yet.
+- **Classification:** Backend timeout policy; test configuration.
+- **Pros:** Separates the short preflight budget from longer download overall and connection/header/idle timeouts.
+- **Cons / risks:** The constant/field are not effective until Resolve actually creates and enforces a per-URL deadline; callers must handle cancellation consistently.
+- **Tests / validation:** [skip ci]. No new tests in this commit.
+- **Follow-up:** #316 tests timeout, DNS failure and unknown size; implementation must apply the configured timeout.
+
+## Commit #316 — test unknown-size, DNS-failure and preflight timeout results
+
+- **SHA:** [f76e24e08b2405c9dff6b9fff34e3517dde80f8d](https://github.com/silicon-valley-mafia/TDrive/commit/f76e24e08b2405c9dff6b9fff34e3517dde80f8d)
+- **Message:** F1: test unknown-size and preflight failure states [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:45:39 UTC
+- **Files:** backend/services/file/url_download_test.go only.
+- **Code changes:** Adds a failing DNS resolver helper; tests a successful HEAD response with no Content-Length and requires unknown-size with Size=-1 rather than silently treating the length as zero; tests DNS resolver errors classified as inaccessible; tests an injected 30ms preflight timeout is bounded and classified inaccessible.
+- **Root cause / motivation:** UI must distinguish unknown length from a zero-byte resource, and DNS/deadline failures need deterministic per-URL states rather than hanging or reporting a false size.
+- **Status:** **Regression tests added against the test-first stub.** They describe intended behavior but are not proof of implementation.
+- **Classification:** Backend error-state semantics; timeout and metadata validation tests.
+- **Pros:** Explicitly tests the important ambiguity around absent Content-Length and deterministic timeout behavior.
+- **Cons / risks:** The timeout regression only checks overall elapsed time and returned classification; later implementation should also preserve context cancellation and response-body cleanup.
+- **Tests / validation:** [skip ci]. No local Go test result claimed.
+- **Follow-up:** #317 records the red test-first phase; #318 adds bounded parallel batch semantics.
+
+## Commit #317 — record Phase F1 test-first batch state
+
+- **SHA:** [eb6a63503aab206b493001a29aad385db39afe17](https://github.com/silicon-valley-mafia/TDrive/commit/eb6a63503aab206b493001a29aad385db39afe17)
+- **Message:** F1: record test-first preflight batch state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:47:26 UTC
+- **Files:** .review/AGENT-LOG.md only.
+- **Code changes:** Records #314–#316 as the first three code commits in an F1 test-first batch: preflight result contract and SSRF/metadata tests, 10-second timeout configuration, and unknown-size/DNS/timeout tests. States Resolve/ResolveMany are intentionally incomplete scaffolds and this is a red baseline, not a feature-complete implementation. It records the previous U3 run 48386121416 on e8e7530 as frontend, Browser, Android, bindings, race, static/vulnerability, Linux and Windows green, with Darwin still building and iOS/WebKit queued at the poll.
+- **Root cause / motivation:** Keep F1's test-first sequencing and one-run-per-four-code-commits budget explicit.
+- **Status:** **Documentation only.** F1 implementation is not complete.
+- **Classification:** Phase handover; CI cadence; test-first status.
+- **Pros:** Prevents the scaffold from being mistaken for functional preflight and keeps the test-first strategy explicit.
+- **Cons / risks:** The cited U3 CI snapshot still had platform jobs active or queued; no newer workflow triggered for F1 yet.
+- **Tests / validation:** [skip ci]. No product changes in this log entry.
+- **Follow-up:** #318 adds an order-preserving batch resolver test that requires exactly four concurrent requests; then inspect red CI before implementation.
+
+## Commit #318 — add a four-worker concurrency contract for multi-URL preflight
+
+- **SHA:** [0b7dfd633aa3b092cf40da44c10aa18d86b1a7b8](https://github.com/silicon-valley-mafia/TDrive/commit/0b7dfd633aa3b092cf40da44c10aa18d86b1a7b8)
+- **Message:** F1: test bounded multi-URL preflight scheduling
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:51:50 UTC
+- **Files:** backend/services/file/url_download.go; backend/services/file/url_download_test.go.
+- **Code changes:** Introduces ResolveMany as a sequential stub that preserves input order. Adds a concurrent httptest regression for eight URLs; it counts active requests and requires exactly four simultaneous metadata requests, all eight requests completed, and results returned in original input order.
+- **Root cause / motivation:** Multi-URL review needs bounded parallel preflight rather than unbounded fan-out or a slow sequential waterfall. The intended bound is four concurrent metadata requests.
+- **Status:** **Test-first concurrency contract; stub deliberately fails.** ResolveMany currently loops sequentially and therefore cannot reach the required concurrency of four.
+- **Classification:** Backend scheduling contract; bounded concurrency; order-preserving batch API.
+- **Pros:** Tests the actual active request ceiling and verifies input/result order, not merely a semaphore constant.
+- **Cons / risks:** Exact concurrency equality relies on the test server's timed overlap; implementation must handle cancellation and preserve a result for every input when individual preflights fail.
+- **Tests / validation:** This is code commit 4/4 and omits [skip ci], triggering the F1 red-baseline workflow. No passing test result claimed.
+- **Follow-up:** Inspect the exact-head CI failures from the deliberately incomplete Resolve/ResolveMany stubs; implement preflight using existing pinned URL dialing/redirect validation and a bounded four-worker scheduler in the next batch.
