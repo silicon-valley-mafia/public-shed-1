@@ -10531,3 +10531,163 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** Exact-head Linux/Windows tests must still confirm the new helper assumptions, especially junction behavior and symlink rejection; this commit itself is [skip ci].
 - **Tests / validation:** [skip ci]. Source AGENT-LOG classifies this as W-18 batch 2 code commit 3/4; run 48376410392 on the earlier #748 head had Linux/Windows Wails, main Tests and Race failures, and this batch's corrections remained unverified. No local Go test/build/gofmt run was performed in this documentation task.
 - **Follow-up:** #763 adds direct setter symlink/missing-base tests; inspect the fourth W-18 code commit and exact-head CI before marking the cache path work complete.
+
+## Commit #761 — test inherited contenteditable behavior on external File drops
+
+- **SHA:** [8eefcb7fe1a0f44709965fe4910961a18e28e400](https://github.com/silicon-valley-mafia/TDrive/commit/8eefcb7fe1a0f44709965fe4910961a18e28e400)
+- **Parent:** 19647c6d761c6cb5603c1ea03b48ea9ca2d25b39 (#759); U3 drag/drop branch.
+- **Message:** U3: cover inherited contenteditable drop targets [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:58:00 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (41 additions).
+- **Code changes:** Adds a DOM regression with stale internal dragState and two nested editing-host cases. An invalid contenteditable value beneath a parent with contenteditable=true inherits the parent's editable state, so File dragover/drop must not call browser File capture or import. A second invalid value beneath contenteditable=false inherits the non-editable state and therefore permits a real File import; the test verifies capture and importer callbacks receive only the accepted File.
+- **Root cause / motivation:** HTML contenteditable is enumerated and invalid values inherit the nearest valid ancestor state; an invalid child value does not itself establish a new editing boundary. This test exercises that inheritance through the drop-overlay guard.
+- **Status:** **Test-only DOM regression; no production code changed.**
+- **Classification:** Editable-surface exclusion; browser File drop acceptance.
+- **Pros:** Tests both inherited editable and inherited non-editable outcomes, rather than merely testing literal true/false values.
+- **Cons / risks:** It uses a synthetic DOM and mocked importer; it does not replace browser/WebView integration testing.
+- **Tests / validation:** [skip ci]. No local Vitest run was performed in this documentation task.
+- **Follow-up:** #762 records the batch handover; #764 adds the private-marker-without-text-sentinel case.
+
+## Commit #762 — record the inherited editable-boundary and Wails cancellation tests
+
+- **SHA:** [ea798d6d6f09114ad02735f94e4230c018008eb3](https://github.com/silicon-valley-mafia/TDrive/commit/ea798d6d6f09114ad02735f94e4230c018008eb3)
+- **Parent:** 8eefcb7fe1a0f44709965fe4910961a18e28e400 (#761).
+- **Message:** U3: record Wails cancellation and inherited editable boundary tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 18:58:59 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Records #758's expected Wails global Files cancellation and #761's two-direction contenteditable inheritance regression. It states the current U3 batch has test coverage for invalid editable-state inheritance and leaves production code unchanged at that point. It repeats the previous run 48377927882 result: frontend coverage failed the obsolete false-cancellation expectation (1 failed, 2,565 passed; typecheck/lint passed), while Browser, Android and static/security passed and Linux/Windows/bindings/race were active or queued at the last poll.
+- **Root cause / motivation:** Keep test coverage and historical CI status linked to the correct source head before the next independent regression.
+- **Status:** **Agent-log/handover only; no runtime or test behavior changed.**
+- **Classification:** U3 test checkpoint; CI handover.
+- **Pros:** Distinguishes the Wails framework cancellation contract from the contenteditable drop eligibility checks.
+- **Cons / risks:** The cited run tested an earlier head and does not validate #761 or the later marker-drop changes.
+- **Tests / validation:** [skip ci]. These CI statements are source-log snapshots, not independent terminal verification.
+- **Follow-up:** #764 begins a separate test-first case where the private marker is present but text/plain is absent.
+
+## Commit #763 — test cache setters preserve symlink rejection and do not create missing bases
+
+- **SHA:** [68914f307c2a5aba43442d93c023a15c43b3ba09](https://github.com/silicon-valley-mafia/TDrive/commit/68914f307c2a5aba43442d93c023a15c43b3ba09)
+- **Parent:** 34d08fbaa32943a7449a8cd379d4194c62e7ae0a (#760); W-18 cache-path branch.
+- **Message:** W-18: cover setter symlink and missing-base validation
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:00:14 UTC.
+- **Files changed:** .review/AGENT-LOG.md; backend/datadir/datadir_test.go (60 additions).
+- **Code changes:** Adds TestSetCacheCanonicalizesMissingLeafWithoutCreatingIt, requiring SetCache on a missing child path to store the canonical parent plus missing leaf without creating that leaf. Adds TestCacheSettersPreserveSymlinkBaseForFailClosedValidation with subtests for SetCache and SetCustomCache: each setter must preserve the symlink path spelling, and CacheDir must reject the selected symlink base rather than follow it to its physical target.
+- **Root cause / motivation:** Directly test the public setter paths after the earlier canonicalization change. Persisted preference symlink tests alone would not prove the process-local SetCache and SetCustomCache paths preserve the same fail-closed security boundary.
+- **Status:** **Test-only coverage; no production behavior changed in this commit.**
+- **Classification:** Cache setter security regression; missing-path non-creation.
+- **Pros:** Covers both public setter variants and the missing-final-component case, including an explicit assertion that the setter itself does not create the missing base.
+- **Cons / risks:** Directory-symlink creation is skipped on Windows because it may require elevated privileges; other Windows path behavior is addressed by the surrounding canonical-path tests. The exact-head CI run later reports two unrelated test expectation failures on existing preference-file paths, not a failure of these new setter cases.
+- **Tests / validation:** No [skip ci] marker. Source AGENT-LOG attributes run 48380653732 to this #763 head. At the recorded poll Static, race, Android and bindings passed; Windows Wails failed two existing preference-path expected-value assertions; Tests/frontend, Linux Wails and Browser remained in progress; Apple/WebKit queued. No local Go test was performed in this documentation task.
+- **Follow-up:** #768 adjusts the two fail-closed preference tests to preserve an existing regular file's absolute caller spelling.
+
+## Commit #764 — test private row marker without the text/plain sentinel
+
+- **SHA:** [f30e68a071e298c6f0ad8c8cc596869e83767583](https://github.com/silicon-valley-mafia/TDrive/commit/f30e68a071e298c6f0ad8c8cc596869e83767583)
+- **Parent:** ea798d6d6f09114ad02735f94e4230c018008eb3 (#762); parallel U3 drag/drop branch.
+- **Message:** U3: test private MIME marker without text sentinel [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:00:42 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts (20 additions).
+- **Code changes:** Adds a DOM regression where DataTransfer advertises Files and application/x-tdrive-row-move=1, but omits text/plain entirely. It requires dragover to keep the browser overlay hidden, and then verifies that drop does not call browser File capture/import, URL import, data-URL import or notification callbacks.
+- **Root cause / motivation:** Prior drop handling used the text/plain sentinel to reject internal row moves. If a native/browser bridge strips or rewrites that sentinel but retains the private MIME type, dragover already hides the overlay but onDrop could still fall through to browser File handling.
+- **Status:** **Test-first regression only; no production behavior changed.** The intended failing baseline is addressed in #766.
+- **Classification:** Drag/drop security boundary; private MIME marker authority.
+- **Pros:** Tests the missing-sentinel edge case rather than assuming the companion text value is always present.
+- **Cons / risks:** Synthetic DataTransfer construction does not show which native platforms preserve the private marker, and no local Vitest run was performed here.
+- **Tests / validation:** [skip ci]. Source AGENT-LOG describes this as a test-first case; no exact-head result for #764 was independently retrieved.
+- **Follow-up:** #765 records the test-first state and #766 applies one shared private-marker predicate to dragover and drop.
+
+## Commit #765 — record the private-marker drop regression and Linux AppImage environment failure
+
+- **SHA:** [44c2889d2be731404e08c78aed443af8e3ad705b](https://github.com/silicon-valley-mafia/TDrive/commit/44c2889d2be731404e08c78aed443af8e3ad705b)
+- **Parent:** f30e68a071e298c6f0ad8c8cc596869e83767583 (#764).
+- **Message:** U3: record private marker drop regression and Linux environment failure [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:03:31 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (9 additions, 1 deletion).
+- **Code changes:** Records the test-first #764 gap: dragover recognizes the private MIME marker, but drop checks only text/plain=tdrive-move, so Files plus the private type without the sentinel may be parsed and staged as a browser File. It records the planned fourth code commit as a shared marker predicate used by both dragover classification and onDrop. It also reports that run 48377927882 on an earlier U3 head had a Linux AppImage smoke failure because the external Ubuntu security mirror returned 404 for dbus package indexes/packages, while other listed lanes passed or remained queued. The AppImage smoke Dockerfile was identical to master, and the suggestion to add apt retry hardening was left as an owner-scope question.
+- **Root cause / motivation:** Separate the genuine application drop-handler gap from an unrelated Linux packaging environment failure and preserve owner scope around a CI-only Dockerfile change.
+- **Status:** **Agent-log/handover only; no code changed.**
+- **Classification:** U3 test-first handover; CI environment diagnosis; scope tracking.
+- **Pros:** Clearly identifies why a marker can be respected at dragover yet ignored at drop and avoids silently expanding scope into unchanged upstream CI infrastructure.
+- **Cons / risks:** The Linux mirror 404 is a historical CI diagnosis, not an application test failure; it may recur independently. The owner question remains unresolved in the source log.
+- **Tests / validation:** [skip ci]. CI details are attributed to the source agent log; no independent terminal workflow result was retrieved for this audit.
+- **Follow-up:** #766 makes the private MIME marker authoritative in onDrop; #767 records the exact-head trigger.
+
+## Commit #766 — make the private row marker authoritative in both dragover and drop
+
+- **SHA:** [e85ea73205f0cedcd4968b042af6999453242e43](https://github.com/silicon-valley-mafia/TDrive/commit/e85ea73205f0cedcd4968b042af6999453242e43)
+- **Parent:** 44c2889d2be731404e08c78aed443af8e3ad705b (#765).
+- **Message:** U3: keep private MIME marker authoritative on drop
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:04:26 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.ts (11 additions, 7 deletions).
+- **Code changes:** Adds hasInternalRowDragMarker(event), normalizing DataTransfer types to lowercase and checking for the private application/x-tdrive-row-move type. Both hasExternalDropPayload and isSupportedDrag return false for a payload carrying this marker before evaluating generic Files/text types. The onDrop handler now uses the same predicate and also retains the text/plain=tdrive-move sentinel as a second guard. It therefore hides/rejects marked internal row drags on drop even when the sentinel is missing or altered.
+- **Root cause / motivation:** The #764 test-first case showed that drop was less strict than dragover: the overlay was hidden because the type marker was present, but onDrop only rejected the text sentinel and could send the File to the browser importer.
+- **Status:** **Production frontend drag/drop behavior fix.** This is the U3 fourth code commit and exact-head CI trigger in the batch described by the source log.
+- **Classification:** Private drag marker; drop-handler safety; shared payload classification.
+- **Pros:** Uses one case-normalized predicate for both dragover classification and drop handling, so the MIME marker itself is authoritative and not dependent on the text sentinel.
+- **Cons / risks:** The guard depends on the native drag bridge retaining the private MIME type. The synthetic regression validates the case when it is present, but does not validate preservation on every WebView/OS platform.
+- **Tests / validation:** No [skip ci] marker. Source AGENT-LOG says run 48381508936 was created on this exact head; first poll had frontend tests, Browser, Android, static/security and race active, with Linux, Windows, bindings and Apple/WebKit queued. This is not a terminal result. No local Vitest run was performed in this audit.
+- **Follow-up:** #767 records the CI trigger and owner-scope question; #768 separately repairs Windows preference-path expectations on W-18.
+
+## Commit #767 — record private-marker drop guard and exact-head CI trigger
+
+- **SHA:** [a3f38f10d2556fd8cea961c00bc3518d3c10d04d](https://github.com/silicon-valley-mafia/TDrive/commit/a3f38f10d2556fd8cea961c00bc3518d3c10d04d)
+- **Parent:** e85ea73205f0cedcd4968b042af6999453242e43 (#766).
+- **Message:** U3: record private marker drop guard and exact-head CI [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:05:29 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (9 additions, 1 deletion).
+- **Code changes:** Records the four-code-commit batch after run 48377927882: #758 asserts Wails runtime cancellation, #761 adds invalid contenteditable inheritance coverage, #764 introduces the private-marker/no-text-sentinel regression, and #766 makes the marker authoritative through onDrop. It reports exact-head run 48381508936 on #766; at first poll frontend, Browser, Android, static/security and race were active and Linux/Windows/generated bindings/Apple-WebKit jobs queued. It also records that the AppImage smoke Dockerfile is identical to master and its apt-retry suggestion remains an owner-scope question.
+- **Root cause / motivation:** Preserve the exact batch content and workflow trigger SHA while distinguishing a first-poll state from a final CI result.
+- **Status:** **Agent-log/CI handover only; no runtime behavior changed.**
+- **Classification:** U3 batch checkpoint; CI handover; owner-scope issue tracking.
+- **Pros:** Gives the next reviewer a compact inventory of code changes and the exact head to validate.
+- **Cons / risks:** No terminal result is shown; the AppImage mirror issue is environment-specific and the Dockerfile was intentionally left untouched.
+- **Tests / validation:** [skip ci]. Run 48381508936 is described as a first-poll snapshot in source AGENT-LOG, not an independently retrieved terminal result.
+- **Follow-up:** Continue U3 review against run 48381508936 and check the W-18 Windows path follow-up in #768.
+
+## Commit #768 — preserve caller spelling for existing fail-closed preference files in tests
+
+- **SHA:** [b89daf78813a63ee512db87ee19f6dfd7d5e6bf8](https://github.com/silicon-valley-mafia/TDrive/commit/b89daf78813a63ee512db87ee19f6dfd7d5e6bf8)
+- **Parent:** 68914f307c2a5aba43442d93c023a15c43b3ba09 (#763); parallel W-18 branch.
+- **Message:** W-18: preserve fail-closed preference path spelling in tests [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:08:03 UTC.
+- **Files changed:** .review/AGENT-LOG.md; backend/datadir/datadir_test.go (10 additions, 2 deletions).
+- **Code changes:** Changes the expected path in malformed and relative preference-base tests. These test fixtures point to an existing regular preference file, which canonicalCacheBase intentionally preserves as an absolute cleaned caller spelling instead of resolving through EvalSymlinks. The tests now compute the expected path using filepath.Abs(configPath), with comments explaining why the missing-leaf canonicalization helper does not apply.
+- **Root cause / motivation:** Run 48380653732 on #763's head reportedly failed two Windows Wails assertions because the tests expected canonicalized long paths for existing regular preference files, while the fail-closed setter intentionally preserves their caller spelling to avoid following a non-directory or symlink before rejection.
+- **Status:** **Test expectation correction only; no production behavior changed.**
+- **Classification:** Windows path expectation; fail-closed regular-file path handling.
+- **Pros:** Aligns the two assertions with the deliberate distinction between real directory canonicalization and existing regular/non-directory path preservation.
+- **Cons / risks:** This is a narrowly targeted correction. It does not by itself establish all W-18 Linux/Windows cases pass.
+- **Tests / validation:** [skip ci]. Source AGENT-LOG attributes the two failed Windows assertions to run 48380653732; Static, race, Android and bindings were reported passing at the poll, while other lanes were still running or queued. No local Go test was run in this documentation task.
+- **Follow-up:** #769 starts a separate preference restoration regression in a fresh settings-module instance.
+
+## Commit #769 — verify dropped/pasted import mode survives a fresh module load
+
+- **SHA:** [4d3b3f5078d9aed2b104fa569efc508f4c8844b3](https://github.com/silicon-valley-mafia/TDrive/commit/4d3b3f5078d9aed2b104fa569efc508f4c8844b3)
+- **Parent:** a3f38f10d2556fd8cea961c00bc3518d3c10d04d (#767); parallel U3 settings branch.
+- **Message:** U3: verify dropped-file mode survives module restart [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:13:17 UTC.
+- **Files changed:** frontend/src/ui/settings/settings-window.dom.test.ts (28 additions).
+- **Code changes:** Adds a fresh-module test using an isolated localStorage Map. It resets the module registry, imports drop-import-preferences, confirms the initial mode is Review, switches the stored mode to Immediate and checks the versioned key, resets the module registry again, then dynamically imports a fresh module instance and verifies both the store value and getter hydrate as Immediate. Globals and module state are cleaned in finally.
+- **Root cause / motivation:** Existing settings tests proved that the current module writes localStorage and that the settings component can remount, but they did not prove that a newly initialized preference module reads the persisted choice after a renderer/module restart.
+- **Status:** **Test-only persistence regression; no production preference implementation changed.**
+- **Classification:** Settings persistence; preference module rehydration.
+- **Pros:** Exercises a fresh module instance rather than relying on the same in-memory store, and explicitly verifies the persisted storage key.
+- **Cons / risks:** A fresh module registry is a focused approximation of a renderer restart; it is not a full application relaunch or multi-window synchronization test.
+- **Tests / validation:** [skip ci]. No local Vitest run or exact-head terminal result for #769 was independently obtained here.
+- **Follow-up:** #770 records the fresh-module case and previous exact-head CI state.
+
+## Commit #770 — record fresh-module settings persistence coverage
+
+- **SHA:** [fcea5b5859f4d3bf04b4da42ccbe24c1ac361a23](https://github.com/silicon-valley-mafia/TDrive/commit/fcea5b5859f4d3bf04b4da42ccbe24c1ac361a23)
+- **Parent:** 4d3b3f5078d9aed2b104fa569efc508f4c8844b3 (#769).
+- **Message:** U3: record settings restart persistence coverage [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 19:13:56 UTC.
+- **Files changed:** .review/AGENT-LOG.md only (8 additions, 1 deletion).
+- **Code changes:** Records #769's fresh-module persistence test and summarizes the prior run 48381508936 on #766. The log says the prior run's frontend typecheck/lint/coverage/build, Browser contracts, targeted race, Android, generated bindings and static/vulnerability checks passed; Linux AppImage smoke, Windows Wails and iOS were still active, and Darwin/WebKit queued at the recorded poll. It restates the Wails runtime Files cancellation diagnosis and the pending owner decision about apt-index retry changes in the unchanged AppImage smoke Dockerfile.
+- **Root cause / motivation:** Preserve the settings persistence addition and its relationship to the prior U3 CI result without representing outstanding jobs as passed.
+- **Status:** **Agent-log/CI handover only; no runtime or preference behavior changed.**
+- **Classification:** Settings test handover; historical CI state; owner-scope question.
+- **Pros:** Captures why the new test is stronger than a component remount test and preserves the previous CI caveats.
+- **Cons / risks:** Run 48381508936 is described as partially complete; it does not validate #769 or establish an all-platform pass. The AppImage owner question remains unresolved.
+- **Tests / validation:** [skip ci]. No local frontend test was executed in this documentation audit.
+- **Follow-up:** Continue from #771; review W-21/W-22 cache write-path work and the next U3 review/clipboard branches, preserving their actual parent relationships.
