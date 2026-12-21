@@ -22,7 +22,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | #4 | [PR-04/](PR-04/) | 1,079* | 1,078 (1 unmatched) | In progress |
 | #5 | [PR-05/](PR-05/) | 423 | 423 | Complete |
 | #6 | [PR-06/](PR-06/) | 7 | 7 | Complete |
-| #7 | [PR-07/](PR-07/) | Pending | Pending | Pending |
+| #7 | [PR-07/](PR-07/) | 953 | 952 (1 unmatched) | In progress |
 | #8 | [PR-08/](PR-08/) | Pending | Pending | Pending |
 | #9 | [PR-09/](PR-09/) | Pending | Pending | Pending |
 | #10 | [PR-10/](PR-10/) | Pending | Pending | Pending |
@@ -35,7 +35,7 @@ This directory contains an evidence-based history of fork PRs #1–#18 in [silic
 | #17 | [PR-17/](PR-17/) | Pending | Pending | Pending |
 | #18 | [PR-18/](PR-18/) | Pending | Pending | Pending |
 
-* PR #4's exact base/head compare reports 1,079 commits ahead. The commit ledger currently has 1,078 contiguous, unique numbered records ending at the head SHA; one compare-entry SHA is still unmatched, so the documentation is deliberately marked in progress. Re-run and reconcile the compare list before declaring completion.
+* PR #4's exact base/head compare reports 1,079 commits ahead. Its ledger has 1,078 numbered records; one compare SHA remains unmatched.\n* PR #7's exact base/head compare reports 953 commits ahead. The inherited integration ledger has 952 detailed records through its head `e996883b3bc883ed0d43fb16c09762ab19704d5b` (PR #4 ledger commit #952); one source compare SHA is still unmatched. PR #7 therefore remains in progress, not complete.
 
 See [PROJECT-TRACKER.md](PROJECT-TRACKER.md) for the cross-session checkpoint and [METHODOLOGY.md](METHODOLOGY.md) for the required commit template.
 
