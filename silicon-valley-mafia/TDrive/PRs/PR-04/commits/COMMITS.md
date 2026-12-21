@@ -8329,3 +8329,78 @@ No commit has been documented yet. The section will be populated only after the 
 - **Cons / risks:** The CI matrix in this note is an agent-log snapshot. It reports run 48330400975 with frontend/Go/static/bindings/Android/race passing, Windows failure in an unrelated mountwrite timeout, and Linux AppImage smoke failure due to Ubuntu security mirror 404s; it reports run 48329554935 as passing most core jobs. These claims were not independently retrieved through Actions in this audit. Neither run proves the final corrected #624 head because no new run was triggered after #624.
 - **Tests / validation:** [skip ci]. No product/test file changed. The two drag overlay regressions exist in prior commits; the corrected helper is committed at #624. No exact-head CI result for #624 was available.
 - **Follow-up:** #626 is the next source commit. Continue the browser drag/drop bug hunt and start a fresh four-code-commit window from head 795dd6e as recorded by the owner process; trigger CI only at the designated fourth code commit.
+
+## Commit #626 — test Mozilla URL and HTML data-URI drops while stale row-drag state exists
+
+- **SHA:** [8e3bafb09d04a86292dc6a7a33b31cc387843d1f](https://github.com/silicon-valley-mafia/TDrive/commit/8e3bafb09d04a86292dc6a7a33b31cc387843d1f)
+- **Message:** U3: cover Mozilla URL and HTML drags with stale row state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:13:53 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts.
+- **Code changes:** Adds two dragover/drop DOM tests with state.dragState populated to simulate a stale internal row drag. The Mozilla URL case provides text/x-moz-url with a URL on the first line and a title on the second; it asserts dragover and drop are prevented, the URL importer receives the URL, and no warning notification appears. The HTML data-URI case provides text/html containing an image with a PNG data URI; it asserts the same dragover/drop acceptance and verifies importDataURLForCurrentFolder receives the data URI.
+- **Root cause / motivation:** #623/#624 add a stale-drag exception for browser-originated URL formats. The previous regression covered text/uri-list only, while the predicate also advertises Mozilla URL and HTML. Those formats need their own parsing and intake-path verification.
+- **Status:** **Additional regression coverage added; no production change.** These tests require the shared MIME allowlist and drop parser to accept both formats when stale dragState exists.
+- **Classification:** Frontend DOM regression tests; MIME-type coverage; Mozilla URL and HTML data-URI parsing.
+- **Pros:** Exercises the full dragover-then-drop sequence and checks dispatch to the correct importer, not just preventDefault.
+- **Cons / risks:** Tests use synthetic DataTransfer payloads in the DOM test environment; native browser differences in Mozilla URL and HTML fragment serialization remain possible. It does not cover HTML with a remote image URL, which is added separately in #628.
+- **Tests / validation:** [skip ci]. Adds two DOM cases; no exact-SHA workflow or local Vitest result was available.
+- **Follow-up:** #627 tests invalid drop targets and #628 adds HTML URL import coverage. Manual WKWebView/WebKitGTK delivery remains a separate validation item.
+
+## Commit #627 — test that URI-list drops are rejected outside valid file-list import targets
+
+- **SHA:** [2f00a1d6959b5f09d44452a57c08fd4a35d54fd6](https://github.com/silicon-valley-mafia/TDrive/commit/2f00a1d6959b5f09d44452a57c08fd4a35d54fd6)
+- **Message:** U3: test URI drops outside active file-list import targets [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:15:19 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts.
+- **Code changes:** Adds a test that dispatches a text/uri-list drop onto the file list with state.activeChannel set to null, then verifies the event is not prevented and neither URL nor data-URI import is called. It then enables a Personal channel but sets state.virtualView to photos and repeats the URI-list drop, again requiring no preventDefault and no import. A second test adds a textarea inside the file list, dispatches a URI-list drop on that editable control, and verifies it is not prevented, does not trigger URL/data-URI import and does not produce a notification.
+- **Root cause / motivation:** The new stale-drag exception broadens external URI drop handling. The overlay must still respect the existing target gates: there must be an active drive, the user must be in a non-virtual file-list view, and editable controls must retain their normal text-editing behavior.
+- **Status:** **Boundary regression tests added; no production code changed.** They define cases where accepting an external payload would be wrong.
+- **Classification:** Frontend DOM tests; drop-target eligibility; virtual-view and editable-control protections.
+- **Pros:** Protects application navigation and editing surfaces while the external URI drag policy is expanded; asserts both event default behavior and absence of import side effects.
+- **Cons / risks:** The editable-target case uses a textarea. Other editable or interactive descendants such as input, select and contenteditable elements need coverage if they are not already tested in adjacent suites.
+- **Tests / validation:** [skip ci]. Adds two DOM cases. No exact-SHA CI or local Vitest result was available.
+- **Follow-up:** Keep these negative cases when the shared browser URL type policy is refactored in #630. Continue checking that other editor/input targets are not captured.
+
+## Commit #628 — test HTML image URL imports while stale internal drag state remains
+
+- **SHA:** [27e4c8e8d89f849fcdf2297947c387b62258f189](https://github.com/silicon-valley-mafia/TDrive/commit/27e4c8e8d89f849fcdf2297947c387b62258f189)
+- **Message:** U3: cover HTML URL drags with stale row state [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:15:52 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.dom.test.ts.
+- **Code changes:** Adds a test that creates stale internal state.dragState, then dispatches dragover and drop events with text/html containing an img whose src is an HTTPS URL. It asserts both events are defaultPrevented, importURLsForCurrentFolder receives the extracted image URL, and no notification is emitted.
+- **Root cause / motivation:** #626 covers HTML payloads carrying a data URI. The other HTML case is a remote image URL, which should route to URL import rather than the data-URI importer. This ensures the HTML parser's URL extraction works under the same stale internal drag-state condition.
+- **Status:** **Regression coverage added; no production code changed.** The test verifies routing of an HTML image URL to the URL importer when the stale drag exception is active.
+- **Classification:** Frontend DOM test; HTML drag parsing; URL import dispatch.
+- **Pros:** Completes the main positive HTML payload pair (remote URL and data URI) and checks the actual importer callback.
+- **Cons / risks:** Only an img src is exercised. Other recognized HTML media tags or multiple URL sources rely on the existing parser and are not newly tested here.
+- **Tests / validation:** [skip ci]. One DOM test added. No exact-SHA workflow result or local Vitest run was available.
+- **Follow-up:** #629 records the expanded matrix and #630 makes the MIME type policy shared between detection helpers.
+
+## Commit #629 — record expanded R-U3-3 payload and target coverage
+
+- **SHA:** [4d6efc9c1f988d3e4ee2cca1b5230775fd1e19b8](https://github.com/silicon-valley-mafia/TDrive/commit/4d6efc9c1f988d3e4ee2cca1b5230775fd1e19b8)
+- **Message:** U3: record expanded stale drag payload coverage [skip ci]
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:16:47 UTC.
+- **Files changed:** .review/AGENT-LOG.md only.
+- **Code changes:** Adds a checkpoint that groups the R-U3-3 cases now present: stale-state text/uri-list; text/x-moz-url; HTML image URL; HTML image data URI; internal text/plain tdrive-move preservation; and rejection/no side effects for missing active drive, virtual Photos view and editable textarea. It records the batch from corrected head 795dd6e as three code commits (Mozilla URL/data URI tests, target-boundary tests and HTML URL test), all marked [skip ci]. It directs the fourth commit to unify the browser URL drag type policy used by both the general supported-drag classifier and the stale-state exception, then trigger one exact-head workflow without [skip ci].
+- **Root cause / motivation:** Preserve the now-broader positive and negative drag/drop matrix and avoid maintaining two divergent lists of browser-originated URL formats.
+- **Status:** **Documentation/handover only; no behavior changed.** The actual shared-policy refactor follows in #630.
+- **Classification:** Review documentation; regression matrix inventory; CI-batch handover.
+- **Pros:** Makes the test coverage and required shared-constant change explicit before the planned CI-triggering commit.
+- **Cons / risks:** The cited CI state is still historical from runs 48329554935 and 48330400975; neither validates all three newer tests at this checkpoint. Native WKWebView/WebKitGTK non-file behavior is still not manually verified.
+- **Tests / validation:** [skip ci]. No source/test file changed. No exact workflow result for #626–#629 was available in the current Actions connection.
+- **Follow-up:** #630 centralizes the browser URL MIME list. Verify the four new positive format tests and the target/internal negative tests on the exact head after that commit.
+
+## Commit #630 — use one shared browser URL MIME-type set for both drag classifiers
+
+- **SHA:** [8843b96b8417f9a322c5e665eec5bf0d87a04b52](https://github.com/silicon-valley-mafia/TDrive/commit/8843b96b8417f9a322c5e665eec5bf0d87a04b52)
+- **Message:** U3: share browser URL drag type policy
+- **Author/date:** svm-mcp-reserve[bot] — 2026-12-09 15:17:13 UTC.
+- **Files changed:** frontend/src/modules/drop-overlay.ts.
+- **Code changes:** Updates isSupportedDrag() to use the existing BROWSER_URL_DRAG_TYPES Set for external browser URL-like payloads while retaining a separate Files check. Previously the main supported-drag predicate listed text/uri-list, text/x-moz-url and text/html in its own inline array, while hasBrowserURLDragPayload() used the Set introduced for the stale-drag exception. The new predicate removes the duplicated MIME-type list and uses the shared Set, keeping the supported-type gate and stale-state bypass driven by one policy definition.
+- **Root cause / motivation:** #623/#624 introduced a separate browser URL type set for the stale-drag exception. Leaving the original isSupportedDrag list duplicated creates a drift risk: a MIME type could be recognized by the stale-state exception but rejected by the first supported-drag gate, or vice versa.
+- **Status:** **Shared MIME policy refactor implemented.** This is the fourth code commit in the documented R-U3-3 test batch and the agent's handover expected it to trigger the next CI run; exact run result remains to be inspected.
+- **Classification:** Refactor; drag/drop MIME policy consolidation; maintainability improvement.
+- **Pros:** Ensures both drag classifiers share the same browser URL payload allowlist; reduces duplicated literals and future divergence; retains a distinct Files allowance and the existing plain-text handling below the changed hunk.
+- **Cons / risks:** The Set and predicate are module-level policy. Future supported browser formats must update the Set and have positive/negative tests; this commit does not itself add tests or prove every browser engine exposes the MIME type consistently.
+- **Tests / validation:** No [skip ci] marker; agent log #629 planned this fourth code commit as the CI trigger. No exact-SHA workflow result or local frontend test result was available in this audit.
+- **Follow-up:** Verify the next exact-head CI run includes the tests from #626–#628 and that existing file drops, plain-text rules and internal row moves remain unchanged. Native WKWebView/WebKitGTK non-file delivery remains a separate manual check.
