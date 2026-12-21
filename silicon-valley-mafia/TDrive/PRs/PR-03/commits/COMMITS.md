@@ -5392,12 +5392,12 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Code changes:** Recognizes archive.org/www.archive.org item detail/download URLs and optional item-relative paths. Leaves direct ia*.us.archive.org file hosts in the normal single-file flow. Validates identifiers and rejects traversal, dot/empty segments, backslashes, controls/bidi controls, encoded separators/dots/NUL, excessive path depth/length. Fetches metadata via shared policy HTTP client (32 MiB cap, 45s timeout); parses flexible metadata fields defensively; classifies original/derivative/metadata/unclassified; excludes private records and unsafe paths; NFC-normalizes and sanitizes display paths, merges case/Unicode-fold equivalent folders and renames collisions. Bounds one item to 5,000 entries and collections to 200 paginated members, deduplicating results and marking truncation. A linked file/folder can be preselected. API normalization independently validates identifiers, paths, groups, MD5 and sizes, and bounds warnings/results.
 - **Acquisition:** Re-reads the item manifest, finds the selected source path, compares expected size/MD5, constructs an escaped Archive download URL, downloads through the shared policy client, verifies final byte count and MD5, and deletes staged output on integrity failure. MD5 is an Archive metadata integrity hint, not proof of authenticity. A global cache keeps up to 16 manifests for two minutes to reduce repeated metadata fetches across files.
 - **Tests:** Eight Go tests cover URL/path recognition, traversal, safe/collision-free listing, metadata typing, item preflight and preselection, collection pagination, manifest/checksum verification and URL escaping. Frontend tests cover model selection/tree and API normalization/bridge args.
-- **Motivation/status:** Adds safe multi-file/archive collection discovery and selection while reusing the existing download policy, budget and upload pipeline. Backend and pure selection model implemented here; picker/queue integration is completed in #371–#374.
+- **Motivation/status:** Adds safe multi-file/archive collection discovery and selection while reusing the existing download policy, budget and upload pipeline. Backend and pure selection model implemented here; picker/queue integration is completed in #371–#375.
 - **Classification:** New source provider; manifest ingestion; path security; multi-file import; collection browsing; integrity validation.
 - **Pros:** Bounded metadata/listing sizes, sanitized collision-free names, no unsafe/private entries, reuses policy client, verifies source manifest and downloaded bytes before upload, supports file/folder/item/collection selection.
 - **Cons/risks:** Acquisition uses a process-wide TTL cache; first acquisition re-fetches after preflight, but subsequent files from the same item may reuse that cached manifest for two minutes, so not literally every file triggers a fresh metadata fetch. MD5 is weak and only compares against Archive metadata. Unicode/case folding and collisions require cross-platform consistency. Collection and item results are intentionally truncated at 200/5,000. Concurrent cache misses may duplicate manifest requests.
 - **Tests/validation:** [skip ci]. Tests added but no CI result attached here; mocked/test-server Archive data does not prove all live Archive variants or throttling behavior.
-- **Follow-up:** #370 regenerates Wails bindings; #371 fixes picker lint; #372 tests nested folders/partial failure; #373 documents caps and flow; #374 completes transfer test mocks. Confirm the scope expansion is accepted and test with real public items/collections.
+- **Follow-up:** #370 regenerates Wails bindings; #371 fixes picker lint; #372 tests nested folders/partial failure; #374 documents caps and flow; #375 completes transfer test mocks. Confirm the scope expansion is accepted and test with real public items/collections.
 
 ## Commit #370 — regenerate Wails bindings for Internet Archive import
 
@@ -5431,9 +5431,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Transfer integration; hierarchical destination handling; partial failure; batch sizing.
 - **Pros/cons:** Tests the queue layer, shared folder reuse and failure isolation. Mocks do not prove real shared-drive permissions, database uniqueness under races or actual upload service behavior.
 - **Tests/validation:** [skip ci]. Three main transfer scenarios added; no CI result claimed.
-- **Follow-up:** #373 documents Archive behavior and #374 fixes missing Browser File bindings in the test mock.
+- **Follow-up:** #374 documents Archive behavior and #375 fixes missing Browser File bindings in the test mock.
 
-## Commit #373 — document Internet Archive import architecture and limits
+## Commit #374 — document Internet Archive import architecture and limits
 
 - **SHA:** [1cd930007c2297b6627a4e5e6c785a58a8043c3e](https://github.com/silicon-valley-mafia/TDrive/commit/1cd930007c2297b6627a4e5e6c785a58a8043c3e)
 - **Message/author/date:** docs(url-import): Internet Archive item and collection import [skip ci] — svm-mcp-reserve[bot], 2026-12-11 19:13:40 UTC.
@@ -5444,7 +5444,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests/validation:** [skip ci]; no code/tests changed.
 - **Follow-up:** Reconcile the manifest freshness wording or change the caching semantics; keep limits aligned with code.
 
-## Commit #374 — complete Browser File binding mocks for the Archive queue tests
+## Commit #375 — complete Browser File binding mocks for the Archive queue tests
 
 - **SHA:** [ea02cff9c734aca665589705d74d1803ab950579](https://github.com/silicon-valley-mafia/TDrive/commit/ea02cff9c734aca665589705d74d1803ab950579)
 - **Message/author/date:** test(url-import): complete bindings mock for archive queue test [skip ci] — svm-mcp-reserve[bot], 2026-12-11 19:19:16 UTC.
@@ -5455,7 +5455,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests/validation:** [skip ci]; four mock exports added, no CI result included.
 - **Follow-up:** Inspect the next picker/queue commits and verify generated bindings remain in sync with backend APIs.
 
-## Commit #375 — add an explicit “Files only” selection for Archive folders
+## Commit #376 — add an explicit “Files only” selection for Archive folders
 
 - **SHA:** [f7162067fa1eb3b7138220fab8ff808cb2dc7c11](https://github.com/silicon-valley-mafia/TDrive/commit/f7162067fa1eb3b7138220fab8ff808cb2dc7c11)
 - **Message/author/date:** feat(url-import): explicit "files only" choice for archive folders [skip ci] — svm-mcp-reserve[bot], 2026-12-11 19:22:33 UTC.
@@ -5464,9 +5464,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Archive selection behavior; picker usability.
 - **Pros/cons:** Explicit semantics avoid forcing users to manually untick nested folders. Existing folder checkbox remains recursive; no queue or backend logic changes.
 - **Tests/validation:** [skip ci]. Test proves direct child file inclusion and nested file exclusion; no CI result claimed.
-- **Follow-up:** #376 triggers checks for the Archive import round.
+- **Follow-up:** #377 triggers checks for the Archive import round.
 
-## Commit #376 — trigger CI for Internet Archive import
+## Commit #377 — trigger CI for Internet Archive import
 
 - **SHA:** [4b4e5d44d8de80aa9c46f26453ec783e5f61ef01](https://github.com/silicon-valley-mafia/TDrive/commit/4b4e5d44d8de80aa9c46f26453ec783e5f61ef01)
 - **Message/author/date:** ci: run checks for Internet Archive import — svm-mcp-reserve[bot], 2026-12-11 19:28:29 UTC.
@@ -5475,9 +5475,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** CI trigger.
 - **Pros/cons:** Separates the Archive validation point; no workflow outcome is included here, and .review CI logs were deleted earlier at #345, so the result must be independently established rather than assumed.
 - **Tests/validation:** No changed files or result attached to commit.
-- **Follow-up:** #377 adds the first optional destination-picker flow, not covered by this trigger.
+- **Follow-up:** #378 adds the first optional destination-picker flow, not covered by this trigger.
 
-## Commit #377 — add optional Save to folder picker for URL, Archive and reviewed drops
+## Commit #378 — add optional Save to folder picker for URL, Archive and reviewed drops
 
 - **SHA:** [256803a279799201de81bd7ef6a4e4e85f834f3d](https://github.com/silicon-valley-mafia/TDrive/commit/256803a279799201de81bd7ef6a4e4e85f834f3d)
 - **Message:** feat(import): optional Save to picker for URL / Archive / reviewed drop imports [skip ci]
@@ -5485,36 +5485,36 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Files:** Adds import-destination-preferences.ts, import-destination.ts, import-destination.dom.test.ts and ImportDestinationPicker.svelte; modifies transfers.ts, url-import-modal.ts/store, UrlImportModal.svelte and SettingsWindow.svelte; updates Archive picker props and tests.
 - **Code changes:** Adds Settings > Account > “Choose where imports are saved”, default off and persisted in localStorage. When enabled, URL/Archive/reviewed browser drops show a Save to line and Change button. The picker browses folders in the currently open drive, starting at the folder captured when intake began; it shows breadcrumbs, sorts folders naturally, retries failed listings, and saves selected folder as the common parent for queued items. Archive-generated folder trees are created beneath that parent. The modal result now returns both selected rows and the final payload/destination. A reviewed drop from another folder of the same drive may join an existing review when this setting is enabled. With the preference off, imports continue into the open folder. Immediate-mode drops are not moved to the picker.
 - **Root cause / motivation:** Let users choose a destination at review time without needing to navigate away and lose the current URL/file review.
-- **Status:** **Initial same-drive picker implementation.** Later #380 expands to recent destinations, new folder creation and cross-drive switching.
+- **Status:** **Initial same-drive picker implementation.** Later #381 expands to recent destinations, new folder creation and cross-drive switching.
 - **Classification:** Frontend feature; destination selection; local preference; review flow.
 - **Pros:** Keeps the review rows and selections intact while browsing; binds destination choice into the review result; preserves the old default behavior.
 - **Cons/risks:** The initial implementation is same-drive only; another drive requires cancelling and switching first. Folder browsing results are read through getFolderContents and the current destination may have changed while a drop was staged, so the captured ID/path reconciliation matters. No server-side destination capability token is added; the backend checks active drive identity.
 - **Tests/validation:** [skip ci]. Tests cover persisted setting, cross-window setting read, storage rehydration, folder ordering, path fallback, labels, destination update on confirmation and cancellation preserving the prior destination. No CI pass claimed.
-- **Follow-up:** #378 updates architecture docs; #380 later expands the picker and adds history, cross-drive, retry, duplicate warning, file/clipboard link ingestion and Archive filtering.
+- **Follow-up:** #379 updates architecture docs; #381 later expands the picker and adds history, cross-drive, retry, duplicate warning, file/clipboard link ingestion and Archive filtering.
 
-## Commit #378 — document the import destination picker
+## Commit #379 — document the import destination picker
 
 - **SHA:** [43710f49082123ebed0486ad70f0aae071a42062](https://github.com/silicon-valley-mafia/TDrive/commit/43710f49082123ebed0486ad70f0aae071a42062)
 - **Message/author/date:** docs: import destination picker [skip ci] — svm-mcp-reserve[bot], 2026-12-11 19:51:29 UTC.
 - **Files/code:** Updates docs/architecture/transfers-and-mounts.md to describe the Save to row, default-off account preference, same-drive folder browser, destination inheritance for Archive tree creation, reviewed same-drive drop merging, and the restriction that another drive requires cancel/switch at this stage.
 - **Motivation/status:** Documentation only.
 - **Classification:** Architecture documentation.
-- **Pros/cons:** Makes the current same-drive limitation explicit. The documentation is superseded by the cross-drive capability introduced in #380, so later docs or implementation must update it.
+- **Pros/cons:** Makes the current same-drive limitation explicit. The documentation is superseded by the cross-drive capability introduced in #381, so later docs or implementation must update it.
 - **Tests/validation:** [skip ci]; no code or test change.
-- **Follow-up:** #379 triggers exact review of the destination picker; #380 expands it across drives.
+- **Follow-up:** #380 triggers exact review of the destination picker; #381 expands it across drives.
 
-## Commit #379 — trigger CI for the import destination picker
+## Commit #380 — trigger CI for the import destination picker
 
 - **SHA:** [dd1a6db5d960323b577127399f6f1a3a6caf4150](https://github.com/silicon-valley-mafia/TDrive/commit/dd1a6db5d960323b577127399f6f1a3a6caf4150)
 - **Message/author/date:** ci: verify import destination picker — svm-mcp-reserve[bot], 2026-12-11 19:51:39 UTC.
 - **Files/code:** No file changes; empty CI-trigger commit.
-- **Motivation/status:** Validation checkpoint after #377–#378. No product change.
+- **Motivation/status:** Validation checkpoint after #378–#379. No product change.
 - **Classification:** CI orchestration.
 - **Pros/cons:** Provides a discrete validation ref, but the commit itself does not prove any job passed. The prior source-side .review run log is absent after #345, so a later exact workflow result is needed.
 - **Tests/validation:** No file changes; no terminal result available within this commit.
-- **Follow-up:** #380 contains several new behaviors not covered by this pre-expansion trigger; assess them on later exact heads.
+- **Follow-up:** #381 contains several new behaviors not covered by this pre-expansion trigger; assess them on later exact heads.
 
-## Commit #380 — add cross-drive destinations, retry, file/clipboard URLs and duplicate detection
+## Commit #381 — add cross-drive destinations, retry, file/clipboard URLs and duplicate detection
 
 - **SHA:** [796abb77f27c18468c8ce07ab41186c5b62b0f07](https://github.com/silicon-valley-mafia/TDrive/commit/796abb77f27c18468c8ce07ab41186c5b62b0f07)
 - **Message:** feat(import): new folder, recents, cross-drive, retry, file/clipboard links, duplicate check, Archive filter
@@ -5526,14 +5526,14 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Retry:** Adds an Activity retry store and keeps up to 20 finished URL/Archive batches with failed or cancelled link items. Browser-staged bytes are excluded because those sources have been consumed. A retry reuses the original target folder and any Archive folder IDs already created, avoiding duplicate directory creation.
 - **Queue/UI integration:** The URL modal allows switching destination drive when canSwitchURLImportDrive() says it is safe, captures the destination on confirm and records successful choices in recent history. A cross-drive switch is refused while the upload flow or URL import run is active. The modal re-preflights remaining URL rows for a changed destination generation while keeping previously successful results.
 - **Root cause / motivation:** Turns the initial same-drive destination picker into a broader import workflow: recent folder reuse, cross-drive review, manual folder creation, retries, duplicate warnings, local link lists, clipboard link offers and Archive filtering.
-- **Status:** **Large frontend feature expansion.** Additions are implemented in this commit; test files cover preference/history validation, folder creation and recent destinations, URL extraction, Archive filters, cross-drive destination selection, retry visibility, and Archive transfer retry/folder-ID reuse. No exact-head CI result is available from this commit or the earlier empty trigger #379.
+- **Status:** **Large frontend feature expansion.** Additions are implemented in this commit; test files cover preference/history validation, folder creation and recent destinations, URL extraction, Archive filters, cross-drive destination selection, retry visibility, and Archive transfer retry/folder-ID reuse. No exact-head CI result is available from this commit or the earlier empty trigger #380.
 - **Classification:** Import destination workflow; cross-drive review; retry subsystem; duplicate detection; file/clipboard ingestion; Archive picker usability.
 - **Pros:** Preserves the review rather than discarding it to switch drives; provides recent destinations and new-folder creation; clipboard inspection is opt-in at the point of adding links; bounded input sizes and history reduce unbounded storage/processing; retries only links that can be fetched again and reuse created Archive folders; duplicate check is explicit and user-overridable.
 - **Cons / risks:** retryFailedImports() removes the retry record and publishes the new list before checking isCurrentDestination(retry.target). If the user invokes retry while the original drive/folder is not current, the handler returns false after deleting the only retry record; the Activity action can therefore be lost instead of remaining available until the user returns to the correct destination. This needs a later test/fix or an explicit UI guarantee that the retry action is hidden/disabled until its destination is active. The duplicate check is only immediate-folder name+size, case-insensitive: it does not detect Unicode-normalization variants, hashes, nested duplicates or unknown-size entries; a listing error intentionally fails open. Local clipboard parsing relies on the desktop Wails clipboard text API and its platform availability; no clipboard bytes are uploaded automatically. switchReviewDrive() awaits the global drive switch before rechecking that the review session is still active, so closing the modal during that await could still change the app's active drive even though the now-closed session rejects afterward. The destination history is a convenience cache; old breadcrumbs can become stale and must be handled by browse failure/recovery. Retry state is in-memory and bounded, not durable across app restart; it is cleared when transfer surfaces are torn down.
-- **Tests / validation:** Adds tests for remembered destination parsing/recent history and new folder names; URL extraction from CSV/notes/lists including punctuation and duplicate removal; Archive glob/path filtering; cross-drive picker visibility, recent navigation and switch handling; and Archive retry folder-ID reuse. No workflow result is attached here. Do not infer green CI from #379.
-- **Follow-up:** Check whether a later commit preserves retry offers on a destination mismatch and covers the close-during-drive-switch race. Inspect duplicate detection error handling and Unicode/case normalization. #381–#383 are immediate environment/type/docs corrections; #384 is a wider import workflow expansion requiring independent scope/security review.
+- **Tests / validation:** Adds tests for remembered destination parsing/recent history and new folder names; URL extraction from CSV/notes/lists including punctuation and duplicate removal; Archive glob/path filtering; cross-drive picker visibility, recent navigation and switch handling; and Archive retry folder-ID reuse. No workflow result is attached here. Do not infer green CI from #380.
+- **Follow-up:** Check whether a later commit preserves retry offers on a destination mismatch and covers the close-during-drive-switch race. Inspect duplicate detection error handling and Unicode/case normalization. #382–#384 are immediate environment/type/docs corrections; #385 is a wider import workflow expansion requiring independent scope/security review.
 
-## Commit #381 — replace Array.prototype.at in the archive transfer test
+## Commit #382 — replace Array.prototype.at in the archive transfer test
 
 - **SHA:** [9236faaed047493f0e689975d76a11574b25c04a](https://github.com/silicon-valley-mafia/TDrive/commit/9236faaed047493f0e689975d76a11574b25c04a)
 - **Message/author/date:** test: avoid Array.prototype.at for the ES2020 lib — svm-mcp-reserve[bot], 2026-12-11 20:23:17 UTC.
@@ -5542,9 +5542,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** TypeScript target compatibility; test maintenance.
 - **Pros/cons:** Preserves the latest mock-call lookup without changing runtime requirements. Slightly more verbose; no semantic change.
 - **Tests/validation:** One-line test expression update; no new result attached.
-- **Follow-up:** #382 avoids adding links that are already present in the review; #383 updates workflow documentation.
+- **Follow-up:** #383 avoids adding links that are already present in the review; #384 updates workflow documentation.
 
-## Commit #382 — deduplicate file/clipboard links against items already in the review
+## Commit #383 — deduplicate file/clipboard links against items already in the review
 
 - **SHA:** [10fab70736eb59cd31311aa6770d68742137c654](https://github.com/silicon-valley-mafia/TDrive/commit/10fab70736eb59cd31311aa6770d68742137c654)
 - **Message/author/date:** fix(import): file/clipboard links skip ones already listed; test fixtures use drop ids — svm-mcp-reserve[bot], 2026-12-11 20:28:07 UTC.
@@ -5554,21 +5554,21 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Import list deduplication; review UX.
 - **Pros/cons:** Avoids re-adding identical URL strings from these secondary intake sources and reports when everything was already present. Comparison is exact-string against current review rows; canonical URL equivalence (case/fragment/query normalization) is not established by this patch.
 - **Tests/validation:** Tests cover clipboard and CSV additions when the review already contains the same dropped URL; no workflow result attached.
-- **Follow-up:** #383 describes the expanded destination/retry/link intake; continue to inspect canonical duplicate handling separately from destination-folder duplicate detection.
+- **Follow-up:** #384 describes the expanded destination/retry/link intake; continue to inspect canonical duplicate handling separately from destination-folder duplicate detection.
 
-## Commit #383 — document cross-drive destinations, retry and additional link intake
+## Commit #384 — document cross-drive destinations, retry and additional link intake
 
 - **SHA:** [309dc262239ac4ecd8e08178fbca416571c05efe](https://github.com/silicon-valley-mafia/TDrive/commit/309dc262239ac4ecd8e08178fbca416571c05efe)
 - **Message/author/date:** docs: import destination picker, retry, duplicates, file/clipboard links, Archive filter [skip ci] — svm-mcp-reserve[bot], 2026-12-11 20:28:27 UTC.
 - **Files/code:** docs/architecture/transfers-and-mounts.md only. Expands the destination section to cover New folder, five recent destinations per drive, optional last-folder startup, cross-drive switching while retaining review selections/results, re-preflighting links after a drive change, duplicate warning behavior, failed/cancelled URL/Archive retries, local URL-list file import, desktop clipboard offers, and Archive glob/path filters.
-- **Motivation/status:** Documentation-only update to reflect #380 and the previous same-drive picker description.
+- **Motivation/status:** Documentation-only update to reflect #381 and the previous same-drive picker description.
 - **Classification:** Architecture documentation; workflow specification.
 - **Pros/cons:** Removes obsolete “cannot cross drives” description and explains the new workflows and limits. The duplicate section says known-size links and Archive files are checked before queueing, but implementation is a best-effort immediate-folder name+size comparison and fails open when listing fails; readers should not treat it as content-hash deduplication. Retry remains in-memory and excludes consumed browser File bytes.
 - **Tests/validation:** [skip ci]; no code/tests changed.
-- **Follow-up:** #384 introduces a broader import pipeline (playlist expansion, download-ahead, speed limit, checksums, rename, filters, history, presets, pause and shortcuts); audit each backend/UI subsystem and test contract separately.
+- **Follow-up:** #385 introduces a broader import pipeline (playlist expansion, download-ahead, speed limit, checksums, rename, filters, history, presets, pause and shortcuts); audit each backend/UI subsystem and test contract separately.
 
 
-## Commit #384 — add advanced import controls, playlists, checksums and download-ahead
+## Commit #385 — add advanced import controls, playlists, checksums and download-ahead
 
 - **SHA:** [052513f6f1c64c5d6585b00b241062b73b4f2355](https://github.com/silicon-valley-mafia/TDrive/commit/052513f6f1c64c5d6585b00b241062b73b4f2355)
 - **Message:** URL import: playlists, download-ahead, speed limit, checksums, rename, filters, history, presets, pause, shortcuts [skip ci]
@@ -5579,71 +5579,71 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Code changes — prefetch:** Adds an App-owned prefetch manager for URL/platform and Archive file acquisition. It deduplicates a prefetch by batch/source key, caps pending downloads at two per batch, tracks progress/stage, and lets the import path take the staged result once. Batch cancellation/removal cancels still-owned prefetches and asynchronously removes their staging directories. Prefetch calls reserve normal item/byte budget before acquisition.
 - **Code changes — review tools:** Adds per-item filename overrides; playlist selection; one-copy-per-file Archive mode; file-type/size filters; download speed/concurrency and download-ahead preferences; media format presets; bounded recent-link history with URL-secret redaction; and a keyboard shortcut to open import review. Settings expose these preferences and the URL modal carries per-item options through the shared transfer path.
 - **Root cause / motivation:** Extend URL import from preflight-and-queue into a richer review and acquisition pipeline with playlist expansion, staged downloads ahead of queue order, user-configurable download behavior, integrity verification and more granular selection.
-- **Status:** **Broad feature implementation.** #385 updates generated bindings, #386 corrects enum/UI placement and #387 documents the new behavior. CI on this feature head is not established by the inspected commits alone.
+- **Status:** **Broad feature implementation.** #386 updates generated bindings, #387 corrects enum/UI placement and #388 documents the new behavior. CI on this feature head is not established by the inspected commits alone.
 - **Classification:** Backend download controls; checksum validation; playlist resolver; prefetch lifecycle; review tooling; user preferences; keyboard integration.
 - **Pros:** Digest verification can detect byte mismatches when a supported digest is published; prefetch can overlap user review/earlier uploads with later download work; the prefetch queue is bounded and handover is one-shot; playlists are bounded; per-item name/format/filter settings improve selection.
 - **Cons / risks:** The speed limit is not a strict aggregate cap across all acquisition owners. Go HTTP readers use one shared token bucket, but urlToolRateLimit assigns a rate to each external helper only when it starts; an already-running helper is not rebalanced when another starts or exits. A first helper can therefore continue at the original full limit while a second helper starts at a divided rate, temporarily exceeding the configured aggregate. A dynamic shared scheduler or explicit documentation is needed. Digest verification is skipped for content-encoded responses and when no supported digest is present. YouTube playlist support is capped at 50 and depends on yt-dlp. Prefetch consumes batch item/byte budget before the user confirms import and transfers ownership out of the manager at take; the importing path must guarantee staged cleanup on every success/failure/cancellation path. The helper process rate floor can itself make the sum exceed the cap if enough helpers run concurrently. Recent-link secret redaction is best-effort. This commit adds many unrelated user-facing controls and meaningfully expands the scope from the earlier F1-only direction.
-- **Tests / validation:** Adds Go tests for checksum selection/mismatch, cancellation-aware pacing, helper-rate calculation and YouTube playlist recognition/parsing; adds prefetch lifecycle tests for single handover, max two pending, batch-drop cleanup and cancellation. Adds frontend review-tool tests. Tests cover selected helper/rate cases, but do not demonstrate live YouTube compatibility, strict aggregate bandwidth scheduling across a changing helper set, every encoded/checksum case, or every prefetch cleanup race. No post-#384 all-green CI result is claimed.
-- **Follow-up:** #385 regenerates bindings; #386 fixes enum/control placement; #387 documents advanced behavior. Continue auditing whether the transfer path cleans staged results after prefetch is taken, and whether rate changes are applied to already-running helpers.
+- **Tests / validation:** Adds Go tests for checksum selection/mismatch, cancellation-aware pacing, helper-rate calculation and YouTube playlist recognition/parsing; adds prefetch lifecycle tests for single handover, max two pending, batch-drop cleanup and cancellation. Adds frontend review-tool tests. Tests cover selected helper/rate cases, but do not demonstrate live YouTube compatibility, strict aggregate bandwidth scheduling across a changing helper set, every encoded/checksum case, or every prefetch cleanup race. No post-#385 all-green CI result is claimed.
+- **Follow-up:** #386 regenerates bindings; #387 fixes enum/control placement; #388 documents advanced behavior. Continue auditing whether the transfer path cleans staged results after prefetch is taken, and whether rate changes are applied to already-running helpers.
 
-## Commit #385 — regenerate Wails bindings for advanced URL import APIs
+## Commit #386 — regenerate Wails bindings for advanced URL import APIs
 
 - **SHA:** [1840540d08e6335d7860871bc496abd7eaaec86e](https://github.com/silicon-valley-mafia/TDrive/commit/1840540d08e6335d7860871bc496abd7eaaec86e)
 - **Message/author/date:** Regenerate bindings for URL import options, prefetch, speed limit and playlists — svm-mcp-reserve[bot], 2026-12-11 21:08:40 UTC.
 - **Files/code:** Updates generated backend file models/index and App model/index bindings. Adds URLImportPlaylist/URLImportPlaylistEntry DTOs, the playlist preflight enum value, URLImportRequest, ImportURLWithOptions, PrefetchArchiveFile, PrefetchURLImport and SetURLImportSpeedLimit. It also updates the EndURLImportBatch generated comment to mention unused prefetch cleanup.
-- **Motivation/status:** Synchronizes TypeScript generated bindings with the backend API and DTOs introduced in #384. Generated-code-only change.
+- **Motivation/status:** Synchronizes TypeScript generated bindings with the backend API and DTOs introduced in #385. Generated-code-only change.
 - **Classification:** Wails binding regeneration; API contract sync.
-- **Pros/cons:** Gives frontend typed access to new playlist/request/prefetch methods. This commit initially places the playlist enum entry in the middle of the generated enum block; #388 moves it to the end, so #385’s exact generated enum layout is not the final form.
+- **Pros/cons:** Gives frontend typed access to new playlist/request/prefetch methods. This commit initially places the playlist enum entry in the middle of the generated enum block; #389 moves it to the end, so #386’s exact generated enum layout is not the final form.
 - **Tests/validation:** No test changes and no independent generator/CI result attached to this commit.
-- **Follow-up:** #386 corrects enum placement and filter control styling; #388 regenerates the enum ordering again.
+- **Follow-up:** #387 corrects enum placement and filter control styling; #389 regenerates the enum ordering again.
 
-## Commit #386 — correct playlist state enum placement and separate the filter control
+## Commit #387 — correct playlist state enum placement and separate the filter control
 
 - **SHA:** [d8bbc55dd202149698ca3e2cf04522b2c8eb31c7](https://github.com/silicon-valley-mafia/TDrive/commit/d8bbc55dd202149698ca3e2cf04522b2c8eb31c7)
 - **Message/author/date:** Keep the playlist preflight state in the main enum block; separate filter select from variant selects [skip ci] — svm-mcp-reserve[bot], 2026-12-11 21:23:50 UTC.
 - **Files/code:** Changes backend/services/file/url_media.go and url_playlist.go plus frontend/src/ui/modals/UrlImportModal.svelte. Moves the playlist-state constant into the primary preflight enum/type block and separates the file-filter select presentation from media-variant selectors.
 - **Motivation/status:** Correct the playlist state declaration/layout and avoid applying media-format selector styling/behavior to the file filter control. Small implementation/UI correction.
 - **Classification:** Backend enum organization; frontend control styling.
-- **Pros/cons:** Makes the state part of the normal preflight vocabulary and improves the visual distinction between filtering and format selection. This commit is superseded by #388’s generated binding adjustment to place the playlist enum at the end of the generated enum block.
+- **Pros/cons:** Makes the state part of the normal preflight vocabulary and improves the visual distinction between filtering and format selection. This commit is superseded by #389’s generated binding adjustment to place the playlist enum at the end of the generated enum block.
 - **Tests/validation:** No test additions and no workflow result attached.
-- **Follow-up:** #387 documents the controls; #388 contains the follow-up generated binding layout correction.
+- **Follow-up:** #388 documents the controls; #389 contains the follow-up generated binding layout correction.
 
-## Commit #387 — document playlists, prefetch, speed limits and review tools
+## Commit #388 — document playlists, prefetch, speed limits and review tools
 
 - **SHA:** [8010ac8e3294f83bdbf4164bb86d742c56f46241](https://github.com/silicon-valley-mafia/TDrive/commit/8010ac8e3294f83bdbf4164bb86d742c56f46241)
 - **Message/author/date:** Document playlists, prefetch, speed limits, checksums and review tools [skip ci] — svm-mcp-reserve[bot], 2026-12-11 21:24:36 UTC.
 - **Files/code:** Updates docs/architecture/transfers-and-mounts.md to describe playlist expansion, item options/renaming, checksum validation, download-ahead, configurable rate/concurrency, format presets, filters, recent-link history, keyboard entry and staged-result transfer from prefetch to normal import.
-- **Motivation/status:** Architecture documentation only; aligns the design guide with #384–#386.
+- **Motivation/status:** Architecture documentation only; aligns the design guide with #385–#387.
 - **Classification:** Architecture documentation; feature handover.
 - **Pros/cons:** Gives maintainers a high-level explanation of the expanded workflow. The rate-limit section should not imply a strict aggregate cap while helper processes are assigned static launch-time shares and are not dynamically rebalanced. Prefetch ownership and budget consumption also require careful description.
 - **Tests/validation:** Documentation-only change; no CI result claimed.
-- **Follow-up:** #388 adjusts the generated playlist enum entry; later commits should be checked for prefetch cleanup, rate scheduling and playlist correctness.
+- **Follow-up:** #389 adjusts the generated playlist enum entry; later commits should be checked for prefetch cleanup, rate scheduling and playlist correctness.
 
-## Commit #388 — regenerate playlist enum bindings at the end of the generated enum
+## Commit #389 — regenerate playlist enum bindings at the end of the generated enum
 
 - **SHA:** [323aa6296e21e1287fcf6b03e98a2e8839a586ce](https://github.com/silicon-valley-mafia/TDrive/commit/323aa6296e21e1287fcf6b03e98a2e8839a586ce)
 - **Message/author/date:** Regenerate bindings — svm-mcp-reserve[bot], 2026-12-11 21:29:12 UTC.
 - **Files/code:** frontend/bindings/TDrive/backend/services/file/models.ts only. Removes the URLImportPreflightPlaylist enum entry from immediately after Archive and adds it at the end after Unavailable; one line added and five removed.
-- **Root cause / motivation:** Aligns generated enum ordering with the backend source declaration after #386 moved the playlist constant to the end of the state block.
+- **Root cause / motivation:** Aligns generated enum ordering with the backend source declaration after #387 moved the playlist constant to the end of the state block.
 - **Status:** **Generated binding correction.** No runtime implementation change.
 - **Classification:** Generated code; enum declaration synchronization.
 - **Pros/cons:** Keeps generated TypeScript enum layout aligned with source order. The patch is limited to the generated enum and avoids unrelated churn.
 - **Tests/validation:** No tests changed; no workflow result supplied by the commit.
-- **Follow-up:** Continue with #389’s transport/SSRF and filename hardening; verify generated bindings from the official generator after further backend DTO/API changes.
+- **Follow-up:** Continue with #390’s transport/SSRF and filename hardening; verify generated bindings from the official generator after further backend DTO/API changes.
 
 
-## Commit #389 — harden partial HTTP responses, timeout classification, numeric hosts and filenames
+## Commit #390 — harden partial HTTP responses, timeout classification, numeric hosts and filenames
 
 - **SHA:** [da4adee151b908b30f96876bff899f6d97a3cf2d](https://github.com/silicon-valley-mafia/TDrive/commit/da4adee151b908b30f96876bff899f6d97a3cf2d)
 - **Message/date:** url import: harden partial responses, header timeouts, numeric hosts, invisible filename chars [skip ci] — 2026-12-11 22:31:37 UTC.
 - **Files/code:** backend/services/file/url_download.go. Adds ErrURLDownloadPartialResponse; rejects HTTP 206 from a normal GET unless Content-Range covers the whole representation and known Content-Length equals the total. Adds isURLTimeout for net.Error transport timeouts. Adds numericLookingHost to reject abbreviated, integer, octal and hexadecimal IPv4 spellings before resolution. Extends filename sanitation to Unicode line/paragraph separators and U+200B/U+2060/U+FEFF/U+00AD.
-- **Motivation/status:** Prevent partial files from being staged as complete, classify dial/TLS/header timeouts accurately, close alternate numeric-address SSRF paths and remove deceptive invisible filename characters. Production hardening; #390–#392 refine/test it.
+- **Motivation/status:** Prevent partial files from being staged as complete, classify dial/TLS/header timeouts accurately, close alternate numeric-address SSRF paths and remove deceptive invisible filename characters. Production hardening; #391–#393 refine/test it.
 - **Classification:** HTTP validation; timeout taxonomy; SSRF hostname validation; filename security.
 - **Pros/cons:** Rejects known partial 206 responses and common legacy numeric host forms. numericLookingHost also treats any numeric final DNS label as unsafe (the test includes example.123), a conservative false-positive possibility for unusual hosts.
-- **Tests/validation:** No new tests here; #392 adds broad 206, timeout, numeric-host and filename coverage.
+- **Tests/validation:** No new tests here; #393 adds broad 206, timeout, numeric-host and filename coverage.
 - **Follow-up:** Ensure the external-tool proxy uses the same final host check and retain exact-head Linux/Windows evidence.
 
-## Commit #390 — remove a duplicate blocked-error check
+## Commit #391 — remove a duplicate blocked-error check
 
 - **SHA:** [a41c223f71503e9aa4b2dacbc8bd17aed88177c8](https://github.com/silicon-valley-mafia/TDrive/commit/a41c223f71503e9aa4b2dacbc8bd17aed88177c8)
 - **Message/date:** url import: drop duplicate blocked check [skip ci] — 2026-12-11 22:31:47 UTC.
@@ -5651,9 +5651,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Motivation/status:** Dead-code cleanup only; no observable behavior change.
 - **Classification:** Redundant branch removal.
 - **Tests/validation:** No tests or CI result supplied.
-- **Follow-up:** #391 carries numeric-host rejection into the egress proxy.
+- **Follow-up:** #392 carries numeric-host rejection into the egress proxy.
 
-## Commit #391 — refuse inet_aton-style numeric hosts in the helper egress proxy
+## Commit #392 — refuse inet_aton-style numeric hosts in the helper egress proxy
 
 - **SHA:** [50ab35bbf56effa6b1dcfbe6019ec77c76e22b3b](https://github.com/silicon-valley-mafia/TDrive/commit/50ab35bbf56effa6b1dcfbe6019ec77c76e22b3b)
 - **Message/date:** url import: egress dialer refuses inet_aton-style hosts [skip ci] — 2026-12-11 22:31:56 UTC.
@@ -5661,10 +5661,10 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Motivation/status:** External helpers must not reach private destinations through numeric host aliases even if the ordinary URL preflight is bypassed. Production egress hardening.
 - **Classification:** SSRF policy; helper network boundary.
 - **Pros/cons:** Applies the shared numeric host predicate at the proxy's final outbound dial. Inherits its conservative numeric-final-label behavior.
-- **Tests/validation:** One-line change; no new test in this commit. #392 adds the adversarial suite.
+- **Tests/validation:** One-line change; no new test in this commit. #393 adds the adversarial suite.
 - **Follow-up:** Keep the direct downloader and helper proxy on the same host-validation policy.
 
-## Commit #392 — add adversarial server, SSRF, filename, race, leak, fuzz and Windows tests
+## Commit #393 — add adversarial server, SSRF, filename, race, leak, fuzz and Windows tests
 
 - **SHA:** [b44cd18275927bb35641339f46a67f7c847a8c97](https://github.com/silicon-valley-mafia/TDrive/commit/b44cd18275927bb35641339f46a67f7c847a8c97)
 - **Message/date:** url import: misbehaving-server, SSRF, filename, race, leak, fuzz and Windows tests [skip ci] — 2026-12-11 22:34:19 UTC.
@@ -5676,18 +5676,18 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests/validation:** Adds test code only; no passing workflow result is attributed to this commit.
 - **Follow-up:** Confirm Linux, Windows, race and fuzz lanes execute and pass on a later exact head.
 
-## Commit #393 — hook cloud share-link rewrites into URL preflight/download
+## Commit #394 — hook cloud share-link rewrites into URL preflight/download
 
 - **SHA:** [df759b280f1c96266db225959a2f21084d3ecb9b](https://github.com/silicon-valley-mafia/TDrive/commit/df759b280f1c96266db225959a2f21084d3ecb9b)
 - **Message/date:** url import: rewrite Google Drive/Docs, Dropbox and OneDrive share links to direct downloads [skip ci] — 2026-12-11 22:35:17 UTC.
 - **Files/code:** backend/services/file/url_download.go. Adds Provider to URLImportPreflightResult and invokes cloudShareDirectURL before playlist/platform/direct-file resolution and before Download. If the rewritten cloud endpoint still returns HTML, preflight returns a provider-specific inaccessible message rather than treating it as a generic media page.
-- **Motivation/status:** Viewer links need to be normalized to direct file/export endpoints and continue through the ordinary URL policy. Hook only; #394 adds rewrite rules/tests.
+- **Motivation/status:** Viewer links need to be normalized to direct file/export endpoints and continue through the ordinary URL policy. Hook only; #395 adds rewrite rules/tests.
 - **Classification:** Cloud share provider integration; URL normalization.
 - **Pros/cons:** Same transformation is applied at preflight and download, and the UI can show a provider label. Supported URL patterns are limited to those recognized by the rewriter.
-- **Tests/validation:** No test in this commit; #394 adds representative provider cases.
+- **Tests/validation:** No test in this commit; #395 adds representative provider cases.
 - **Follow-up:** Keep strict host/path matching and validate provider-specific redirect behavior.
 
-## Commit #394 — implement and test cloud share-link rewrites
+## Commit #395 — implement and test cloud share-link rewrites
 
 - **SHA:** [20bcb975af0e4832dc9c5463ef40dae153a6ed3f](https://github.com/silicon-valley-mafia/TDrive/commit/20bcb975af0e4832dc9c5463ef40dae153a6ed3f)
 - **Message/date:** url import: cloud share link rewriter and tests [skip ci] — 2026-12-11 22:36:00 UTC.
@@ -5699,18 +5699,18 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests/validation:** Table-driven test covers representative Google Drive, Docs, Dropbox, OneDrive/SharePoint and rejects unsupported/unrelated URLs. No CI result claimed.
 - **Follow-up:** Verify public/restricted live share behavior without weakening the URL security policy.
 
-## Commit #395 — add cache-space state and cloud-provider row details
+## Commit #396 — add cache-space state and cloud-provider row details
 
 - **SHA:** [225d1106b93c240ece8f6b7a07ed48800f42caf2](https://github.com/silicon-valley-mafia/TDrive/commit/225d1106b93c240ece8f6b7a07ed48800f42caf2)
 - **Message/date:** url import: flag items that cannot fit in the cache folder; show cloud provider and row messages [skip ci] — 2026-12-11 22:37:45 UTC.
 - **Files/code:** Updates backend/services/file/url_download.go, frontend/src/api/files.ts, frontend/src/modules/url-import-model.ts, UrlImportModal.svelte and internal/app/app.go. Adds URLImportPreflightNoSpace and InsufficientSpace; normalizes provider/message fields and renders provider/type/size/row-specific information. ResolveURLImports calls AnnotateURLImportSpace after resolution when cache directory lookup succeeds.
-- **Motivation/status:** Detect known items that cannot be staged while retaining the 1 GiB reserve before user confirmation. State/UI plumbing; calculation follows in #396.
+- **Motivation/status:** Detect known items that cannot be staged while retaining the 1 GiB reserve before user confirmation. State/UI plumbing; calculation follows in #397.
 - **Classification:** Storage preflight; provider UX; queue validation.
 - **Pros/cons:** Converts a predictable download-stage failure into a review-time explanation. The boolean InsufficientSpace duplicates the no-space state and needs to remain consistent.
-- **Tests/validation:** No new tests in this commit; #396 supplies helper coverage.
+- **Tests/validation:** No new tests in this commit; #397 supplies helper coverage.
 - **Follow-up:** Check per-item calculation against simultaneous prefetch use.
 
-## Commit #396 — annotate preflight results that exceed available cache space
+## Commit #397 — annotate preflight results that exceed available cache space
 
 - **SHA:** [8298c746f7d998cd022bb8a30b55492133c3e3ed](https://github.com/silicon-valley-mafia/TDrive/commit/8298c746f7d998cd022bb8a30b55492133c3e3ed)
 - **Message/date:** url import: free-space check during review [skip ci] — 2026-12-11 22:38:01 UTC.
@@ -5718,11 +5718,11 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Code changes:** Reads free cache space once, subtracts the mandatory 1 GiB reserve, and marks each valid result with known positive size as no-space if that one item exceeds the remaining budget. Unknown-size/non-valid rows are unchanged; statfs errors leave rows unchanged. Adds human-readable byte formatting.
 - **Motivation/status:** Move insufficient-storage feedback to review time. Implementation and two focused tests added.
 - **Classification:** Disk budget preflight; storage validation.
-- **Pros/cons:** Preserves the reserve and clearly communicates required/available space. The same available budget is compared independently to every row; it does not aggregate bytes of multiple prefetches. #384 allows two pending prefetch downloads per batch, so two individually fitting items can jointly exceed available cache space and race their start-time free-space checks. There is no reservation of predicted bytes during preflight.
+- **Pros/cons:** Preserves the reserve and clearly communicates required/available space. The same available budget is compared independently to every row; it does not aggregate bytes of multiple prefetches. #385 allows two pending prefetch downloads per batch, so two individually fitting items can jointly exceed available cache space and race their start-time free-space checks. There is no reservation of predicted bytes during preflight.
 - **Tests/validation:** Tests cover within-budget/no-space, unknown/invalid rows, statfs failure and formatting. No CI result claimed.
 - **Follow-up:** Reconcile the single-item staging assumption with concurrent download-ahead; add a cache reservation or aggregate budget at prefetch start.
 
-## Commit #397 — copy public Telegram post attachments into My Drive natively
+## Commit #398 — copy public Telegram post attachments into My Drive natively
 
 - **SHA:** [fb37a7ef3b71612be1b2e8232d30befecc570adf](https://github.com/silicon-valley-mafia/TDrive/commit/fb37a7ef3b71612be1b2e8232d30befecc570adf)
 - **Message/date:** url import: copy public Telegram posts into My Drive [skip ci] — 2026-12-11 22:41:06 UTC.
@@ -5734,7 +5734,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests/validation:** Tests cover URL parsing/rejections and encryption refusal before backend work. No CI pass claimed.
 - **Follow-up:** Test connected/unconnected sources, protected channels, text-only/deleted posts, copy failures and destination selection UX.
 
-## Commit #398 — route Telegram post URLs through native source copy
+## Commit #399 — route Telegram post URLs through native source copy
 
 - **SHA:** [cf68c6e8992d617824cb51143406519087ad691d](https://github.com/silicon-valley-mafia/TDrive/commit/cf68c6e8992d617824cb51143406519087ad691d)
 - **Message/date:** url import: route Telegram post links through source copy [skip ci] — 2026-12-11 22:41:12 UTC.
@@ -5742,22 +5742,22 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Motivation/status:** Connect the source-copy path to the shared review and queue instead of trying to download a Telegram web page.
 - **Classification:** Provider preflight; queue routing; acquisition ownership.
 - **Pros/cons:** Mixed batches retain order and avoid unnecessary HTTP prefetch. No-op prefetch must not be mistaken for completed work; the actual copy is done in the import operation. Requires generated binding/state synchronization.
-- **Tests/validation:** No new test files in this commit; #397 supplies parser/refusal tests. No CI result claimed.
+- **Tests/validation:** No new test files in this commit; #398 supplies parser/refusal tests. No CI result claimed.
 - **Follow-up:** Verify generated bindings and test mixed batches, copy-stage progress and failure behavior.
 
-## Commit #399 — paginate long YouTube playlists and channels
+## Commit #400 — paginate long YouTube playlists and channels
 
 - **SHA:** [d3bd06abbbb3f901f74d475f5d7454772c2a28d3](https://github.com/silicon-valley-mafia/TDrive/commit/d3bd06abbbb3f901f74d475f5d7454772c2a28d3)
 - **Message/date:** url import: load more videos of long playlists and channels [skip ci] — 2026-12-11 22:42:37 UTC.
 - **Files:** backend/services/file/url_playlist.go, frontend/src/api/files.ts, frontend/src/modules/url-import-model.ts and internal/app/url_archive_import.go.
 - **Code changes:** Adds a 2,000-position ceiling and Start/NextStart metadata. ResolvePlaylistPage canonicalizes the YouTube list URL again, validates the 1-based page start, and asks yt-dlp for a 50-position window. Adds ListURLImportPlaylistPage bound to current destination and preflight session. Frontend normalizes NextStart and exposes a page-fetch API wrapper.
-- **Motivation/status:** Allow users to inspect larger lists beyond the initial 50 entries while keeping each page bounded. Backend and API added; UI appears in #400.
+- **Motivation/status:** Allow users to inspect larger lists beyond the initial 50 entries while keeping each page bounded. Backend and API added; UI appears in #401.
 - **Classification:** Playlist pagination; bounded metadata retrieval; preflight-session binding.
 - **Pros/cons:** Re-canonicalizes input, caps page size and total range, and ties calls to the review session/destination. No new pagination tests are present here; generated App bindings also need to include the new method.
 - **Tests/validation:** No test changes or CI result supplied.
 - **Follow-up:** Add tests for page bounds, repeated pages, duplicates, deleted entries, cancellation and the 2,000-position cap.
 
-## Commit #400 — add the playlist “Load 50 more videos” action
+## Commit #401 — add the playlist “Load 50 more videos” action
 
 - **SHA:** [eacc8134f478020f0739092e0adc41084f2c1665](https://github.com/silicon-valley-mafia/TDrive/commit/eacc8134f478020f0739092e0adc41084f2c1665)
 - **Message/date:** url import: Load more button for playlists [skip ci] — 2026-12-11 22:43:08 UTC.
@@ -5769,19 +5769,19 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests/validation:** No tests or workflow result supplied.
 - **Follow-up:** Add tests for loading, error retry, repeated pages, selection preservation and modal closure while a page request is pending.
 
-## Commit #401 — register CLI import command and JSON dispatch
+## Commit #402 — register CLI import command and JSON dispatch
 
 - **SHA:** [27c34d5354073109d93d8933aeea6de929371be7](https://github.com/silicon-valley-mafia/TDrive/commit/27c34d5354073109d93d8933aeea6de929371be7)
 - **Message/date:** cli: wire tdrive import into dispatch, JSON mode and help [skip ci] — 2026-12-11 22:46:21 UTC.
 - **Files:** cmd/tdrive/help.go, machine.go and main.go.
 - **Code changes:** Registers import in command dispatch, explicit-drive support and machine command specs; adds help for direct/cloud/platform links, encryption, extraction, destination, format preset, keep-going and JSON output. Help says signed query strings are never printed and directs Telegram, Archive items and YouTube playlists to the app.
-- **Motivation/status:** Expose local URL downloading and daemon upload to CLI and automation. Routing/help only; #402 implements it.
+- **Motivation/status:** Expose local URL downloading and daemon upload to CLI and automation. Routing/help only; #403 implements it.
 - **Classification:** CLI command registry; machine-readable command support.
-- **Pros/cons:** Integrates with standard command help and requires explicit drive in JSON mode. Its signed-URL promise is contradicted by #402's JSON result structure.
+- **Pros/cons:** Integrates with standard command help and requires explicit drive in JSON mode. Its signed-URL promise is contradicted by #403's JSON result structure.
 - **Tests/validation:** No test changes or CI result in this commit.
-- **Follow-up:** Audit CLI data redaction and multi-file staging in #402.
+- **Follow-up:** Audit CLI data redaction and multi-file staging in #403.
 
-## Commit #402 — implement local CLI URL/platform download and daemon upload
+## Commit #403 — implement local CLI URL/platform download and daemon upload
 
 - **SHA:** [161ceb91f587ea080a12e3f110944434412ee9c6](https://github.com/silicon-valley-mafia/TDrive/commit/161ceb91f587ea080a12e3f110944434412ee9c6)
 - **Message/date:** cli: tdrive import <url...> [skip ci] — 2026-12-11 22:46:24 UTC.
@@ -5789,85 +5789,85 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Code changes:** Adds parser for up to 100 URLs and options --encrypt, --extract, --dest, --preset (best/smallest/audio/height) and --keep-going. Each link is resolved locally with URLDownloader; valid/unknown-size files are downloaded into private cache staging, platform pages acquire one available variant per media item according to the chosen preset, and staged outputs are uploaded through daemon UploadInDrive. Archive/playlist multi-file states and Telegram posts direct users to app import. JSON mode outputs per-file records and totals; terminal errors redact credentials, query strings and fragments.
 - **Motivation/status:** Provide a CLI path for direct/cloud/platform URLs while reusing the existing daemon upload interface.
 - **Classification:** CLI feature; local URL acquisition; daemon upload; machine JSON.
-- **Pros/cons:** Reuses the same URLDownloader security rules; caps a command at 100 links; supports keep-going and media presets; staged directories are cleaned after upload. However, importResult.URL stores the raw URL and runMachineImport serializes it directly, leaking signed query values and userinfo in JSON despite the redaction helper and the #401 help claim. The unit test validates redactImportURL alone, not the actual JSON result path. For a platform page, all selected media are staged before uploading any, which increases peak cache use. CLI intentionally does not import Telegram/Archive/playlist listing items itself.
+- **Pros/cons:** Reuses the same URLDownloader security rules; caps a command at 100 links; supports keep-going and media presets; staged directories are cleaned after upload. However, importResult.URL stores the raw URL and runMachineImport serializes it directly, leaking signed query values and userinfo in JSON despite the redaction helper and the #402 help claim. The unit test validates redactImportURL alone, not the actual JSON result path. For a platform page, all selected media are staged before uploading any, which increases peak cache use. CLI intentionally does not import Telegram/Archive/playlist listing items itself.
 - **Tests/validation:** Adds parser, preset selection and redaction helper tests. No test covers JSON URL redaction. No passing CI claimed.
 - **Follow-up:** Redact importResult.URL at serialization and add a signed-URL JSON regression. Consider streaming one platform media acquisition into upload at a time to reduce staging peak.
 
-## Commit #403 — fix playlist resolver error redeclaration
+## Commit #404 — fix playlist resolver error redeclaration
 
 - **SHA:** [d86513c29ef51bd3fc921829d273eaa06ee70f16](https://github.com/silicon-valley-mafia/TDrive/commit/d86513c29ef51bd3fc921829d273eaa06ee70f16)
 - **Message/date:** url import: fix playlist page err shadowing [skip ci] — 2026-12-11 22:46:38 UTC.
 - **Files/code:** backend/services/file/url_playlist.go; one-line change reuses the function's existing err variable instead of attempting a short declaration with no new variable.
 - **Motivation/status:** Fixes a Go compile error introduced by the earlier playlist page implementation. Build correction; no semantic behavior change.
 - **Classification:** Go compilation fix.
-- **Pros/cons:** Corrects variable redeclaration and retains normal error propagation. The immediate #399 code was not compile-validated before this fix.
+- **Pros/cons:** Corrects variable redeclaration and retains normal error propagation. The immediate #400 code was not compile-validated before this fix.
 - **Tests/validation:** One-line fix; no test or CI result included.
 - **Follow-up:** Verify the corrected code compiles and run page-resolution tests.
 
-## Commit #404 — add opt-in archive extraction and media extras
+## Commit #405 — add opt-in archive extraction and media extras
 
 - **SHA:** [f19529be10b6771315e95a5b062d6678158c419c](https://github.com/silicon-valley-mafia/TDrive/commit/f19529be10b6771315e95a5b062d6678158c419c)
 - **Message/date:** url import: unpack downloaded archives and embed subtitles/cover art (opt-in) [skip ci] — 2026-12-11 22:50:42 UTC.
 - **Files:** backend/services/file/url_acquire.go, url_download.go, internal/app/app.go and url_import_prefetch.go.
 - **Code changes:** Adds EmbedMediaExtras on URLDownloader. When enabled with FFmpeg and a supported MP4/M4V/MOV/MKV/M4A/MKA/MP3 container, yt-dlp embeds thumbnails as JPG and, for non-audio-only media, downloads/embeds subtitles (all languages except live_chat). Adds Extract and MediaExtras to URLImportRequest. The prefetch key distinguishes media-extra requests so a stage without extras is not reused. Adds importURLSourceWithUpload; when Extract is enabled for a recognized archive, it renames the staged payload to a safe archive name and calls existing RunImport to unpack into a folder.
-- **Motivation/status:** Offer opt-in archive unpacking and caption/cover-art embedding without changing defaults. Backend path only; #405 adds frontend payload wiring.
+- **Motivation/status:** Offer opt-in archive unpacking and caption/cover-art embedding without changing defaults. Backend path only; #406 adds frontend payload wiring.
 - **Classification:** Archive extraction integration; media post-processing; request identity.
 - **Pros/cons:** Reuses the existing archive import pipeline and makes extras opt-in. No tests are added. The yt-dlp staging output selector must distinguish the main media from subtitle/thumbnail sidecars; if it relies solely on largest file, tiny audio may be smaller than artwork. Extraction failure/cancellation must still remove staged private data. Generated request DTOs need synchronization.
 - **Tests/validation:** No tests or CI result supplied.
 - **Follow-up:** Test tiny audio vs artwork, subtitles, FFmpeg missing, allowed containers and cancellation cleanup; verify RunImport path safety and error cleanup.
 
-## Commit #405 — wire archive extraction, media extras, source provenance and unfinished-import offers
+## Commit #406 — wire archive extraction, media extras, source provenance and unfinished-import offers
 
 - **SHA:** [c0b5f7785a4560828f3bca76a6b2a94e90569622](https://github.com/silicon-valley-mafia/TDrive/commit/c0b5f7785a4560828f3bca76a6b2a94e90569622)
 - **Message/date:** url import: frontend wiring for unpack, media extras, source links and resumable queue [skip ci] — 2026-12-11 22:51:36 UTC.
 - **Files:** frontend/src/api/files.ts and frontend/src/modules/transfers.ts; 61 additions and 7 deletions.
 - **Code changes:** Extends the frontend URLImportRequest payload with extract/mediaExtras and passes them through to the backend. Transfer rows query Settings for archive extraction and media extras, choose ImportURLWithOptions when options are needed, include mediaExtras in prefetch, remember source URL by uploaded drive/file ID and track pending non-data-URI URLs until the row settles. Adds offerPendingImports() to display a notification for pending URLs when persistence is enabled; its Review action clears pending links and reopens them in the current folder.
-- **Motivation/status:** Connect #404 options to the transfer queue and offer recovery of URL rows still running when TDrive last closed.
+- **Motivation/status:** Connect #405 options to the transfer queue and offer recovery of URL rows still running when TDrive last closed.
 - **Classification:** Frontend transfer integration; source provenance; unfinished queue recovery.
 - **Pros/cons:** Tracks pending URL work and removes the marker in finally; avoids persisting data URI/browser File bytes. The new import is incomplete at this exact head: transfers.ts imports ./import-extras, but the frontend/src/modules tree at this SHA contains no import-extras module or index, so this is a concrete TypeScript build blocker unless a later commit adds it. FeatureLayer.svelte at this SHA does not call offerPendingImports(); I found no other call site in the inspected source, so startup notification wiring remains unproven. Wails request DTO generation predates Extract/MediaExtras and the new ListURLImportPlaylistPage App method also needs binding synchronization. offerPendingImports clears the pending set before it knows importURLsForCurrentFolder can open a review, so missing active destination/virtual-view rejection could lose the recovery list. Pending recovery preserves URLs only; it does not prove preservation of playlist variant, rename, encryption, destination or other item options.
 - **Tests/validation:** No new tests or CI results. Exact-SHA tree listing confirmed no import-extras module under frontend/src/modules; FeatureLayer.svelte at the same SHA did not invoke offerPendingImports().
 - **Follow-up:** Add and test import-extras store/preferences, hook pending review recovery into startup activation, preserve the pending list if review open fails, regenerate Wails bindings and add tests for restart, duplicate pending URLs, source-link persistence and missing destination.
 
 
-## Commit #406 — add the optional import extras, source-link and pending-queue store
+## Commit #407 — add the optional import extras, source-link and pending-queue store
 
 - **SHA:** [01abb481a8924e96c643aae8072610c39407baab](https://github.com/silicon-valley-mafia/TDrive/commit/01abb481a8924e96c643aae8072610c39407baab)
 - **Message/date:** url import: optional extras store (unpack, media extras, source links, resumable queue) [skip ci] — 2026-12-11 22:51:57 UTC.
 - **Files:** Adds frontend/src/modules/import-extras.ts (209 lines).
 - **Code changes:** Adds local Settings flags for unpack archives, embed media extras, remember source links and persist unfinished queue. Adds shareableSourceURL to reject non-HTTP(S), credentials, URLs over 2,048 chars and common signed/expiring query keys, while stripping fragments. Stores at most 2,000 source mappings keyed by drive/file identity. Stores at most 100 pending URL rows with generated IDs and timestamps; pending entries are removed when finished, de-duplicated when read for the recovery offer, and cleared when the option is disabled.
-- **Root cause/motivation:** Supplies the missing module imported by #405 and centralizes the optional local-only state behind Settings.
-- **Status:** **Resolves the missing-module build blocker observed at #405.** The actual startup notification wiring and Settings/context-menu UI are supplied in #407; tests follow in #408.
+- **Root cause/motivation:** Supplies the missing module imported by #406 and centralizes the optional local-only state behind Settings.
+- **Status:** **Resolves the missing-module build blocker observed at #406.** The actual startup notification wiring and Settings/context-menu UI are supplied in #408; tests follow in #409.
 - **Classification:** Frontend persistence; local preferences; source provenance; restart recovery.
 - **Pros/cons:** Bounds localStorage data, rejects common credential/signed query forms, makes all options opt-in, and keeps state on-device. Signed-query detection is heuristic; uncommon provider keys (for example provider-specific access/resource keys not listed in SIGNED_QUERY_KEY) may still be stored. Queue rows store only URL, not media variant, rename, encryption, target folder or other review options, so a restart reopens a simplified review rather than restoring the exact original queued operation.
-- **Tests/validation:** No test in this commit. #408 adds coverage for signed/credential rejection, source cap, queue cap/finish and corrupted storage.
+- **Tests/validation:** No test in this commit. #409 adds coverage for signed/credential rejection, source cap, queue cap/finish and corrupted storage.
 - **Follow-up:** Ensure the recovery offer is called on application startup; test failed review reopen behavior and query-key coverage for cloud providers.
 
-## Commit #407 — add Settings toggles, Copy source link and unfinished-import notification
+## Commit #408 — add Settings toggles, Copy source link and unfinished-import notification
 
 - **SHA:** [3dec002f14443d52d8cf962c6f6ea4bbaa6e57ca](https://github.com/silicon-valley-mafia/TDrive/commit/3dec002f14443d52d8cf962c6f6ea4bbaa6e57ca)
 - **Message/date:** url import: Settings toggles, Copy source link, unfinished-import offer [skip ci] — 2026-12-11 22:52:01 UTC.
 - **Files:** frontend/src/modules/auth.ts, context-menu.ts and ui/settings/SettingsWindow.svelte.
 - **Code changes:** Adds four Settings switches for archive unpacking, media extras, source-link remembering and unfinished-import persistence. Adds Copy source link to a file context menu when a stored source mapping is available; copies via navigator.clipboard and shows success/warning notification. After dashboard restoration and confirmation that the active personal-drive flow is still current, auth.ts lazily imports transfers and calls offerPendingImports().
-- **Root cause/motivation:** Complete the UI/startup side of #406; #405 had added the pending offer function but no observed call site.
-- **Status:** **Completes the missing UI/startup wiring for the #405 flow.**
+- **Root cause/motivation:** Complete the UI/startup side of #407; #406 had added the pending offer function but no observed call site.
+- **Status:** **Completes the missing UI/startup wiring for the #406 flow.**
 - **Classification:** Settings integration; context-menu action; startup recovery notification.
 - **Pros/cons:** Lazy import avoids pulling the transfer module into the auth startup bundle; the offer runs after place restoration and current-flow checks. The recovery action still clears the persisted URLs before trying to open the review; if importURLsForCurrentFolder refuses because destination/view state is unsuitable, the stored list may be lost. A clipboard-copy failure shows the sanitized stored URL in a warning body, which is acceptable because the store filters many credentials but remains heuristic.
-- **Tests/validation:** No tests in this commit; #408 adds module persistence tests and #411 adds E2E coverage for the review flow. No CI pass claimed.
+- **Tests/validation:** No tests in this commit; #409 adds module persistence tests and #412 adds E2E coverage for the review flow. No CI pass claimed.
 - **Follow-up:** Add an integration test that sign-in/restoration triggers the offer and that a rejected review open does not discard the saved links.
 
-## Commit #408 — test import extras storage, source redaction and unfinished queue
+## Commit #409 — test import extras storage, source redaction and unfinished queue
 
 - **SHA:** [766ef9251d0865511040bc98d5f634b6352997f6](https://github.com/silicon-valley-mafia/TDrive/commit/766ef9251d0865511040bc98d5f634b6352997f6)
 - **Message/date:** url import: tests for import extras [skip ci] — 2026-12-11 22:52:26 UTC.
 - **Files:** Adds frontend/src/modules/import-extras.dom.test.ts (88 lines).
 - **Tests:** Verifies non-HTTP, credential-bearing, long and common signed URL forms are not persisted; ordinary shareable URLs lose fragments. Verifies source remembering only works when enabled, stops and clears when disabled, and caps at 2,000 entries. Verifies unfinished URLs are not recorded while disabled, are retained while enabled, deduplicate when exposed, disappear when their individual IDs finish, are cleared manually/when disabled, and survive corrupted localStorage safely.
-- **Motivation/status:** Add direct regression coverage for #406's local storage helpers. Test-only change.
+- **Motivation/status:** Add direct regression coverage for #407's local storage helpers. Test-only change.
 - **Classification:** Frontend storage tests; privacy/redaction; recovery state.
 - **Pros/cons:** Covers the principal option gates, bounds, cleanup and corruption behavior. The signature-key list itself is only tested against representative AWS/GCS/Azure/CloudFront/generic token examples; unlisted provider parameters are not guaranteed to be caught.
 - **Tests/validation:** Five Vitest tests added; no local or CI pass result attached to the commit.
 - **Follow-up:** Add an end-to-end startup offer test and expand signed-query fixtures for provider-specific resource/access keys.
 
-## Commit #409 — gofmt URL import tests
+## Commit #410 — gofmt URL import tests
 
 - **SHA:** [9aba1e384de7113ba67d637c1f82bbd6b18cfbf7](https://github.com/silicon-valley-mafia/TDrive/commit/9aba1e384de7113ba67d637c1f82bbd6b18cfbf7)
 - **Message/date:** gofmt url import tests [skip ci] — 2026-12-11 22:52:44 UTC.
@@ -5878,7 +5878,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests/validation:** No tests changed and no formatter execution result is independently claimed.
 - **Follow-up:** None beyond keeping later Go diffs formatted.
 
-## Commit #410 — preserve the literal OneDrive share-token prefix
+## Commit #411 — preserve the literal OneDrive share-token prefix
 
 - **SHA:** [ba0334fefa96af76f87f40242529c2bd403af428](https://github.com/silicon-valley-mafia/TDrive/commit/ba0334fefa96af76f87f40242529c2bd403af428)
 - **Message/date:** url import: keep OneDrive share token unescaped [skip ci] — 2026-12-11 22:52:47 UTC.
@@ -5890,19 +5890,19 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests/validation:** No test file change in this commit; existing cloud-share table case should assert the serialized URL exactly.
 - **Follow-up:** Verify OneDrive share resolution against a live public share and keep the raw-path expectation in tests.
 
-## Commit #411 — add E2E journeys for URL review, Telegram posts and playlist pagination
+## Commit #412 — add E2E journeys for URL review, Telegram posts and playlist pagination
 
 - **SHA:** [0d9485f2770e7d8b5665aa06f6b8218144a6b32b](https://github.com/silicon-valley-mafia/TDrive/commit/0d9485f2770e7d8b5665aa06f6b8218144a6b32b)
 - **Message/date:** e2e: URL import review journeys [skip ci] — 2026-12-11 22:54:20 UTC.
 - **Files:** Adds frontend/e2e/url-import.spec.ts (114 lines).
 - **Tests:** First E2E scenario boots the Wails mock, opens URL import, enters valid, cloud-share, unsafe and no-space links, checks provider/error rows and that the Queue count reflects the two eligible links; it then confirms import calls only include the valid/cloud rows. Second scenario verifies a Telegram post is shown as a Telegram row with “nothing is re-uploaded” copy and queues it. Third scenario loads a YouTube playlist with 50 rows, clicks Load 50 more, expects 70 rows and confirms the page API call uses start 51 and the current review/destination IDs.
-- **Motivation/status:** Add full user-flow tests for the new provider and review behaviors. Initial E2E tests added; #412 corrects their runtime mock/type setup and #415 changes the blocked-row Queue expectation.
+- **Motivation/status:** Add full user-flow tests for the new provider and review behaviors. Initial E2E tests added; #413 corrects their runtime mock/type setup and #416 changes the blocked-row Queue expectation.
 - **Classification:** Playwright/Wails E2E; URL review; Telegram routing; playlist pagination.
-- **Pros/cons:** Tests visible modal behavior and Wails method calls rather than only pure models. The initial first test assumes blocked/no-space rows can coexist with queueing the eligible subset; #415 later changes the contract so such rows disable Queue until removed. Thus this commit's queue assertion is superseded by #415.
+- **Pros/cons:** Tests visible modal behavior and Wails method calls rather than only pure models. The initial first test assumes blocked/no-space rows can coexist with queueing the eligible subset; #416 later changes the contract so such rows disable Queue until removed. Thus this commit's queue assertion is superseded by #416.
 - **Tests/validation:** Adds three E2E scenarios; no workflow result in this commit.
-- **Follow-up:** #412 fixes mock/type issues; #415 updates the expected Queue-gating semantics and regression.
+- **Follow-up:** #413 fixes mock/type issues; #416 updates the expected Queue-gating semantics and regression.
 
-## Commit #412 — fix transfer send() return typing and clipboard mock
+## Commit #413 — fix transfer send() return typing and clipboard mock
 
 - **SHA:** [42c9824719f63ed565a486ade42e91811dde421d](https://github.com/silicon-valley-mafia/TDrive/commit/42c9824719f63ed565a486ade42e91811dde421d)
 - **Message/date:** URL import: fix send() type and e2e mock for clipboard read [skip ci] — 2026-12-11 22:58:28 UTC.
@@ -5915,19 +5915,19 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests/validation:** No new test file; updates the Wails E2E harness. No CI result claimed.
 - **Follow-up:** Ensure the E2E suite still tests opt-in clipboard handling separately.
 
-## Commit #413 — regenerate Wails bindings for playlist paging, no-space and import options
+## Commit #414 — regenerate Wails bindings for playlist paging, no-space and import options
 
 - **SHA:** [020b9ce4e3ea1b83f016ced91e159589496d2655](https://github.com/silicon-valley-mafia/TDrive/commit/020b9ce4e3ea1b83f016ced91e159589496d2655)
 - **Message/date:** URL import: regenerate bindings [skip ci] — 2026-12-11 22:58:53 UTC.
 - **Files:** Generated backend file models, App API and App model bindings.
 - **Code changes:** Adds playlist Start/NextStart, provider and insufficient_space fields, no-space and Telegram preflight enum states, ListURLImportPlaylistPage App export/call ID, and Extract/MediaExtras fields on URLImportRequest.
-- **Motivation/status:** Bring generated TypeScript types and Wails App exports into sync with #395, #398, #399 and #404.
+- **Motivation/status:** Bring generated TypeScript types and Wails App exports into sync with #396, #399, #400 and #405.
 - **Classification:** Generated binding synchronization.
-- **Pros/cons:** Corrects the API/type drift introduced by multiple backend additions. Generated enum order is still a known source of churn and is stabilized by #418–#421.
+- **Pros/cons:** Corrects the API/type drift introduced by multiple backend additions. Generated enum order is still a known source of churn and is stabilized by #419–#422.
 - **Tests/validation:** Generated code only; no direct generator or workflow result in this commit.
-- **Follow-up:** Verify the official generator produces the same enum order consistently after #418's source consolidation.
+- **Follow-up:** Verify the official generator produces the same enum order consistently after #419's source consolidation.
 
-## Commit #414 — key remembered source links by Telegram/drive message ID
+## Commit #415 — key remembered source links by Telegram/drive message ID
 
 - **SHA:** [665b2657ea6ff40635d5c7890efac8beec0cb242](https://github.com/silicon-valley-mafia/TDrive/commit/665b2657ea6ff40635d5c7890efac8beec0cb242)
 - **Message/date:** URL import: remember sources by message id [skip ci] — 2026-12-11 23:05:50 UTC.
@@ -5939,21 +5939,21 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests/validation:** One-line correction; no new test or CI result.
 - **Follow-up:** Add an integration test from URL import result through the file context menu and verify the correct source link is offered.
 
-## Commit #415 — hold the whole review until blocked rows are removed
+## Commit #416 — hold the whole review until blocked rows are removed
 
 - **SHA:** [103d66d4bd043e843d5af8275feb3dbb39bbd92b](https://github.com/silicon-valley-mafia/TDrive/commit/103d66d4bd043e843d5af8275feb3dbb39bbd92b)
 - **Message/date:** e2e: blocked rows hold the queue until removed [skip ci] — 2026-12-11 23:07:35 UTC.
 - **Files:** frontend/e2e/url-import.spec.ts; adds four lines.
 - **Code changes:** In the first URL import E2E, asserts Queue is disabled while unsafe/no-space rows remain, removes those rows by editing the URL text area down to the valid and cloud URLs, then asserts Queue becomes enabled and reflects count two.
-- **Root cause/motivation:** The initial #411 E2E incorrectly expected the user to queue a valid subset while leaving blocked rows visible. The actual modal contract is stricter: every row in the review must have an allowed/queueable state, or the user must remove the blocked row.
-- **Status:** **E2E contract correction.** Production modal code is unchanged in this commit; #395/#384 already supply the gate.
+- **Root cause/motivation:** The initial #412 E2E incorrectly expected the user to queue a valid subset while leaving blocked rows visible. The actual modal contract is stricter: every row in the review must have an allowed/queueable state, or the user must remove the blocked row.
+- **Status:** **E2E contract correction.** Production modal code is unchanged in this commit; #396/#385 already supply the gate.
 - **Classification:** E2E assertion fix; confirmation gating.
 - **Pros/cons:** Prevents accidentally treating blocked/oversized rows as harmless ignored entries and makes the test reflect the all-rows Queue invariant. The text-area edit simulates row removal through list rebuild rather than exercising an explicit row-delete control.
 - **Tests/validation:** E2E expectation changed; no test-run result supplied.
 - **Follow-up:** Keep unit/DOM and E2E Queue gating expectations aligned for unsafe, inaccessible, no-space, too-large and unsupported rows.
 
 
-## Commit #416 — consolidate URL import source, CLI, extras and hardening documentation
+## Commit #417 — consolidate URL import source, CLI, extras and hardening documentation
 
 - **SHA:** [9d294813d714a18b796d55e19057a71bb374fafc](https://github.com/silicon-valley-mafia/TDrive/commit/9d294813d714a18b796d55e19057a71bb374fafc)
 - **Message/date:** docs: URL import sources, CLI, extras and hardening [skip ci] — svm-mcp-reserve[bot], 2026-12-11 23:08:21 UTC.
@@ -5962,11 +5962,11 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Root cause/motivation:** Consolidate the accumulated feature work into the architecture guide after multiple separate implementation/documentation commits.
 - **Status:** **Documentation only.** No product code or test changes.
 - **Classification:** Architecture documentation; cross-feature handover.
-- **Pros/cons:** Provides a single guide to the broad URL import workflow and records the hardening/test suites. It states signed/credential-bearing links are never stored, but #406's denylist is heuristic rather than a complete signature detector. It describes the CLI as redacting queries/credentials from its log, which is true for terminal text, but #402's JSON result still serializes the raw URL and can expose signed query values/userinfo.
+- **Pros/cons:** Provides a single guide to the broad URL import workflow and records the hardening/test suites. It states signed/credential-bearing links are never stored, but #407's denylist is heuristic rather than a complete signature detector. It describes the CLI as redacting queries/credentials from its log, which is true for terminal text, but #403's JSON result still serializes the raw URL and can expose signed query values/userinfo.
 - **Tests/validation:** Documentation-only; no CI result claimed.
 - **Follow-up:** Align docs with actual JSON redaction and storage-key coverage; continue keeping aggregate throttling and cache-space concurrency caveats visible.
 
-## Commit #417 — state that the Windows long-path test runs in Windows CI
+## Commit #418 — state that the Windows long-path test runs in Windows CI
 
 - **SHA:** [a128febd8ca643305486b4079b53afee4ece3ce5](https://github.com/silicon-valley-mafia/TDrive/commit/a128febd8ca643305486b4079b53afee4ece3ce5)
 - **Message/date:** docs: note where the Windows URL import checks run — svm-mcp-reserve[bot], 2026-12-11 23:12:09 UTC.
@@ -5979,7 +5979,7 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Tests/validation:** Documentation-only; no new CI evidence.
 - **Follow-up:** Check a subsequent exact workflow if a claim about the test passing is required.
 
-## Commit #418 — declare every URL preflight state in one Go const block
+## Commit #419 — declare every URL preflight state in one Go const block
 
 - **SHA:** [867dda090fa0fc9c3a10c1ca0f2284fc58f6bb8b](https://github.com/silicon-valley-mafia/TDrive/commit/867dda090fa0fc9c3a10c1ca0f2284fc58f6bb8b)
 - **Message/date:** URL import: declare every preflight state in one block so generated bindings are deterministic [skip ci] — svm-mcp-reserve[bot], 2026-12-12 00:37:39 UTC.
@@ -5990,9 +5990,9 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Generated-code stability; enum organization.
 - **Pros/cons:** Establishes one source of truth for the enum ordering. It is a source-layout fix rather than runtime behavior.
 - **Tests/validation:** No test changes or workflow result supplied.
-- **Follow-up:** #419 moves the generator-order note to the type declaration so it does not attach to an individual generated enum member; #420–#421 align generated output.
+- **Follow-up:** #420 moves the generator-order note to the type declaration so it does not attach to an individual generated enum member; #421–#422 align generated output.
 
-## Commit #419 — move the generator-order explanation out of generated enum member documentation
+## Commit #420 — move the generator-order explanation out of generated enum member documentation
 
 - **SHA:** [586445a18ecb19421aa5dfeb4a228c285ea41dca](https://github.com/silicon-valley-mafia/TDrive/commit/586445a18ecb19421aa5dfeb4a228c285ea41dca)
 - **Message/date:** URL import: keep the ordering note out of the generated enum docs [skip ci] — svm-mcp-reserve[bot], 2026-12-12 00:38:02 UTC.
@@ -6003,35 +6003,35 @@ Every commit has its own record. File paths and behavioral changes below are tak
 - **Classification:** Generated documentation cleanup; source organization.
 - **Pros/cons:** Preserves accurate generated member documentation and keeps the generator rationale at declaration scope. No runtime change.
 - **Tests/validation:** No test change or CI result supplied.
-- **Follow-up:** #420 reorders generated members to match the now-consolidated source declaration; #421 fixes the generated comment attachment.
+- **Follow-up:** #421 reorders generated members to match the now-consolidated source declaration; #422 fixes the generated comment attachment.
 
-## Commit #420 — align generated enum member order with the consolidated Go declaration
+## Commit #421 — align generated enum member order with the consolidated Go declaration
 
 - **SHA:** [37fecc66cfb3a1bce72b8fe20f4a2f6b54051d51](https://github.com/silicon-valley-mafia/TDrive/commit/37fecc66cfb3a1bce72b8fe20f4a2f6b54051d51)
 - **Message/date:** bindings: preflight states in their single declaration order — svm-mcp-reserve[bot], 2026-12-12 00:38:13 UTC.
 - **Files:** frontend/bindings/TDrive/backend/services/file/models.ts.
-- **Code changes:** Moves URLImportPreflightArchive from immediately after the generated zero-value entry to the end of the generated enum, after Playlist, matching the declaration order consolidated in #418.
+- **Code changes:** Moves URLImportPreflightArchive from immediately after the generated zero-value entry to the end of the generated enum, after Playlist, matching the declaration order consolidated in #419.
 - **Root cause/motivation:** Remove generated binding drift after the source enum moved into a single block.
 - **Status:** **Generated binding order correction.**
 - **Classification:** Wails generated-code synchronization.
-- **Pros/cons:** Aligns enum values with the source declaration; no runtime behavior change. The subsequent #421 is still needed to make the generated comment placement match generator output.
+- **Pros/cons:** Aligns enum values with the source declaration; no runtime behavior change. The subsequent #422 is still needed to make the generated comment placement match generator output.
 - **Tests/validation:** Generated file only; no test or generator execution result included.
-- **Follow-up:** #421 applies the exact generated comment/order output.
+- **Follow-up:** #422 applies the exact generated comment/order output.
 
-## Commit #421 — match the generated URL preflight enum comment output
+## Commit #422 — match the generated URL preflight enum comment output
 
 - **SHA:** [7c34ae191c3bcf945a80a91be1033a966411efe6](https://github.com/silicon-valley-mafia/TDrive/commit/7c34ae191c3bcf945a80a91be1033a966411efe6)
 - **Message/date:** bindings: match generator output for URLImportPreflightState — svm-mcp-reserve[bot], 2026-12-12 00:47:59 UTC.
 - **Files:** frontend/bindings/TDrive/backend/services/file/models.ts.
 - **Code changes:** Adds the single-block/generator-order explanation as documentation on URLImportPreflightState and removes the extra blank line before the Platform/ToolMissing/Unavailable members so the generated TypeScript enum follows the Go source comments/order.
-- **Root cause/motivation:** Complete the generated-bindings correction after consolidating source constants and moving the explanatory comment in #419.
+- **Root cause/motivation:** Complete the generated-bindings correction after consolidating source constants and moving the explanatory comment in #420.
 - **Status:** **Generated binding correction.**
 - **Classification:** Wails binding generator determinism; generated documentation.
 - **Pros/cons:** Brings the committed generated file into line with the intended generator output and avoids repeated enum reorder/comment churn.
 - **Tests/validation:** Generated bindings only; no workflow result attached.
 - **Follow-up:** Future URLImportPreflightState values must be declared in the single Go const block and regenerated, not hand-appended in a different order.
 
-## Commit #422 — upgrade Go networking and related modules for GO-2026-7051 and GO-2026-7052
+## Commit #423 — upgrade Go networking and related modules for GO-2026-7051 and GO-2026-7052
 
 - **SHA:** [e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a](https://github.com/silicon-valley-mafia/TDrive/commit/e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a)
 - **Message/date:** deps: fix GO-2026-7051 and GO-2026-7052 (x/net v0.64.0) — svm-mcp-reserve[bot], 2026-12-12 11:42:38 UTC.
