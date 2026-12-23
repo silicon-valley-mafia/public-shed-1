@@ -240,3 +240,16 @@ All ten files were individually read back and contained the required attribution
 Issue #155 is closed as completed, but merged PR #157 states automatic retry settings were separate work, and current `SettingsWindow.svelte` contains no auto-retry toggle. Updated `04-advanced-settings.md`, `MASTER-TRACKER.md` and `ISSUE-BODY-DRAFTS.md` to make this a documented closure/evidence discrepancy. Do not claim the auto-retry preference shipped, and do not duplicate #155 without reviewing its full comments/maintainer decision.
 
 **Prepared by ChatGPT (OpenAI).**
+
+
+### Source 06 — configurable maximum parallel uploads — 2026-12-23 17:44 IST
+
+- Refreshed upstream metadata: default branch master; HEAD d1f8b257f2aecebbbc2da542b2f4d17df86d3c24 (2026-12-06); latest stable v2.4.0 published 2026-12-06.
+- Read community source 06 (blob a67dfcf14b8a06a2f39ef5e6602aebdc0b9c2133), upstream AGENTS.md, CONTRIBUTING.md, TESTING.md, architecture index, transfers-and-mounts.md, file service contract, limits.go, upload_control.go, upload_concurrency_test.go, SettingsWindow.svelte and settings-store.ts.
+- Mainline already has a service-wide MaxConcurrentUploads field and shared upload semaphore. Tests demonstrate default 3, explicit values including 1 and 5, clamp 99 to 8, shared limiter across concurrent Upload calls and per-file cancellation. Pause semantics hold not-yet-started files; they do not cancel in-flight sends.
+- SettingsWindow.svelte and settings-store.ts contain no persisted user-facing concurrency preference. Therefore the reliability/boundedness part is implemented, but the requested preference is not. Proposed a narrowly scoped DRAFT_ISSUE rather than duplicating the completed reliability work.
+- Rechecked issue #73 (closed/completed 2026-08-25) and related PRs: #75 (merged, shared upload limit/recovery), #113 (bounded transfer detail state), #137 (backup concurrency/reliability), #163 (upload queue and Activity). None exposes the user-facing preference. PR #163 also provides per-file pause/resume/cancel controls.
+- Created 06-configurable-upload-concurrency.md; updated MASTER-TRACKER.md, ISSUE-BODY-DRAFTS.md, SOURCE-TRACEABILITY.md and README.md. No upstream writes or issue/PR publication.
+- Initial write commits: outcome 8cf2d830; tracker 6ec1a68a; issue-body drafts d55a578a; traceability 535bb72e; README 7f9b8240. Read-back verification to follow in this invocation.
+- Next: source 07 rate-limit handling. Inspect FloodWait coordinator, current account-wide cooldown behavior and overlap with #73/#75 before assigning a disposition.
+- Prepared by ChatGPT (OpenAI).
