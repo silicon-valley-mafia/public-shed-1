@@ -1,0 +1,38 @@
+# Master tracker — 18 community proposals
+
+**Prepared by ChatGPT (OpenAI).**
+
+Upstream snapshot: `jeetrex17/TDrive:master` at `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`, observed 2026-12-23. Latest stable release: `v2.4.0`, published 2026-12-06.
+
+| ID | Proposal | Current disposition | Confidence / state | Main evidence / overlap |
+|---|---|---|---|---|
+| 01 | Direct URL/file/video import | ALREADY_TRACKED (direct files); NEEDS_CLARIFICATION (extractor sources) | High for direct-file tracking | Open unmerged PR #220; not on master or v2.4.0 |
+| 02 | Android in-app updater | DRAFT_ISSUE | Provisional, medium-high | Current mobile updater disabled in `internal/app/updates.go`; desktop updater PR #78 merged but is not Android |
+| 03 | Genuinely portable desktop mode | DRAFT_ISSUE | Provisional, medium | `backend/datadir` defaults to OS config/cache; existing #206 and fork PR #2 cover narrower cache-path scope |
+| 04 | Optional Advanced Settings preferences | PENDING | Not assessed this run | Existing Settings UI; avoid duplicate shell |
+| 05 | Daily/monthly transfer budgets | PENDING | Not assessed this run | Coordinate with queue, rate-limit backoff and in-flight boundaries |
+| 06 | Configurable maximum parallel uploads | PENDING | Not assessed this run | Parallel uploads already exist; configurable cap only |
+| 07 | Account-wide rate-limit handling | PENDING | Not assessed this run | No account rotation/workaround; inspect FloodWait paths |
+| 08 | Windows multi-instance isolation | PENDING | Not assessed this run | Inspect process lock, datadir/cache/session scope |
+| 09 | Windows shared-drive streaming QA | PENDING | Not assessed this run | Existing streaming history; require Windows-specific matrix |
+| 10 | WinUI 3 contribution evaluation | PENDING | Not assessed this run | Exact external branch/commit not established |
+| 11 | Experimental UI iconography review | PENDING | Not assessed this run | Exact screenshot/build/branch needed |
+| 12 | Contextually incorrect translations | PENDING | Not assessed this run | PR #203 merged desktop localization; review residual strings |
+| 13 | Shifted Persian/Urdu catalog entries | PENDING | Not assessed this run | PR #203 merged; inspect catalogs and tests |
+| 14 | Translation placeholders/plurals | PENDING | Not assessed this run | PR #203 merged; inspect placeholder and plural behavior |
+| 15 | TDrive/Telegram brand-name preservation | PENDING | Not assessed this run | PR #203 merged; inspect all locale catalogs |
+| 16 | Localization coverage and RTL | PENDING | Not assessed this run | PR #203 merged desktop localization; mobile/RTL coverage needs evidence |
+| 17 | English byte-formatting consistency | PENDING | Not assessed this run | Inspect formatters and UI surfaces |
+| 18 | Bounded-memory encryption / SSD writes | PENDING | Not assessed this run | Inspect TDE1 streaming, staging, write amplification and tests |
+
+## Current repository search coverage
+
+- GitHub issue search returned 17 open and 35 closed issues in the queried result set.
+- Pull-request search returned 3 open PRs and up to 100 closed PR results on its first result page; additional API pages were checked. PR #78, #203, #209, #217 and #220 were individually inspected. Do not treat this as a complete review of every historical PR discussion until per-topic searches and relevant comments/reviews are finished.
+- PR #220 is open/unmerged; PR #217 is closed/unmerged; PR #78 and #203 are merged.
+
+## Completion gate
+
+Do not mark this audit DONE until all 18 outcomes have code/test/release evidence, issue/PR overlap has been checked, all required files exist, traceability is complete and every destination write has been read back and verified.
+
+**Prepared by ChatGPT (OpenAI).**
