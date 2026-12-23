@@ -184,7 +184,7 @@ These three files are now scaffolding, not completion. `ISSUE-BODY-DRAFTS.md` an
 **Prepared by ChatGPT (OpenAI).**
 
 
-## 2026-12-23 16:44 IST — source items 04–05 and draft compilation
+## 2026-12-23 16:46 IST — source items 04–05 and draft compilation
 
 **Prepared by ChatGPT (OpenAI).**
 
@@ -193,7 +193,7 @@ These three files are now scaffolding, not completion. `ISSUE-BODY-DRAFTS.md` an
 - Read source 04 (blob `1f3199efb124d64b52e416aa7e879fb38e7e9a06`), current `SettingsWindow.svelte` (blob `4fe34c439b705311fc8788747ae1a308fdbc6dcf`) and `settings-store.ts` (blob `b9dd2098a42c008ed97afe79f68ee9a4e62400cc`).
 - Confirmed Settings window exists with Account, Appearance, Language, Photo Backup, Encryption, Mount and Updates sections; it is reachable through the account menu and Cmd+, / Ctrl+, shortcut. No Advanced section or autostart-at-login preference appears in the inspected source; code search for `autostart` returned no matches.
 - Inspected issue #155 (closed/completed) and merged PR #157. The Settings shell and safe manual failed-upload retry behavior are existing work; no duplicate shell or retry issue should be filed. Keep cache-path scope in #206, budgets in #05 and concurrency in #06.
-- Created `04-advanced-settings.md` with a narrow DRAFT_ISSUE for optional advanced preference organization and supported desktop autostart. It explicitly excludes already-tracked work. Read-back pending in this checkpoint.
+- Created `04-advanced-settings.md` with a narrow DRAFT_ISSUE for optional advanced preference organization and supported desktop autostart. It explicitly excludes already-tracked work. Read-back verified in the subsequent closeout pass; see the verification list below.
 
 ### Source 05 — daily/monthly transfer-data budgets
 
@@ -201,7 +201,7 @@ These three files are now scaffolding, not completion. `ISSUE-BODY-DRAFTS.md` an
 - Existing photo-backup queue has persistent per-account/drive pause and resume, Wi-Fi policy and retry semantics, but no daily/monthly byte counters or reset-boundary accounting in the inspected settings model/engine.
 - Ordinary upload pause only holds work not yet started; in-flight ordinary sends finish. Telegram FLOOD_WAIT is a separate server-directed retry constraint.
 - Rechecked issue #71 and merged PR #127. PR #127 provides resumable individual unencrypted uploads over 2 GiB and network recovery; its description says other #71 scenarios remain. Bandwidth limits appear only as a future possibility in #71, not as an implemented budget. This does not satisfy source 05.
-- Created `05-transfer-budgets.md` with a DRAFT_ISSUE; it specifies shared accounting across transfer surfaces, in-flight overrun semantics, persistence, reset timezone and safe pause/resume. Read-back pending in this checkpoint.
+- Created `05-transfer-budgets.md` with a DRAFT_ISSUE; it specifies shared accounting across transfer surfaces, in-flight overrun semantics, persistence, reset timezone and safe pause/resume. Read-back verified in the subsequent closeout pass; see the verification list below.
 
 ### Draft and index updates
 
@@ -211,5 +211,25 @@ These three files are now scaffolding, not completion. `ISSUE-BODY-DRAFTS.md` an
 - These are draft recommendations, not upstream submissions. No upstream writes were made.
 
 **Next:** re-fetch/read back all newly created files; then inspect source 06 (parallel upload cap) and actual file-service concurrency configuration/tests. Continue one source item at a time, update the tracker and traceability, and finish issue/PR overlap checks before final publication.
+
+**Prepared by ChatGPT (OpenAI).**
+
+
+### Read-back closeout — 2026-12-23 16:46 IST
+
+The following destination files were fetched again from `public-shed-1/main` after their writes. Each includes the required attribution:
+
+- `README.md` — blob `3f6e03800adb8659dec490a1ed79e54be45704a6`
+- `MASTER-TRACKER.md` — blob `069371bdbbab4b12250e8e67c93b892f793c64b3`
+- `SOURCE-TRACEABILITY.md` — blob `6083bd16afee33a9315416dc649cab548a9ae8a4`
+- `ISSUE-BODY-DRAFTS.md` — blob `9b9632baa0c2f2da7cd2f499b6aef8a8ec3af752`
+- `RUN-LOG.md` — blob `ae01646c5140a36e45e9781522e98b6faa87185f`
+- `01-url-import.md` — blob `8e9ff79adcec708a81d72442cf5de281d0ee4af5`
+- `02-android-updater.md` — blob `ea804ccf5197ca8ab6138ca2cee33e6df7d68ec7`
+- `03-portable-mode.md` — blob `c76e77c5f8077c0929ba628764495172a36ffeeb`
+- `04-advanced-settings.md` — blob `e680ac53fac4c9933141651c4f474c03be6d3019`
+- `05-transfer-budgets.md` — blob `e47e72f5876a4a17e462cf43e0404e4f2107f914`
+
+All ten files were individually read back and contained the required attribution. This verifies the current writes, not the overall 18-item task completion.
 
 **Prepared by ChatGPT (OpenAI).**
