@@ -132,3 +132,6 @@ Related to #73.
 ## Source 08 — Windows multi-instance isolation
 
 **Disposition: ALREADY_IMPLEMENTED (single backend per user data directory).** No upstream issue body proposed. See [08-multiple-instances.md](08-multiple-instances.md). The Windows implementation uses an OS-held exclusive LockFileEx guard for the backend lock under the current user's config/data directory. Config/session and cache are under per-user OS roots. A second backend in the same Windows profile is blocked; separate OS profiles naturally isolate paths but are not a first-class multi-profile feature. Maintainer's decision against multi-account parallel uploads remains unchanged.
+## Source 09 — Windows shared-drive streaming QA
+
+**Disposition: NEEDS_CLARIFICATION.** No upstream issue body proposed because no failing format/codec or reproducible Windows result was supplied, and issue #193 remains the broader streaming/virtual-drive umbrella. See [09-windows-streaming-qa.md](09-windows-streaming-qa.md) for the 12-case test matrix. All cases remain NOT RUN pending real Windows WebView2/mpv testing.
