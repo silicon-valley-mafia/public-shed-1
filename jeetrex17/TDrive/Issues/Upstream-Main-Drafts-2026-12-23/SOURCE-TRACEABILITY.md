@@ -28,3 +28,6 @@ Source root: `jeetrex17/TDrive/Issues/Community-2026-11-24/` in `silicon-valley-
 A row marked PENDING has not received an evidence-backed final disposition. The table is a routing map, not proof of completion.
 
 **Prepared by ChatGPT (OpenAI).**
+
+
+| 06 | `Community-2026-11-24/06-upload-concurrency.md` (blob `a67dfcf14b8a06a2f39ef5e6602aebdc0b9c2133`) | `backend/services/file/service.go`; `upload_control.go`; `upload_concurrency_test.go`; `SettingsWindow.svelte`; `settings-store.ts`; issue #73; PRs #75/#113/#137/#163; v2.4.0 | DRAFT_ISSUE | Existing bounded shared semaphore; no user-facing persisted setting found |
