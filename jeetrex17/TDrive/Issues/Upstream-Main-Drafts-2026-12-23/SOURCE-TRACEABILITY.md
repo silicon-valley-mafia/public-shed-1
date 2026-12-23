@@ -1,0 +1,30 @@
+# Source traceability — community proposals 01–18
+
+**Prepared by ChatGPT (OpenAI).**
+
+Source root: `jeetrex17/TDrive/Issues/Community-2026-11-24/` in `silicon-valley-mafia/public-shed-1`.
+
+| Source ID | Source file | Outcome file | Current state |
+|---|---|---|---|
+| 01 | 01-url-import.md | 01-url-import.md | ALREADY_TRACKED direct file import; extractor residual NEEDS_CLARIFICATION |
+| 02 | 02-android-updater.md | 02-android-updater.md | DRAFT_ISSUE, provisional |
+| 03 | 03-portable-mode.md | 03-portable-mode.md | DRAFT_ISSUE, provisional |
+| 04 | 04-advanced-settings.md | 04-advanced-settings.md | PENDING |
+| 05 | 05-transfer-budgets.md | 05-transfer-budgets.md | PENDING |
+| 06 | 06-upload-concurrency.md | 06-upload-concurrency.md | PENDING |
+| 07 | 07-rate-limits.md | 07-rate-limits.md | PENDING |
+| 08 | 08-multiple-instances.md | 08-multiple-instances.md | PENDING |
+| 09 | 09-windows-streaming-qa.md | 09-windows-streaming-qa.md | PENDING |
+| 10 | 10-winui3-evaluation.md | 10-winui3-evaluation.md | PENDING |
+| 11 | 11-iconography.md | 11-iconography.md | PENDING |
+| 12 | 12-i18n-contextual-translations.md | 12-i18n-contextual-translations.md | PENDING |
+| 13 | 13-i18n-shifted-fa-ur.md | 13-i18n-shifted-fa-ur.md | PENDING |
+| 14 | 14-i18n-placeholders-plurals.md | 14-i18n-placeholders-plurals.md | PENDING |
+| 15 | 15-i18n-brand-names.md | 15-i18n-brand-names.md | PENDING |
+| 16 | 16-i18n-coverage-rtl.md | 16-i18n-coverage-rtl.md | PENDING |
+| 17 | 17-english-byte-formatting.md | 17-english-byte-formatting.md | PENDING |
+| 18 | 18-bounded-memory-encryption.md | 18-bounded-memory-encryption.md | PENDING |
+
+A row marked PENDING has not received an evidence-backed final disposition. The table is a routing map, not proof of completion.
+
+**Prepared by ChatGPT (OpenAI).**
