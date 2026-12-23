@@ -125,3 +125,60 @@
 - Current mainline/release snapshot has not changed since the prior recorded check. This is a revalidation, not completion. TDRIVE-ISSUES-001 remains ACTIVE. Next: inspect current mainline code/tests and the full source set, then continue outcomes 04–18 and master traceability. Upstream `jeetrex17/TDrive` remained strictly READ-ONLY; no upstream issue, comment, PR, branch or file was changed.
 
 **Prepared by ChatGPT (OpenAI).**
+
+
+## 2026-12-23 16:48 IST — supplemental source inventory, history search and tracker scaffolding
+
+**Prepared by ChatGPT (OpenAI).**
+
+### Source inventory read live
+
+Re-fetched the full community README and all 18 numbered source proposals. Source blob SHAs:
+
+| ID | Source file | Blob SHA |
+|---|---|---|
+| 01 | 01-url-import.md | `51777e0ec78e5ff57c551763d4e17dac1ef04930` |
+| 02 | 02-android-updater.md | `5568b160522ced01702bbe5297584d2055b6ef34` |
+| 03 | 03-portable-mode.md | `9d99d7762493b98504fec2572306708b6df92a75` |
+| 04 | 04-advanced-settings.md | `1f3199efb124d64b52e416aa7e879fb38e7e9a06` |
+| 05 | 05-transfer-budgets.md | `de028f5372d1083d0d62e42d181f189cb838595a` |
+| 06 | 06-upload-concurrency.md | `a67dfcf14b8a06a2f39ef5e6602aebdc0b9c2133` |
+| 07 | 07-rate-limits.md | `a9420647ad9fd32cc9dbaec998c948b8316943b4` |
+| 08 | 08-multiple-instances.md | `4eeedfc7943a67a00627a3486fa13722d2a2eb32` |
+| 09 | 09-windows-streaming-qa.md | `934f06106f48b6f95487c9ec2e06ddc7653d756a` |
+| 10 | 10-winui3-evaluation.md | `6a22fd5a7175940c4de3cb98be0bd0b45f2b5812` |
+| 11 | 11-iconography.md | `3a33cf9acdb1eabb383f1df0b7aeecebef62fb37` |
+| 12 | 12-i18n-contextual-translations.md | `a737c19b646231126670cdeadf0e6fb880459bb2` |
+| 13 | 13-i18n-shifted-fa-ur.md | `7faab3f7829b01f4cd225d25057dbeb2f96eda80` |
+| 14 | 14-i18n-placeholders-plurals.md | `1f29036228fc681e249073c842064d7ba9477832` |
+| 15 | 15-i18n-brand-names.md | `eedbf458bd0bab4298a81b03c81c53123f2e542b` |
+| 16 | 16-i18n-coverage-rtl.md | `4cdf3c3233f3cfa8e905613791cde7858b83b2bb` |
+| 17 | 17-english-byte-formatting.md | `77ade3a6fe8f0f53f55cefb07c70770139518f38` |
+| 18 | 18-bounded-memory-encryption.md | `1539e4c03137fe8f9be05e60e60db060a8d93dba` |
+
+### Current upstream repository rules and architecture
+
+Read live upstream `AGENTS.md` (blob `2cdaec9a210593b7d0191a141c0aee140d53a364`), `CONTRIBUTING.md` (blob `986baa6200f1a84985f4e3b8f4e95556729c0792`), `TESTING.md` (blob `75d96e147bef89644e0062f7459232c3bc35bbb1`), architecture index (blob `af3017af88a90d3c988187150b57872097a7c943`), desktop updater guide (blob `ebbb6eca0a0fac28077b25de17be623aa7e7aa58`), encryption guide (blob `c2faa182bcabed62c69b17b76103bde63f0944ae`), transfers/mounts guide (blob `d1fc2aa93e327c969feae8dbcde8d3fa3029f377`), runtime/platforms guide (blob `f3833c9601738d5b8fc4e9e250cb7593475f8744`), `internal/app/updates.go` (blob `9ee7b739f1f33a79a423b1b53d4ee4164364f801`) and `backend/datadir/datadir.go` (blob `70d01f328a0f927bb18219e0cff11923f0b48d27`).
+
+### Important historical overlap correction
+
+The all-state history search found merged **PR #78 — add in-app updater from github releases**. Its body/diff describes the macOS/Windows/Linux desktop updater. Current desktop updater architecture explicitly says mobile stores own the mobile update path; current `UpdateService.initUpdater` returns when `application.System.IsMobile()` is true. This supports keeping source 02 as a distinct Android-specific DRAFT_ISSUE, while correcting the previous claim that there was no historical updater PR at all. Outcome `02-android-updater.md` was updated with this distinction and read back successfully (new blob `ea804ccf5197ca8ab6138ca2cee33e6df7d68ec7`).
+
+### Issue and PR search coverage
+
+- GitHub issue search returned 17 open issues and 35 closed issues in the returned set. Relevant existing open overlap includes #140 (password recovery), #191 (duplicate files), #193 (virtual drive/streaming) and #206 (cache/temp paths/RAM).
+- PR search returned 3 open PRs. Closed PR results reached the 100-result first-page cap; API pagination was continued and a subsequent page was empty. Individually inspected #78 (merged desktop updater), #203 (merged desktop localization, related to #169), #209 (merged analytics), #217 (closed/unmerged integration branch) and #220 (open/unmerged direct URL import).
+- #217 being closed/unmerged is not evidence its features reached mainline. #203 being merged is evidence the desktop localization baseline changed; it does not itself settle each reported translation, placeholder, plural, brand-token or RTL defect.
+
+### Working index files created
+
+Created the following destination files, each with required attribution:
+- `README.md` — audit scope and navigation.
+- `MASTER-TRACKER.md` — first three provisional dispositions; 04–18 explicitly PENDING.
+- `SOURCE-TRACEABILITY.md` — one-to-one source/outcome routing for 01–18.
+
+These three files are now scaffolding, not completion. `ISSUE-BODY-DRAFTS.md` and outcomes 04–18 remain to be produced. The existing outcome files 01–03 remain; outcome 02 received the PR #78 clarification. Upstream repository remained strictly READ-ONLY.
+
+**Next:** continue with item 04 (advanced preferences) and item 05 (transfer budgets), inspect actual Settings and queue/budget code/tests, search relevant issue/PR discussions and update each outcome plus the master tracker. Then proceed through items 06–18. Do not mark this task DONE.
+
+**Prepared by ChatGPT (OpenAI).**
