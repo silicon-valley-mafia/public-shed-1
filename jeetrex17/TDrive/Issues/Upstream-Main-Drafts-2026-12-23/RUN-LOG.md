@@ -109,3 +109,19 @@
 - Current :40 run `dbd66a7f-2bc0-8326-9755-f4adeebacc2d` started 15:43:36.979627 IST and was still `in_progress` at 15:45:46 IST (elapsed 129.020 seconds; no completion timestamp). The same invocation's conservative active work across job-hunt research, upstream source/code review and checkpoint writes is approximately 2 minutes. The per-run 20-minute requirement is not met at this checkpoint; if execution ends here, record DURATION_FAILURE — UNDER 20 MINUTES. A later poll must audit the final completion timestamp.
 - Proposal 03 outcome file is committed and read-back verified. This is a partial TDrive deliverable only; items 04–18 and consolidated README/tracker/issue bodies/traceability remain outstanding.
 - No upstream mutation occurred. **Prepared by ChatGPT (OpenAI).**
+
+
+## 2026-12-23 16:41 IST — Automation turn 1 — live upstream revalidation
+
+**Prepared by ChatGPT (OpenAI).**
+
+- Followed the live instruction chain from `silicon-valley-mafia/chatgpt-memory/main`: `TIMERS_AND_REMINDERS.md` blob `d6d012fed580b108b3681e410ebe7267b1f3fd0b`; `TASKS.md` blob `4ae8ab23bc89afa07f1a5e40ab5d90dabb5fb662`. All five REPEAT prompts, JOBHUNT-001, TDRIVE-ISSUES-001 and ACTIVE.md were fetched live. The current task is :40 SC and is correctly assigned TDRIVE-ISSUES-001.
+- Re-resolved upstream repository metadata: `jeetrex17/TDrive`, default branch `master`, current HEAD `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`, commit timestamp 2026-12-06 12:48:33 UTC.
+- Re-fetched latest stable release: `v2.4.0`, published 2026-12-06 15:45:57 UTC, targeting `master`. Mainline HEAD remains the release target commit; no newer stable release was returned.
+- Re-fetched PR #220 metadata and full diff. PR #220 remains OPEN, UNMERGED, base `master` at the current HEAD, head `silicon-valley-mafia/TDrive:feat/import-from-link` at `f9c7b5989d22b615632d12f2865995bd5a182177`; two commits, 22 changed files, 1,246 additions and 8 deletions. Its code implements direct HTTP(S) file imports into the existing upload pipeline and has backend/frontend tests. The source proposal 01 remains correctly classified **ALREADY_TRACKED** for direct file URLs, not ALREADY_IMPLEMENTED on mainline/release. Extractor-backed YouTube/media remains **NEEDS_CLARIFICATION**.
+- PR #217 remains closed and unmerged according to the latest issues/PR listing; do not treat its branch-only work as upstream implementation.
+- Re-read source item 01 (blob `51777e0ec78e5ff57c551763d4e17dac1ef04930`) and existing outcome 01 (blob `8e9ff79adcec708a81d72442cf5de281d0ee4af5`). Outcome file remains consistent with current PR #220 evidence and needs no edit this run.
+- Destination folder currently exposes outcome files 01–03 and RUN-LOG.md. README, MASTER-TRACKER, outcomes 04–18, ISSUE-BODY-DRAFTS and SOURCE-TRACEABILITY still require inspection/creation; folder enumeration is incomplete relative to acceptance criteria.
+- Current mainline/release snapshot has not changed since the prior recorded check. This is a revalidation, not completion. TDRIVE-ISSUES-001 remains ACTIVE. Next: inspect current mainline code/tests and the full source set, then continue outcomes 04–18 and master traceability. Upstream `jeetrex17/TDrive` remained strictly READ-ONLY; no upstream issue, comment, PR, branch or file was changed.
+
+**Prepared by ChatGPT (OpenAI).**
