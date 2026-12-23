@@ -9,8 +9,8 @@ Upstream snapshot: `jeetrex17/TDrive:master` at `d1f8b257f2aecebbbc2da542b2f4d17
 | 01 | Direct URL/file/video import | ALREADY_TRACKED (direct files); NEEDS_CLARIFICATION (extractor sources) | High for direct-file tracking | Open unmerged PR #220; not on master or v2.4.0 |
 | 02 | Android in-app updater | DRAFT_ISSUE | Provisional, medium-high | Current mobile updater disabled in `internal/app/updates.go`; desktop updater PR #78 merged but is not Android |
 | 03 | Genuinely portable desktop mode | DRAFT_ISSUE | Provisional, medium | `backend/datadir` defaults to OS config/cache; existing #206 and fork PR #2 cover narrower cache-path scope |
-| 04 | Optional Advanced Settings preferences | PENDING | Not assessed this run | Existing Settings UI; avoid duplicate shell |
-| 05 | Daily/monthly transfer budgets | PENDING | Not assessed this run | Coordinate with queue, rate-limit backoff and in-flight boundaries |
+| 04 | Optional Advanced Settings preferences | DRAFT_ISSUE | Medium-high, provisional | Existing Settings shell; no Advanced section/autostart; #155/#157 retry scope excluded; #206 cache scope excluded |
+| 05 | Daily/monthly transfer budgets | DRAFT_ISSUE | Medium, provisional | Existing photo-backup pause persistence but no cumulative byte counters/reset logic; distinguish from FLOOD_WAIT and per-file limits |
 | 06 | Configurable maximum parallel uploads | PENDING | Not assessed this run | Parallel uploads already exist; configurable cap only |
 | 07 | Account-wide rate-limit handling | PENDING | Not assessed this run | No account rotation/workaround; inspect FloodWait paths |
 | 08 | Windows multi-instance isolation | PENDING | Not assessed this run | Inspect process lock, datadir/cache/session scope |
