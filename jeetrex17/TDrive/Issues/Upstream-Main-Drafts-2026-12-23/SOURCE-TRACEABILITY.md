@@ -31,3 +31,5 @@ A row marked PENDING has not received an evidence-backed final disposition. The 
 
 
 | 06 | `Community-2026-11-24/06-upload-concurrency.md` (blob `a67dfcf14b8a06a2f39ef5e6602aebdc0b9c2133`) | `backend/services/file/service.go`; `upload_control.go`; `upload_concurrency_test.go`; `SettingsWindow.svelte`; `settings-store.ts`; issue #73; PRs #75/#113/#137/#163; v2.4.0 | DRAFT_ISSUE | Existing bounded shared semaphore; no user-facing persisted setting found |
+
+| 07 | `Community-2026-11-24/07-rate-limits.md` (blob `a9420647ad9fd32cc9dbaec998c948b8316943b4`) | `backend/tgclient/write_coordinator.go`; `gotd.go`; `floodwait_retry.go`; `sync/sync.go`; `backfill/backfill.go`; issue #73; PRs #75/#156/#219; `services/file/import.go` | DRAFT_ISSUE | Per-Gotd write cooldown exists; read-side retry paths remain separate; account-wide multi-instance boundary not proven. |
