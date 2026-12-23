@@ -7,7 +7,7 @@ This is a working evidence ledger for the 18 proposals in [Community-2026-11-24]
 ## Scope and authority
 
 - Upstream source: [jeetrex17/TDrive](https://github.com/jeetrex17/TDrive), default branch dynamically resolved as `master`.
-- Current observed mainline HEAD: `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24` (2026-12-06 12:48:33 UTC).
+- Current observed mainline HEAD: `228e94842dc49b5754381ebd92a13f5a315a3d48` (2026-12-23 16:44:58 UTC; PR #222 Linux arm64 CLI packaging).
 - Latest stable release observed: [v2.4.0](https://github.com/jeetrex17/TDrive/releases/tag/v2.4.0), published 2026-12-06 15:45:57 UTC.
 - Upstream is strictly READ-ONLY. All analysis and issue text remain in `silicon-valley-mafia/public-shed-1`.
 
@@ -28,7 +28,8 @@ This is a working evidence ledger for the 18 proposals in [Community-2026-11-24]
 - Source 07: provisional DRAFT_ISSUE created after code-level FloodWait audit; per-Gotd writes share the longest cooldown, while sync read retries truncate server waits above 60s and retry early. Cross-instance/account boundary needs source 08 and PR #75 full-review completion.
 - Source 08: ALREADY_IMPLEMENTED for safe same-data-directory exclusion. Windows LockFileEx guards one backend per user data directory; default config/session and cache roots are per Windows profile. Three concurrent accounts under one profile are not a supported mode; maintainer's no-multi-account-upload decision stands.
 - Source 09: NEEDS_CLARIFICATION. Mainline has shared-drive media sessions, byte ranges, Windows HTML/native mpv routing and browser-mock tests, but no real Windows codec/format QA matrix or specific failure reproduction. A 12-case Windows QA matrix was prepared with all outcomes NOT RUN; issue #193 remains the broader umbrella.
-- Sources 10–18: detailed current-mainline audit and final dispositions pending.
+- Source 10: NEEDS_CLARIFICATION. The WinUI 3 offer has no source URL/branch/commit; current Wails v3 + Svelte 5 + shared Go backend was checked, and targeted issue/PR search found no WinUI/GPUI match. Defer integration until the exact candidate is identified. See [10-winui3-evaluation.md](10-winui3-evaluation.md).
+- Sources 11–18: detailed current-mainline audit and final dispositions pending.
 
 The existence of an outcome file does not imply the proposal is complete or that issue duplication clearance is final. See each outcome's evidence and confidence.
 
