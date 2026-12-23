@@ -135,3 +135,9 @@ Related to #73.
 ## Source 09 — Windows shared-drive streaming QA
 
 **Disposition: NEEDS_CLARIFICATION.** No upstream issue body proposed because no failing format/codec or reproducible Windows result was supplied, and issue #193 remains the broader streaming/virtual-drive umbrella. See [09-windows-streaming-qa.md](09-windows-streaming-qa.md) for the 12-case test matrix. All cases remain NOT RUN pending real Windows WebView2/mpv testing.
+
+## Source 10 — WinUI 3 community implementation
+
+**Disposition: NEEDS_CLARIFICATION. No upstream issue body proposed.**
+
+The community proposal reports a native WinUI 3 implementation but supplies no repository URL, branch, commit, licence or implementation details. Current upstream uses Wails v3, a shared Go backend and a Svelte 5/TypeScript frontend. A targeted GitHub issue/PR search for WinUI, GPUI and native Windows UI returned no matches. The separate GPUI experiment and fork PR #2 (cache-path work) must not be conflated with this contribution. Defer adoption/adaptation until the exact candidate source and immutable commit are supplied; then review licence, feature parity, backend/session/transfer/streaming reuse, accessibility, Windows packaging/signing/updating, security, tests and dual-frontend maintenance. Keep the existing supported Wails frontend unchanged in the interim. See [10-winui3-evaluation.md](10-winui3-evaluation.md).
