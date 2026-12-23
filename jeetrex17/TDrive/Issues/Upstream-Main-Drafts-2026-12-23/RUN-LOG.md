@@ -30,3 +30,15 @@
 - Work completed in this checkpoint is limited to current repository metadata/HEAD/release refresh, issue/PR listing, source-folder re-enumeration and identifying PR #220 overlap. The full 18-item assignment is INCOMPLETE. Upstream remains READ-ONLY; no upstream mutation occurred.
 
 **Prepared by ChatGPT (OpenAI).**
+
+
+## 2026-12-23 11:40 IST — current-mainline issue-drafting checkpoint
+
+- Re-read live TASKS.md: TDRIVE-ISSUES-001 remains ACTIVE and exclusive to :40. Upstream is READ-ONLY.
+- Re-enumerated and fetched all 18 community source Markdown files and README from Community-2026-11-24. Each source file was read; full implementation/code/test comparison remains outstanding.
+- Re-resolved upstream metadata: default branch master; HEAD d1f8b257f2aecebbbc2da542b2f4d17df86d3c24. Latest stable release returned remains v2.4.0, published 2026-12-06 15:45:57Z. The repository metadata still reports pushed_at 2026-12-06T13:06:38Z; no later master push observed.
+- Inspected PR #220 again: OPEN, unmerged, direct HTTP(S) link import using ordinary upload queue, encryption choice, progress, cancel/retry and staging cleanup. Source 01 is at least partially ALREADY_TRACKED; later extractor-backed YouTube/media sources are not covered by PR #220 and must be evaluated separately. Do not duplicate the direct-link scope.
+- Inspected PR #217: CLOSED, not merged (merged_at=null), and its body bundles earlier URL import/cache work plus additional copy/encryption work. Its closure does not establish that those features reached mainline. Do not classify its scope as implemented solely from its PR body.
+- Current destination folder still contains only this RUN-LOG.md; 18 outcome files, README, tracker, combined issue bodies and traceability are not yet created. The task remains IN_PROGRESS.
+- Next work: inspect all-state issue/PR records with pagination; review PR #220 and relevant PR diffs/comments/merge status; inspect current main tree, AGENTS/CONTRIBUTING/TESTING and architecture docs; compare each proposal against current code/tests; create 18 evidence-backed dispositions and all required destination files; read back every file.
+- No upstream issue, comment, PR, branch, commit or code was created or modified. **Prepared by ChatGPT (OpenAI).**
