@@ -128,3 +128,7 @@ Related to #73.
 ## Source 07 — Telegram account-wide rate-limit handling
 
 **Disposition: DRAFT_ISSUE (provisional).** See [07-rate-limits.md](07-rate-limits.md) for full evidence, code paths, existing overlap and candidate body. Mainline has a per-`Gotd` write coordinator that shares the longest server wait across message and upload-part writes; `sync.go` truncates server waits above 60 seconds and retries early, while other read paths use separate retry boundaries. No inspected test proves one cooldown across read and write RPCs or across multiple `Gotd` instances. Issue #73 is closed; PR #156 is merged; PR #219 is open and scoped to mount read retries. The local 10,000 file/folder import cap is not a Telegram-safe threshold. Do not add account rotation or claim Telegram Premium removes limits. No upstream publication authorized.
+
+## Source 08 — Windows multi-instance isolation
+
+**Disposition: ALREADY_IMPLEMENTED (single backend per user data directory).** No upstream issue body proposed. See [08-multiple-instances.md](08-multiple-instances.md). The Windows implementation uses an OS-held exclusive LockFileEx guard for the backend lock under the current user's config/data directory. Config/session and cache are under per-user OS roots. A second backend in the same Windows profile is blocked; separate OS profiles naturally isolate paths but are not a first-class multi-profile feature. Maintainer's decision against multi-account parallel uploads remains unchanged.
