@@ -1,0 +1,102 @@
+# Candidate upstream issue bodies — not yet published
+
+**Prepared by ChatGPT (OpenAI).**
+
+These are proposed bodies for review only. They are not filed upstream. Do not publish them without separate explicit authorization. Source 01's direct-file scope is already tracked by open PR #220; extractor-backed scope remains a clarification item and is not drafted here.
+
+## Source 02 — Android in-app updater
+
+**Disposition:** DRAFT_ISSUE (provisional; desktop PR #78 is not Android implementation).
+
+Android users currently need to find and download a newer APK from GitHub Releases manually, then invoke Android's package installer themselves. The desktop updater does not cover this path: the mobile app deliberately leaves the desktop updater service disabled.
+
+Add an Android-specific update flow that checks the official TDrive release source, selects the compatible Android APK, verifies the signed release manifest and APK identity, and hands the APK to Android's supported package installer. Installation must remain user-consented and must preserve the existing application signing identity.
+
+Acceptance criteria:
+- Provide an explicit Check for updates action and show current/latest version and release notes.
+- Select only the supported Android package/ABI and reject incompatible or downgrade payloads.
+- Authenticate the release checksum manifest using the embedded trusted signing keys before trusting an APK digest; verify the downloaded APK digest and package metadata before installation.
+- Verify signer-certificate continuity against the installed release identity. Do not rely on a checksum alone as a substitute for APK signer continuity.
+- Use Android's package installer and its normal user-consent / unknown-app-source permission flow. Never attempt silent installation or ask users to weaken Android security.
+- Show download progress, cancellation, network/signature/package errors and a safe retry path.
+- Handle interrupted downloads, insufficient storage, unsupported Android versions/devices and release assets without an Android APK.
+- Keep the Android update implementation separate from desktop binary replacement and desktop rollback logic.
+- Document whether F-Droid distribution is supported as a separate channel; it must not be required for GitHub-release updating.
+
+## Residual questions
+
+- Define the minimum supported Android API and package-installer behavior from the project's actual supported-device matrix; do not infer an Android version from the unconfirmed “Android 17?” community remark.
+- Confirm whether any F-Droid metadata/build workflow exists before describing distribution support.
+- Determine how the app obtains the expected signer certificate for already-installed builds and handles key rotation safely.
+- Inspect the full historical PR search and Android-specific tests before publication.
+
+## Source 03 — Portable desktop data profile
+
+**Disposition:** DRAFT_ISSUE (provisional; reconcile with #206 before publication).
+
+Desktop TDrive currently resolves its data and cache roots through the operating system's user config and cache directories. Moving the executable folder therefore does not move the complete TDrive installation state.
+
+Add an explicit, opt-in portable mode for desktop installations. When enabled, TDrive should resolve all application-owned local state through a documented directory beside the executable (or an explicit portable root), while leaving installed-mode defaults unchanged.
+
+Acceptance criteria:
+- Define and inventory every TDrive-owned local path: configuration, Telegram session/authentication material, encryption/vault metadata and keys, databases/projections, logs, cache, transfer staging, updater state and recovery-critical files.
+- Make portable mode explicit and deterministic; do not silently activate it merely because a marker file happens to exist in an unsafe location.
+- Keep sensitive files private and protected. Do not weaken Telegram session, vault or encryption-key protections to make the folder movable.
+- Detect an unwritable, read-only or unavailable portable root and show an actionable error. Do not silently fall back to the original user's Local/Roaming/config/cache directories, because that would split state and violate portability.
+- Preserve installed-mode paths and behavior for existing users.
+- Define safe migration in both directions, backup/restore, cross-PC movement, removable-drive removal and safe-ejection behavior.
+- Keep process-lock ownership and GUI/daemon exclusivity correct when the data root changes.
+- Add tests proving portable mode keeps all owned paths inside the selected root, rejects unsafe fallback, preserves permissions, and leaves installed-mode defaults unchanged. Add platform integration coverage for Windows, macOS and Linux where path semantics differ.
+
+## Open questions before publication
+- Confirm whether portable mode is desktop-only (the source proposal says desktop) and which OSes are in scope.
+- Reconcile #206 and fork PR #2, including whether cache-path preferences already have a committed implementation elsewhere.
+- Inventory every path beyond the inspected datadir/auth config/session paths; this draft must not claim a complete audit yet.
+- Verify the actual process-lock path, updater staging and logs follow the selected root or explicitly document exceptions.
+- Complete exhaustive related issue/PR search and inspect relevant historical discussions before publication.
+
+Upstream `jeetrex17/TDrive` remains strictly READ-ONLY. No upstream issue, comment, PR, branch, commit or code was created or modified.
+
+**Prepared by ChatGPT (OpenAI).**
+
+## Source 04 — Optional Advanced settings and desktop autostart
+
+**Disposition:** DRAFT_ISSUE.
+
+TDrive now has a discoverable Settings window for account, appearance, language, photo backup, encryption, mount and updates. The remaining request is not to create another Settings shell, but to provide an optional Advanced area for technical preferences and a desktop autostart-at-login setting.
+
+Keep the ordinary experience simple: advanced controls should be opt-in, use sensible defaults, and explain their effect in concise language. Show platform-specific controls only where supported.
+
+Acceptance criteria:
+
+- Add an optional Advanced section within the existing Settings window; do not create a second Settings surface.
+- Add an autostart-at-login preference for supported desktop platforms, with a clear enabled/disabled state and safe failure reporting.
+- Persist the user's choice and apply it consistently across app restarts and supported installation types.
+- Hide or explain unsupported platform/package cases rather than showing a non-functional toggle.
+- Keep cache-location settings under #206, upload concurrency under its own issue, and daily/monthly data budgets under their own issue.
+- Preserve existing account, appearance, language, backup, encryption, mount and update settings.
+- Provide focused tests for preference persistence, platform capability gating and enabling/disabling autostart.
+
+Do not reintroduce automatic retry settings already covered by #155.
+
+## Source 05 — Daily and monthly transfer-data budgets
+
+**Disposition:** DRAFT_ISSUE (provisional; check #71 and related PR history before publication).
+
+Add optional daily and monthly transfer-data budgets for users with metered or limited network plans. When a configured allowance is exhausted, TDrive should stop starting additional queued transfers and resume them at the next configured reset boundary.
+
+The accounting should measure bytes TDrive actually sends and receives. It must clearly state that this is application-level accounting, not a replacement for carrier or operating-system network metering.
+
+Acceptance criteria:
+
+- Allow daily and monthly limits to be enabled independently, with explicit units and reset periods.
+- Persist usage totals and period boundaries across application restarts, logout/login and drive changes without resetting a user's allowance.
+- Count actual transferred bytes, including partial/retried transfers according to a documented accounting rule; distinguish upload and download totals where applicable.
+- Coordinate one shared budget with interactive uploads, photo/video backup, downloads and other supported transfer queues, rather than allowing each surface to exceed the same allowance independently.
+- When a budget is exhausted, stop new work at a safe boundary. Define how already-running transfers finish and display any unavoidable in-flight overrun; do not corrupt an upload or discard an uncertain Telegram outcome.
+- Resume automatically at the next daily/monthly reset boundary, using a documented local-time/timezone policy, and provide a visible manual override.
+- Show used bytes, remaining allowance, paused queues and next reset time.
+- Preserve Telegram FLOOD_WAIT handling as a separate transport constraint; a user budget must not overwrite the user's configured upload concurrency or retry preferences.
+- Test exact-boundary accounting, partial transfers, retries, process restart, timezone changes, concurrent transfer surfaces and cancellation.
+
+**Prepared by ChatGPT (OpenAI).**
