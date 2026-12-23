@@ -279,3 +279,16 @@ Independently fetched the six changed deliverables after writing. The source-06 
 **Prepared by ChatGPT (OpenAI).**
 
 REPEAT-002 follow-up: :20 SC run `e539d1ec-ef44-8323-b5e3-0c838cc4fee5` has now completed. Scheduled 21:20:00.000 IST; started 21:19:21.463892 IST; completed 21:21:12.703016 IST; elapsed 111.239124 s (1:51.239), DURATION_FAILURE — UNDER 20 MINUTES. The earlier in-progress observation is superseded; same run ID, no duplicate entry. :00 SC run `8a32aa9f-15d4-8333-8024-2e165f4a6727` remains 178.326737 s (2:58.327), DURATION_FAILURE — UNDER 20 MINUTES. :40 SC current run `7298fed2-f484-8325-b9f7-03ef3ae814b0` remains IN_PROGRESS with no completed_at; no final duration assigned. All histories returned has_more=false.
+## 2026-12-23 21:45 IST — source 08 Windows multi-instance isolation
+
+**Prepared by ChatGPT (OpenAI).**
+
+- Read community proposal 08 and current community README. Exact scenario: three separate Windows TDrive instances, each with a different Telegram account, and concern about shared cache/config paths. Maintainer explicitly declined multi-account parallel uploads; source 08 is process-isolation investigation only, not permission to reopen that decision.
+- Inspected current mainline processlock, Windows lock implementation, lock tests, datadir, datadir tests, auth session/config paths, GUI startup, CLI daemon startup, and runtime architecture guide.
+- datadir.Dir() defaults to os.UserConfigDir()/TDrive; CacheDir() defaults to os.UserCacheDir()/TDrive. Windows resolves these under the current user's AppData and LocalAppData roots. API credentials and session.json are stored beneath the data root.
+- processlock.Path() is backend.lock under datadir.Dir(). lock_windows.go uses LockFileEx with exclusive/fail-immediately semantics on a persistent .guard file. GUI and CLI daemon acquire the same lock; same-profile second backend is rejected. Tests cover concurrent acquisition with one winner, second backend rejection, stale metadata, stable guard inode and release ownership.
+- Different Windows user profiles naturally have separate config/cache roots and locks. The product does not expose a desktop multi-profile selector. Environment-variable overrides could change Go's roots per process but are undocumented/unsupported and not validated as a product feature. Do not advertise them as a supported 3-instance setup.
+- Outcome: ALREADY_IMPLEMENTED for the safe one-backend-per-user-data-directory boundary; no new upstream issue justified. Three simultaneous accounts under one Windows user profile are not supported. No upstream files/issues/PRs modified.
+- Created 08-multiple-instances.md; updated MASTER-TRACKER, SOURCE-TRACEABILITY, README and ISSUE-BODY-DRAFTS. Next source: 09 Windows shared-drive streaming QA matrix.
+
+**Prepared by ChatGPT (OpenAI).**
