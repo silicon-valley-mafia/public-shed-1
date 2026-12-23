@@ -332,3 +332,18 @@ REPEAT-002 follow-up: :20 SC run `e539d1ec-ef44-8323-b5e3-0c838cc4fee5` has now 
 - Created `11-iconography.md` (blob `eb14cb5c942e00688d3cc21730e0a3b3a6c64925`; commit `017b816e29d4fe5566406aee50651c700d5cbf85`). Updated MASTER-TRACKER (commit `cbc4d2cc00a7cbf84e613c10012e6972ab8fca22`, blob `524e7dd1825516daaafacc45c3ddeaca60f27a8c`), README (commit `9f99291801c212d93630c93a1048e740951c26e7`, blob `f2c9995b4fdb801a05104e7348f9bd04b61966e5`) and SOURCE-TRACEABILITY (commit `b2388aae2f62faed48a5012dc0d012a68fbffc1e`, blob `5aa45694dd55f27ed173c78f0eab88afb1febc09`). All four destination files were read back and verified independently.
 - Outcome counts for 01–11: DRAFT_ISSUE 6 (02–07); ALREADY_TRACKED 1 (01 direct-file scope); ALREADY_IMPLEMENTED 1 (08); NEEDS_CLARIFICATION 3 (09–11). Source 01 retains split scope.
 - Upstream and community source collection remain read-only. Next source: 12 contextual translations.
+
+
+## 2026-12-24 03:43 IST — source 12 contextual translation audit
+
+**Prepared by ChatGPT (OpenAI).**
+
+- Reloaded source 12 and required methodology. Community source blob `a737c19b646231126670cdeadf0e6fb880459bb2`; methodology read from `silicon-valley-mafia/TDrive/PRs/METHODOLOGY.md`. Upstream `jeetrex17/TDrive` metadata confirms default branch `master`, HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48` (23 Dec 2026 16:44:58 UTC). Latest stable release remains v2.4.0, published 6 Dec 2026 15:45:57 UTC; current mainline is newer than release.
+- Read PR #203 merged 29 Nov 2026 at `ae98157108329b9b03a5f8754d3af3b20c21471b` and review comment #7251657724. Issue #169 is closed as completed for Chinese locale support. Targeted GitHub searches `is:issue translation`, `is:issue localization`, and `is:pr translation` returned only #169 and #203 respectively; not an exhaustive all-keyword historical review.
+- Inspected current locale JSON for de, es, fa, hi, nl, ru, tr, ur, zh-CN and zh-TW. The cited Undo/Clear/Move/Dismiss/Saving/Resume/My Drive/Save examples and Turkish unlocked-state, Persian password mismatch and Urdu unlock wording now have contextually appropriate translations in these sampled catalogs.
+- Current `desktop-copy.test.ts` (blob `10a6efc972a5004729cfebb0a0996481e3625aa6`) checks all locale keys/placeholders, TDrive/Telegram preservation, selected action vocabulary, Chinese irreversible-delete/password-hint copy, selected unencrypted-hint strings, CLDR plural forms and 56 placeholder-connector examples. It does not pin the entire reviewed critical label/encryption set with independently qualified translation approval. No native/qualified reviewer sign-off artifact found.
+- **Disposition: DRAFT_ISSUE**, narrowly scoped to semantic regression assertions and qualified-speaker review. Do not claim original catalog defects persist; sampled values appear corrected. Do not merge this with sources 13–18 (shifted entries, placeholder/plural, brand, coverage/RTL, byte formatting). Issue text remains local; upstream unchanged.
+- Created `12-contextual-translations.md` (blob `9412376b7bbc853a0d0ef94a1adf854eb5c05d36`) and updated MASTER-TRACKER, SOURCE-TRACEABILITY, ISSUE-BODY-DRAFTS, README. Each write was preceded by a fresh destination read and independently read back with exact content verification. Source community files and upstream remained read-only.
+- Outcomes for 01–12: DRAFT_ISSUE 7 (02–07, 12); ALREADY_TRACKED 1 (01 direct-file scope); ALREADY_IMPLEMENTED 1 (08); NEEDS_CLARIFICATION 3 (09–11). Source 01 retains split scope. Sources 13–18 remain pending.
+
+**Prepared by ChatGPT (OpenAI).**
