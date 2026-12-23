@@ -29,10 +29,18 @@ This is a working evidence ledger for the 18 proposals in [Community-2026-11-24]
 - Source 08: ALREADY_IMPLEMENTED for safe same-data-directory exclusion. Windows LockFileEx guards one backend per user data directory; default config/session and cache roots are per Windows profile. Three concurrent accounts under one profile are not a supported mode; maintainer's no-multi-account-upload decision stands.
 - Source 09: NEEDS_CLARIFICATION. Mainline has shared-drive media sessions, byte ranges, Windows HTML/native mpv routing and browser-mock tests, but no real Windows codec/format QA matrix or specific failure reproduction. A 12-case Windows QA matrix was prepared with all outcomes NOT RUN; issue #193 remains the broader umbrella.
 - Source 10: NEEDS_CLARIFICATION. The WinUI 3 offer has no source URL/branch/commit; current Wails v3 + Svelte 5 + shared Go backend was checked, and targeted issue/PR search found no WinUI/GPUI match. Defer integration until the exact candidate is identified. See [10-winui3-evaluation.md](10-winui3-evaluation.md).
-- Source 11: NEEDS_CLARIFICATION. Current mainline has a Lucide-only icon policy, shared IconButton and icon-system regression test; the specific experimental screenshot/build/branch is absent, so the reported complaint cannot be mapped to a production screen. See [11-iconography.md](11-iconography.md).\n- Sources 12–18: detailed current-mainline audit and final dispositions pending.
+- Source 11: NEEDS_CLARIFICATION. Current mainline has a Lucide-only icon policy, shared IconButton and icon-system regression test; the specific experimental screenshot/build/branch is absent, so the reported complaint cannot be mapped to a production screen. See [11-iconography.md](11-iconography.md).\n- Source 12: DRAFT_ISSUE for semantic regression tests and qualified-speaker review; the original mistranslations are corrected in sampled current catalogs. See [12-contextual-translations.md](12-contextual-translations.md).
+- Sources 13–18: detailed current-mainline audit and final dispositions pending.
 
 The existence of an outcome file does not imply the proposal is complete or that issue duplication clearance is final. See each outcome's evidence and confidence.
 
 ## Attribution
 
 Prepared by ChatGPT (OpenAI).
+
+
+## Latest checkpoint — 24 December 2026, 03:43 IST
+
+**Prepared by ChatGPT (OpenAI).**
+
+Source 12 assessed against current `master` HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48` and stable release v2.4.0 (6 Dec 2026). Original review examples were rechecked in ten locale catalogs; all sampled examples use contextually appropriate wording. Current tests cover placeholders, brand names, selected actions/security copy, plural forms and the 56 placeholder-connector cases. Residual gap: no full semantic assertion set for every reviewed high-consequence string with qualified-speaker provenance. Source 12 disposition DRAFT_ISSUE. Sources 13–18 remain pending. See tracker and run log.
