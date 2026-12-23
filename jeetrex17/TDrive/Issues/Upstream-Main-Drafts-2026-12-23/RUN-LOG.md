@@ -182,3 +182,34 @@ These three files are now scaffolding, not completion. `ISSUE-BODY-DRAFTS.md` an
 **Next:** continue with item 04 (advanced preferences) and item 05 (transfer budgets), inspect actual Settings and queue/budget code/tests, search relevant issue/PR discussions and update each outcome plus the master tracker. Then proceed through items 06–18. Do not mark this task DONE.
 
 **Prepared by ChatGPT (OpenAI).**
+
+
+## 2026-12-23 16:44 IST — source items 04–05 and draft compilation
+
+**Prepared by ChatGPT (OpenAI).**
+
+### Source 04 — optional Advanced settings / autostart
+
+- Read source 04 (blob `1f3199efb124d64b52e416aa7e879fb38e7e9a06`), current `SettingsWindow.svelte` (blob `4fe34c439b705311fc8788747ae1a308fdbc6dcf`) and `settings-store.ts` (blob `b9dd2098a42c008ed97afe79f68ee9a4e62400cc`).
+- Confirmed Settings window exists with Account, Appearance, Language, Photo Backup, Encryption, Mount and Updates sections; it is reachable through the account menu and Cmd+, / Ctrl+, shortcut. No Advanced section or autostart-at-login preference appears in the inspected source; code search for `autostart` returned no matches.
+- Inspected issue #155 (closed/completed) and merged PR #157. The Settings shell and safe manual failed-upload retry behavior are existing work; no duplicate shell or retry issue should be filed. Keep cache-path scope in #206, budgets in #05 and concurrency in #06.
+- Created `04-advanced-settings.md` with a narrow DRAFT_ISSUE for optional advanced preference organization and supported desktop autostart. It explicitly excludes already-tracked work. Read-back pending in this checkpoint.
+
+### Source 05 — daily/monthly transfer-data budgets
+
+- Read source 05 (blob `de028f5372d1083d0d62e42d181f189cb838595a`), `backend/photobackup/types.go` (blob `cc924f1c2e4146f29a58e878872c2d0da3d18d5b`), `backend/photobackup/engine.go` (blob `92c3462014c63fc60df6dfd1a80353fc658e2010`), photo-backup architecture guide (blob `4f572934d485e6269b096509f5b6b4e01efc3d74`) and transfer/mount architecture (blob `d1fc2aa93e327c969feae8dbcde8d3fa3029f377`).
+- Existing photo-backup queue has persistent per-account/drive pause and resume, Wi-Fi policy and retry semantics, but no daily/monthly byte counters or reset-boundary accounting in the inspected settings model/engine.
+- Ordinary upload pause only holds work not yet started; in-flight ordinary sends finish. Telegram FLOOD_WAIT is a separate server-directed retry constraint.
+- Rechecked issue #71 and merged PR #127. PR #127 provides resumable individual unencrypted uploads over 2 GiB and network recovery; its description says other #71 scenarios remain. Bandwidth limits appear only as a future possibility in #71, not as an implemented budget. This does not satisfy source 05.
+- Created `05-transfer-budgets.md` with a DRAFT_ISSUE; it specifies shared accounting across transfer surfaces, in-flight overrun semantics, persistence, reset timezone and safe pause/resume. Read-back pending in this checkpoint.
+
+### Draft and index updates
+
+- Created `ISSUE-BODY-DRAFTS.md` with provisional bodies for sources 02–05.
+- Updated `MASTER-TRACKER.md`, `SOURCE-TRACEABILITY.md` and `README.md` to reflect items 04–05.
+- Current dispositions: 01 ALREADY_TRACKED (direct files) / NEEDS_CLARIFICATION (extractor); 02 DRAFT_ISSUE provisional; 03 DRAFT_ISSUE provisional; 04 DRAFT_ISSUE provisional; 05 DRAFT_ISSUE provisional. Items 06–18 remain PENDING.
+- These are draft recommendations, not upstream submissions. No upstream writes were made.
+
+**Next:** re-fetch/read back all newly created files; then inspect source 06 (parallel upload cap) and actual file-service concurrency configuration/tests. Continue one source item at a time, update the tracker and traceability, and finish issue/PR overlap checks before final publication.
+
+**Prepared by ChatGPT (OpenAI).**
