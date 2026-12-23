@@ -233,3 +233,10 @@ The following destination files were fetched again from `public-shed-1/main` aft
 All ten files were individually read back and contained the required attribution. This verifies the current writes, not the overall 18-item task completion.
 
 **Prepared by ChatGPT (OpenAI).**
+
+
+### Final source-04 discrepancy note — 2026-12-23
+
+Issue #155 is closed as completed, but merged PR #157 states automatic retry settings were separate work, and current `SettingsWindow.svelte` contains no auto-retry toggle. Updated `04-advanced-settings.md`, `MASTER-TRACKER.md` and `ISSUE-BODY-DRAFTS.md` to make this a documented closure/evidence discrepancy. Do not claim the auto-retry preference shipped, and do not duplicate #155 without reviewing its full comments/maintainer decision.
+
+**Prepared by ChatGPT (OpenAI).**
