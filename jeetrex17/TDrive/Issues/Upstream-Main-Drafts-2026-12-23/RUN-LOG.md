@@ -84,3 +84,21 @@
 - No upstream issues/comments/PRs/branches/commits/files were created or modified.
 
 **Prepared by ChatGPT (OpenAI).**
+
+
+## 2026-12-23 15:43 IST — source 03 portable-mode mainline comparison
+
+**Prepared by ChatGPT (OpenAI).**
+
+- Re-resolved upstream repository metadata: `jeetrex17/TDrive` is public; default branch remains `master`; HEAD remains `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24` (2026-12-06 12:48:33 UTC). Repository metadata says updated 2026-12-23 06:44:43 UTC, but pushed_at remains 2026-12-06 13:06:38 UTC; no new mainline code push was established.
+- Latest stable release endpoint still returns `v2.4.0`, published 2026-12-06 15:45:57 UTC, target `master`.
+- Re-read community README and source 03. Preserved its strict scope: complete TDrive-owned local state must travel with the desktop executable folder; TeraBox integration was not confirmed and remains excluded.
+- Inspected `backend/datadir/datadir.go` at blob `70d01f328a0f927bb18219e0cff11923f0b48d27`: desktop data defaults to `os.UserConfigDir()/TDrive`, desktop cache to `os.UserCacheDir()/TDrive`; independent Set/SetCache overrides are described as mobile host overrides, not a desktop user-facing portable mode. Directories are created with private 0700 mode.
+- Inspected `backend/datadir/datadir_test.go` blob `59e19328e721a5708cc6923b80275d8b54ed7397`: tests cover OS user config/cache defaults, independent overrides, private permissions, cache-temp creation and cleanup; no desktop portable-mode selection/relocation test appears in this test file.
+- Inspected `backend/auth/config.go` blob `9d4c7de20570088ce50cbf067dc9951ed22ddca0`: personal drive config is stored at datadir.Dir()/config.json. Inspected `backend/auth/session_storage.go` blob `88b3d7daa619ea6aad4b8781870abc33b3305023`: Telegram session uses private-file storage at its supplied path.
+- Inspected `docs/architecture/runtime-and-platforms.md` blob `f3833c9601738d5b8fc4e9e250cb7593475f8744`: documents desktop shared backend data/cache helpers and mobile path overrides; GUI and CLI daemon share a process lock and are alternative backend owners. It does not describe a desktop portable profile.
+- Read current upstream CONTRIBUTING.md and TESTING.md. Substantial behavior changes should be discussed before implementation; test evidence must protect observable path behavior and distinguish unit from platform integration coverage.
+- Community README's existing #206 (cache/temp path and RAM-backed storage) and fork PR #2 (desktop cache-location work) are overlap requiring reconciliation, but neither is evidence that config, session, database, logs, staging, updater and all other app-owned state move together.
+- Created destination `03-portable-mode.md` with primary disposition **DRAFT_ISSUE (medium confidence)**, residual audit questions and issue-body draft. Commit `8ffd551fbf9fe070bde21c6117f9f418ddacd52b`; read-back verified blob `c76e77c5f8077c0929ba628764495172a36ffeeb`.
+- Remaining before publication: inventory all app-owned paths (including process lock, updater, logs, database, encryption/vault material and transfer staging); search all relevant open/closed issues and PRs exhaustively; reconcile #206/fork PR #2; verify platform behavior. This is not a complete item audit.
+- TDRIVE-ISSUES-001 remains ACTIVE. Completed outcome files: 01 and 02 from prior checkpoints, 03 this invocation. Items 04–18 and README, MASTER-TRACKER, ISSUE-BODY-DRAFTS and SOURCE-TRACEABILITY remain outstanding. Upstream remains strictly READ-ONLY; no upstream mutation occurred.
