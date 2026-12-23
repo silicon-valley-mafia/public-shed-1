@@ -29,7 +29,7 @@ This is a working evidence ledger for the 18 proposals in [Community-2026-11-24]
 - Source 08: ALREADY_IMPLEMENTED for safe same-data-directory exclusion. Windows LockFileEx guards one backend per user data directory; default config/session and cache roots are per Windows profile. Three concurrent accounts under one profile are not a supported mode; maintainer's no-multi-account-upload decision stands.
 - Source 09: NEEDS_CLARIFICATION. Mainline has shared-drive media sessions, byte ranges, Windows HTML/native mpv routing and browser-mock tests, but no real Windows codec/format QA matrix or specific failure reproduction. A 12-case Windows QA matrix was prepared with all outcomes NOT RUN; issue #193 remains the broader umbrella.
 - Source 10: NEEDS_CLARIFICATION. The WinUI 3 offer has no source URL/branch/commit; current Wails v3 + Svelte 5 + shared Go backend was checked, and targeted issue/PR search found no WinUI/GPUI match. Defer integration until the exact candidate is identified. See [10-winui3-evaluation.md](10-winui3-evaluation.md).
-- Sources 11–18: detailed current-mainline audit and final dispositions pending.
+- Source 11: NEEDS_CLARIFICATION. Current mainline has a Lucide-only icon policy, shared IconButton and icon-system regression test; the specific experimental screenshot/build/branch is absent, so the reported complaint cannot be mapped to a production screen. See [11-iconography.md](11-iconography.md).\n- Sources 12–18: detailed current-mainline audit and final dispositions pending.
 
 The existence of an outcome file does not imply the proposal is complete or that issue duplication clearance is final. See each outcome's evidence and confidence.
 
