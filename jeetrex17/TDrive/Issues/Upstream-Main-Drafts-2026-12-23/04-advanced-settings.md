@@ -68,3 +68,8 @@ Do not reintroduce automatic retry settings already covered by #155.
 Upstream remains strictly READ-ONLY. No upstream issue, comment, PR, branch or file was created or modified.
 
 **Prepared by ChatGPT (OpenAI).**
+
+
+### Important #155 completion-state discrepancy
+
+Issue #155 is closed with state reason `completed`, but merged PR #157's own description explicitly says “automatic retry settings are separate work”. The current `SettingsWindow.svelte` inspected at HEAD does not expose an automatic-retry preference. Therefore this audit does **not** assert that the specific automatic-retry toggle requested in #155 was implemented. Treat it as a closure/evidence discrepancy and re-open the historical issue/PR comments or ask maintainers before deciding whether it should be revived. The present source 04 draft deliberately avoids duplicating #155 and focuses on Advanced preference organization/autostart; it must not be interpreted as resolving that discrepancy.
