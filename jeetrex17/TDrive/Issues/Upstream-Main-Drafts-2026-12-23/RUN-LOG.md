@@ -318,3 +318,17 @@ REPEAT-002 follow-up: :20 SC run `e539d1ec-ef44-8323-b5e3-0c838cc4fee5` has now 
 - Created 10-winui3-evaluation.md; updated MASTER-TRACKER, SOURCE-TRACEABILITY, ISSUE-BODY-DRAFTS and README. All five changed files were independently read back and verified. Source community collection and upstream remained read-only.
 - Current verified outcome count for sources 01–10: DRAFT_ISSUE 6 (02–07), ALREADY_TRACKED 1 (01 direct-file scope; extractor residual remains unclear), ALREADY_IMPLEMENTED 1 (08), NEEDS_CLARIFICATION 2 (09–10). Source 01 has split scope; the tracker retains that nuance. Sources 11–18 remain pending.
 - Next: source 11 experimental UI iconography review; locate exact screenshot/build/branch and compare with current icons, UI foundation and accessibility tests before disposition.
+
+
+## 2026-12-24 01:35 IST — source 11 iconography review
+
+**Prepared by ChatGPT (OpenAI).**
+
+- Read community source 11 and its feedback provenance. The complaint concerns an experimental desktop UI, but the exact screenshot/build/branch is not identified; the proposal explicitly says to request it and not conflate GPUI and WinUI 3.
+- Re-resolved upstream: default branch `master`, HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48` (2026-12-23 16:44:58 UTC, PR #222 Linux arm64 CLI packaging). Latest stable release remains v2.4.0, published 2026-12-06 15:45:57 UTC; release predates current HEAD.
+- Inspected current `frontend/package.json` (Svelte 5 and `@lucide/svelte ^1.34.0`), `frontend/src/ui/IconButton.svelte` (shared accessible icon-button wrapper, 18px glyph box / 16px small variant, focus/disabled/mobile hit area), `frontend/src/ui/icon-system.test.ts` (Lucide-only production icon family; raw SVG restricted to four explicitly enumerated skip-10 controls), architecture index and current README.
+- Targeted issue search for icon found no dedicated icon-quality issue; current PR list includes merged #222 and no PR identifying the experimental screenshot. Search was targeted, not exhaustive over all historical comments/reviews.
+- Disposition: NEEDS_CLARIFICATION. Current maintained frontend already has a coherent Lucide policy and regression test; no production defect can be mapped from the missing experimental screenshot. Request exact screenshot/build/commit/branch before proposing changes. No upstream issue or PR proposed.
+- Created `11-iconography.md` (blob `eb14cb5c942e00688d3cc21730e0a3b3a6c64925`; commit `017b816e29d4fe5566406aee50651c700d5cbf85`). Updated MASTER-TRACKER (commit `cbc4d2cc00a7cbf84e613c10012e6972ab8fca22`, blob `524e7dd1825516daaafacc45c3ddeaca60f27a8c`), README (commit `9f99291801c212d93630c93a1048e740951c26e7`, blob `f2c9995b4fdb801a05104e7348f9bd04b61966e5`) and SOURCE-TRACEABILITY (commit `b2388aae2f62faed48a5012dc0d012a68fbffc1e`, blob `5aa45694dd55f27ed173c78f0eab88afb1febc09`). All four destination files were read back and verified independently.
+- Outcome counts for 01–11: DRAFT_ISSUE 6 (02–07); ALREADY_TRACKED 1 (01 direct-file scope); ALREADY_IMPLEMENTED 1 (08); NEEDS_CLARIFICATION 3 (09–11). Source 01 retains split scope.
+- Upstream and community source collection remain read-only. Next source: 12 contextual translations.
