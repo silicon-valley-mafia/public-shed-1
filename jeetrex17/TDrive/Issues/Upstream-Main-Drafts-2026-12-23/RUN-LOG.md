@@ -347,3 +347,17 @@ REPEAT-002 follow-up: :20 SC run `e539d1ec-ef44-8323-b5e3-0c838cc4fee5` has now 
 - Outcomes for 01–12: DRAFT_ISSUE 7 (02–07, 12); ALREADY_TRACKED 1 (01 direct-file scope); ALREADY_IMPLEMENTED 1 (08); NEEDS_CLARIFICATION 3 (09–11). Source 01 retains split scope. Sources 13–18 remain pending.
 
 **Prepared by ChatGPT (OpenAI).**
+
+
+## 2026-12-24 04:37 IST — source 13 Persian/Urdu catalog alignment review
+
+**Prepared by ChatGPT (OpenAI).**
+
+- Reloaded live controller, task index, ACTIVE.md and all eight due prompts from `silicon-valley-mafia/chatgpt-memory/main`; both JOBHUNT-001 and TDRIVE-ISSUES-001 remain ACTIVE.
+- Re-resolved upstream `jeetrex17/TDrive`: default branch `master`; HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48` (2026-12-23 16:44:58 UTC). Latest stable release remains v2.4.0, published 2026-12-06; mainline is newer than release. Upstream remains read-only.
+- Read community source 13 (blob `7faab3f7829b01f4cd225d25057dbeb2f96eda80`). Inspected Persian `fa.json` (blob `cf854574605c29e1bbcc77c41e211c71b34ecfa9`), Urdu `ur.json` (blob `79643448591980d804c5c705f370d640990a681c`) and `desktop-copy.test.ts` (blob `10a6efc972a5004729cfebb0a0996481e3625aa6`).
+- Cited examples now use the correct source-key values: “No joined sources yet…”, “No groups yet.”, “No folders here. Save here, or make a new one.”, Urdu “Resume” and “Retry now”. Current tests verify locale key completeness/non-empty values and placeholder parity; JSON object order is not the mapping mechanism. These checks cannot detect every semantically swapped but syntactically valid value.
+- **Disposition: NEEDS_CLARIFICATION.** No current misalignment is reproduced by cited samples; full key-by-key semantic review and qualified Persian/Urdu reviewer sign-off remain outstanding. No new upstream issue body proposed.
+- Created `13-i18n-shifted-fa-ur.md`; updated tracker, traceability, issue-body drafts, README and run log. Every changed target was refetched before writing and read back afterward.
+- Sources 01–13: DRAFT_ISSUE 7; ALREADY_TRACKED 1; ALREADY_IMPLEMENTED 1; NEEDS_CLARIFICATION 4; pending 14–18 (5 items). Source 01 retains split scope.
+- Next: source 14, placeholder ordering and plural behavior; compare all locale catalogs, canonical source keys, interpolation rules and CLDR tests; inspect overlap before disposition.
