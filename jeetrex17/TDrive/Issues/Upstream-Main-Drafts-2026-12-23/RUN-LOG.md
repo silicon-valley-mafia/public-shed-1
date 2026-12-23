@@ -305,3 +305,16 @@ REPEAT-002 follow-up: :20 SC run `e539d1ec-ef44-8323-b5e3-0c838cc4fee5` has now 
 - Disposition: NEEDS_CLARIFICATION. No reproducible failure or actual Windows test results; no new issue drafted to avoid duplicating #193. Upstream remains read-only. Next source: 10 WinUI 3 contribution evaluation.
 
 **Prepared by ChatGPT (OpenAI).**
+
+## 2026-12-24 00:36 IST — source 10 WinUI 3 evaluation
+
+**Prepared by ChatGPT (OpenAI).**
+
+- Reloaded live source 10 and community README. The proposal reports a community-built native WinUI 3 version but contains no repository URL, branch, commit, licence or implementation details. It explicitly distinguishes the separate, untested GPUI experiment and says not to conflate fork PR #2 (cache path) with WinUI 3.
+- Re-resolved upstream metadata: jeetrex17/TDrive, default branch master; HEAD 228e94842dc49b5754381ebd92a13f5a315a3d48, commit dated 2026-12-23 16:44:58 UTC. This is PR #222 adding Linux arm64 CLI packaging and dependency updates. Latest stable release remains v2.4.0, published 2026-12-06 15:45:57 UTC; current mainline is newer than the release.
+- Read current AGENTS.md, CONTRIBUTING.md, TESTING.md, architecture index, frontend/package.json and README. Current desktop frontend is Wails v3 + shared Go backend + Svelte 5/TypeScript controllers. Existing architecture explicitly describes incremental Svelte UI migration; no second native frontend is documented.
+- Targeted upstream issue and PR searches for WinUI, GPUI and native Windows UI returned no matches. This is targeted search coverage, not exhaustive proof that no historical discussion exists.
+- Disposition: NEEDS_CLARIFICATION. Defer integration, preserve current Wails frontend, do not draft a product issue until the exact candidate repository/immutable commit is supplied and reviewed for licence, parity, backend/session/transfer/streaming reuse, accessibility, packaging/signing/updating, security, tests and dual-frontend maintenance.
+- Created 10-winui3-evaluation.md; updated MASTER-TRACKER, SOURCE-TRACEABILITY, ISSUE-BODY-DRAFTS and README. All five changed files were independently read back and verified. Source community collection and upstream remained read-only.
+- Current verified outcome count for sources 01–10: DRAFT_ISSUE 6 (02–07), ALREADY_TRACKED 1 (01 direct-file scope; extractor residual remains unclear), ALREADY_IMPLEMENTED 1 (08), NEEDS_CLARIFICATION 2 (09–10). Source 01 has split scope; the tracker retains that nuance. Sources 11–18 remain pending.
+- Next: source 11 experimental UI iconography review; locate exact screenshot/build/branch and compare with current icons, UI foundation and accessibility tests before disposition.
