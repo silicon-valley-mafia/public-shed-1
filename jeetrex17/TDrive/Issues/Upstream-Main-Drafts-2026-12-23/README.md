@@ -25,7 +25,7 @@ This is a working evidence ledger for the 18 proposals in [Community-2026-11-24]
 - Source 02: Android in-app updater is provisionally DRAFT_ISSUE. Historical PR #78 is the desktop updater; current architecture explicitly separates mobile update paths.
 - Source 03: portable desktop mode is provisionally DRAFT_ISSUE. Existing #206 and fork cache-path work are narrower overlap requiring careful separation.
 - Sources 04–06: provisional DRAFT_ISSUE outcomes created; see their evidence and caveats.
-- Source 07: provisional DRAFT_ISSUE created after code-level FloodWait audit; per-Gotd writes share the longest cooldown, while read-side retry paths remain separate. Cross-instance/account boundary needs source 08 and PR #75 full-review completion.
+- Source 07: provisional DRAFT_ISSUE created after code-level FloodWait audit; per-Gotd writes share the longest cooldown, while sync read retries truncate server waits above 60s and retry early. Cross-instance/account boundary needs source 08 and PR #75 full-review completion.
 - Sources 08–18: detailed current-mainline audit and final dispositions pending.
 
 The existence of an outcome file does not imply the proposal is complete or that issue duplication clearance is final. See each outcome's evidence and confidence.
