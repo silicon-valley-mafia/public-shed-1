@@ -147,3 +147,9 @@ The community proposal reports a native WinUI 3 implementation but supplies no r
 **Disposition: NEEDS_CLARIFICATION. No upstream issue body proposed.**
 
 The maintained Wails/Svelte frontend currently uses `@lucide/svelte`, has a shared accessible `IconButton` wrapper and a regression test that enforces a Lucide-only icon family except for four explicitly listed video skip controls. The community feedback refers to an experimental desktop UI but does not identify the screenshot, build, branch or repository. It therefore cannot be mapped to a production defect. Request the exact screenshot and immutable source revision before changing icons. Do not conflate the GPUI experiment with WinUI 3 or the maintained Wails frontend. See [11-iconography.md](11-iconography.md).
+
+## Source 12 — Contextual translation semantic regression
+
+**Disposition: DRAFT_ISSUE.** The sampled current catalogs correct the original review's conspicuous short-label and encryption examples, and `desktop-copy.test.ts` now covers locale keys/placeholders, TDrive/Telegram names, selected action/security copy, plural forms and the 56 connector cases. The residual is narrower: the complete reviewed short-label set and all high-consequence encryption strings are not pinned by semantic assertions backed by qualified-speaker review. Issue title: **Add semantic regression coverage for high-consequence desktop translations**. Full proposed body, scope, acceptance criteria and overlap analysis are in [12-contextual-translations.md](12-contextual-translations.md). PR #203 is merged; #169 is closed and addresses language support, not translation QA. No upstream publication performed.
+
+**Prepared by ChatGPT (OpenAI).**
