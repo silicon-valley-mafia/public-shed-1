@@ -292,3 +292,16 @@ REPEAT-002 follow-up: :20 SC run `e539d1ec-ef44-8323-b5e3-0c838cc4fee5` has now 
 - Created 08-multiple-instances.md; updated MASTER-TRACKER, SOURCE-TRACEABILITY, README and ISSUE-BODY-DRAFTS. Next source: 09 Windows shared-drive streaming QA matrix.
 
 **Prepared by ChatGPT (OpenAI).**
+## 2026-12-23 21:50 IST — source 09 Windows shared-drive streaming QA
+
+**Prepared by ChatGPT (OpenAI).**
+
+- Read community proposal 09 and current collection README. Maintainer had said a fix was attempted but not fully tested across formats/codecs and requested Windows testers; no specific failing format or reproduction was supplied.
+- Inspected current media architecture, Windows platform routing, player adapters, browser video tests, HTTP range server tests and RangeReader seek/read-ahead tests. Windows uses the same initial HTML/native routing as macOS; native mpv has a distinct embedded layout because the child window cannot be reliably overpainted by HTML. Windows uses direct byte-range URLs; HLS remux is routed to iOS and selected Android cases.
+- Existing browser test covers a forwarded shared-drive video with no filesystem entry and retries in WebView when native attachment fails, but it uses fixture media and mocked Wails calls; it is not a real Windows WebView2/mpv test. Backend tests cover 206/Content-Range, open-ended/suffix/invalid/multipart ranges and seek/read-ahead cancellation.
+- Media architecture lists recognized containers and explicitly warns extension admission is not codec support. Remux copies H.264/HEVC plus AAC/AC-3/E-AC-3/FLAC/ALAC; MP3/DTS/TrueHD/Opus/Vorbis and other video codecs are not carried by the remux path. Native mpv/WebView support remains runtime-dependent.
+- Overlap: issue #193 remains OPEN broad Google Drive-style virtual drive/streaming; issue #70 CLOSED as completed; PR #196 CLOSED UNMERGED documentation only; PR #217 CLOSED UNMERGED, so its branch description is not mainline proof. Latest release API returned v2.4.0 published 2026-12-06; release notes do not establish a Windows codec matrix.
+- Created 09-windows-streaming-qa.md with a 12-case matrix covering containers/codecs, player route, shared/personal drive, start/seek/repeat/recovery. Every row is NOT RUN; exact Windows build, WebView2/mpv version, GPU/driver, fixture hash and observed results must be supplied by a Windows tester.
+- Disposition: NEEDS_CLARIFICATION. No reproducible failure or actual Windows test results; no new issue drafted to avoid duplicating #193. Upstream remains read-only. Next source: 10 WinUI 3 contribution evaluation.
+
+**Prepared by ChatGPT (OpenAI).**
