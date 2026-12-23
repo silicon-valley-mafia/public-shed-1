@@ -141,3 +141,9 @@ Related to #73.
 **Disposition: NEEDS_CLARIFICATION. No upstream issue body proposed.**
 
 The community proposal reports a native WinUI 3 implementation but supplies no repository URL, branch, commit, licence or implementation details. Current upstream uses Wails v3, a shared Go backend and a Svelte 5/TypeScript frontend. A targeted GitHub issue/PR search for WinUI, GPUI and native Windows UI returned no matches. The separate GPUI experiment and fork PR #2 (cache-path work) must not be conflated with this contribution. Defer adoption/adaptation until the exact candidate source and immutable commit are supplied; then review licence, feature parity, backend/session/transfer/streaming reuse, accessibility, Windows packaging/signing/updating, security, tests and dual-frontend maintenance. Keep the existing supported Wails frontend unchanged in the interim. See [10-winui3-evaluation.md](10-winui3-evaluation.md).
+
+## Source 11 — Experimental UI iconography review
+
+**Disposition: NEEDS_CLARIFICATION. No upstream issue body proposed.**
+
+The maintained Wails/Svelte frontend currently uses `@lucide/svelte`, has a shared accessible `IconButton` wrapper and a regression test that enforces a Lucide-only icon family except for four explicitly listed video skip controls. The community feedback refers to an experimental desktop UI but does not identify the screenshot, build, branch or repository. It therefore cannot be mapped to a production defect. Request the exact screenshot and immutable source revision before changing icons. Do not conflate the GPUI experiment with WinUI 3 or the maintained Wails frontend. See [11-iconography.md](11-iconography.md).
