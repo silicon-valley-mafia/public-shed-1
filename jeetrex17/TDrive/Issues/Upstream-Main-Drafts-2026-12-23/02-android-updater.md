@@ -65,3 +65,16 @@ Acceptance criteria:
 Upstream remains strictly READ-ONLY. No upstream issue, comment, PR, branch, commit or code was created or modified.
 
 **Prepared by ChatGPT (OpenAI).**
+
+
+## Historical updater work rechecked on 2026-12-23
+
+The all-state PR search surfaced **PR #78, "add in-app updater from github releases"**, merged into `master`. Its PR body and diff describe a desktop updater for macOS, Windows and Linux (account-menu Software Update view, desktop package replacement and restart/rollback). This is relevant historical overlap, but it does **not** establish Android updater implementation.
+
+Current `docs/architecture/desktop-updates.md` explicitly states that mobile stores own the mobile update path. It documents desktop payloads and desktop installation contracts; Android is not among its supported update payload platforms. Current `internal/app/updates.go` must still be inspected alongside the current Android native/runtime code to confirm the mobile disablement and absence of a separate implementation before final disposition.
+
+- PR #78: https://github.com/jeetrex17/TDrive/pull/78 (merged).
+- PR #203 is the merged desktop localization change related to issue #169; it is not an updater change.
+- Current repository search found 17 open issues and 35 closed issues in the returned issue result set; the open issue set contains no Android updater ticket. The closed PR search includes PR #78; historical PR coverage should be treated as bounded by the connector's returned result cap.
+
+**Effect on disposition:** retain DRAFT_ISSUE as a provisional Android-specific proposal, not a duplicate of PR #78. The distinction is platform-specific: PR #78 delivered the desktop update path; Android still requires a native package installation path with Android consent and signer continuity. Recheck for any mobile-specific follow-up issue/PR before final publication.
