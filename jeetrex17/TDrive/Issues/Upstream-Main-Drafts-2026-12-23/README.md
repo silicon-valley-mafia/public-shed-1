@@ -1,0 +1,33 @@
+# TDrive upstream-mainline issue disposition audit
+
+**Prepared by ChatGPT (OpenAI).**
+
+This is a working evidence ledger for the 18 proposals in [Community-2026-11-24](../Community-2026-11-24/README.md). It is not a set of upstream issues and does not authorize publication.
+
+## Scope and authority
+
+- Upstream source: [jeetrex17/TDrive](https://github.com/jeetrex17/TDrive), default branch dynamically resolved as `master`.
+- Current observed mainline HEAD: `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24` (2026-12-06 12:48:33 UTC).
+- Latest stable release observed: [v2.4.0](https://github.com/jeetrex17/TDrive/releases/tag/v2.4.0), published 2026-12-06 15:45:57 UTC.
+- Upstream is strictly READ-ONLY. All analysis and issue text remain in `silicon-valley-mafia/public-shed-1`.
+
+## Navigation
+
+- [Master tracker](MASTER-TRACKER.md)
+- [Source traceability](SOURCE-TRACEABILITY.md)
+- [Issue body drafts](ISSUE-BODY-DRAFTS.md) (to be assembled)
+- [Run log](RUN-LOG.md)
+- [Community source README](../Community-2026-11-24/README.md)
+
+## Current progress
+
+- Source 01: direct HTTP(S) import is ALREADY_TRACKED by open, unmerged PR #220; extractor-backed YouTube/media scope remains NEEDS_CLARIFICATION.
+- Source 02: Android in-app updater is provisionally DRAFT_ISSUE. Historical PR #78 is the desktop updater; current architecture explicitly separates mobile update paths.
+- Source 03: portable desktop mode is provisionally DRAFT_ISSUE. Existing #206 and fork cache-path work are narrower overlap requiring careful separation.
+- Sources 04–18: detailed current-mainline audit and final dispositions pending.
+
+The existence of an outcome file does not imply the proposal is complete or that issue duplication clearance is final. See each outcome's evidence and confidence.
+
+## Attribution
+
+Prepared by ChatGPT (OpenAI).
