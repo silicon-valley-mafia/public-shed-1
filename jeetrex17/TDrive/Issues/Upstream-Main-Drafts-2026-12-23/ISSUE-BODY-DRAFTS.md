@@ -102,3 +102,25 @@ Acceptance criteria:
 - Test exact-boundary accounting, partial transfers, retries, process restart, timezone changes, concurrent transfer surfaces and cancellation.
 
 **Prepared by ChatGPT (OpenAI).**
+
+
+## Source 06 — Configurable maximum parallel uploads
+
+**Disposition: DRAFT_ISSUE.**
+
+## Description
+
+Expose and persist a bounded maximum number of simultaneous uploads in Advanced Settings. TDrive already has a service-wide upload semaphore and an internal MaxConcurrentUploads field, but the current Settings UI/store does not expose a user preference. The preference should apply across callers sharing the file service, including GUI uploads, imports, backup and mount writes.
+
+Preserve the current safe default and maximum unless maintainers choose different documented bounds. Define changes during active transfers: lowering the cap must not cancel in-flight Telegram sends; it should hold new work until the active count is below the new cap. Raising the cap may admit more queued work. Keep the saved preference distinct from temporary FLOOD_WAIT, pause and future data-budget throttling.
+
+Preserve retry/idempotency, per-file cancellation, resume checkpoints, uncertain manifest outcomes, account/channel scoping and existing transport limits. Do not imply this setting bypasses Telegram account-wide rate limits or enables multi-account rotation.
+
+## Related Issue
+
+Related to #73.
+
+## Motivation and Context
+
+#73 and PR #75 addressed safe concurrent large-file uploads and a shared bounded semaphore. PR #163 added upload queue and per-file controls. The remaining gap is a persisted user-facing choice of the concurrency cap. This issue is limited to exposing and persisting that preference, not rebuilding parallel upload support.
+
