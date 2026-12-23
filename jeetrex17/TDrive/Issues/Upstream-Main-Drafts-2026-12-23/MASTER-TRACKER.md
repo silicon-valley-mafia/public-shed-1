@@ -2,7 +2,7 @@
 
 **Prepared by ChatGPT (OpenAI).**
 
-Upstream snapshot: `jeetrex17/TDrive:master` at `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`, observed 2026-12-23. Latest stable release: `v2.4.0`, published 2026-12-06.
+Upstream snapshot: `jeetrex17/TDrive:master` at `228e94842dc49b5754381ebd92a13f5a315a3d48`, commit dated 2026-12-23 16:44:58 UTC. Latest stable release: `v2.4.0`, published 2026-12-06 15:45:57 UTC. Mainline has advanced beyond the release; latest commit is PR #222 Linux arm64 CLI packaging, not WinUI work.
 
 | ID | Proposal | Current disposition | Confidence / state | Main evidence / overlap |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@ Upstream snapshot: `jeetrex17/TDrive:master` at `d1f8b257f2aecebbbc2da542b2f4d17
 | 07 | Account-wide rate-limit handling | DRAFT_ISSUE | Medium-high for per-client/read-write gap; cross-instance boundary pending source 08 | Per-Gotd write coordinator shares longest wait across message/upload-part writes. `sync.go` truncates waits above 60s and retries early; read-side cooldown is not fed to write coordinator; no cross-Gotd/shared-process test found. #73 closed; PR #156 merged; PR #219 open. No account rotation. |
 | 08 | Windows multi-instance isolation | ALREADY_IMPLEMENTED | High for default same-Windows-user data directory; no 3-process E2E run | One backend per user data directory. Windows LockFileEx protects backend.lock.guard; config/session in UserConfigDir/TDrive; cache in UserCacheDir/TDrive. Same-profile second GUI/daemon is blocked. Separate OS profiles naturally isolate paths; no first-class multi-profile UI. Maintainer declined multi-account parallel uploads. |
 | 09 | Windows shared-drive streaming QA | NEEDS_CLARIFICATION | High for missing real Windows evidence; no reproducible format failure | Mainline has shared-drive media sessions, byte ranges, Windows HTML/native mpv routing and browser-mock tests; no real Windows WebView2/mpv codec matrix or tester results. #193 remains open umbrella; #70 closed completed; PR #196 and #217 closed unmerged. QA matrix prepared, all cases NOT RUN. |
-| 10 | WinUI 3 contribution evaluation | PENDING | Not assessed this run | Exact external branch/commit not established |
+| 10 | WinUI 3 contribution evaluation | NEEDS_CLARIFICATION | High that integration is blocked | Community proposal provides no source URL/branch/commit; current upstream is Wails v3 + Svelte 5 + shared Go backend. Targeted WinUI/GPUI issue/PR search returned no matches. Defer integration; request exact candidate repository/commit. See 10-winui3-evaluation.md |
 | 11 | Experimental UI iconography review | PENDING | Not assessed this run | Exact screenshot/build/branch needed |
 | 12 | Contextually incorrect translations | PENDING | Not assessed this run | PR #203 merged desktop localization; review residual strings |
 | 13 | Shifted Persian/Urdu catalog entries | PENDING | Not assessed this run | PR #203 merged; inspect catalogs and tests |
