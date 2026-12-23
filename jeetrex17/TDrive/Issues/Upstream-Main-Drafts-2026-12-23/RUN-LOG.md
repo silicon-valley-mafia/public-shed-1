@@ -55,3 +55,16 @@
 - This checkpoint is a metadata/PR-state revalidation, not completion of the 18-item code/test audit. The 18 outcome files, README, tracker, combined issue bodies and traceability have not yet been produced. TDRIVE-ISSUES-001 remains ACTIVE. Upstream remains strictly READ-ONLY; no upstream issue, comment, PR, branch, commit or code was modified.
 
 **Next:** obtain a true patch/diff and changed-file inventory for PR #220; inspect relevant mainline files/tests for source 01 and related media extraction; then continue the 18 source-item comparisons and build the required destination artifacts. **Prepared by ChatGPT (OpenAI).**
+
+## 2026-12-23 13:43 IST - automation turn 6 - partial current-mainline checkpoint
+
+- Re-read live TASKS.md: TDRIVE-ISSUES-001 remains ACTIVE and exclusive to :40. Upstream jeetrex17/TDrive remains strictly READ-ONLY.
+- Re-enumerated the destination directory. Before this checkpoint it contained only RUN-LOG.md; README, MASTER-TRACKER, outcome files 01-18, ISSUE-BODY-DRAFTS and SOURCE-TRACEABILITY were absent. Repository listing is authoritative; do not assume earlier conversational claims that those files were created.
+- Re-enumerated the 18 community source files plus README. Fetched and read sources 01-18. The final three source filenames are 16-i18n-coverage-rtl.md, 17-english-byte-formatting.md and 18-bounded-memory-encryption.md.
+- Re-resolved upstream metadata: default branch master; HEAD d1f8b257f2aecebbbc2da542b2f4d17df86d3c24 (2026-12-06 12:48:33 UTC); latest stable release v2.4.0 (published 2026-12-06 15:45:57 UTC; target master).
+- Inspected PR #220 metadata, changed-file list and patches. PR #220 is OPEN, UNMERGED, base master at current recorded HEAD, head silicon-valley-mafia:feat/import-from-link SHA f9c7b5989d22b615632d12f2865995bd5a182177. It contains two commits and adds internal/app/link_import.go, internal/app/link_import_test.go, frontend modal/queue wiring and transfer documentation. Tests cover names, redirects, invalid pages, limits, stall handling, cleanup, partial failures and cancellation. Direct-file URL import is already tracked; it is not yet in upstream mainline/release.
+- Created destination outcome file 01-url-import.md with disposition ALREADY_TRACKED for direct HTTP(S) import and residual NEEDS_CLARIFICATION for extractor-backed YouTube/media sources. It distinguishes open-PR implementation from current master/release status.
+- TDRIVE-ISSUES-001 remains IN_PROGRESS. Remaining 17 outcome files, README, tracker, combined body drafts, traceability, full code/test audit and complete read-back verification are outstanding. No upstream issue, comment, PR, branch, commit or code was modified.
+- Current :40 Automations peek is inaccessible (task not found or not accessible), so scheduler run ID/start/completion could not be retrieved from the connected automation record. No current-run ID or completion time was fabricated.
+
+**Prepared by ChatGPT (OpenAI).**
