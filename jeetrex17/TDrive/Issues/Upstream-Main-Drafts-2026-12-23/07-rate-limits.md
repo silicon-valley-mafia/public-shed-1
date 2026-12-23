@@ -14,7 +14,7 @@ The community proposal concerns high-file-count batches (example: approximately 
 2. `backend/tgclient/gotd.go` constructs one coordinator in each `NewGotd` instance. It routes message sends, upload parts, final media publication and message deletion through the coordinator. The coordinator is therefore shared across those write classes for that Gotd instance, not proven to be a durable/global account registry.
 3. `backend/tgclient/floodwait_retry.go` honours server-requested durations with bounded write retry defaults (2 retries, per-wait max 30 seconds, total wait max 60 seconds); active upload policies wait through repeated server waits until cancellation. Transient transport retries have independent budgets/backoff.
 4. `backend/tgclient/write_coordinator_test.go` covers longest-wait propagation across concurrent upload-part and message classes, message serialization/rechecking after queueing, and cancellation.
-5. Read-side paths are separate: `backend/sync/sync.go` uses its own bounded FLOOD_WAIT retry loop (up to 5 waits, each capped at 60 seconds) and independent transient-transport policy. Backfill, media/range reads and other services also have their own retry boundaries. The inspected paths do not demonstrate that a read-side FLOOD_WAIT updates the write coordinator's shared cooldown.
+5. Read-side paths are separate: `backend/sync/sync.go` uses its own bounded FLOOD_WAIT retry loop (up to 5 waits) and independent transient-transport policy. More importantly, it executes `wait = min(wait, maxFloodWaitSleep)` where `maxFloodWaitSleep` is 60 seconds, then retries. This truncates a server-requested wait longer than 60 seconds and can retry before Telegram's requested deadline. Backfill, media/range reads and other services also have their own retry boundaries. The inspected paths do not demonstrate that a read-side FLOOD_WAIT updates the write coordinator's shared cooldown.
 6. The current coordinator is attached to a `Gotd` instance. `backend/core/engine.go` constructs a `tgclient.NewGotd` for an engine. No test found in the inspected coordinator suite proving shared state between two Gotd instances, process restarts, or distinct TDrive instances authenticated as the same Telegram account.
 7. `backend/services/file/import.go` contains a local `maxImportItems = 10_000` import-plan cap (files and folders). This is an application selection/processing limit, not evidence of Telegram's remote request-rate threshold and not a safe-batch guarantee.
 
@@ -34,12 +34,13 @@ Coordinate Telegram FLOOD_WAIT backpressure across account operations
 
 ### Problem
 
-TDrive already honours server-provided FLOOD_WAIT durations in several transfer paths, and its write coordinator shares the longest observed cooldown across message writes and upload-part writes for a single `Gotd` client. However, the current implementation has separate retry boundaries for read-side operations (including history sync, backfill and media/range reads), while the shared write cooldown is owned by one `Gotd` instance. The inspected code and tests do not establish one account-scoped cooldown shared across all relevant RPC classes or multiple client instances using the same Telegram account.
+TDrive already honours server-provided FLOOD_WAIT durations in several transfer paths, and its write coordinator shares the longest observed cooldown across message writes and upload-part writes for a single `Gotd` client. However, the current implementation has separate retry boundaries for read-side operations (including history sync, backfill and media/range reads). The sync retry path caps each observed server wait at 60 seconds and then retries, which can retry early when Telegram requested a longer pause. The shared write cooldown is owned by one `Gotd` instance. The inspected code and tests do not establish one account-scoped cooldown shared across all relevant RPC classes or multiple client instances using the same Telegram account.
 
 Because Telegram's applicable limits are account-wide, treating independently observed waits as isolated per operation/client can allow other TDrive work for that account to continue during a server-directed cooldown. The high-count/small-file case also demonstrates why item count and total bytes must be measured separately.
 
 ### Expected behaviour
 
+- Honour every server-provided FLOOD_WAIT duration in full; do not truncate a wait to a local maximum and retry before the server's deadline. If a local policy cannot wait that long, surface the error/paused state without retrying early.
 - Maintain one account-scoped rate-limit/backpressure state for the authenticated Telegram identity within the supported TDrive runtime.
 - Propagate every server-provided FLOOD_WAIT observation from read and write RPC paths to that shared state; subsequent eligible requests must respect the longest active server-directed deadline.
 - Preserve operation-specific retry budgets and idempotency boundaries. A shared cooldown must not cause unsafe retries of writes with uncertain outcomes.
@@ -53,6 +54,7 @@ Because Telegram's applicable limits are account-wide, treating independently ob
 
 ### Tests
 
+- Inject FLOOD_WAIT durations below, at and above 60 seconds into sync and other read paths; assert no request is retried before the exact server-requested deadline.
 - Inject FLOOD_WAIT from read, write, upload-part, publication, deletion, sync and media/range paths; verify all relevant operations share the same account cooldown.
 - Verify longest concurrent server wait wins and later observations extend, never shorten, the deadline.
 - Verify cancellation interrupts waits without losing the stored deadline.
@@ -68,6 +70,8 @@ Because Telegram's applicable limits are account-wide, treating independently ob
 - Complete source 08's process-lock/multi-instance audit before making claims about multiple local instances.
 - Verify whether Telegram Premium changes these limits from authoritative Telegram documentation; if unavailable, retain “unknown”.
 - Recheck issue/PR search immediately before any eventual upstream publication.
+
+**Additional verified defect:** `backend/sync/sync.go` caps each server wait with `min(wait, 60s)` before retrying. This is not merely a coordination gap; it can retry earlier than the server-requested deadline. The proposed issue explicitly requires full-duration waits.
 
 **No upstream issue, comment, PR, branch, commit or code was created or modified. This file is a review draft only.**  
 **Prepared by ChatGPT (OpenAI).**
