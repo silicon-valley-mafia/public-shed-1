@@ -63,6 +63,8 @@ Upstream `jeetrex17/TDrive` remains strictly READ-ONLY. No upstream issue, comme
 
 **Disposition:** DRAFT_ISSUE.
 
+**Scope caveat:** #155 is closed as completed, but merged PR #157 says automatic retry settings were separate work and the current Settings window has no such toggle. This draft does not resolve that discrepancy; do not treat it as proof the #155 request shipped.
+
 TDrive now has a discoverable Settings window for account, appearance, language, photo backup, encryption, mount and updates. The remaining request is not to create another Settings shell, but to provide an optional Advanced area for technical preferences and a desktop autostart-at-login setting.
 
 Keep the ordinary experience simple: advanced controls should be opt-in, use sensible defaults, and explain their effect in concise language. Show platform-specific controls only where supported.
