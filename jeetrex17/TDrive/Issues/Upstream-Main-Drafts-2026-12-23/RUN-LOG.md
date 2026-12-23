@@ -253,3 +253,8 @@ Issue #155 is closed as completed, but merged PR #157 states automatic retry set
 - Initial write commits: outcome 8cf2d830; tracker 6ec1a68a; issue-body drafts d55a578a; traceability 535bb72e; README 7f9b8240. Read-back verification to follow in this invocation.
 - Next: source 07 rate-limit handling. Inspect FloodWait coordinator, current account-wide cooldown behavior and overlap with #73/#75 before assigning a disposition.
 - Prepared by ChatGPT (OpenAI).
+
+
+### Source 06 read-back verification — 2026-12-23 17:45 IST
+
+Independently fetched the six changed deliverables after writing. The source-06 outcome, tracker, combined issue-body drafts, traceability map, README and run log all contain the required attribution and source-06 reference. Verified blobs: 06-configurable-upload-concurrency.md cfa6fbee4ccea13fde0731ae0508bd910e7c38ee; MASTER-TRACKER.md d98cb6bca9eda9e865f66c73416ec89f7150b81d; ISSUE-BODY-DRAFTS.md 90a19353b54b0dcd829bb43f715d8dc0e06fe543; SOURCE-TRACEABILITY.md 3f0bc910b6451e268bc42799754398bd8455885e; README.md read-back follows this index update; RUN-LOG.md read-back follows this append. No upstream repository write was performed.
