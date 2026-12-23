@@ -153,3 +153,8 @@ The maintained Wails/Svelte frontend currently uses `@lucide/svelte`, has a shar
 **Disposition: DRAFT_ISSUE.** The sampled current catalogs correct the original review's conspicuous short-label and encryption examples, and `desktop-copy.test.ts` now covers locale keys/placeholders, TDrive/Telegram names, selected action/security copy, plural forms and the 56 connector cases. The residual is narrower: the complete reviewed short-label set and all high-consequence encryption strings are not pinned by semantic assertions backed by qualified-speaker review. Issue title: **Add semantic regression coverage for high-consequence desktop translations**. Full proposed body, scope, acceptance criteria and overlap analysis are in [12-contextual-translations.md](12-contextual-translations.md). PR #203 is merged; #169 is closed and addresses language support, not translation QA. No upstream publication performed.
 
 **Prepared by ChatGPT (OpenAI).**
+
+
+## Source 13 — Shifted Persian/Urdu catalog entries
+
+**Disposition: NEEDS_CLARIFICATION. No upstream issue body proposed.** The cited Persian and Urdu strings are now associated with the correct source keys, and current tests check locale key completeness and placeholder parity. Those structural checks cannot prove semantic correctness of every translation value. Complete a key-by-key Persian/Urdu review and obtain qualified-speaker sign-off before drafting a defect issue. See [13-i18n-shifted-fa-ur.md](13-i18n-shifted-fa-ur.md).
