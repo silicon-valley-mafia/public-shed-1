@@ -44,3 +44,5 @@ Prepared by ChatGPT (OpenAI).
 **Prepared by ChatGPT (OpenAI).**
 
 Source 12 assessed against current `master` HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48` and stable release v2.4.0 (6 Dec 2026). Original review examples were rechecked in ten locale catalogs; all sampled examples use contextually appropriate wording. Current tests cover placeholders, brand names, selected actions/security copy, plural forms and the 56 placeholder-connector cases. Residual gap: no full semantic assertion set for every reviewed high-consequence string with qualified-speaker provenance. Source 12 disposition DRAFT_ISSUE. Sources 13–18 remain pending. See tracker and run log.
+
+- Source 13: NEEDS_CLARIFICATION. The cited Persian/Urdu examples are corrected and structural key/placeholder tests exist, but a full semantic catalog audit and qualified-speaker sign-off remain outstanding. See [13-i18n-shifted-fa-ur.md](13-i18n-shifted-fa-ur.md).
