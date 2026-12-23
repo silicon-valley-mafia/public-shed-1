@@ -124,3 +124,7 @@ Related to #73.
 
 #73 and PR #75 addressed safe concurrent large-file uploads and a shared bounded semaphore. PR #163 added upload queue and per-file controls. The remaining gap is a persisted user-facing choice of the concurrency cap. This issue is limited to exposing and persisting that preference, not rebuilding parallel upload support.
 
+
+## Source 07 — Telegram account-wide rate-limit handling
+
+**Disposition: DRAFT_ISSUE (provisional).** See [07-rate-limits.md](07-rate-limits.md) for full evidence, code paths, existing overlap and candidate body. Mainline has a per-`Gotd` write coordinator that shares the longest server wait across message and upload-part writes; sync/backfill/media read paths use separate retry boundaries. No inspected test proves one cooldown across read and write RPCs or across multiple `Gotd` instances. Issue #73 is closed; PR #156 is merged; PR #219 is open and scoped to mount read retries. The local 10,000 file/folder import cap is not a Telegram-safe threshold. Do not add account rotation or claim Telegram Premium removes limits. No upstream publication authorized.
