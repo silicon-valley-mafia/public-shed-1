@@ -9,8 +9,8 @@ Source root: `jeetrex17/TDrive/Issues/Community-2026-11-24/` in `silicon-valley-
 | 01 | 01-url-import.md | 01-url-import.md | ALREADY_TRACKED direct file import; extractor residual NEEDS_CLARIFICATION |
 | 02 | 02-android-updater.md | 02-android-updater.md | DRAFT_ISSUE, provisional |
 | 03 | 03-portable-mode.md | 03-portable-mode.md | DRAFT_ISSUE, provisional |
-| 04 | 04-advanced-settings.md | 04-advanced-settings.md | PENDING |
-| 05 | 05-transfer-budgets.md | 05-transfer-budgets.md | PENDING |
+| 04 | 04-advanced-settings.md | 04-advanced-settings.md | DRAFT_ISSUE |
+| 05 | 05-transfer-budgets.md | 05-transfer-budgets.md | DRAFT_ISSUE |
 | 06 | 06-upload-concurrency.md | 06-upload-concurrency.md | PENDING |
 | 07 | 07-rate-limits.md | 07-rate-limits.md | PENDING |
 | 08 | 08-multiple-instances.md | 08-multiple-instances.md | PENDING |
