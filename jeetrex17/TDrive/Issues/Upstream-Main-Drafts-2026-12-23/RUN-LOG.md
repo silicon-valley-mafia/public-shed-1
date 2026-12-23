@@ -42,3 +42,16 @@
 - Current destination folder still contains only this RUN-LOG.md; 18 outcome files, README, tracker, combined issue bodies and traceability are not yet created. The task remains IN_PROGRESS.
 - Next work: inspect all-state issue/PR records with pagination; review PR #220 and relevant PR diffs/comments/merge status; inspect current main tree, AGENTS/CONTRIBUTING/TESTING and architecture docs; compare each proposal against current code/tests; create 18 evidence-backed dispositions and all required destination files; read back every file.
 - No upstream issue, comment, PR, branch, commit or code was created or modified. **Prepared by ChatGPT (OpenAI).**
+
+
+## 2026-12-23 12:40 IST — upstream mainline and PR-state revalidation
+
+**Prepared by ChatGPT (OpenAI).**
+
+- Re-fetched upstream repository metadata and the explicit `master` branch object. Default branch remains `master`; branch HEAD remains `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`, commit timestamp 2026-12-06 12:48:33 UTC. Repository metadata `updated_at` now reads 2026-12-23 06:44:43 UTC, while `pushed_at` remains 2026-12-06 13:06:38 UTC; this metadata update does not establish a new code push or mainline change.
+- Re-fetched latest stable release endpoint: `v2.4.0`, published 2026-12-06 15:45:57 UTC, target `master`. No newer stable release was returned. Mainline HEAD remains aligned with the previously recorded release target commit.
+- Re-fetched PR #220 metadata, issue comments, PR commits and first page of all-state issues. PR #220 remains OPEN and unmerged; its base is `jeetrex17/TDrive:master`, head is `silicon-valley-mafia/TDrive:master`, and its two commits are `e7256e9b014e487e9b2a2c4448286fad2d1445e0` and `f9c7b5989d22b615632d12f2865995bd5a182177`. The PR issue-comments endpoint returned an empty array. The PR description confirms direct HTTP(S) download-link import through the existing upload pipeline, encryption choice, queue, Activity, retry/cancel and staging cleanup. Source proposal 01 overlaps this work and must not become a duplicate issue; any extractor-based media/YouTube scope must be evaluated separately against code/tests.
+- PR #217 remains CLOSED and `merged_at=null`; its broad body mentions URL import/cache location/Copy to/encrypted imports and other work, but closure alone is not evidence that those changes are in upstream mainline. Continue to exclude it as proof of implementation.
+- This checkpoint is a metadata/PR-state revalidation, not completion of the 18-item code/test audit. The 18 outcome files, README, tracker, combined issue bodies and traceability have not yet been produced. TDRIVE-ISSUES-001 remains ACTIVE. Upstream remains strictly READ-ONLY; no upstream issue, comment, PR, branch, commit or code was modified.
+
+**Next:** obtain a true patch/diff and changed-file inventory for PR #220; inspect relevant mainline files/tests for source 01 and related media extraction; then continue the 18 source-item comparisons and build the required destination artifacts. **Prepared by ChatGPT (OpenAI).**
