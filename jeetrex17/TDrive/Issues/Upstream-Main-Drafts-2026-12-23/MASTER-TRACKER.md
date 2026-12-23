@@ -11,7 +11,7 @@ Upstream snapshot: `jeetrex17/TDrive:master` at `d1f8b257f2aecebbbc2da542b2f4d17
 | 03 | Genuinely portable desktop mode | DRAFT_ISSUE | Provisional, medium | `backend/datadir` defaults to OS config/cache; existing #206 and fork PR #2 cover narrower cache-path scope |
 | 04 | Optional Advanced Settings preferences | DRAFT_ISSUE | Medium-high, provisional | Existing Settings shell; no Advanced section/autostart; #155 closed but PR #157 says auto-retry setting was separate work; #206 cache scope excluded |
 | 05 | Daily/monthly transfer budgets | DRAFT_ISSUE | Medium, provisional | Existing photo-backup pause persistence but no cumulative byte counters/reset logic; distinguish from FLOOD_WAIT and per-file limits |
-| 06 | Configurable maximum parallel uploads | PENDING | Not assessed this run | Parallel uploads already exist; configurable cap only |
+| 06 | Configurable maximum parallel uploads | DRAFT_ISSUE | Medium-high | Internal service MaxConcurrentUploads field and shared semaphore exist (default 3, clamp 8); no persisted Settings UI preference. #73/#75 cover reliability, PR #163 queue, not user preference |
 | 07 | Account-wide rate-limit handling | PENDING | Not assessed this run | No account rotation/workaround; inspect FloodWait paths |
 | 08 | Windows multi-instance isolation | PENDING | Not assessed this run | Inspect process lock, datadir/cache/session scope |
 | 09 | Windows shared-drive streaming QA | PENDING | Not assessed this run | Existing streaming history; require Windows-specific matrix |
