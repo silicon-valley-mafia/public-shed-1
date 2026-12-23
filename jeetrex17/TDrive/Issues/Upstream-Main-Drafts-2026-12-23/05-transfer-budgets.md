@@ -68,3 +68,15 @@ Acceptance criteria:
 Upstream remains strictly READ-ONLY. No upstream issue, comment, PR, branch or file was created or modified.
 
 **Prepared by ChatGPT (OpenAI).**
+
+
+### Historical network-recovery issue clarification (2026-12-23)
+
+Issue #71 is CLOSED with state reason `completed`, and PR #127 is MERGED. PR #127 implements durable resume for individual unencrypted uploads larger than 2 GiB, including pause/resume and retry after temporary network interruption. Its own PR description explicitly says that the other transfer scenarios in #71 remain open.
+
+Issue #71's body mentions bandwidth limits and Wi-Fi/mobile-data preferences only under “Future Possibilities”; those were not implemented by PR #127 and are not evidence of cumulative daily/monthly byte-budget accounting. Keep source 05 separate from resumable-upload recovery.
+
+- Issue #71: https://github.com/jeetrex17/TDrive/issues/71
+- Merged PR #127: https://github.com/jeetrex17/TDrive/pull/127
+
+This strengthens the distinction between transfer recovery and transfer budgeting, but issue/PR comment history still needs final review before publication.
