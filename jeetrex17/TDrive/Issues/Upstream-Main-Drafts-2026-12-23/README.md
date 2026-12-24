@@ -54,3 +54,10 @@ Source 12 assessed against current `master` HEAD `228e94842dc49b5754381ebd92a13f
 **Prepared by ChatGPT (OpenAI).**
 
 Source 14 assessed against current `master` HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48` and stable release v2.4.0. Existing implementation includes all-locale placeholder parity, 56 connector fixtures across ru/uk/ko/tr/bn/hi, CLDR plural selection for ru/uk/pl and pager range/total checks for all locales. Source 14 is a narrow DRAFT_ISSUE for missing boundary-value and exact-semantic test coverage; no production defect was reproduced. Sources 15–18 remain pending.
+
+
+### Latest checkpoint — 24 December 2026, 07:35 IST
+
+**Prepared by ChatGPT (OpenAI).**
+
+Source 15 assessed against current `master` HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48` and stable release v2.4.0. All 24 desktop catalogs were fetched and inspected; translated brand values preserve canonical `TDrive` and `Telegram` spellings. The current test has a narrow blind spot: its case-sensitive source-key predicate misses legacy key `Could not eject Tdrive`, whose current translation values are correct. Source 15 disposition: DRAFT_ISSUE for a test-only guard improvement, not a current translation defect. See [15-i18n-brand-names.md](15-i18n-brand-names.md). Sources 16–18 remain pending.
