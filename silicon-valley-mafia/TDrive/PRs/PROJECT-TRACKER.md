@@ -1193,7 +1193,7 @@ This is a live metadata/head comparison, not a new per-commit diff audit of PRs 
 
 
 
-Source silicon-valley-mafia/TDrive remains read-only. The audit and tracker are maintained only in silicon-valley-mafia/public-shed-1 on main.Source silicon-valley-mafia/TDrive remains read-only. The audit and tracker are maintained only in silicon-valley-mafia/public-shed-1 on main.
+Source silicon-valley-mafia/TDrive remains read-only. The audit and tracker are maintained only in silicon-valley-mafia/public-shed-1 on main.
 
 
 
