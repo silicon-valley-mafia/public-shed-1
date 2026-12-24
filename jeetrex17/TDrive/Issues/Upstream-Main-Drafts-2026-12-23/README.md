@@ -61,3 +61,12 @@ Source 14 assessed against current `master` HEAD `228e94842dc49b5754381ebd92a13f
 **Prepared by ChatGPT (OpenAI).**
 
 Source 15 assessed against current `master` HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48` and stable release v2.4.0. All 24 desktop catalogs were fetched and inspected; translated brand values preserve canonical `TDrive` and `Telegram` spellings. The current test has a narrow blind spot: its case-sensitive source-key predicate misses legacy key `Could not eject Tdrive`, whose current translation values are correct. Source 15 disposition: DRAFT_ISSUE for a test-only guard improvement, not a current translation defect. See [15-i18n-brand-names.md](15-i18n-brand-names.md). Sources 16–18 remain pending.
+
+
+### Latest checkpoint — 24 December 2026, 07:35 IST
+
+**Prepared by ChatGPT (OpenAI).**
+
+Source 16 assessed against current `master` HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48`. The original context-menu and fixed error-copy complaints are implemented: menu builders use localized desktop copy, and `errors.test.ts` verifies every fixed error source across all non-English locales with placeholder parity. Locale options visibly mark non-English/non-Hindi locales `(beta)`. `AppRoot.svelte` sets the root document direction from the selected desktop locale. The residual is desktop RTL layout coverage: `files.css` and `ChannelView.svelte` still contain physical left/right padding, margins, alignment and offsets, and folder navigation animations use fixed `translateX`; `AppRoot.dom.test.ts` has no RTL direction/layout assertion. Source 16 disposition: DRAFT_ISSUE for logical CSS and RTL integration tests only. See [16-i18n-coverage-rtl.md](16-i18n-coverage-rtl.md).
+
+**Progress:** 16/18 sources assessed. Dispositions: DRAFT_ISSUE 10; ALREADY_TRACKED 1; ALREADY_IMPLEMENTED 1; NEEDS_CLARIFICATION 4; pending 17–18 (2). Upstream remains READ-ONLY.
