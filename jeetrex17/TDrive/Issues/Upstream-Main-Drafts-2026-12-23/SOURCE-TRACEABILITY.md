@@ -11,24 +11,28 @@ Source root: `jeetrex17/TDrive/Issues/Community-2026-11-24/` in `silicon-valley-
 | 03 | 03-portable-mode.md | 03-portable-mode.md | DRAFT_ISSUE, provisional |
 | 04 | 04-advanced-settings.md | 04-advanced-settings.md | DRAFT_ISSUE |
 | 05 | 05-transfer-budgets.md | 05-transfer-budgets.md | DRAFT_ISSUE |
-| 06 | 06-upload-concurrency.md | 06-upload-concurrency.md | PENDING |
-| 07 | 07-rate-limits.md | 07-rate-limits.md | PENDING |
-| 08 | 08-multiple-instances.md | 08-multiple-instances.md | PENDING |
-| 09 | 09-windows-streaming-qa.md | 09-windows-streaming-qa.md | PENDING |
+| 06 | 06-upload-concurrency.md | 06-configurable-upload-concurrency.md | DRAFT_ISSUE |
+| 07 | 07-rate-limits.md | 07-rate-limits.md | DRAFT_ISSUE |
+| 08 | 08-multiple-instances.md | 08-multiple-instances.md | ALREADY_IMPLEMENTED |
+| 09 | 09-windows-streaming-qa.md | 09-windows-streaming-qa.md | NEEDS_CLARIFICATION |
 | 10 | 10-winui3-evaluation.md | 10-winui3-evaluation.md | NEEDS_CLARIFICATION |
 | 11 | 11-iconography.md | 11-iconography.md | NEEDS_CLARIFICATION |
-| 12 | 12-i18n-contextual-translations.md | 12-i18n-contextual-translations.md | PENDING |
-| 13 | 13-i18n-shifted-fa-ur.md | 13-i18n-shifted-fa-ur.md | PENDING |
+| 12 | 12-i18n-contextual-translations.md | 12-contextual-translations.md | DRAFT_ISSUE |
+| 13 | 13-i18n-shifted-fa-ur.md | 13-i18n-shifted-fa-ur.md | NEEDS_CLARIFICATION |
 | 14 | 14-i18n-placeholders-plurals.md | 14-i18n-placeholders-plurals.md | DRAFT_ISSUE — boundary-test coverage only |
-| 15 | 15-i18n-brand-names.md | 15-i18n-brand-names.md | PENDING |
-| 16 | 16-i18n-coverage-rtl.md | 16-i18n-coverage-rtl.md | PENDING |
-| 17 | 17-english-byte-formatting.md | 17-english-byte-formatting.md | PENDING |
-| 18 | 18-bounded-memory-encryption.md | 18-bounded-memory-encryption.md | PENDING |
+| 15 | 15-i18n-brand-names.md | 15-i18n-brand-names.md | DRAFT_ISSUE |
+| 16 | 16-i18n-coverage-rtl.md | 16-i18n-coverage-rtl.md | DRAFT_ISSUE |
+| 17 | 17-english-byte-formatting.md | 17-english-byte-formatting.md | ALREADY_IMPLEMENTED |
+| 18 | 18-bounded-memory-encryption.md | 18-bounded-memory-encryption.md | ALREADY_TRACKED |
 
-A row marked PENDING has not received an evidence-backed final disposition. The table is a routing map, not proof of completion.
+All 18 source rows have one evidence-backed primary disposition; source 01 retains its explicitly split direct-file/extractor scope. This is the authoritative outcome map. The detailed evidence ledger below provides supporting code, test, release and issue/PR references.
 
 **Prepared by ChatGPT (OpenAI).**
 
+
+## Detailed evidence and issue/PR overlap ledger
+
+The following entries provide supporting evidence for the authoritative source map above; they do not create additional primary outcomes.
 
 | 06 | `Community-2026-11-24/06-upload-concurrency.md` (blob `a67dfcf14b8a06a2f39ef5e6602aebdc0b9c2133`) | `backend/services/file/service.go`; `upload_control.go`; `upload_concurrency_test.go`; `SettingsWindow.svelte`; `settings-store.ts`; issue #73; PRs #75/#113/#137/#163; v2.4.0 | DRAFT_ISSUE | Existing bounded shared semaphore; no user-facing persisted setting found |
 
