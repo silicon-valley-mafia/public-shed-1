@@ -22,7 +22,7 @@ Upstream snapshot: `jeetrex17/TDrive:master` at `228e94842dc49b5754381ebd92a13f5
 | 14 | Translation placeholders/plurals | DRAFT_ISSUE | High for narrow test-coverage gap; core behavior implemented | `desktop-copy.test.ts` all-locale placeholder parity, 56 connector cases across six locales, CLDR plural tests and pager separation; `desktop-count-copy.ts` uses `Intl.PluralRules` for ru/uk/pl. Missing full plural/pagination boundary matrix and exact semantic connector fixtures. See 14-i18n-placeholders-plurals.md |
 | 15 | TDrive/Telegram brand-name preservation | DRAFT_ISSUE | High for test blind spot; current translated values corrected in 24/24 catalogs | PR #203 merged; case-sensitive source-key predicate misses legacy `Could not eject Tdrive`; narrow test-only draft in 15-i18n-brand-names.md |
 | 16 | Localization coverage and RTL | DRAFT_ISSUE | High for residual RTL CSS/test gap; original context/error translation defects implemented | Context-menu and fixed error copy now localized; beta labels present; AppRoot sets root dir, but desktop files.css/ChannelView retain physical left/right declarations and AppRoot has no RTL layout test. See 16-i18n-coverage-rtl.md |
-| 17 | English byte-formatting consistency | PENDING | Not assessed this run | Inspect formatters and UI surfaces |
+| 17 | English byte-formatting consistency | ALREADY_IMPLEMENTED | High | Shared formatBytes disables grouping for locale output; utils.test.ts asserts 1010 MB both with and without `en`; all named surfaces use shared helper. See 17-english-byte-formatting.md |
 | 18 | Bounded-memory encryption / SSD writes | PENDING | Not assessed this run | Inspect TDE1 streaming, staging, write amplification and tests |
 
 ## Current repository search coverage
