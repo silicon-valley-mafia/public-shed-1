@@ -45,3 +45,6 @@ A row marked PENDING has not received an evidence-backed final disposition. The 
 
 
 | 14 | `Community-2026-11-24/14-i18n-placeholders-plurals.md` (blob `1f29036228fc681e249073c842064d7ba9477832`) | `desktop-copy.test.ts` `10a6efc972a5004729cfebb0a0996481e3625aa6`; `desktop-count-copy.ts` `686b694875ed15a9b2d42aac4e3abfca98a22f95`; plural modules; master HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48`; PR #203 merged; v2.4.0 | DRAFT_ISSUE | Runtime behavior and reported examples implemented; issue limited to untested plural/pagination boundaries and exact semantic connector fixtures. See 14-i18n-placeholders-plurals.md |
+
+
+| 15 | `Community-2026-11-24/15-i18n-brand-names.md` (blob `eedbf458bd0bab4298a81b03c81c53123f2e542b`) | All 24 desktop locale catalogs (see 15-i18n-brand-names.md); `desktop-copy.test.ts` blob `10a6efc972a5004729cfebb0a0996481e3625aa6`; PR #203 merged commit `ae98157108329b9b03a5f8754d3af3b20c21471b`; issue #169 closed; master HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48`; v2.4.0 | DRAFT_ISSUE | All 24 current catalogs preserve canonical translated values; current case-sensitive test skips legacy source key `Could not eject Tdrive`, leaving a narrow regression gap. See 15-i18n-brand-names.md |
