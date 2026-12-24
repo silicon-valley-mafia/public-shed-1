@@ -19,7 +19,7 @@ This directory contains an evidence-based history of fork PRs #1–#19 in [silic
 | #1 | [PR-01/](PR-01/) | 35 | 35 | Complete |
 | #2 | [PR-02/](PR-02/) | 522 | 522 | Complete |
 | #3 | [PR-03/](PR-03/) | 423 | 423 | Complete |
-| #4 | [PR-04/](PR-04/) | 1,079 | 1,079 (1,078 numbered + 1 supplemental) | Complete |
+| #4 | [PR-04/](PR-04/) | 1,090 | 1,090 (1,089 numbered + 1 supplemental) | Commit ledger and deep analysis refreshed through #1089; latest CI aggregate failed/incomplete |
 | #5 | [PR-05/](PR-05/) | 423 | 423 | Complete |
 | #6 | [PR-06/](PR-06/) | 7 | 7 | Complete |
 | #7 | [PR-07/](PR-07/) | 953 | 953 (952 numbered + 1 supplemental) | Complete |
@@ -36,7 +36,8 @@ This directory contains an evidence-based history of fork PRs #1–#19 in [silic
 | #18 | [PR-18/](PR-18/) | 1,075 | 2 incremental (1,075 cumulative) | Incremental docs complete; #1074 exact PR17 tree replay; #1075 new pending-create/hard-delete/Android fixes; CI workflow failure unexplained; do not merge |
 | #19 | [PR-19/](PR-19/) | 2 | 2 | Complete — CI failed |
 
-* PR #4's exact base/head compare reports 1,079 commits ahead. All 1,079 source SHAs are documented by 1,078 numbered records plus the supplemental, unnumbered entry at source compare position #698 (`df4030a98717dab2179ab53fd41edb91af18723b`).
+* PR #4's 2026-12-21 compare snapshot reported 1,079 commits ahead and documented 1,078 numbered records plus the supplemental, unnumbered entry at source compare position #698 (`df4030a98717dab2179ab53fd41edb91af18723b`). The head later advanced; see the 2026-12-24 checkpoint in PROJECT-TRACKER.md and PR-04/analysis/DEEP-ANALYSIS.md.
+* PR #4's current head was rechecked on 2026-12-24: `f5be48ef62bdcb4ee7858ca54431c932405bbdd0`, 1,090 compare commits. Commits #1079–#1089 are documented in the PR-04 ledger; cumulative SHA coverage is 1,090/1,090 (1,089 numbered + 1 supplemental). Exact-head Actions run 51366270480 attempt 2 has aggregate failure; eight job groups passed, WebKit/iOS/macOS were cancelled and Windows Store was skipped. Do not describe it as fully green.
 * PR #7's exact base/head compare reports 953 commits ahead. All 953 source SHAs are documented by 952 numbered records plus the same supplemental source-position #698 entry. Its head remains `e996883b3bc883ed0d43fb16c09762ab19704d5b` (legacy record #952); the supplemental entry preserves all existing record references.
 * PR #8's exact base/head compare reports 956 commits ahead. All 956 source SHAs are documented by 955 numbered records plus the supplemental source-position #698 entry. Its head remains `9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f` (legacy record #955).
 * PR #9's exact base/head compare reports 984 commits ahead; comparing it with PR #8 confirms 28 incremental commits (#957–#984). The PR #9 ledger links to PR #8 for inherited history; all 984/984 cumulative compare SHAs are documented, including PR #8's supplemental source-position #698 entry. PR #9 is closed, unmerged and explicitly `[DO NOT MERGE]`; its final workflow replaces normal CI with screenshot capture and grants `contents: write`. No exact-head Actions run/checks or current scratch screenshot branch were found, so CI/artifact success is unverified.
