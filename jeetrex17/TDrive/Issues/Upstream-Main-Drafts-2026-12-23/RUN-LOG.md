@@ -440,3 +440,15 @@ REPEAT-002 follow-up: :20 SC run `e539d1ec-ef44-8323-b5e3-0c838cc4fee5` has now 
 - Current upstream metadata: default branch `master`, HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48`; latest stable v2.4.0 published 2026-12-06 15:45:57 UTC. Current mainline is newer than the stable release.
 - Read current `AGENTS.md`, `CONTRIBUTING.md`, `TESTING.md`, architecture index and relevant encryption/transfers architecture documents; read community README and destination METHODOLOGY.md. Issue/PR overlap checked for the 18 topics; coverage limitations remain in per-item files where search pagination or runtime evidence was unavailable.
 - No upstream issue, comment, review, branch or code was created or modified. No local Go/frontend tests or physical disk benchmark were run.
+
+
+## Final traceability and overlap correction — 24 December 2026
+
+**Prepared by ChatGPT (OpenAI).**
+
+- Reconciled the authoritative 18-row source map against each per-item file's primary disposition. Corrected source 08 to ALREADY_IMPLEMENTED, source 09 to NEEDS_CLARIFICATION, and source 13 to NEEDS_CLARIFICATION. Corrected canonical outcome-file links for source 06 (`06-configurable-upload-concurrency.md`) and source 12 (`12-contextual-translations.md`); source paths remain the original community filenames. Added an explicit heading distinguishing the detailed evidence ledger from the authoritative outcome map.
+- Verified all 18 per-item files exist and contain the exact attribution `Prepared by ChatGPT (OpenAI)`. Verified the five top-level deliverables exist and contain the attribution. The source map now has exactly 18 primary rows with counts DRAFT_ISSUE 10, ALREADY_TRACKED 2, ALREADY_IMPLEMENTED 2, NEEDS_CLARIFICATION 4, PENDING 0.
+- Updated the scoped completion gate: every source has an evidence-backed outcome or explicit blocker; all deliverables and traceability are present; relevant issue/PR overlap checked as far as accessible; every destination write read back. No claim of exhaustive review of unrelated historical PR discussions or unrun Windows/runtime tests.
+- Source 18 was amended to include upstream PR #220 direct-link import (open at `fffaf4b61478811222048ba5cf700e3bfdf779bf`), which stages downloaded files before the normal upload path and explicitly acknowledges doubled disk use. The path must be included in the existing #206/PR #2/#4 write-path diagnostics; no duplicate setting or issue.
+- Latest verified key blobs: source 18 `7e8cacb4b2d9d73e2d96aee02e1948e2509cbd12`; MASTER-TRACKER `5e926c24088a6945fc118385107a6259ee5619a2`; SOURCE-TRACEABILITY `3673652bafd4a176c84b1705e815a618afebeead`.
+- All source work remains research/drafting only. Upstream `jeetrex17/TDrive` and the community source collection were not modified. No upstream issue, comment, PR, branch, approval or merge was created.
