@@ -173,3 +173,8 @@ The maintained Wails/Svelte frontend currently uses `@lucide/svelte`, has a shar
 ## Source 16 — desktop RTL workspace coverage
 
 **Disposition: DRAFT_ISSUE (narrow residual RTL gap).** The old context-menu and fixed backend-error translation complaints are now implemented: `context-menu.ts` uses `desktopText`/`desktopMenuText`, `errors.ts` uses the fixed error catalog, and `errors.test.ts` checks all non-English error translations and placeholders. Locale options mark non-English/non-Hindi locales beta. `AppRoot.svelte` sets the document `lang`/`dir` from the selected desktop locale. However, `files.css` and `ChannelView.svelte` still contain physical left/right spacing, alignment and offsets; folder navigation animations use fixed `translateX`; and `AppRoot.dom.test.ts` does not assert RTL direction/layout. Draft only a logical-CSS and RTL integration-test follow-up; do not claim the old translation work is still missing. Full evidence/body: [16-i18n-coverage-rtl.md](16-i18n-coverage-rtl.md).
+
+
+## Source 17 — English byte-formatting consistency
+
+**Disposition: ALREADY_IMPLEMENTED — no new upstream issue draft.** `formatBytes` in `frontend/src/utils.ts` explicitly sets `useGrouping: false` for localized output. `utils.test.ts` asserts that 1,010 MiB is rendered as `1010 MB` both with no locale and with `en`. File list, Trash, Activity/transfer and storage views share the helper. Optional non-English decimal-format and cross-surface integration assertions are not present, but the original English regression is directly covered. Evidence: [17-english-byte-formatting.md](17-english-byte-formatting.md).
