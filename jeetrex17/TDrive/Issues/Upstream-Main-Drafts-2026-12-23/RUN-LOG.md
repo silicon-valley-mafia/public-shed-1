@@ -372,3 +372,19 @@ REPEAT-002 follow-up: :20 SC run `e539d1ec-ef44-8323-b5e3-0c838cc4fee5` has now 
 - **Disposition: DRAFT_ISSUE, narrowly limited to regression-test coverage.** No runtime defect reproduced. PR #203 is merged; #169 is broader language support. No duplicate issue identified in reviewed issue listing.
 - Created `14-i18n-placeholders-plurals.md`; tracker updated and read-back verified. Traceability, combined drafts, README and this run log still require persistence/read-back.
 - Sources 01–14 have dispositions; 15–18 remain pending. Next: source 15, TDrive/Telegram brand-name preservation; inspect all desktop locales, source-key variants, fallback paths and test coverage, checking overlap with sources 12/14 and PR #203.
+
+
+## 2026-12-24 07:35 IST — source 15 TDrive/Telegram brand preservation
+
+**Prepared by ChatGPT (OpenAI).**
+
+- Reloaded the live controller hierarchy and all eight due prompts from `silicon-valley-mafia/chatgpt-memory/main`; JOBHUNT-001 and TDRIVE-ISSUES-001 remain ACTIVE.
+- Re-resolved upstream repository metadata and `master`: HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48`, commit 2026-12-23 16:44:58 UTC. Latest stable release v2.4.0 remains published 2026-12-06 15:45:57 UTC. Upstream is READ-ONLY.
+- Fetched and inspected all 24 desktop locale catalogs (all blob SHAs and findings in `15-i18n-brand-names.md`). Current translated values preserve canonical `TDrive` and `Telegram`; the cited historical recasing/Telegramm defects were not reproduced in current values.
+- Read current `desktop-copy.test.ts` blob `10a6efc972a5004729cfebb0a0996481e3625aa6`, PR #203 (merged 2026-11-29 as `ae98157108329b9b03a5f8754d3af3b20c21471b`) and review comment #7251657724; issue #169 is closed. The current case-sensitive `source.includes('TDrive')` test misses legacy key `Could not eject Tdrive`, although its current Indonesian translation is canonical `TDrive`. This is a narrow test-only regression gap.
+- **Source 15 disposition: DRAFT_ISSUE**, limited to case-insensitive brand-token detection and explicit canonical-case assertion for the legacy key. Do not claim a current translated-value defect or propose broad re-localization.
+- Created `15-i18n-brand-names.md` (blob `1279f8a11312b6fb89e18df3930a5e077d13c3d7`). Updated MASTER-TRACKER (blob `06a8a91e8eeb0bd1266d4d319efd57681ad0e00e`), SOURCE-TRACEABILITY (blob `ff813031c4f7ff76203669dd8a2351732ea6f662`), ISSUE-BODY-DRAFTS (blob `57cbbc8be410ff5fdb2ea543dc5c7c54ab38b5f9`) and README (blob `ab1afcb106e375e260f15d8e49baa291b3d68dff`). Each was fetched before writing and independently read back with exact content verification.
+- Sources 01–15 now have dispositions: DRAFT_ISSUE 9; ALREADY_TRACKED 1; ALREADY_IMPLEMENTED 1; NEEDS_CLARIFICATION 4; pending 16–18 (3 items). Next: source 16 localization coverage and RTL.
+- No upstream issue/PR/comment or source code was created or modified. No local test command was run.
+
+**Prepared by ChatGPT (OpenAI).**
