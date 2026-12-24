@@ -15788,6 +15788,9 @@ This append continues from #1078 (aa116db5aac68eb72e04f0a2c99f4c89200811dd). The
 - **Tests / validation:** No tests apply; no doc-link checker was run specifically for this commit.
 - **Follow-up:** No correction to the generic cache wording is present in this suffix.
 
+**Post-commit verification note (2026-12-24):** At PR #4 head f5be48ef62bdcb4ee7858ca54431c932405bbdd0, backend/services/file/url_tools.go defines urlToolFoundCacheTTL = 5 * time.Minute and urlToolMissingCacheTTL = 30 * time.Second (lines 33–36); FindURLTool applies these separately to successful lookups and misses (lines 117–127). The architecture text at docs/architecture/transfers-and-mounts.md line 259 still says only “a 30-second cache”. The implementation is correct as documented above; the remaining defect is stale architecture wording. Suggested source correction: “a five-minute cache for found tools and a 30-second cache for missing tools.” No source-repository file was modified in this audit.
+
+
 ### Commit #1089 — regenerate binding comments for cross-drive queued operations
 
 - **SHA:** [f5be48ef62bdcb4ee7858ca54431c932405bbdd0](https://github.com/silicon-valley-mafia/TDrive/commit/f5be48ef62bdcb4ee7858ca54431c932405bbdd0); **parent:** bc0d925209f2783d7dcc96faa1f693b68a4912e0.

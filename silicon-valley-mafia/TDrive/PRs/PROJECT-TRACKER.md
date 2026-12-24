@@ -1152,5 +1152,35 @@ The sequential documentation pass for PRs #1–#19 is complete. Next, reconcile 
 - Other sequential PR records #1–#18 remain as previously tracked. PR #19 remains outside the original #1–#18 request but is retained in the extended project index.
 - Source silicon-valley-mafia/TDrive remains read-only. All documentation writes target silicon-valley-mafia/public-shed-1, branch main.
 
+## Live PR head verification — 2026-12-24
+
+All 18 requested pull requests were queried directly from GitHub on 2026-12-24. Their live head SHAs and commit counts match the destination documentation inventory after the PR #4 refresh. No additional commit suffix was found on any PR beyond the already documented PR #4 commits #1079–#1089.
+
+| PR | Live commits | Live head SHA | State |
+|---:|---:|---|---|
+| #1 | 35 | 727859742a5fb217bc80ed8018e73d85521413ee | closed, unmerged |
+| #2 | 522 | 192927422396f664a18aa0919a0d433321d1c8d7 | open |
+| #3 | 423 | e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a | open |
+| #4 | 1,090 | f5be48ef62bdcb4ee7858ca54431c932405bbdd0 | open |
+| #5 | 423 | 44fd5662d66da797778df3a58a6f1a14f37856a1 | closed, draft, unmerged |
+| #6 | 7 | f326ed332eb84fd7de4fc7455a11306ffc729b96 | open |
+| #7 | 953 | e996883b3bc883ed0d43fb16c09762ab19704d5b | closed, draft, unmerged |
+| #8 | 956 | 9952dce3f8a3bd1f5d1a43540ac4068ec33ee07f | closed, draft, unmerged |
+| #9 | 984 | b9d4558c4c1b6d01638bd611456678748a78037b | closed, draft, unmerged |
+| #10 | 986 | 6aeea5a3209a571ff5cca5c38dae6ea8cab191cf | closed, draft, unmerged |
+| #11 | 1,027 | 5ab2662eb4eb5c6da78c4ce83b9f194ea3777c06 | closed, draft, unmerged |
+| #12 | 1,029 | 91289dc9c28bfe187a4e9eb3853122d368eb6a2e | closed, draft, unmerged |
+| #13 | 1,074 | 95d6ecf5357d470ea7dd9bf6fdabac5838447794 | closed, draft, unmerged |
+| #14 | 1,072 | f89ace616c49c9fbc02d4aa95fcd1ea9971369d2 | closed, draft, unmerged |
+| #15 | 1,073 | 08abcf76b1a582d35a4cc48b484856b5ab6d4a9d | closed, draft, unmerged |
+| #16 | 1,073 | 0242914400ed5a1b7fcefba01fdf6045995e5dc6 | closed, draft, unmerged |
+| #17 | 1,077 | 47ed560a8bf01ae2cfdd6ddc445c94b84bc83267 | closed, draft, unmerged |
+| #18 | 1,075 | 05b5435378ec766fadf4dbeae2aba6f14f27396f | closed, draft, unmerged |
+
+This is a live metadata/head comparison, not a new per-commit diff audit of all 18 PRs. Since each PR head and commit count matches the recorded inventory, the existing SHA-by-SHA compare audits remain applicable. CI state and merge readiness are separate from documentation completeness. PR #19 is outside the original scope and is not included in this verification table.
+
+Source silicon-valley-mafia/TDrive remains read-only. The audit and tracker are maintained only in silicon-valley-mafia/public-shed-1 on main.
+
+
 
 

@@ -195,7 +195,7 @@ The new suffix adds meaningful importer, resolver, helper-provisioning and cross
 
 ### Remaining follow-up items
 
-1. Correct the helper-tool cache TTL statement in docs/architecture/transfers-and-mounts.md (positive 5 minutes, negative 30 seconds).
+1. Source documentation correction remains pending: at current PR #4 head, backend/services/file/url_tools.go defines a five-minute successful-tool cache and a 30-second missing-tool cache, but docs/architecture/transfers-and-mounts.md line 259 still says “a 30-second cache”. Suggested wording: “a five-minute cache for found tools and a 30-second cache for missing tools.” Source TDrive remains read-only; this correction is recorded, not applied to the source repository.
 2. Recheck or run the cancelled WebKit, iOS and macOS jobs; determine why GitHub marks the aggregate run failed despite successful completed checks.
 3. Run the livenet Drive/X/helper tests separately if live-service compatibility is required.
 4. Review machine-translated Settings strings and the missing helper update workflow.
