@@ -404,3 +404,39 @@ REPEAT-002 follow-up: :20 SC run `e539d1ec-ef44-8323-b5e3-0c838cc4fee5` has now 
 - **Source 16 disposition: DRAFT_ISSUE**, limited to logical CSS and RTL integration/visual tests. The historical context-menu/error-copy complaints are not current defects. No upstream issue/PR/comment or source change was made; no app runtime test was run.
 - Created `16-i18n-coverage-rtl.md` blob `1fdb537170247c0bd0f0d3d40b706ce5f3bfe096`. Updated tracker blob `080075f68d5a1749098fb76a67569ad52f78420f`, traceability blob `ad34b073cb495a11e1056d7c94f4be893680dd75`, issue drafts blob `2ec9cabbe060a8eabf6ea264c2c7ba43228ea0fb`, and README (read-back SHA recorded by the tool). Each changed file was fetched before writing and independently read back with exact content verification.
 - Sources 01–16 now assessed: DRAFT_ISSUE 10; ALREADY_TRACKED 1; ALREADY_IMPLEMENTED 1; NEEDS_CLARIFICATION 4; pending 17–18 (2). Next source 17: English byte-formatting consistency.
+
+
+## 2026-12-24 07:35–07:56 IST — sources 17–18 and final reconciliation
+
+**Prepared by ChatGPT (OpenAI).**
+
+### Source 17 — English byte formatting
+
+- Community source blob: `77ade3a6fe8f0f53f55cefb07c70770139518f38`.
+- Current upstream `master` HEAD: `228e94842dc49b5754381ebd92a13f5a315a3d48`; stable release v2.4.0 (2026-12-06).
+- `backend/crypto` is not involved; the relevant shared helper is `frontend/src/utils.ts` blob `d24b6d01d7c1881c21a25a874b9aad158c1636aa`. It uses `useGrouping:false` when a locale is supplied. `utils.test.ts` blob `23e35ccb2c068f8c4bbbbf2bc3786312563d7edb` asserts the exact `1010 MB` output both with no locale and with `en`.
+- File list, Trash, Activity/transfer and storage surfaces use the same helper. The historical `1,010 MB` vs `1010 MB` mismatch was not reproduced.
+- **Disposition: ALREADY_IMPLEMENTED.** Optional non-English decimal-separator and cross-surface integration tests are a non-blocking coverage note, not a new defect.
+- Created `17-english-byte-formatting.md` blob `0f56a90551a43ff82902ba78d686d673f45568ed`; tracker, traceability, issue drafts and README updated and read-back verified.
+
+### Source 18 — bounded-memory encryption and SSD write amplification
+
+- Community source blob: `77ade3a6fe8f0f53f55cefb07c70770139518f38`.
+- TDE1 `EncryptStream` in current upstream uses a fixed 64 KiB buffer; no whole-file RAM buffer is used.
+- Single-part encrypted uploads write a ciphertext temp through `CreateCacheTemp` so retry can rewind a seekable file. Multipart encrypted uploads stream through `io.Pipe` and stage each seekable part for in-call retry; upstream defaults to the source directory before falling back to cache. The retry wrapper, not the Telegram transport alone, creates the seekability requirement.
+- Encrypted uploads are excluded from the durable resumable journal; do not claim restart-resume support. Mount-write staging is durable recovery state and must not be moved into volatile RAM.
+- Upstream issue #206 remains OPEN; upstream PR #217 is CLOSED unmerged. User-fork PR #2 and combined PR #4 remain OPEN at head `f5be48ef62bdcb4ee7858ca54431c932405bbdd0`. PR #4 includes a custom cache override, large-temp folder, `TDRIVE_CACHE_TRACE` write telemetry, write-path harness and retry/cancel/restart tests. Its current source-local-vs-cache test shows that large-temp-only configuration does not redirect encrypted multipart parts unless cache override is also configured.
+- Related upstream PR #220 is OPEN at head `fffaf4b61478811222048ba5cf700e3bfdf779bf`; direct-link import stages the download then uses normal upload and explicitly acknowledges doubled disk use. Include this path in write-path diagnostics when #206/PR #2 storage settings are integrated.
+- The user's 100 GB/day SSD-write observation is not independently measured. Fork tests measure logical TDrive-managed temp bytes and storage roots, not physical OS/SSD writes.
+- **Disposition: ALREADY_TRACKED.** Do not create a duplicate upstream issue or second cache-path setting. The remaining staging-only configuration and PR #220 diagnostic details belong in existing #206/PR #2/#4 work.
+- Created `18-bounded-memory-encryption.md` blob `7e8cacb4b2d9d73e2d96aee02e1948e2509cbd12`; tracker, traceability, issue drafts and README updated and read-back verified.
+
+### Final reconciliation
+
+- All 18 numbered per-item files exist and independently contain **Prepared by ChatGPT (OpenAI)**.
+- The required README, MASTER-TRACKER, ISSUE-BODY-DRAFTS, SOURCE-TRACEABILITY and RUN-LOG exist. All 18 primary outcomes are mapped exactly once in the tracker; no source remains pending.
+- Current disposition counts: DRAFT_ISSUE 10; ALREADY_TRACKED 2; ALREADY_IMPLEMENTED 2; NEEDS_CLARIFICATION 4; pending 0.
+- All destination writes in this invocation were preceded by a fresh fetch and followed by read-back verification. Upstream `jeetrex17/TDrive` and the community source collection remain READ-ONLY.
+- Current upstream metadata: default branch `master`, HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48`; latest stable v2.4.0 published 2026-12-06 15:45:57 UTC. Current mainline is newer than the stable release.
+- Read current `AGENTS.md`, `CONTRIBUTING.md`, `TESTING.md`, architecture index and relevant encryption/transfers architecture documents; read community README and destination METHODOLOGY.md. Issue/PR overlap checked for the 18 topics; coverage limitations remain in per-item files where search pagination or runtime evidence was unavailable.
+- No upstream issue, comment, review, branch or code was created or modified. No local Go/frontend tests or physical disk benchmark were run.
