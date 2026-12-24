@@ -19,7 +19,7 @@ Source root: `jeetrex17/TDrive/Issues/Community-2026-11-24/` in `silicon-valley-
 | 11 | 11-iconography.md | 11-iconography.md | NEEDS_CLARIFICATION |
 | 12 | 12-i18n-contextual-translations.md | 12-i18n-contextual-translations.md | PENDING |
 | 13 | 13-i18n-shifted-fa-ur.md | 13-i18n-shifted-fa-ur.md | PENDING |
-| 14 | 14-i18n-placeholders-plurals.md | 14-i18n-placeholders-plurals.md | PENDING |
+| 14 | 14-i18n-placeholders-plurals.md | 14-i18n-placeholders-plurals.md | DRAFT_ISSUE — boundary-test coverage only |
 | 15 | 15-i18n-brand-names.md | 15-i18n-brand-names.md | PENDING |
 | 16 | 16-i18n-coverage-rtl.md | 16-i18n-coverage-rtl.md | PENDING |
 | 17 | 17-english-byte-formatting.md | 17-english-byte-formatting.md | PENDING |
@@ -42,3 +42,6 @@ A row marked PENDING has not received an evidence-backed final disposition. The 
 **Prepared by ChatGPT (OpenAI).**
 
 | 13 | `Community-2026-11-24/13-i18n-shifted-fa-ur.md` (blob `7faab3f7829b01f4cd225d25057dbeb2f96eda80`) | Persian/Urdu desktop catalogs (`fa.json` blob `cf854574605c29e1bbcc77c41e211c71b34ecfa9`; `ur.json` blob `79643448591980d804c5c705f370d640990a681c`); `desktop-copy.test.ts` blob `10a6efc972a5004729cfebb0a0996481e3625aa6`; PR #203/review #7251657724; issue #169; master HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48` | NEEDS_CLARIFICATION | Cited samples now map to correct values; structural key/placeholder checks exist, but full semantic catalog audit and qualified-speaker sign-off are not evidenced. |
+
+
+| 14 | `Community-2026-11-24/14-i18n-placeholders-plurals.md` (blob `1f29036228fc681e249073c842064d7ba9477832`) | `desktop-copy.test.ts` `10a6efc972a5004729cfebb0a0996481e3625aa6`; `desktop-count-copy.ts` `686b694875ed15a9b2d42aac4e3abfca98a22f95`; plural modules; master HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48`; PR #203 merged; v2.4.0 | DRAFT_ISSUE | Runtime behavior and reported examples implemented; issue limited to untested plural/pagination boundaries and exact semantic connector fixtures. See 14-i18n-placeholders-plurals.md |
