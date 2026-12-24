@@ -40,7 +40,7 @@ Document every commit in fork PRs #1–#19 with a deep analysis per PR and detai
 | #1 | `727859742a5fb217bc80ed8018e73d85521413ee` | 35 | Complete |
 | #2 | `192927422396f664a18aa0919a0d433321d1c8d7` | 522 | 522/522 diff-audited; complete |
 | #3 | `e82ffb0f10651d8ce1d8fa85951f70ea6d58e92a` | 423 | 423/423 diff-audited; complete |
-| #4 | `aa116db5aac68eb72e04f0a2c99f4c89200811dd` | 1079 | 1,079/1,079 compare SHAs documented (1,078 numbered + 1 supplemental source-position #698 record) |
+| #4 | `f5be48ef62bdcb4ee7858ca54431c932405bbdd0` | 1090 | 1,090/1,090 compare SHAs documented (1,089 numbered + 1 supplemental source-position #698 record); latest CI aggregate failed with WebKit/iOS/macOS cancelled and Windows Store skipped |
 | #5 | `44fd5662d66da797778df3a58a6f1a14f37856a1` | 423 | 423/423 documented; closed, unmerged scratch timing baseline for #3 |
 | #6 | `f326ed332eb84fd7de4fc7455a11306ffc729b96` | 7 | Complete |
 | #7 | `e996883b3bc883ed0d43fb16c09762ab19704d5b` | 953 | 953/953 compare SHAs documented (952 numbered + 1 supplemental source-position #698 record); CI-only mirror |
@@ -1139,5 +1139,18 @@ The sequential documentation pass for PRs #1–#19 is complete. Next, reconcile 
 - Corrected cumulative compare-SHA coverage in commit ledgers and deep analyses: PR #9 984/984; #10 986/986; #11 1,027/1,027; #12 1,029/1,029; #13 1,074/1,074; #14 1,072/1,072; #15 1,073/1,073; #16 1,073/1,073; #17 1,077/1,077; #18 1,075/1,075. PR #19 remains 2/2.
 - Diff-analysis entries and CI conclusions were not re-audited or altered by this inventory reconciliation. Completeness of commit SHA coverage is separate from test/CI success; existing failed, cancelled, unverified and do-not-merge statuses remain unchanged.
 - Source `silicon-valley-mafia/TDrive` remained read-only. Only `silicon-valley-mafia/public-shed-1` branch `main` was modified.
+
+
+## Current checkpoint — 2026-12-24 (PR #4 head refresh)
+
+- PR #4 advanced from aa116db5aac68eb72e04f0a2c99f4c89200811dd to f5be48ef62bdcb4ee7858ca54431c932405bbdd0 on branch integration/pr2-pr3, base master at d1f8b257f2aecebbbc2da542b2f4d17df86d3c24.
+- The base-to-head compare reports 1,090 commits. The new 11-commit linear suffix is documented as #1079–#1089 in PR-04/commits/COMMITS.md; deep analysis is refreshed in PR-04/analysis/DEEP-ANALYSIS.md.
+- Coverage: 1,089 numbered records plus the supplemental source compare-position #698 record for df4030a98717dab2179ab53fd41edb91af18723b, yielding 1,090/1,090 compare SHA coverage. The prior #1078 numbering and legacy references are preserved.
+- Current PR metadata at time checked: open, unmerged, not draft, mergeable; 688 changed files, +94,360/−2,622. This is a point-in-time snapshot, not a permanent PR status.
+- Exact-head Actions run 51366270480, attempt 2, has aggregate conclusion **failure**. Eight job groups passed (Windows/Linux Wails builds, Android arm64, Go/frontend tests, generated bindings, browser contracts, targeted race detector, static/vulnerability analysis); WebKit, iOS and macOS jobs were cancelled; Windows Store sideload was skipped. Do not mark the workflow fully green.
+- Live Google Drive/X/helper-download tests are livenet tagged and were not established as part of the ordinary CI run. PR handover says shared-drive encryption is still not implemented; downloaded helper updates are not managed by the current UI.
+- Other sequential PR records #1–#18 remain as previously tracked. PR #19 remains outside the original #1–#18 request but is retained in the extended project index.
+- Source silicon-valley-mafia/TDrive remains read-only. All documentation writes target silicon-valley-mafia/public-shed-1, branch main.
+
 
 

@@ -162,3 +162,44 @@ No local Go, frontend, race, build or platform tests were run as part of this do
 - **Validation:** No local Go, frontend, race, build, Android or Wails-generation tests were run during this documentation pass. No terminal all-platform CI result for the exact head was independently established.
 
 See ../commits/COMMITS.md for the chronological commit ledger, ../../PROJECT-TRACKER.md for project status, and ../README.md / ../../METHODOLOGY.md for scope and documentation rules.
+
+
+## Current-head update — 2026-12-24 (commits #1079–#1089)
+
+### Head and inventory reconciliation
+
+- The live PR #4 head advanced from aa116db5aac68eb72e04f0a2c99f4c89200811dd to f5be48ef62bdcb4ee7858ca54431c932405bbdd0, branch integration/pr2-pr3, base master at d1f8b257f2aecebbbc2da542b2f4d17df86d3c24.
+- The compare from the prior head to the new head is exactly 11 linear commits (#1079–#1089). Their parent chain is continuous; no merge-base or skipped-commit gap was found.
+- Current PR metadata: open, not merged, not draft, mergeable at time queried; 1,090 commits, 688 changed files, +94,360/−2,622. These are point-in-time values; recheck the PR before any future update.
+- The ledger now contains 1,089 numbered commits plus the previously reconciled supplemental source compare-position #698 record (df4030a98717dab2179ab53fd41edb91af18723b), giving SHA coverage for all 1,090 compare commits.
+
+### What the new suffix changes
+
+- **X media resolution and privacy:** #1079 adds FixTweet for X posts whose photos are not returned by syndication; #1080 adds vxTwitter and cross-resolver variant fallback; #1081 adds an opt-out for third-party mirrors; #1082 moves saved preference synchronisation out of every per-link preflight. The opt-out does not guarantee photo retrieval when syndication refuses the post.
+- **Google Drive folders:** #1081 adds public-folder traversal through Drive's embedded HTML, reuses the archive review picker, preserves folder paths and Google Docs export forms, and refuses acquisition of file IDs not present in the reviewed folder listing. Traversal is explicitly bounded at 1,000 files, 60 folders and depth 10; page reads are 8 MiB/30 seconds; listing cache is two minutes. Private/authenticated folders, unsupported Workspace objects and larger trees are not fully supported. The parser is coupled to undocumented Drive HTML, and displayed file sizes remain unknown until acquisition.
+- **Helper-tool provisioning:** #1083 adds cross-install-location discovery with positive/negative TTLs of five minutes/30 seconds; #1086 adds managed downloads for supported yt-dlp, aria2c and FFmpeg platform combinations; #1087 exposes download and diagnostics in Settings; #1088 documents provenance and limitations. The aria2 release may not publish a digest, tar.xz requires system tar/xz, and downloaded helpers have no automatic update action. The architecture cache sentence introduced by #1088 should be corrected to state the two distinct TTLs.
+- **Cross-drive queue execution:** #1085 decouples queued uploads from the active UI drive using requireUploadDestination, carries the recorded target through retry/import paths and refreshes only the displayed destination drive. The queue is still serial. Local channel-record validation does not prove a fresh remote permission grant. Shared-drive encryption remains unimplemented, as the PR handover comment states.
+- **Binding/docs maintenance:** #1084 adds the missing E2E mock plan, #1088 adds helper-tool docs, and #1089 regenerates stale drive-bound Wails comments. These do not independently introduce production runtime behavior.
+
+### Exact-head CI and artifacts
+
+- Workflow run 51366270480, run number 569, event pull_request, head f5be48ef62bdcb4ee7858ca54431c932405bbdd0, completed with aggregate conclusion **failure** on attempt 2.
+- The attempt-2 jobs observed as successful: Windows Wails build, targeted race detector, Android arm64 build, tests/frontend build, generated bindings, browser frontend contracts, static/vulnerability analysis, and Linux Wails build.
+- WebKit media contracts, iOS build and macOS Wails build were cancelled. Windows Store sideload packaging was skipped. The aggregate workflow result remains failure; no evidence was retrieved that isolates a specific code-check failure beyond those cancellation/skip states, so it must not be called fully green.
+- The PR handover comment links Windows and Android artifacts and an AppImage artifact. It states the Windows package is unsigned and that shared-drive encryption is not implemented; artifact presence is not a substitute for platform validation.
+- The live Drive/X/helper-download checks are livenet tagged and should not be inferred from the ordinary CI matrix.
+
+### Revised overall status
+
+The new suffix adds meaningful importer, resolver, helper-provisioning and cross-drive queue features. The implementation has focused unit/DOM/E2E coverage and multiple successful exact-head CI jobs, but the workflow aggregate is failed and three platform/browser lanes were cancelled. External resolver availability, Drive's undocumented HTML format, helper release asset changes, shared-drive permission revocation and shared-drive encryption remain limitations. The PR is still open/unmerged and is not ready to be labelled fully resolved based only on this audit.
+
+### Remaining follow-up items
+
+1. Correct the helper-tool cache TTL statement in docs/architecture/transfers-and-mounts.md (positive 5 minutes, negative 30 seconds).
+2. Recheck or run the cancelled WebKit, iOS and macOS jobs; determine why GitHub marks the aggregate run failed despite successful completed checks.
+3. Run the livenet Drive/X/helper tests separately if live-service compatibility is required.
+4. Review machine-translated Settings strings and the missing helper update workflow.
+5. Keep shared-drive encryption and the type-to-jump request classified as not implemented.
+6. Recheck PR #4 head/compare before subsequent work.
+
+See ../commits/COMMITS.md for all entries #1079–#1089 and the exact file-level detail.

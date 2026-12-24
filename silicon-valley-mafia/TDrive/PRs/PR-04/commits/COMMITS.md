@@ -15630,3 +15630,176 @@ The numbered commit records below retain their original legacy identifiers. The 
 - **Cons / risks:** The document is a specification only; the feature must not be listed as an implemented capability until code and tests land. Exact repeat-key timing and interaction with accessibility/IME input still need implementation decisions.
 - **Tests / validation:** No tests apply. No local frontend typeahead test or implementation exists in this commit.
 - **Follow-up:** Verify the PR #4 head and compare count. If #1078 is indeed the head, close the 1,079-versus-1,078 numbering discrepancy before updating the tracker and deep-analysis checkpoint.
+
+
+## PR #4 audit extension — commits #1079–#1089 (head f5be48ef, 2026-12-23)
+
+This append continues from #1078 (aa116db5aac68eb72e04f0a2c99f4c89200811dd). The base-to-head compare confirms a linear 11-commit suffix: #1079 is parented by #1078 and each subsequent commit is parented by the immediately prior suffix commit. The live PR count is 1,090. The ledger now has 1,089 numbered records plus the existing supplemental compare-position #698 entry for df4030a98717dab2179ab53fd41edb91af18723b, preserving legacy numbering while covering all 1,090 compare SHAs.
+
+### Commit #1079 — restore X photo resolution through FixTweet when syndication refuses a post
+
+- **SHA:** [a1d438c7adb213fe47e5072a72ea807b5fc93e4e](https://github.com/silicon-valley-mafia/TDrive/commit/a1d438c7adb213fe47e5072a72ea807b5fc93e4e); **parent:** aa116db5aac68eb72e04f0a2c99f4c89200811dd.
+- **Author / committer:** silicon-valley-mafia; both timestamps 2026-12-23 09:08:47 UTC.
+- **Size:** 6 files, +385/−7.
+- **Files:** backend/services/file/url_download.go, url_media.go, new url_media_fixtweet.go, new url_media_fixtweet_test.go, docs/architecture/transfers-and-mounts.md, docs/fork-changes/files/06-link-import-copy-to.md.
+- **Code changes:** Adds FixTweet as an X resolver after X syndication and before yt-dlp. URLDownloader gains a configurable FixTweet endpoint seam; ResolvePlatform tries the resolver using the parsed post ID and routes returned media through the existing normalisation path. FixTweet photos, videos and animated media are adapted to the common media representation so downstream acquisition remains shared. The syndication request also gains browser/embed-context headers to better match the request accepted by the embedded widget. New response handling and resolver tests cover photo-only and mixed media posts, normalised IDs/names/variants, and unavailable/refused responses. Architecture and fork documentation are updated.
+- **Root cause / motivation:** X syndication may refuse a request. In the affected path, yt-dlp was not a substitute for photo retrieval; image-only posts and photos within mixed posts could be omitted.
+- **Status:** **Addressed in code and unit tests for the covered resolver responses; live service availability is not established.** The later exact-head CI Go test job passed, but the real-network X tests are livenet tagged and are not part of ordinary CI.
+- **Classification:** Bug fix; fallback resolver; tests; architecture documentation.
+- **Pros:** Recovers photo content without a separate media download pipeline; central normalisation keeps resolver output consistent; response handling remains bounded.
+- **Cons / risks:** FixTweet is unofficial and can rate-limit, change or disappear. The post identifier is disclosed to a third party. Protected, deleted or otherwise inaccessible posts are not made importable by this fallback.
+- **Tests / validation:** New url_media_fixtweet_test.go; general Go tests passed at final PR head. No live X pass is claimed.
+- **Follow-up:** #1080 adds vxTwitter as another fallback; #1081 adds a preference to disable both third-party X mirrors.
+
+### Commit #1080 — add vxTwitter fallback and handle more Google Drive link variants
+
+- **SHA:** [762eacba3aefcd366bf4640658beb2b4f5a87808](https://github.com/silicon-valley-mafia/TDrive/commit/762eacba3aefcd366bf4640658beb2b4f5a87808); **parent:** a1d438c7adb213fe47e5072a72ea807b5fc93e4e.
+- **Author / committer:** silicon-valley-mafia; both timestamps 2026-12-23 09:48:54 UTC.
+- **Size:** 10 files, +728/−42.
+- **Files:** backend/services/file/url_acquire.go, url_cloud_share.go, url_cloud_share_drive_test.go, url_download.go, url_media.go, url_media_fixtweet_test.go, new url_media_vxtwitter.go, new url_media_vxtwitter_test.go, docs/architecture/transfers-and-mounts.md, docs/fork-changes/files/06-link-import-copy-to.md.
+- **Code changes:** Adds vxTwitter as a further X resolver and normalises its photos/videos/GIF-like media into the common X media model. AcquireMedia can recover a selected X variant when another resolver has different variant IDs: it attempts exact lookup, then matches an alternative by height, then uses the item's default variant when available. Drive URL parsing is broadened for account-prefixed /u/N links, drive.usercontent.google.com download URLs and docs.google.com/uc links. It also handles Drive virus-scan confirmation HTML through bounded parsing and constrained HTTPS/Drive-host targets; quota pages and folder URLs used in a single-file path receive more specific errors.
+- **Root cause / motivation:** Add resilience when syndication and FixTweet do not return usable media, and accept more real-world Drive-generated share/download URLs that the prior parser did not cover.
+- **Status:** **Covered URL/resolver branches are implemented and unit-tested; upstream compatibility remains best-effort.** Drive HTML and third-party resolver responses can change independently of this code.
+- **Classification:** Bug fix; resolver fallback; Google Drive compatibility improvement; regression tests; docs.
+- **Pros:** More fallback options for X; preserves approximate user rendition intent across resolver metadata differences; improves diagnostics and supports more Drive URL forms.
+- **Cons / risks:** vxTwitter is another third-party recipient of the post ID. Height-based variant matching is approximate where codecs/bitrates differ or multiple variants share a height. Drive confirmation handling remains coupled to upstream HTML; accepted redirects and query parameters must remain constrained.
+- **Tests / validation:** Adds vxTwitter tests and extends Drive tests for URL variants, confirmation/quota handling and resolver fallback. Final-head general Go tests passed; no live endpoint guarantee is claimed.
+- **Follow-up:** #1081 adds a Drive folder traversal feature and an X-backup opt-out.
+
+### Commit #1081 — import public Google Drive folders and add an X-backup preference
+
+- **SHA:** [38270f4d9ba571f04195eae66bc7ec42440bf423](https://github.com/silicon-valley-mafia/TDrive/commit/38270f4d9ba571f04195eae66bc7ec42440bf423); **parent:** 762eacba3aefcd366bf4640658beb2b4f5a87808.
+- **Author / committer:** silicon-valley-mafia; both timestamps 2026-12-23 10:32:10 UTC.
+- **Size:** 19 files, +1,044/−24.
+- **Files:** backend/services/file/url_archive.go, url_cloud_share.go, url_cloud_share_drive_test.go, url_download.go, new url_drive_folder.go, new url_drive_folder_test.go, new url_live_test.go (livenet build tag), url_media.go, new url_media_x_backups.go, docs/fork-changes/files/06-link-import-copy-to.md, generated frontend/bindings/TDrive/internal/app/app.ts, frontend/e2e/wails-mock.ts, frontend/src/api/files.ts, frontend/src/modules/import-download-preferences.ts, frontend/src/ui/modals/ArchiveImportPicker.svelte, UrlImportModal.svelte, frontend/src/ui/settings/SettingsWindow.svelte, internal/app/url_archive_import.go, internal/app/url_import_prefetch.go.
+- **Code changes — Drive folders:** A public Google Drive folder link becomes a reviewable archive-style listing, reusing the Internet Archive picker/import flow. New url_drive_folder.go reads the public embeddedfolderview HTML and walks subfolders breadth-first. Bounds are explicit: 1,000 files, 60 folder pages, depth 10, 8 MiB per HTML page and 30 seconds per folder-page request. A visited set avoids loops. The gdrive: identifier distinguishes Drive listings from Internet Archive IDs. It preserves nested paths, sanitises/normalises names, disambiguates collisions with suffixes and maps Google Docs documents/spreadsheets/presentations/drawings to Office/PDF export formats. Unsupported or inaccessible rows are counted as rejected. Unknown file sizes are shown because the listing does not provide dependable sizes; actual size is checked at acquisition. A two-minute process-local cache (maximum eight entries) avoids repeating the traversal for every selected file. Acquisition confirms that the selected file ID is present in the cached folder listing and refuses an unlisted ID as a changed archive. Files then go through the existing Drive file downloader and policy path. History source URLs are generated for Drive files.
+- **Code changes — X preference:** Adds backend SetURLImportXBackups state, default enabled, controlling only FixTweet and vxTwitter. Settings > Imports exposes “Use backup services for X posts”; localStorage persists the selection and the frontend sends it to the backend. Turning it off skips those two third-party services but leaves X syndication and yt-dlp enabled. Bindings, API mocks, preference module and import UI are updated.
+- **Root cause / motivation:** Drive folders were not importable as a navigable tree; users needed to select files while preserving folder structure. The two X mirrors improve coverage but disclose post IDs to external services, so users need an opt-out.
+- **Status:** **Feature implemented with explicit limitations.** Unit tests cover folder parsing, nested paths, duplicate names, Google Docs mapping, private/empty folders, invalid identifiers, stale/unlisted file refusal and X-backup toggle behavior. The live Drive/X test file is livenet tagged; it is not proven to have run in CI.
+- **Classification:** New feature; importer extension; privacy preference; tests; UI/API/binding integration.
+- **Pros:** Reuses the existing review flow; preserves hierarchy; bounds untrusted page traversal; refuses a file not present in the reviewed folder; gives users a third-party resolver opt-out.
+- **Cons / risks:** Embedded Drive HTML is an undocumented upstream format parsed with regular expressions. Private/authenticated folders and unsupported Workspace objects are not covered. File/folder/depth caps intentionally truncate very large trees. Unknown sizes weaken the preflight space estimate. The two-minute cache permits a short stale-membership window. With X backups disabled, a photo-only post may still fail if syndication refuses it because the stated yt-dlp fallback is not a photo resolver.
+- **Tests / validation:** url_drive_folder_test.go, TestXBackupsSettingSkipsFixTweetAndVxTwitter, and livenet tests for live Drive/X. Only ordinary unit/build checks in the final CI run are claimed.
+- **Follow-up:** #1082 removes a per-preflight setting round trip; #1088 updates fork documentation.
+
+### Commit #1082 — synchronise the X-backup setting at startup instead of every preflight
+
+- **SHA:** [159b23209678b59e3788e2bb276893f6009e4b57](https://github.com/silicon-valley-mafia/TDrive/commit/159b23209678b59e3788e2bb276893f6009e4b57); **parent:** 38270f4d9ba571f04195eae66bc7ec42440bf423.
+- **Author:** silicon-valley-mafia — 2026-12-23 10:38:49 UTC. **Committer:** silicon-valley-mafia — 2026-12-23 10:42:24 UTC.
+- **Size:** 3 files, +10/−7.
+- **Files:** generated frontend/bindings/TDrive/internal/app/app.ts, frontend/src/modules/import-download-preferences.ts, frontend/src/ui/modals/UrlImportModal.svelte.
+- **Code changes:** Removes the awaited applyImportXBackups() call from each URL import preflight. The preference module reads tdrive.import-x-backups.v1 at startup and sends a backend update immediately only when the saved value is explicitly off, because backend default is enabled. User toggles continue to update the backend. The generated binding comment is refreshed to describe gdrive: entries as supported by the archive-file import method.
+- **Root cause / motivation:** #1081 added an avoidable backend round trip to every preflight and could delay link review.
+- **Status:** **Per-preflight wait removed in source.** Saved-off state is restored at module startup and toggle changes remain wired; this commit adds no dedicated regression test.
+- **Classification:** Performance/flow improvement; preflight bug fix; generated-comment maintenance.
+- **Pros:** Removes an unnecessary async dependency from link review.
+- **Cons / risks:** Assumes backend default remains enabled. Startup uses a fire-and-forget update for saved-off state, so unusual import-before-initialisation ordering could race.
+- **Tests / validation:** No new tests in this commit; final-head frontend and generated-binding jobs passed.
+- **Follow-up:** Direct correction to the preflight wait added in #1081.
+
+### Commit #1083 — discover already-installed yt-dlp, aria2c and FFmpeg
+
+- **SHA:** [cd0858b5f02571153d91c815132aec861478cff6](https://github.com/silicon-valley-mafia/TDrive/commit/cd0858b5f02571153d91c815132aec861478cff6); **parent:** 159b23209678b59e3788e2bb276893f6009e4b57.
+- **Author / committer:** silicon-valley-mafia; both timestamps 2026-12-23 11:11:14 UTC.
+- **Size:** 13 files, +712/−79.
+- **Files:** backend/services/file/url_live_test.go, url_tools.go, new url_tools_locate.go, new url_tools_locate_test.go, new url_tools_path_other.go, new url_tools_path_windows.go, new url_tools_path_windows_test.go, docs/fork-changes/files/06-link-import-copy-to.md, generated frontend/bindings/TDrive/backend/services/file/models.ts, frontend/src/api.media.test.ts, frontend/src/api/files.ts, frontend/src/ui/settings/SettingsWindow.svelte, frontend/src/ui/settings/settings-window.dom.test.ts.
+- **Code changes:** Introduces ordered helper discovery with source attribution: explicit TDRIVE_*_PATH override; PATH captured at TDrive start; current/saved system PATH; known app-adjacent and package-manager locations (winget, Scoop, Chocolatey, pip/pipx, Homebrew, MacPorts, Snap); later extended by #1086 with TDrive's managed tools directory. Windows lookup reads user/machine PATH from registry; non-Windows lookup handles macOS /etc/paths and /etc/paths.d plus known directories. Platform-specific executable names are supported. Status includes absolute path and source for Settings. The initial executable/version probe timeout rises to 20 seconds. Positive lookups cache for five minutes and misses for 30 seconds.
+- **Root cause / motivation:** Desktop GUI apps can retain a stale PATH after the user installs a helper or can miss package-manager-specific install directories; short version probes can time out on first execution of a standalone tool.
+- **Status:** **Lookup gaps represented by supported path sources are addressed and unit-tested; arbitrary custom layouts are not guaranteed.** The real-host tool test is livenet tagged.
+- **Classification:** Bug fix; environment/tool discovery; diagnostics UI; tests; docs.
+- **Pros:** Finds existing tools before asking to download or reinstall; preserves explicit/user-installed precedence; gives actionable location diagnostics.
+- **Cons / risks:** Hard-coded installer directories and binary naming conventions drift. Positive cache can be stale for five minutes. A 20-second version probe increases worst-case lookup time.
+- **Tests / validation:** New locator and Windows path tests; API and Settings DOM tests; separate live-host test not counted as CI.
+- **Follow-up:** #1086 adds TDrive-managed download as the final lookup source.
+
+### Commit #1084 — add URLImportTools default response to the E2E Wails mock
+
+- **SHA:** [9127ddb01d29d24417a7b1d4c8c7f9cdd60bef62](https://github.com/silicon-valley-mafia/TDrive/commit/9127ddb01d29d24417a7b1d4c8c7f9cdd60bef62); **parent:** cd0858b5f02571153d91c815132aec861478cff6.
+- **Author / committer:** silicon-valley-mafia; both timestamps 2026-12-23 11:29:28 UTC.
+- **Size:** 1 file, +2/−0.
+- **Files:** frontend/e2e/wails-mock.ts.
+- **Code changes:** Adds URLImportTools to DEFAULT_METHODS with a resolved empty-array response. The Settings > Imports UI now queries this binding when shown; the browser mock needs an explicit deterministic result.
+- **Root cause / motivation:** #1083 added a backend query but did not add its default mock behavior.
+- **Status:** **Test-harness omission fixed; production behavior unchanged.**
+- **Classification:** E2E test infrastructure fix.
+- **Pros:** Prevents a Settings browser test from depending on an unconfigured Wails invocation.
+- **Cons / risks:** Empty-array default does not exercise installed/missing tool combinations; those tests must override it with representative status payloads.
+- **Tests / validation:** Final Browser frontend contracts job passed; this commit adds no new assertion by itself.
+- **Follow-up:** #1087 adds the mock for the actual download action.
+
+### Commit #1085 — run queued uploads in their target drive while another drive is open
+
+- **SHA:** [faa66f4d6feaa75585c19ba8f8b867106190060f](https://github.com/silicon-valley-mafia/TDrive/commit/faa66f4d6feaa75585c19ba8f8b867106190060f); **parent:** 9127ddb01d29d24417a7b1d4c8c7f9cdd60bef62.
+- **Author:** silicon-valley-mafia — 2026-12-23 13:01:36 UTC. **Committer:** silicon-valley-mafia — 2026-12-23 13:37:42 UTC.
+- **Size:** 48 files, +281/−207.
+- **Files:** docs/architecture/transfers-and-mounts.md; frontend/e2e/upload-queue.spec.ts; frontend/src/modules/transfers.dom.test.ts, transfers.retry.dom.test.ts, transfers.ts, upload-queue.test.ts, upload-queue.ts; 24 desktop locale catalogs (ar, bn, de, es, fa, fr, he, hi, id, it, ja, ko, nl, pl, pt-BR, pt-PT, ru, th, tr, uk, ur, vi, zh-CN, zh-TW); frontend/src/ui/mobile/TransfersTab.svelte, ui/modals/SelectedUploadFiles.svelte, ui/notifications/ActivityDetails.svelte, ActivityView.svelte, NotifBell.svelte, QueuedUploadRow.svelte, activity-model.test.ts, activity-model.ts, activity-view.dom.test.ts, notif-panel-a11y.dom.test.ts; internal/app/app.go, import_retry.go, new upload_destination.go, upload_queue_test.go, url_archive_import.go, url_import_prefetch.go, url_telegram_post.go.
+- **Code changes — backend:** Adds requireUploadDestination(channelID), rejecting zero/unknown IDs and personal-drive IDs that do not match the account's real My Drive while accepting known shared-drive records. Applies it to upload/import/retry/playlist/Archive/prefetch/Telegram-post entry points. Destination validation is decoupled from ActiveChannelID().
+- **Code changes — frontend:** Queue eligibility no longer depends on the currently open drive; queued batches retain their own drive and folder destination and run serially when flow/selection gates permit. A running upload no longer blocks switching the visible drive in an import review. Retry reconstructs the original drive/folder. File-list refresh is performed only if the transfer's destination is the currently displayed drive. Activity and notification UI remove the prior “Paused until [drive] is open” state and “Open drive” button; strings and 24 catalogs are updated.
+- **Root cause / motivation:** Previously both queue logic and backend checks tied execution to the active UI drive, so navigating to another drive could stall a valid queued operation even though the request already recorded its destination.
+- **Status:** **Active-drive gating is removed in source with backend/frontend regression coverage.** TestQueuedUploadRunsInItsDriveWhileAnotherDriveIsOpen verifies upload destination while another drive remains open; TestQueuedUploadRefusesADriveTheAccountCannotWrite verifies invalid destinations fail before sending. Queue/retry/notification tests were updated. Final-head Go/frontend/race/browser checks passed.
+- **Classification:** New queue capability; bug fix; backend validation; UI/notification behavior; localization; tests.
+- **Pros:** Queue execution is independent of navigation; retries preserve original destination; changing visible drive cannot redirect the upload; file refresh is scoped correctly.
+- **Cons / risks:** The helper validates local drive records and kind, not a fresh remote membership/authorization grant; revoked permissions can still fail at the service/API. Every upload/import entry point must carry the intended destination. Queue remains serial rather than parallel. The inactive target's file list is not immediately refreshed while that drive is closed.
+- **Tests / validation:** Backend queue tests, frontend unit/DOM tests, E2E queue behavior and notification accessibility tests; final-head relevant CI jobs passed. The PR handover comment still notes shared-drive encryption as not implemented; this commit does not implement it.
+- **Follow-up:** #1089 regenerates binding comments to match the new drive-bound semantics.
+
+### Commit #1086 — download missing link-import helpers from official release sources
+
+- **SHA:** [1925c91659b15c8efa8543019a2e7206eb5b1f30](https://github.com/silicon-valley-mafia/TDrive/commit/1925c91659b15c8efa8543019a2e7206eb5b1f30); **parent:** faa66f4d6feaa75585c19ba8f8b867106190060f.
+- **Author:** silicon-valley-mafia — 2026-12-23 12:54:57 UTC. **Committer:** silicon-valley-mafia — 2026-12-23 13:37:52 UTC.
+- **Size:** 7 files, +1,021/−3.
+- **Files:** backend/services/file/url_live_test.go, url_tools.go, new url_tools_download.go, new url_tools_download_test.go, url_tools_locate.go, url_tools_locate_test.go, internal/app/app.go.
+- **Code changes:** Adds DownloadURLImportTools. yt-dlp downloads use platform-specific official release assets and SHA2-256SUMS; aria2 is downloaded for supported Windows builds via GitHub release metadata and uses GitHub's asset digest when available; FFmpeg uses BtbN GPL builds for supported Windows/Linux architectures and checksums.sha256. macOS unsupported tool paths return package-manager/pip install instructions. Downloaded tools go under the per-user TDrive tools directory and are discovered only after existing overrides/PATH/install folders. The implementation enforces HTTPS redirect policy, bounded metadata, a 400 MiB cap, a 60-second idle/no-data timeout, SHA-256 verification when a digest is published, temporary staging, selective zip/tar.xz extraction, executable mode and final rename; a mutex serialises download flows. URLToolStatus gains a user-facing message.
+- **Root cause / motivation:** Link-import functionality depended on optional helpers that users had to install manually; this adds an in-app bootstrap route for missing tools.
+- **Status:** **Download path and supported platform plans are implemented and unit-tested.** Live downloads are separately tagged livenet; final-head ordinary Go CI does not prove current upstream asset naming or live host availability.
+- **Classification:** New feature; dependency/bootstrap management; network/integrity hardening; tests.
+- **Pros:** Installs only missing helpers, keeps user-installed precedence, validates checksums where available, bounds large/stalled transfers and avoids exposing partial executable files.
+- **Cons / risks:** Upstream asset names can change. aria2 may not publish a digest; absent a digest, HTTPS from GitHub is the trust boundary, not independent checksum verification. Linux tar.xz extraction depends on system tar/xz. Downloaded tools are not automatically updated. BtbN FFmpeg GPL build distribution/licensing must remain in release-policy review.
+- **Tests / validation:** Tests cover checksum success/failure, zip/tar extraction, aria2 release metadata/digest cases, foreign-host rejection, platform hints, stalled transfer cleanup, lookup precedence and missing-only download. Live download test is livenet, not claimed as CI-run.
+- **Follow-up:** #1087 exposes the function in Settings; #1088 documents it.
+
+### Commit #1087 — add the helper-tool download action to Settings > Imports
+
+- **SHA:** [850e3608688146b4c174f173d44b219e5e27c005](https://github.com/silicon-valley-mafia/TDrive/commit/850e3608688146b4c174f173d44b219e5e27c005); **parent:** 1925c91659b15c8efa8543019a2e7206eb5b1f30.
+- **Author:** silicon-valley-mafia — 2026-12-23 13:01:15 UTC. **Committer:** silicon-valley-mafia — 2026-12-23 13:38:18 UTC.
+- **Size:** 31 files, +176/−14.
+- **Files:** generated frontend/bindings/TDrive/backend/services/file/models.ts and internal/app/app.ts; frontend/e2e/wails-mock.ts; frontend/src/api.media.test.ts, frontend/src/api/files.ts; 24 desktop locale catalogs (ar, bn, de, es, fa, fr, he, hi, id, it, ja, ko, nl, pl, pt-BR, pt-PT, ru, th, tr, uk, ur, vi, zh-CN, zh-TW); frontend/src/ui/settings/SettingsWindow.svelte, settings-window.dom.test.ts.
+- **Code changes:** Adds generated DownloadURLImportTools binding and URLToolStatus.message; refactors API parsing into parseURLImportTools() and adds downloadURLImportTools(). Settings shows installed tool version/source/path and a message when missing. A desktop-only download action appears only if at least one tool is missing; busy state prevents duplicate clicks, button text changes during download, status is refreshed afterward, and errors are displayed accessibly. Existing Check again remains. E2E mock and API/DOM tests are updated; locale strings are added.
+- **Root cause / motivation:** #1086 added a backend capability without a user-facing entry point or clear per-tool failure reporting.
+- **Status:** **UI and API integration implemented.** Final generated-binding, frontend tests/build and browser-contract jobs passed. A PR handover comment explicitly says strings are machine-translated; no download/update action exists for already installed/downloaded copies.
+- **Classification:** New UI feature; API/binding integration; diagnostics/error display; localization; tests.
+- **Pros:** Discoverable workflow, visible tool provenance, actionable errors and request de-duplication.
+- **Cons / risks:** Machine-translated strings need review. Existing downloaded binaries are not updated by the UI. Backend error messages must remain bounded and redacted.
+- **Tests / validation:** API response tests, Settings DOM tests and E2E mock update; final-head relevant CI passed.
+- **Follow-up:** #1088 documents supported assets and limitations.
+
+### Commit #1088 — document helper-tool download and lookup behavior
+
+- **SHA:** [bc0d925209f2783d7dcc96faa1f693b68a4912e0](https://github.com/silicon-valley-mafia/TDrive/commit/bc0d925209f2783d7dcc96faa1f693b68a4912e0); **parent:** 850e3608688146b4c174f173d44b219e5e27c005.
+- **Author:** silicon-valley-mafia — 2026-12-23 13:01:26 UTC. **Committer:** silicon-valley-mafia — 2026-12-23 13:38:24 UTC.
+- **Size:** 4 files, +24/−3.
+- **Files:** docs/architecture/transfers-and-mounts.md, docs/fork-changes/files/06-link-import-copy-to.md, docs/fork-changes/files/07-internal-app.md, docs/fork-changes/files/08-frontend-bindings-e2e-api-i18n.md.
+- **Code changes:** Adds DownloadURLImportTools, the per-user tools folder, upstream release/checksum sources, archive extraction, limits and UI/API binding to architecture and per-file documentation. It explicitly notes aria2 checksum variability and the lack of auto-update behavior.
+- **Root cause / motivation:** The new download feature spans backend service code, a bound App method and Settings UI; the existing fork docs did not capture its security and maintenance boundaries.
+- **Status:** **Documentation-only; no runtime change.** One architecture statement says helper lookup has a generic 30-second cache, while #1083's implementation differentiates five-minute positive cache from 30-second negative cache. This is a documentation accuracy defect.
+- **Classification:** Documentation; architecture/per-file inventory update.
+- **Pros:** Records asset provenance, supported platforms, checksum handling and operational limitations.
+- **Cons / risks:** Cache TTL wording should be corrected; release sources remain mutable upstream contracts and docs can become stale.
+- **Tests / validation:** No tests apply; no doc-link checker was run specifically for this commit.
+- **Follow-up:** No correction to the generic cache wording is present in this suffix.
+
+### Commit #1089 — regenerate binding comments for cross-drive queued operations
+
+- **SHA:** [f5be48ef62bdcb4ee7858ca54431c932405bbdd0](https://github.com/silicon-valley-mafia/TDrive/commit/f5be48ef62bdcb4ee7858ca54431c932405bbdd0); **parent:** bc0d925209f2783d7dcc96faa1f693b68a4912e0.
+- **Author / committer:** silicon-valley-mafia; both timestamps 2026-12-23 15:15:36 UTC.
+- **Size:** 1 file, +4/−3.
+- **Files:** frontend/bindings/TDrive/internal/app/app.ts.
+- **Code changes:** Regenerates comments for CreateFolderForDrive and ImportPathsForDrive: folder creation and waiting imports remain bound to their original drive whichever drive is open. Callable signatures and binding IDs remain unchanged; no production logic changes.
+- **Root cause / motivation:** #1085 changed drive-target execution semantics but generated binding comments still described the previous active-drive restriction.
+- **Status:** **Comment/documentation drift fixed; no runtime behavior change.** The final-head Generated bindings job passed.
+- **Classification:** Generated binding maintenance; comment-only change.
+- **Pros:** Prevents callers from following stale comments and incorrectly gating uploads on current navigation.
+- **Cons / risks:** Comments do not enforce behavior; the guarantee still depends on backend destination validation and frontend queue plumbing introduced in #1085.
+- **Tests / validation:** No test code changed; exact-head Generated bindings job passed.
+- **Follow-up:** This is the last commit observed at the current PR #4 head on 2026-12-24; recheck before further additions.
+
