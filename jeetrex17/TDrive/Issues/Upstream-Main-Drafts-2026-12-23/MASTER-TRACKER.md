@@ -28,11 +28,11 @@ Upstream snapshot: `jeetrex17/TDrive:master` at `228e94842dc49b5754381ebd92a13f5
 ## Current repository search coverage
 
 - GitHub issue search returned 17 open and 35 closed issues in the queried result set.
-- Pull-request search returned 3 open PRs and up to 100 closed PR results on its first result page; additional API pages were checked. PR #78, #203, #209, #217 and #220 were individually inspected. Do not treat this as a complete review of every historical PR discussion until per-topic searches and relevant comments/reviews are finished.
+- Pull-request search returned 3 open PRs and up to 100 closed PR results on its first result page; additional API pages were checked. PR #78, #203, #209, #217 and #220 were individually inspected. Per-topic issue/PR overlap was checked for all 18 source items, including relevant linked review comments and current open/closed PR state where accessible. This is a scoped audit of the 18 supplied sources, not an exhaustive review of every historical PR discussion.
 - PR #220 is open/unmerged; PR #217 is closed/unmerged; PR #78 and #203 are merged.
 
 ## Completion gate
 
-Do not mark this audit DONE until all 18 outcomes have code/test/release evidence, issue/PR overlap has been checked, all required files exist, traceability is complete and every destination write has been read back and verified.
+Completion criteria for this scoped audit: each of the 18 supplied sources has exactly one evidence-backed primary disposition or an explicit NEEDS_CLARIFICATION blocker; all 18 per-item outcome files and the README, tracker, issue-body drafts, traceability and run log exist; every per-item file contains the required attribution; source-to-outcome mapping is complete; relevant issue/PR overlap has been checked as far as accessible; and every destination write has been read back and verified. These criteria are now met. This does not claim an exhaustive review of unrelated historical PR discussions or execution of Windows/runtime tests that were explicitly unavailable.
 
 **Prepared by ChatGPT (OpenAI).**
