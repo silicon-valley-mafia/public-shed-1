@@ -89,3 +89,10 @@ The remaining action belongs in the existing PR #4 work: decide whether large-te
 - Measure component bytes and storage location; distinguish logical staged bytes from actual physical SSD writes.
 
 No upstream issue/PR/comment or source code was created or modified. No local Go tests or physical-disk benchmark was run.
+
+
+## Related upstream PR #220 — direct-link import staging
+
+PR [#220 — Import files from direct download links](https://github.com/jeetrex17/TDrive/pull/220) is OPEN at head `fffaf4b61478811222048ba5cf700e3bfdf779bf` (updated 2026-12-23 12:36:56 UTC). It downloads direct HTTP(S)/Google Drive file links into the existing upload staging folder, then passes the staged file to the normal upload pipeline; completed copies are removed after send, cancellation removes partial copies, and startup cleanup removes leftovers on desktop. Its description explicitly acknowledges that this flow doubles disk use and waiting compared with an already-local source file. It has no related upstream issue.
+
+This is an additional staging path to include in write-path diagnostics, not a reason to create a second cache setting or duplicate upload pipeline. When #206/cache-storage work is integrated, verify that the direct-import download temp and subsequent encrypted upload temp/parts all honor the selected cache/large-temp policy. The fork PR #4 write-path harness should include direct-import download bytes plus subsequent upload staging, and should distinguish those logical writes from physical OS/SSD writes. PR #220 is not merged and is not part of current upstream master.
