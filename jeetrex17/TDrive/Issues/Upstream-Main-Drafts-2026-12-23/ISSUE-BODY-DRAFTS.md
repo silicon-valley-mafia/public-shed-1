@@ -163,3 +163,8 @@ The maintained Wails/Svelte frontend currently uses `@lucide/svelte`, has a shar
 ## Source 14 — Localization boundary-test coverage
 
 **Disposition: DRAFT_ISSUE (narrow test-only scope).** Mainline already has all-locale placeholder parity, fixtures for the 56 connector defects across six locales, CLDR `Intl.PluralRules` count selection for Russian/Ukrainian/Polish, and all-locale pager range/total separation. Remaining gaps: plural boundaries (0/11/21/101 and fractional values), first/middle/final and empty/single/large pagination cases, and exact semantic connector expectations. Do not propose reimplementing existing runtime behavior. Full evidence and proposed body: [14-i18n-placeholders-plurals.md](14-i18n-placeholders-plurals.md).
+
+
+## Source 15 — TDrive/Telegram brand-name casing
+
+**Disposition: DRAFT_ISSUE (narrow test-only gap).** All 24 current desktop catalogs inspected on `master` preserve the exact translated brand spellings; no current translation defect was reproduced. PR #203 merged and the current test checks product names, but its case-sensitive `source.includes('TDrive')` predicate skips the legacy source key `Could not eject Tdrive`. Add a case-insensitive source-token detector and an explicit regression assertion that the translated value remains canonical `TDrive`. Telegram preservation is already checked for exact-case source keys. Do not claim the historical 22/24 defects persist or propose a localization rewrite. Full evidence and proposed body: [15-i18n-brand-names.md](15-i18n-brand-names.md).
