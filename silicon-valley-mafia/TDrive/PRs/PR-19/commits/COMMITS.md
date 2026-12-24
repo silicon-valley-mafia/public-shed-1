@@ -2,8 +2,8 @@
 
 - **Source PR:** https://github.com/silicon-valley-mafia/TDrive/pull/19
 - **Title:** [CI only] [DO NOT MERGE] Import files from direct download links
-- **Base/head:** master at d1f8b257f2aecebbbc2da542b2f4d17df86d3c24 → feat/import-from-link at f9c7b5989d22b615632d12f2865995bd5a182177.
-- **Inventory:** 2 commits, independently confirmed by the exact base-to-head compare (2 ahead, 0 behind). PR metadata reports 22 files, +1,246/−8.
+- **Base/head:** master at d1f8b257f2aecebbbc2da542b2f4d17df86d3c24 → feat/import-from-link at fffaf4b61478811222048ba5cf700e3bfdf779bf.
+- **Inventory:** 3 commits, independently confirmed by the exact base-to-head compare (3 ahead, 0 behind). PR metadata reports 24 files, +1,589/−8.
 - **PR state:** Closed, unmerged and draft. PR body says this was a CI check for the upstream link-import PR and explicitly says “Do not merge; closed after CI.”
 - **Upstream context:** The Actions run associates this head with jeetrex17/TDrive#220, an open upstream feature PR titled “Import files from direct download links.” That upstream description explains the end-user goal: accept up to 100 direct HTTP(S) links, download each into TDrive staging, then use the ordinary upload path.
 
@@ -44,7 +44,26 @@
 - **Tests / validation:** The exact-head Actions run 50582032886 reports the Generated bindings job as successful. The overall workflow is nevertheless failed because the Static and vulnerability analysis job's govulncheck step failed; see the PR #19 deep analysis. No local generator run was performed in this documentation task.
 - **Follow-up:** Review/fix the toolchain vulnerability findings in the appropriate Go toolchain/dependency change. Do not treat this generated-binding correction as resolving those advisories.
 
-## CI evidence at PR #19 head
+## Commit #3 — support public Google Drive file links
+
+- **SHA:** [fffaf4b61478811222048ba5cf700e3bfdf779bf](https://github.com/silicon-valley-mafia/TDrive/commit/fffaf4b61478811222048ba5cf700e3bfdf779bf)
+- **Parent:** f9c7b5989d22b615632d12f2865995bd5a182177.
+- **Message:** fix: download public Google Drive file links
+- **Author/committer/date:** silicon-valley-mafia; 2026-12-23 12:05:09 UTC.
+- **Diff size:** 5 files, +350/−7.
+- **Files changed:** `docs/architecture/transfers-and-mounts.md`; `frontend/src/ui/modals/LinkImportModal.svelte`; `internal/app/link_import.go`; new `internal/app/link_import_drive.go`; new `internal/app/link_import_drive_test.go`.
+- **Code changes — URL recognition and rewrite:** Adds `googleDriveLink` to recognize common public-file URL forms: `drive.google.com/file/d/<id>`, account-prefixed `/file/u/0/d/<id>` and `/u/1/file/d/<id>` variants, `open?id=`, `uc?id=`, and `drive.usercontent.google.com/download?id=`; it also handles the corresponding `/u/<n>/` and Workspace `/a/<domain>/` prefixes. File IDs must match a bounded alphanumeric/underscore/hyphen pattern. The helper rewrites accepted links to `https://drive.usercontent.google.com/download` with `id`, `export=download` and `confirm=t`, and carries selected safe query parameters including `resourcekey`.
+- **Code changes — preview/virus-scan page handling:** The existing downloader now routes requests through a small `get` helper. For a recognized Drive link whose successful response is still HTML, it reads at most 512 KiB, detects quota text, parses Drive's `download-form` or `uc-download-link`, resolves the target relative to the response URL, and allows the extracted action/link only on the expected HTTPS Drive download hosts (with the configured test host exception). It copies the form's named input values into the next GET and follows this confirmation target once. A subsequent HTML response is reported as a private/unavailable file rather than saved as a file.
+- **Code changes — explicit errors and UI/docs:** Drive folder URLs receive a specific folder-link error; 401/403/404 responses and non-download/private HTML receive an “Anyone with the link” sharing message; recognized quota-page phrases receive a retry-later message. The modal subtitle now tells users that public Google Drive file links are supported. Architecture documentation describes the supported URL forms and the one-time scan-page flow.
+- **Root cause / motivation:** A public Drive share URL opens a preview page rather than a raw file response. The original direct-link downloader correctly rejected that HTML response, so users could not import a public Drive share link. This commit adds a Drive-specific translation/confirmation step before the existing staging and upload path.
+- **Status:** **Incremental compatibility fix implemented; PR remains a CI-only, closed, unmerged draft.** It extends the direct-link feature to common public Drive file links; it does not change the established staging or normal upload path and does not imply that the branch was merged into `master`.
+- **Classification:** Provider-specific URL resolver; native HTTP download integration; preview-page parser; error/UX refinement; tests and architecture documentation.
+- **Pros:** Supports several common public Drive file-share URL shapes; preserves `resourcekey`; handles Drive's virus-scan confirmation once; distinguishes folder, quota and private-file cases; constrains the explicit form-action/link target to Drive hosts; uses local HTTP test servers to verify the confirmation and file bytes without depending on live Drive.
+- **Cons / risks / unaddressed cases:** The parser depends on Drive's HTML structure and English quota-page phrases; layout or localization changes can turn a recognized public file into a generic private/unavailable error. Only the first 512 KiB of the HTML page is examined. 401/403/404 are classified as private before the response body is inspected, so an HTTP-error quota page may not get the quota-specific message. The extracted form target is host-checked, but the shared `http.Client` redirect callback still validates only HTTP(S) scheme and redirect count; subsequent redirects are not restricted to Drive hosts. The pre-existing downloader also still lacks a private/loopback/link-local destination filter or DNS/IP rebinding defense, and the batch still has no aggregate-byte/disk-space budget. Native Google Docs editor URLs and folder imports are not turned into file downloads.
+- **Tests / validation:** Adds `link_import_drive_test.go` (131 lines). Tests cover supported URL variants and account prefixes, preservation of `resourcekey`, unrelated/unsupported URLs, folder rejection, successful extraction of a Drive confirmation form and resulting filename/content, quota and sign-in pages, missing files, foreign-host form actions, and absence of leftover staging files after errors. The exact-head CI run is documented in the current-head section below. No local Go test was run during this documentation task.
+- **Follow-up:** Revisit the generic redirect policy and private-address/DNS filtering; consider a more robust parser or fixture coverage for Drive page variants/locales; distinguish quota responses by both status and body where appropriate; add an aggregate staging budget. These are review items, not fixes claimed by this commit.
+
+## Earlier-head CI evidence — commit #2 (f9c7b5989d22b615632d12f2865995bd5a182177)
 
 Workflow run: [CI run #559 — 50582032886](https://github.com/silicon-valley-mafia/TDrive/actions/runs/50582032886), head f9c7b5989d22b615632d12f2865995bd5a182177, event pull_request, completed 2026-12-20 04:51:41 UTC, conclusion **failure**.
 
@@ -54,8 +73,19 @@ Workflow run: [CI run #559 — 50582032886](https://github.com/silicon-valley-ma
 - The log identifies four reachable Go standard-library advisories in net/http at Go 1.26.11, each listing Go 1.26.12 as fixed: GO-2026-7052 (excessive CPU use in ReverseProxy trailer handling), GO-2026-7051 (excessive CPU use in IDNA processing), GO-2026-7049 (HTTPS-proxy HTTP/2 connection pooling under the target authority), and GO-2026-7037 (excessive allocations in media-type parsing). The log traces reachability through existing analytics, updater, app-startup and gallery-server paths; it does not attribute these findings to the new direct-link implementation. The scan also mentions two findings in imported packages and six module findings for which it says the code does not appear to call the vulnerable functionality.
 - This is a real red result for the exact PR head. It is not valid to summarize the run as “tests passed” without qualification.
 
+## Current-head CI evidence — commit #3
+
+Workflow run: [Actions run 51329041986](https://github.com/silicon-valley-mafia/TDrive/actions/runs/51329041986), head `fffaf4b61478811222048ba5cf700e3bfdf779bf`, event `pull_request`; the PR check-run query returned 12 jobs.
+
+- **Succeeded (8):** Android arm64 build; Windows Wails build; Linux Wails build; targeted race detector; WebKit media contracts; browser frontend contracts; tests and frontend build; generated bindings.
+- **Failed (1):** Static and vulnerability analysis. Staticcheck completed; `govulncheck` exited 3.
+- **Cancelled (2):** macOS Wails build and iOS simulator/device archive.
+- **Skipped (1):** Windows Store sideload package.
+- The failed-job log identifies the same four reachable Go standard-library findings in `net/http` under Go 1.26.11: GO-2026-7052, GO-2026-7051, GO-2026-7049 and GO-2026-7037. Each lists Go 1.26.12 as fixed. Example reachability traces point to pre-existing analytics, updater, application-startup and gallery-server call paths; the log does not attribute the findings to the new Drive resolver. It also reports two imported-package findings and six module findings that the tool says are not called by the analyzed code.
+- The latest run is therefore a **failed/incomplete exact-head workflow**, not a green result. The prior run 50582032886 on the second commit remains historical evidence for the earlier head only.
+
 ## Audit status and disposition
 
-Both commits are documented; the exact compare inventory is 2/2 with no missing commit. PR #19 is closed, unmerged and draft, and its title/body say DO NOT MERGE. It is a CI-only mirror/check for the separate upstream direct-link import feature. The link-download feature is implemented in the PR branch, but this CI attempt is not green because govulncheck finds inherited Go 1.26.11 standard-library vulnerabilities. The code review risks listed above remain unverified or unaddressed by these two commits; the presence of tests does not prove their absence. No approval, merge, reopen, retarget or ready-for-review action was taken.
+All three commits are documented; the exact base-to-head compare inventory is 3/3 with no missing commit. PR #19 is closed, unmerged and draft, and its title/body say DO NOT MERGE. It is a CI-only mirror/check for the separate upstream direct-link import feature. The branch contains the direct-link workflow and the public Google Drive compatibility fix, but the latest exact-head workflow failed in `govulncheck` and cancelled the macOS/iOS lanes. The private-network redirect and aggregate-resource risks remain review items; the Drive parser also depends on provider HTML. No approval, merge, reopen, retarget or ready-for-review action was taken.
 
 See [the deep analysis](../analysis/DEEP-ANALYSIS.md) and [the PR index](../../README.md).

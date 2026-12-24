@@ -56,6 +56,8 @@ Document every commit in fork PRs #1–#19 with a deep analysis per PR and detai
 | #17 | `47ed560a8bf01ae2cfdd6ddc445c94b84bc83267` | 1077 | 5 incremental commits documented; 1,077/1,077 cumulative SHA coverage; workflow marked failure but all completed checks passed; do not merge |
 | #18 | `05b5435378ec766fadf4dbeae2aba6f14f27396f` | 1075 | 2 incremental commits documented; 1,075/1,075 cumulative SHA coverage; #1074 exact PR17 tree replay; #1075 pending-create/hard-delete/Android fixes; run-level CI failure unexplained; do not merge |
 
+| #19 | `fffaf4b61478811222048ba5cf700e3bfdf779bf` | 3 | 3/3 commits diff-audited; public Google Drive compatibility added in #3; latest exact-head CI failed in govulncheck, with macOS/iOS cancelled and Windows Store skipped; closed, draft, unmerged, do not merge |
+
 ## Important integration guidance
 
 - PR #2 and #3 descriptions say PR #4 combines them. Merge either #4 alone or #2 and #3, not all three.
@@ -1149,7 +1151,7 @@ The sequential documentation pass for PRs #1–#19 is complete. Next, reconcile 
 - Current PR metadata at time checked: open, unmerged, not draft, mergeable; 688 changed files, +94,360/−2,622. This is a point-in-time snapshot, not a permanent PR status.
 - Exact-head Actions run 51366270480, attempt 2, has aggregate conclusion **failure**. Eight job groups passed (Windows/Linux Wails builds, Android arm64, Go/frontend tests, generated bindings, browser contracts, targeted race detector, static/vulnerability analysis); WebKit, iOS and macOS jobs were cancelled; Windows Store sideload was skipped. Do not mark the workflow fully green.
 - Live Google Drive/X/helper-download tests are livenet tagged and were not established as part of the ordinary CI run. PR handover says shared-drive encryption is still not implemented; downloaded helper updates are not managed by the current UI.
-- Other sequential PR records #1–#18 remain as previously tracked. PR #19 remains outside the original #1–#18 request but is retained in the extended project index.
+- PRs #1–#18 remain at the same live heads/counts in the 2026-12-24 refresh. PR #19 was added as an expanded-scope item after the initial #1–#18 request; its newer 3-commit head is reconciled below.
 - Source silicon-valley-mafia/TDrive remains read-only. All documentation writes target silicon-valley-mafia/public-shed-1, branch main.
 
 ## Live PR head verification — 2026-12-24
@@ -1177,9 +1179,21 @@ All 18 requested pull requests were queried directly from GitHub on 2026-12-24. 
 | #17 | 1,077 | 47ed560a8bf01ae2cfdd6ddc445c94b84bc83267 | closed, draft, unmerged |
 | #18 | 1,075 | 05b5435378ec766fadf4dbeae2aba6f14f27396f | closed, draft, unmerged |
 
-This is a live metadata/head comparison, not a new per-commit diff audit of all 18 PRs. Since each PR head and commit count matches the recorded inventory, the existing SHA-by-SHA compare audits remain applicable. CI state and merge readiness are separate from documentation completeness. PR #19 is outside the original scope and is not included in this verification table.
+This is a live metadata/head comparison, not a new per-commit diff audit of PRs #1–#18. Since each of those PR heads and recorded commit counts matches the destination inventory, the existing SHA-by-SHA compare audits remain applicable. CI state and merge readiness are separate from documentation completeness. PR #19 was checked separately and is updated below.
 
-Source silicon-valley-mafia/TDrive remains read-only. The audit and tracker are maintained only in silicon-valley-mafia/public-shed-1 on main.
+## PR #19 current-head update — 2026-12-24
+
+- **Source PR:** https://github.com/silicon-valley-mafia/TDrive/pull/19
+- **Current state:** closed, draft, unmerged; title and body explicitly identify it as a CI-only check and say DO NOT MERGE. The base is `master` at `d1f8b257f2aecebbbc2da542b2f4d17df86d3c24`; the head is `feat/import-from-link` at `fffaf4b61478811222048ba5cf700e3bfdf779bf`.
+- **Inventory:** the exact base-to-head compare is 3 ahead / 0 behind, 3 total commits, with the base SHA as merge base. PR metadata reports 24 changed files, +1,589/−8. Commits #1 and #2 remain unchanged; commit #3 (`fffaf4b61478811222048ba5cf700e3bfdf779bf`) is the sole new suffix commit and is documented in `PR-19/commits/COMMITS.md` and `PR-19/analysis/DEEP-ANALYSIS.md`.
+- **Commit #3 scope:** recognizes public Google Drive file-share URL forms, rewrites them to the Drive download endpoint, follows one Drive virus-scan confirmation form/link, and adds specific folder/private/quota errors. Five files changed (+350/−7): architecture docs, LinkImportModal subtitle, `link_import.go`, new `link_import_drive.go`, and new `link_import_drive_test.go`.
+- **Exact-head CI:** Actions run `51329041986` returned 12 checks: 8 success, 1 failure, 2 cancelled and 1 skipped. Staticcheck passed, but `govulncheck` failed with exit code 3 for GO-2026-7052, GO-2026-7051, GO-2026-7049 and GO-2026-7037 in Go 1.26.11; logs list Go 1.26.12 as fixed. The trace examples point to existing analytics/updater/app-startup/gallery-server paths, not specifically to the new Drive code. macOS and iOS jobs were cancelled; Windows Store sideload was skipped.
+- **Review notes:** Drive form/action URLs are constrained to Drive hosts, but the shared HTTP client's later redirect hops still check only scheme and count; no private-address/DNS-rebinding filter or aggregate batch-byte budget is established. The HTML parser is provider-specific and signature-based. These are documented review questions, not fixes claimed by #3.
+- **Disposition:** 3/3 source commits are now documented. This confirms documentation coverage only; PR #19 remains closed, draft, unmerged and DO NOT MERGE. No PR state, review, or branch action was performed.
+
+
+
+Source silicon-valley-mafia/TDrive remains read-only. The audit and tracker are maintained only in silicon-valley-mafia/public-shed-1 on main.Source silicon-valley-mafia/TDrive remains read-only. The audit and tracker are maintained only in silicon-valley-mafia/public-shed-1 on main.
 
 
 
