@@ -388,3 +388,19 @@ REPEAT-002 follow-up: :20 SC run `e539d1ec-ef44-8323-b5e3-0c838cc4fee5` has now 
 - No upstream issue/PR/comment or source code was created or modified. No local test command was run.
 
 **Prepared by ChatGPT (OpenAI).**
+
+
+## 2026-12-24 07:35 IST — source 16 localization coverage and RTL
+
+**Prepared by ChatGPT (OpenAI).**
+
+- Loaded the live task hierarchy and all eight required prompts. JOBHUNT-001 and TDRIVE-ISSUES-001 remain ACTIVE.
+- Source 16 community proposal blob: `4cdf3c3233f3cfa8e905613791cde7858b83b2bb`. Current upstream `master` HEAD: `228e94842dc49b5754381ebd92a13f5a315a3d48`; latest stable v2.4.0 remains 6 Dec 2026. Upstream READ-ONLY.
+- Context-menu localization is implemented: `frontend/src/modules/context-menu.ts` blob `9fe889d3aec1c926205746f033658c4f8fdcf4d4` uses `desktopText`/`desktopMenuText`; `context-menu.dom.test.ts` blob `97454a40f1abf7e5e71260c5e0d01f64d3a3581b` asserts Hindi labels; `surface-copy.ts` blob `ca8ff1d1ab44429c3b2fc311cf512a11ffdb2846` supplies a `Record<Locale, MenuCopy>`.
+- Fixed app/backend error translations are implemented: `errors.ts` blob `d21f966e9b84a3aca070de797b97be488279c3c8`; `errors.test.ts` blob `b20026b721634b00706a6a0f8f2d083146b9908f` checks every non-English locale/error source for non-empty copy and placeholder parity.
+- Beta labeling is implemented in `messages.ts` blob `086bd81eee9e3b144aff4caad6185c6c09d33041`: non-English/non-Hindi options receive `(beta)`; Settings test asserts Arabic beta label.
+- Root direction plumbing exists: `AppRoot.svelte` blob `4abcd1fda7f05dfde8df49dc60f43cde74053333` sets document `lang` and `dir` from `desktopLocale`; `messages.ts` derives direction from locale catalogs. Mobile intentionally resolves to English in `desktop-copy.ts`.
+- Residual defect evidence: `files.css` blob `a684e549a2dbaaf741d8bb4ab6a80d6d742be9cd` retains physical `left`/`right`, margins, padding and alignment in desktop search, breadcrumb, file columns, icons and row metadata; folder navigation animation `translateX` is not RTL-aware. `ChannelView.svelte` blob `4e6e2981f479d7588922f33182d56be1db08e2ca` has additional physical alignment/offsets. `AppRoot.dom.test.ts` blob `7e5815a78f5989c124d5db39020299dd5b54612e` does not assert RTL root direction/layout; `nav-direction.test.ts` blob `982325de3fb488151956462e99a960f7c31f5cea` tests only forward/back state, not direction.
+- **Source 16 disposition: DRAFT_ISSUE**, limited to logical CSS and RTL integration/visual tests. The historical context-menu/error-copy complaints are not current defects. No upstream issue/PR/comment or source change was made; no app runtime test was run.
+- Created `16-i18n-coverage-rtl.md` blob `1fdb537170247c0bd0f0d3d40b706ce5f3bfe096`. Updated tracker blob `080075f68d5a1749098fb76a67569ad52f78420f`, traceability blob `ad34b073cb495a11e1056d7c94f4be893680dd75`, issue drafts blob `2ec9cabbe060a8eabf6ea264c2c7ba43228ea0fb`, and README (read-back SHA recorded by the tool). Each changed file was fetched before writing and independently read back with exact content verification.
+- Sources 01–16 now assessed: DRAFT_ISSUE 10; ALREADY_TRACKED 1; ALREADY_IMPLEMENTED 1; NEEDS_CLARIFICATION 4; pending 17–18 (2). Next source 17: English byte-formatting consistency.
