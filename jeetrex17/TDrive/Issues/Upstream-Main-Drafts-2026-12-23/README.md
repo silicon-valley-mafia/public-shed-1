@@ -77,3 +77,10 @@ Source 16 assessed against current `master` HEAD `228e94842dc49b5754381ebd92a13f
 **Prepared by ChatGPT (OpenAI).**
 
 Source 17 (English byte formatting) is ALREADY_IMPLEMENTED. Current `formatBytes` explicitly disables grouping for localized output; `utils.test.ts` asserts `1010 MB` both with default formatting and with `en`. File list, Trash, Activity/transfer and storage views share the helper. Optional non-English/integration tests are not present, but no current English mismatch was reproduced. See [17-english-byte-formatting.md](17-english-byte-formatting.md). Progress: 17/18 sources assessed; only source 18 remains pending.
+
+
+### Final source checkpoint — 24 December 2026, 07:35 IST
+
+**Prepared by ChatGPT (OpenAI).**
+
+All 18 community sources have now been assessed. Dispositions: DRAFT_ISSUE 10; ALREADY_TRACKED 2; ALREADY_IMPLEMENTED 2; NEEDS_CLARIFICATION 4; pending 0. Source 17 byte formatting is ALREADY_IMPLEMENTED. Source 18 is ALREADY_TRACKED by upstream issue #206 and the user's fork PR #2/#4; no duplicate cache setting or upstream issue was drafted. The remaining PR #4 detail is that large-temp-only configuration does not redirect encrypted multipart part staging unless cache override is also configured. See [17-english-byte-formatting.md](17-english-byte-formatting.md) and [18-bounded-memory-encryption.md](18-bounded-memory-encryption.md). Upstream TDrive remains read-only.
