@@ -158,3 +158,8 @@ The maintained Wails/Svelte frontend currently uses `@lucide/svelte`, has a shar
 ## Source 13 — Shifted Persian/Urdu catalog entries
 
 **Disposition: NEEDS_CLARIFICATION. No upstream issue body proposed.** The cited Persian and Urdu strings are now associated with the correct source keys, and current tests check locale key completeness and placeholder parity. Those structural checks cannot prove semantic correctness of every translation value. Complete a key-by-key Persian/Urdu review and obtain qualified-speaker sign-off before drafting a defect issue. See [13-i18n-shifted-fa-ur.md](13-i18n-shifted-fa-ur.md).
+
+
+## Source 14 — Localization boundary-test coverage
+
+**Disposition: DRAFT_ISSUE (narrow test-only scope).** Mainline already has all-locale placeholder parity, fixtures for the 56 connector defects across six locales, CLDR `Intl.PluralRules` count selection for Russian/Ukrainian/Polish, and all-locale pager range/total separation. Remaining gaps: plural boundaries (0/11/21/101 and fractional values), first/middle/final and empty/single/large pagination cases, and exact semantic connector expectations. Do not propose reimplementing existing runtime behavior. Full evidence and proposed body: [14-i18n-placeholders-plurals.md](14-i18n-placeholders-plurals.md).
