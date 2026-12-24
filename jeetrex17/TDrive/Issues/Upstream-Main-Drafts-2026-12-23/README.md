@@ -70,3 +70,10 @@ Source 15 assessed against current `master` HEAD `228e94842dc49b5754381ebd92a13f
 Source 16 assessed against current `master` HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48`. The original context-menu and fixed error-copy complaints are implemented: menu builders use localized desktop copy, and `errors.test.ts` verifies every fixed error source across all non-English locales with placeholder parity. Locale options visibly mark non-English/non-Hindi locales `(beta)`. `AppRoot.svelte` sets the root document direction from the selected desktop locale. The residual is desktop RTL layout coverage: `files.css` and `ChannelView.svelte` still contain physical left/right padding, margins, alignment and offsets, and folder navigation animations use fixed `translateX`; `AppRoot.dom.test.ts` has no RTL direction/layout assertion. Source 16 disposition: DRAFT_ISSUE for logical CSS and RTL integration tests only. See [16-i18n-coverage-rtl.md](16-i18n-coverage-rtl.md).
 
 **Progress:** 16/18 sources assessed. Dispositions: DRAFT_ISSUE 10; ALREADY_TRACKED 1; ALREADY_IMPLEMENTED 1; NEEDS_CLARIFICATION 4; pending 17–18 (2). Upstream remains READ-ONLY.
+
+
+### Latest checkpoint — 24 December 2026, 07:35 IST
+
+**Prepared by ChatGPT (OpenAI).**
+
+Source 17 (English byte formatting) is ALREADY_IMPLEMENTED. Current `formatBytes` explicitly disables grouping for localized output; `utils.test.ts` asserts `1010 MB` both with default formatting and with `en`. File list, Trash, Activity/transfer and storage views share the helper. Optional non-English/integration tests are not present, but no current English mismatch was reproduced. See [17-english-byte-formatting.md](17-english-byte-formatting.md). Progress: 17/18 sources assessed; only source 18 remains pending.
