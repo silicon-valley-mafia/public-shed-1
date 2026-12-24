@@ -361,3 +361,14 @@ REPEAT-002 follow-up: :20 SC run `e539d1ec-ef44-8323-b5e3-0c838cc4fee5` has now 
 - Created `13-i18n-shifted-fa-ur.md`; updated tracker, traceability, issue-body drafts, README and run log. Every changed target was refetched before writing and read back afterward.
 - Sources 01–13: DRAFT_ISSUE 7; ALREADY_TRACKED 1; ALREADY_IMPLEMENTED 1; NEEDS_CLARIFICATION 4; pending 14–18 (5 items). Source 01 retains split scope.
 - Next: source 14, placeholder ordering and plural behavior; compare all locale catalogs, canonical source keys, interpolation rules and CLDR tests; inspect overlap before disposition.
+
+
+## 2026-12-24 05:42 IST — source 14 placeholder/plural audit
+
+- Live controller, task index, ACTIVE and all eight required prompts fetched from `silicon-valley-mafia/chatgpt-memory/main`; TDRIVE prompt blob `b2c2eb3a80bc7b3cc2a4dd87e0784a5c3bbbc982`.
+- Upstream default branch `master`; HEAD `228e94842dc49b5754381ebd92a13f5a315a3d48` (2026-12-23 16:44:58 UTC); latest stable release v2.4.0 (2026-12-06 15:45:57 UTC). Upstream remains read-only.
+- Read source 14, current `desktop-copy.test.ts`, `desktop-copy.ts`, `desktop-count-copy.ts` and plural modules. Verified all-locale placeholder parity; all 56 connector defects represented across ru/uk/ko/tr/bn/hi; `Intl.PluralRules` for ru/uk/pl; representative plural tests; pager range/total assertions across desktop locales.
+- Tests lack full plural boundary inputs, pagination first/middle/final/empty/single/large matrix and exact semantic connector assertions.
+- **Disposition: DRAFT_ISSUE, narrowly limited to regression-test coverage.** No runtime defect reproduced. PR #203 is merged; #169 is broader language support. No duplicate issue identified in reviewed issue listing.
+- Created `14-i18n-placeholders-plurals.md`; tracker updated and read-back verified. Traceability, combined drafts, README and this run log still require persistence/read-back.
+- Sources 01–14 have dispositions; 15–18 remain pending. Next: source 15, TDrive/Telegram brand-name preservation; inspect all desktop locales, source-key variants, fallback paths and test coverage, checking overlap with sources 12/14 and PR #203.
