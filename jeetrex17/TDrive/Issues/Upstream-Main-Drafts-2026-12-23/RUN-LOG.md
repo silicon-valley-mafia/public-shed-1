@@ -452,3 +452,15 @@ REPEAT-002 follow-up: :20 SC run `e539d1ec-ef44-8323-b5e3-0c838cc4fee5` has now 
 - Source 18 was amended to include upstream PR #220 direct-link import (open at `fffaf4b61478811222048ba5cf700e3bfdf779bf`), which stages downloaded files before the normal upload path and explicitly acknowledges doubled disk use. The path must be included in the existing #206/PR #2/#4 write-path diagnostics; no duplicate setting or issue.
 - Latest verified key blobs: source 18 `7e8cacb4b2d9d73e2d96aee02e1948e2509cbd12`; MASTER-TRACKER `5e926c24088a6945fc118385107a6259ee5619a2`; SOURCE-TRACEABILITY `3673652bafd4a176c84b1705e815a618afebeead`.
 - All source work remains research/drafting only. Upstream `jeetrex17/TDrive` and the community source collection were not modified. No upstream issue, comment, PR, branch, approval or merge was created.
+
+
+## 2026-12-27 — follow-up 19: Android cache management draft
+
+**Prepared by ChatGPT (OpenAI).**
+
+- Added `19-android-cache-management.md` to `jeetrex17/TDrive/Issues/Upstream-Main-Drafts-2026-12-23/` in `silicon-valley-mafia/public-shed-1`.
+- Current-mainline code search found Android app-private cache-root handling, a bounded 256 MiB mobile gallery-thumbnail cache with LRU eviction, `GalleryStorage`, `GetGalleryStorage` and `ClearGalleryCache`. The generated frontend bridge exposes the calls; the current app E2E smoke test asserts the tested surface does not render “Photo cache” / “Local catalog” labels and does not invoke these calls.
+- Draft scope: Android Storage & cache visibility, a confirmation-scoped Clear cache action that initially clears only the disposable gallery cache, and conservative smart maintenance limited to verified orphaned TDrive-owned temporary artifacts. It explicitly protects the catalog/database/WAL, backup ledgers, resumable jobs, active staging, user downloads, credentials, sessions, encryption/vault state and Telegram-hosted data.
+- Duplicate/causation guard: #206 remains cache/temp path configuration; #148 is historical evidence that a cache wipe temporarily helped a symptom; #221 remains a separate open Android file-list failure. The draft does not claim cache buildup caused #221 or that clearing cache fixes it.
+- Updated the audit README, master tracker, source traceability, issue-body draft index and run log; updated the parent Issues README to link the audit folder. The original 18-source disposition counts remain unchanged.
+- Upstream `jeetrex17/TDrive` remains READ-ONLY. No upstream issue, comment, PR, branch or source change was created. No runtime/device tests were run; broader Android storage inventory and physical-device validation remain open.
