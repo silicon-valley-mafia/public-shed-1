@@ -61,3 +61,12 @@ The following entries provide supporting evidence for the authoritative source m
 
 
 | 18 | `Community-2026-11-24/18-bounded-memory-encryption.md` (blob `77ade3a6fe8f0f53f55cefb07c70770139518f38`) | Upstream `crypto/stream.go` `ec17605c1a927fb00139d7be0656d7439a3f9292`; `crypto/stream_test.go` `5786315cb776f9356acc8ef952902510c29d10ed`; `services/file/service.go` `b5daf9981f221002cc0cfafe62aac981409abf36`; `services/file/upload.go` `6d54773a938039722a07217d1431ab76661ce12b`; upstream issue #206 OPEN; upstream PR #217 CLOSED unmerged; upstream PR #220 OPEN at head `fffaf4b61478811222048ba5cf700e3bfdf779bf` (direct-link import stages downloads then reuses upload flow); fork PR #2 OPEN and PR #4 OPEN at head `f5be48ef62bdcb4ee7858ca54431c932405bbdd0`; fork `datadir/staging.go` `bebb692ea533718bf61e723e7279e6b831666368`; `datadir/writepaths_test.go` `f8d3e7371962d4cd8f26309467a59fc340f18591` | ALREADY_TRACKED | TDE1 already streams with a 64 KiB buffer; current multipart retry stages seekable parts. Upstream #206 and fork PR #2/#4 already cover cache path, large temp folder and write-path diagnostics. PR #4 follow-up: staging-only setting does not redirect multipart part staging unless cache override is configured. See 18-bounded-memory-encryption.md |
+
+
+## New follow-up proposal (not part of source IDs 01–18)
+
+| Follow-up ID | Draft file | Current state | Evidence and overlap |
+|---|---|---|---|
+| 19 | [19-android-cache-management.md](19-android-cache-management.md) | DRAFT_ISSUE (provisional) | Current mainline has a bounded 256 MiB mobile gallery-thumbnail cache, `GetGalleryStorage` and `ClearGalleryCache` APIs; the tested app surface does not expose the corresponding labels/actions. #206 cache-location scope is excluded; #148 is symptom history only; #221 remains a separate open listing bug. |
+
+This follow-up is outside the original 18-source traceability table and does not alter its counts or dispositions. Upstream remains READ-ONLY.
