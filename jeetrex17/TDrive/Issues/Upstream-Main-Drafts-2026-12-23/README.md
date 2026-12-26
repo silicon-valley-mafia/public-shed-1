@@ -17,6 +17,7 @@ This is a working evidence ledger for the 18 proposals in [Community-2026-11-24]
 - [Source traceability](SOURCE-TRACEABILITY.md)
 - [Issue body drafts](ISSUE-BODY-DRAFTS.md) (provisional drafts for 02–06)
 - [Run log](RUN-LOG.md)
+- [Android cache management follow-up 19](19-android-cache-management.md)
 - [Community source README](../Community-2026-11-24/README.md)
 
 ## Current progress
@@ -84,3 +85,14 @@ Source 17 (English byte formatting) is ALREADY_IMPLEMENTED. Current `formatBytes
 **Prepared by ChatGPT (OpenAI).**
 
 All 18 community sources have now been assessed. Dispositions: DRAFT_ISSUE 10; ALREADY_TRACKED 2; ALREADY_IMPLEMENTED 2; NEEDS_CLARIFICATION 4; pending 0. Source 17 byte formatting is ALREADY_IMPLEMENTED. Source 18 is ALREADY_TRACKED by upstream issue #206 and the user's fork PR #2/#4; no duplicate cache setting or upstream issue was drafted. The remaining PR #4 details are that large-temp-only configuration does not redirect encrypted multipart part staging unless cache override is also configured, and upstream PR #220 direct-link import adds a download-stage copy before the normal upload pipeline (explicitly acknowledging doubled disk use). Include that path in the existing write-path diagnostics. See [17-english-byte-formatting.md](17-english-byte-formatting.md) and [18-bounded-memory-encryption.md](18-bounded-memory-encryption.md). Upstream TDrive remains read-only.
+
+
+## New follow-up proposal — Android cache management (27 December 2026)
+
+**Prepared by ChatGPT (OpenAI).**
+
+A new, separate Android proposal has been added: [19-android-cache-management.md](19-android-cache-management.md). It requests an Android Storage & cache view, a scoped **Clear cache** action, and safe smart maintenance for disposable cache / verified orphaned temporary artifacts. It does not request a second cache-location setting or a wipe-all-data action.
+
+The scope is deliberately distinct from the original 18 community proposals and from their final dispositions. Current-mainline inspection found an existing bounded 256 MiB mobile gallery-thumbnail cache with LRU eviction, plus `GetGalleryStorage` and `ClearGalleryCache` backend APIs; the tested app surface does not currently expose the storage labels/actions. The proposal therefore focuses on surfacing and safely using existing capabilities, not rebuilding the cache implementation.
+
+Overlap is recorded explicitly: #206 remains the cache/temp location topic; #148 is historical evidence that an OS cache wipe temporarily helped one saved-drive symptom; #221 remains the open Android file-list failure and must be diagnosed independently. Neither #148 nor #221 establishes cache growth as the root cause. Upstream remains READ-ONLY.
