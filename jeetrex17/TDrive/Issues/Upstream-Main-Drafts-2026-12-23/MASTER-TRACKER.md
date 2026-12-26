@@ -36,3 +36,12 @@ Upstream snapshot: `jeetrex17/TDrive:master` at `228e94842dc49b5754381ebd92a13f5
 Completion criteria for this scoped audit: each of the 18 supplied sources has exactly one evidence-backed primary disposition or an explicit NEEDS_CLARIFICATION blocker; all 18 per-item outcome files and the README, tracker, issue-body drafts, traceability and run log exist; every per-item file contains the required attribution; source-to-outcome mapping is complete; relevant issue/PR overlap has been checked as far as accessible; and every destination write has been read back and verified. These criteria are now met. This does not claim an exhaustive review of unrelated historical PR discussions or execution of Windows/runtime tests that were explicitly unavailable.
 
 **Prepared by ChatGPT (OpenAI).**
+
+
+## New follow-up proposal — outside the original 18-source audit
+
+| ID | Proposal | Current disposition | Confidence / state | Main evidence / overlap |
+|---|---|---|---|---|
+| 19 | Android storage overview, Clear cache and smart maintenance | DRAFT_ISSUE (provisional) | Medium; user-facing gap supported by current code/API evidence; broader app-storage inventory not yet complete | Existing 256 MiB mobile gallery-thumbnail LRU and `GetGalleryStorage`/`ClearGalleryCache` APIs exist, but the tested app surface does not expose them. #206 is cache/temp location; #148 is a historical cache-wipe symptom; #221 is a separate open Android listing failure. See [19-android-cache-management.md](19-android-cache-management.md). |
+
+This is a new follow-up, not a nineteenth item retroactively added to the original 18-source community audit. It must not change the original 18 disposition counts. The draft is limited to safe, user-facing visibility and cleanup of disposable cache plus any future verified orphan-only maintenance. Do not claim that cache growth caused #221.
