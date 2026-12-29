@@ -8,6 +8,12 @@ Repeated messages are consolidated into one item, but their repeated dates/line 
 
 **Important:** This folder is an archive of issue-ready drafts and triage records. It does not mean that a new issue has been opened in the upstream `jeetrex17/TDrive` repository. The connected GitHub account has read-only access to that repository; it has write access to this archive repository.
 
+## Lifecycle / implementation status
+
+Use [LIFECYCLE-STATUS.md](LIFECYCLE-STATUS.md) as the canonical classification of every numbered topic in this folder. It distinguishes completed work, partial implementation, resurfaced failures, existing upstream trackers, declined requests, unfiled proposals and items blocked by missing evidence.
+
+Do not interpret every draft below as a new issue to file. Some requests are already implemented or tracked; the status index explains what to update, what not to duplicate, and what still needs clarification.
+
 ## New issue-ready drafts and triage records
 
 | File | Topic | Disposition |
