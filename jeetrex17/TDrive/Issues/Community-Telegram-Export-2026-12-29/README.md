@@ -49,18 +49,67 @@ Other related upstream records:
 - **Backspace navigation:** [PR #194](https://github.com/jeetrex17/TDrive/pull/194) is closed and merged. It implements Backspace-to-parent-folder navigation on non-Apple desktops and Delete-to-Trash handling. This does not establish that column auto-fit was implemented.
 - **Desktop localization:** PR #203 was presented as a 25-locale desktop localization contribution (Nov 29, lines 368–372). [PR #203](https://github.com/jeetrex17/TDrive/pull/203) is closed and merged.
 
-## Existing archive drafts to reuse — do not duplicate
+## Merged November 24 community backlog — canonical issue list
 
-The following work was already present under the Issues archive when this audit was prepared:
+The former `Community-2026-11-24` issue list has been incorporated into this directory. The items below are now the canonical destination copies; repeated topics have been consolidated with matching December 29 developments where possible. The old source folder remains intact as provenance/history and is no longer the active issue list.
 
-- [Android in-app updater](../Community-2026-11-24/02-android-updater.md) and [Upstream draft](../Upstream-Main-Drafts-2026-12-23/02-android-updater.md) — discussion on Nov 27 and Dec 1, lines 352–378 and 384–417.
-- [True portable mode](../Community-2026-11-24/03-portable-mode.md) and [Upstream draft](../Upstream-Main-Drafts-2026-12-23/03-portable-mode.md) — repeated Oct 8, Oct 13, Oct 14, and Nov 25 messages, lines 63–65, 141–143, 171–173, and 306–308.
-- [Advanced Settings page](../Community-2026-11-24/04-advanced-settings.md) — autostart, settings discoverability, and optional advanced controls (Oct 8/13 and Dec 1, lines 69–79, 147–157, and 387–417).
-- [Daily/monthly transfer budgets](../Community-2026-11-24/05-transfer-budgets.md) — pause a large queued backup at the daily data allowance and continue after reset (lines 73–79 and 405–417).
-- [Configurable upload concurrency](../Community-2026-11-24/06-upload-concurrency.md) — max parallel upload control (Dec 1, lines 395–417).
-- [Bulk small-file rate-limit handling](../Community-2026-11-24/07-rate-limits.md) — verify Telegram account-wide rate-limit behaviour; do not assume “9,999 is safe” (Nov 20/26, lines 197–199 and 323–346).
-- [Windows shared-drive streaming QA](../Community-2026-11-24/09-windows-streaming-qa.md) — earlier request for Windows video compatibility testing.
-- [URL import proposal](../Community-2026-11-24/01-url-import.md) — relevant only as broader context for the Internet Archive/VPS discussion; the December 11 chat itself was exploratory banter, not a concrete feature specification.
+### Feature requests and settings
+
+- [19 — Direct URL/file import](19-url-import.md): direct HTTP(S) media/file links first; extractor-backed services such as YouTube are a later phase. The earlier proposal was explicitly rough and requires a fresh design review.
+- [20 — Android in-app updater](20-android-in-app-updater.md): official GitHub release discovery, APK signature verification, Android's user-consent installer flow; F-Droid is optional.
+- [21 — Portable desktop mode](21-portable-desktop-mode.md): a genuinely portable folder containing all TDrive-owned state, not just cache; protect session material and secrets.
+- [22 — Optional Advanced Settings](22-optional-advanced-settings.md): use the existing Settings shell; do not create a duplicate. Put autostart and advanced controls in a discoverable optional section.
+- [23 — Daily/monthly transfer budgets](23-daily-monthly-transfer-budgets.md): pause queues when configured transfer allowance is exhausted and resume at reset, with accounting and timezone semantics defined.
+- [24 — Configurable upload concurrency](24-configurable-upload-concurrency.md): bounded user-configurable cap for the existing upload scheduler.
+- [25 — Account-wide rate-limit reliability](25-account-wide-rate-limit-reliability.md): verify FloodWait/backoff behaviour and avoid unsafe assumptions about a “safe” file-count threshold. Related to [#202](https://github.com/jeetrex17/TDrive/issues/202).
+- [18 — Multiple-instance isolation investigation](18-windows-multiple-instances-isolation.md): determine whether concurrent Windows instances are supported and ensure session/cache/profile isolation. This is not multi-account upload or rate-limit evasion.
+- [03 — Shared-drive collaboration](03-shared-drive-collaborative-file-management.md): December 27 request for members to organize files uploaded by other members; permission model needs a maintainer decision.
+- [04 — Multi-owner account resilience](04-multi-owner-account-resilience.md): November 21 suggestion; clarify semantics before filing and do not use it to bypass Telegram limits.
+- [01 — Add uploads to active queue](01-upload-queue-additions.md): add another upload batch without interrupting current work.
+- [02 — Per-batch local-file retention](02-per-batch-local-file-retention.md): refinement to closed #158; verify existing behaviour before filing.
+
+### Windows UI and playback/streaming
+
+- [26 — Windows shared-drive streaming QA](26-windows-shared-drive-streaming-qa.md): compatibility matrix across formats/codecs and player backends; one tested sample is not full verification. Related to [#212](https://github.com/jeetrex17/TDrive/issues/212).
+- [27 — WinUI 3 implementation evaluation](27-winui3-implementation-evaluation.md): identify the exact source branch/commit and conduct licence, architecture, parity, security, and platform review before any integration decision.
+- [28 — Experimental UI iconography review](28-experimental-ui-iconography-review.md): identify the exact screenshot/build/branch before changing icons; keep GPUI and WinUI 3 distinct.
+- [05 — Remember playback speed](05-player-remember-playback-speed.md): persist the user's selected speed.
+- [06 — Hold for temporary 2× playback](06-player-hold-for-2x.md): restore the previous speed on release without overwriting the persistent preference.
+
+### Localization and display-quality follow-ups from PR #203
+
+These are separate focused work items from the 25-locale desktop localization contribution. PR #203 being merged does not mean these review defects were fixed.
+
+- [29 — Contextually wrong translations](29-i18n-contextual-translation-corrections.md): incorrect action labels and security/encryption instructions.
+- [30 — Persian/Urdu catalog alignment](30-i18n-persian-urdu-catalog-alignment.md): shifted/mismapped keys and values.
+- [31 — Placeholder and plural correctness](31-i18n-placeholders-and-plurals.md): 56 reported placeholder-adjacent omissions, locale-aware plurals, and pagination.
+- [32 — Brand-name preservation](32-i18n-brand-name-preservation.md): keep `TDrive` and `Telegram` intact across catalogs.
+- [33 — Localization completeness and RTL](33-i18n-completeness-and-rtl.md): context menus, backend error messages, full-workspace RTL, and locale beta/readiness status.
+- [34 — English byte formatting consistency](34-english-byte-formatting-consistency.md): consistent digit grouping across file list, storage, Trash, Activity, and transfer views.
+
+### December 29 export additions retained in this canonical list
+
+- [07 — Offline cache for Other Sources](07-cache-other-sources-offline.md)
+- [08 — Android bulk-upload cache growth](08-android-bulk-upload-cache-growth.md), concrete evidence to attach to [#206](https://github.com/jeetrex17/TDrive/issues/206).
+- [09 — 46/46 bulk import RPC failure triage](09-bulk-import-rpc-failure-triage.md), requires complete logs.
+- [10 — Windows v1.8.1 silent-start triage](10-windows-exe-silent-start-triage.md), requires reproduction/diagnostics.
+- [18 — Windows multi-instance isolation](18-windows-multiple-instances-isolation.md), retained as a distinct investigation from multi-owner account resilience.
+
+## Upstream implementation and issue status
+
+- [#189](https://github.com/jeetrex17/TDrive/issues/189): shared-drive encryption — open, already tracked.
+- [#190](https://github.com/jeetrex17/TDrive/issues/190): cross-drive queue progression — open; distinct from adding uploads to an active batch.
+- [#191](https://github.com/jeetrex17/TDrive/issues/191): duplicate upload handling — open.
+- [#192](https://github.com/jeetrex17/TDrive/issues/192): column auto-fit and sorting — open; [PR #194](https://github.com/jeetrex17/TDrive/pull/194) merged the Backspace navigation / Delete-to-Trash portion only.
+- [#202](https://github.com/jeetrex17/TDrive/issues/202): 10,000-item selection guard — open.
+- [#206](https://github.com/jeetrex17/TDrive/issues/206): configurable cache/temp storage — open; Android 20–40 GB report should be attached there first.
+- [#212](https://github.com/jeetrex17/TDrive/issues/212): Windows .mov black-screen report — open; one successful sample test does not close the issue.
+- [#213](https://github.com/jeetrex17/TDrive/issues/213): restricted-media shortcuts — open.
+- [#221](https://github.com/jeetrex17/TDrive/issues/221): Android infinite loading — open.
+- [#179](https://github.com/jeetrex17/TDrive/pull/179): copy Telegram/Shared Drive files to MyDrive — merged.
+- [#194](https://github.com/jeetrex17/TDrive/pull/194): Backspace parent navigation and Delete-to-Trash — merged.
+- [#203](https://github.com/jeetrex17/TDrive/pull/203): desktop localization base — merged; the six PR #203 review follow-ups above remain distinct and must not be assumed resolved.
+- [#227](https://github.com/jeetrex17/TDrive/pull/227): resume/discard stuck uploads — open; test against the “remote part 5 does not match job” report.
 
 ## Chronological conversation ledger
 
