@@ -14,20 +14,20 @@ Use [LIFECYCLE-STATUS.md](LIFECYCLE-STATUS.md) as the canonical classification o
 
 Do not interpret every draft below as a new issue to file. Some requests are already implemented or tracked; the status index explains what to update, what not to duplicate, and what still needs clarification.
 
-## New issue-ready drafts and triage records
+## December 29 topic files and triage records
 
 | File | Topic | Disposition |
 |---|---|---|
-| [01-upload-queue-additions.md](01-upload-queue-additions.md) | Add more uploads while an existing upload batch is running | New issue draft; distinct from cross-drive queue advancement in #190 |
-| [02-per-batch-local-file-retention.md](02-per-batch-local-file-retention.md) | Per-batch keep/delete source files choice and confirmation | Refinement to closed #158; verify current behaviour before filing |
+| [01-upload-queue-additions.md](01-upload-queue-additions.md) | Add more uploads while an existing upload batch is running | **Implemented by merged PR #163**; do not file again. Distinct from cross-drive queue progression in #190 |
+| [02-per-batch-local-file-retention.md](02-per-batch-local-file-retention.md) | Per-batch keep/delete source files choice and confirmation | Related to #158, which the maintainer explicitly declined; reconsider only with safe defaults and maintainer agreement |
 | [03-shared-drive-collaborative-file-management.md](03-shared-drive-collaborative-file-management.md) | Allow members to organize files uploaded by other members | New issue draft; permission model needs maintainer decision |
 | [04-multi-owner-account-resilience.md](04-multi-owner-account-resilience.md) | Multiple owner accounts for storage resilience | Clarification needed; must not be a rate-limit/enforcement bypass |
-| [05-player-remember-playback-speed.md](05-player-remember-playback-speed.md) | Remember playback speed | New issue draft |
+| [05-player-remember-playback-speed.md](05-player-remember-playback-speed.md) | Remember playback speed | Partial: speed controls exist; PR #174 remembers playback position, not selected speed |
 | [06-player-hold-for-2x.md](06-player-hold-for-2x.md) | Hold a control to temporarily play at 2× | New issue draft |
-| [07-cache-other-sources-offline.md](07-cache-other-sources-offline.md) | Cache Other Sources media for offline viewing | New issue draft; distinct from a remote shortcut |
-| [08-android-bulk-upload-cache-growth.md](08-android-bulk-upload-cache-growth.md) | Android cache reportedly grew to 20–40 GB during bulk uploads | Concrete reproduction evidence for existing #206; assess there before a duplicate |
-| [09-bulk-import-rpc-failure-triage.md](09-bulk-import-rpc-failure-triage.md) | 46/46 imported uploads failed with truncated upload-part RPC error | Needs complete logs before a new upstream issue |
-| [10-windows-exe-silent-start-triage.md](10-windows-exe-silent-start-triage.md) | Windows v1.8.1 executable appeared to do nothing | Needs reproduction/diagnostics before a new upstream issue |
+| [07-cache-other-sources-offline.md](07-cache-other-sources-offline.md) | Cache Other Sources media for offline viewing | Potential overlap with open #193; confirm Other Sources scope before filing separately |
+| [08-android-bulk-upload-cache-growth.md](08-android-bulk-upload-cache-growth.md) | Android cache reportedly grew to 20–40 GB during bulk uploads | New evidence for existing open #206; attach it there rather than opening a duplicate |
+| [09-bulk-import-rpc-failure-triage.md](09-bulk-import-rpc-failure-triage.md) | 46/46 imported uploads failed with truncated upload-part RPC error | Historical; possibly superseded by PRs #77/#149/#172, but root cause unverified. Re-triage only if it recurs with full logs |
+| [10-windows-exe-silent-start-triage.md](10-windows-exe-silent-start-triage.md) | Windows v1.8.1 executable appeared to do nothing | Unresolved diagnostic report; Android stale-lock fix #170 is not the same Windows symptom |
 
 ## Already tracked upstream
 
@@ -50,6 +50,7 @@ Other related upstream records:
 
 ## Implemented or otherwise resolved in the conversation
 
+- **Queue another upload batch:** [PR #163](https://github.com/jeetrex17/TDrive/pull/163) merged Nov 3 and explicitly allows users to prepare a new upload while the existing batch runs, preserving its confirmed destination. This covers the Dec 29 export's active-upload queue request; it is distinct from cross-drive queue progression in #190.
 - **Protected-channel streaming:** On October 9 the maintainer said protected-channel streaming was fixed and working (lines 121–125). Treat this as maintainer-confirmed at that time; no separate regression report appears in this export.
 - **Virtual copy / copy into MyDrive:** Requested and promoted as an important feature around November 20–21 (lines 193–215 and 223–229). [PR #179](https://github.com/jeetrex17/TDrive/pull/179), “Copy Telegram and Shared Drive files to My Drive,” is closed and merged. This is distinct from #213's remote shortcut to restricted media.
 - **Backspace navigation:** [PR #194](https://github.com/jeetrex17/TDrive/pull/194) is closed and merged. It implements Backspace-to-parent-folder navigation on non-Apple desktops and Delete-to-Trash handling. This does not establish that column auto-fit was implemented.
@@ -132,7 +133,7 @@ These are separate focused work items from the 25-locale desktop localization co
 ### November 19–22, 2026
 - **Virtual copy:** maintainer said they used TDrive for PDFs and photos and referred to work on virtual copy; community endorsed the capability and linked PR #179 (lines 193–215). PR #179 is now merged.
 - **10,000-item selection warning:** a selection-size warning was discussed, with concern that repeated Telegram rate-limit hits could lead to an account being flagged (lines 197–199). The later explanation was that rate limits, not total size, were the concern (lines 323–346); issue #202 remains open.
-- **Add uploads during active uploads:** Blu requested adding new uploads while current uploads were in progress; maintainer agreed (lines 231–237). New draft 01.
+- **Add uploads during active uploads:** Blu requested adding new uploads while current uploads were in progress (lines 231–237). This was already implemented by [PR #163](https://github.com/jeetrex17/TDrive/pull/163), merged Nov 3; mark the request done rather than opening another issue. Cross-drive queue progression remains a separate open request in #190.
 - **Per-batch local-file retention:** Blu requested a per-batch keep/delete choice and warning before deleting local source files (lines 239–243). Existing closed #158 is related; see draft 02.
 - **Player requests:** multiple owners for account resilience, remembered playback speed, hold-for-2×, and offline caching of Other Sources media were proposed (lines 249–252). See drafts 04–07.
 - **Column auto-fit:** requested both selected-column and all-column auto-fit so long names are visible (lines 261–265). Already covered by #192.
