@@ -478,3 +478,11 @@ REPEAT-002 follow-up: :20 SC run `e539d1ec-ef44-8323-b5e3-0c838cc4fee5` has now 
 - PRs #224–#230 inspected at metadata/diff level for overlap. No other original 18 disposition change established in this pass. PR #225 adds a mounted-upload encryption preference but not a general Advanced Settings section or the full source 04 request.
 - Current output files updated: 02-android-updater.md, 06-configurable-upload-concurrency.md, 07-rate-limits.md, 18-bounded-memory-encryption.md, MASTER-TRACKER.md, SOURCE-TRACEABILITY.md, ISSUE-BODY-DRAFTS.md, README.md and RUN-LOG.md. Upstream and community sources remain READ-ONLY. No issue/comment/branch/PR/code changed upstream.
 - Prepared by ChatGPT (OpenAI).
+
+
+## Source 04 and follow-up 19 revalidation — 2 January 2027 04:36 IST
+
+- PR #225 merged 2026-12-28 adds the persisted account/drive-scoped mounted-upload encryption preference under Settings → Encryption, with UI, lifecycle and tests. Source 04 remains DRAFT_ISSUE only for general Advanced preference organization and desktop autostart; no second Settings shell or duplicate encryption control.
+- Source 19 remains separate from original 18. PR #232's branch adds a private TDrive/updates APK cache but is not merged; PR #230 adds one-day private share staging. Neither is the gallery's disposable thumbnail cache. Generic cache maintenance must preserve active updater payloads and in-flight share staging if/when these PRs merge.
+- Methodology METHODOLOGY.md was found through GitHub code search at public-shed-1/silicon-valley-mafia/TDrive/PRs/METHODOLOGY.md, blob 0c7eaaf058ca40e9211e2798102ab6b9f82822fd, and read in full. The previous 404 attempts used incorrect repository/path combinations; no blocker remains.
+- Prepared by ChatGPT (OpenAI).
