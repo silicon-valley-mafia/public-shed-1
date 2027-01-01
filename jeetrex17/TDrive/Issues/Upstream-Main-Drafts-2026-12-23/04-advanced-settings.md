@@ -73,3 +73,12 @@ Upstream remains strictly READ-ONLY. No upstream issue, comment, PR, branch or f
 ### Important #155 completion-state discrepancy
 
 Issue #155 is closed with state reason `completed`, but merged PR #157's own description explicitly says “automatic retry settings are separate work”. The current `SettingsWindow.svelte` inspected at HEAD does not expose an automatic-retry preference. Therefore this audit does **not** assert that the specific automatic-retry toggle requested in #155 was implemented. Treat it as a closure/evidence discrepancy and re-open the historical issue/PR comments or ask maintainers before deciding whether it should be revived. The present source 04 draft deliberately avoids duplicating #155 and focuses on Advanced preference organization/autostart; it must not be interpreted as resolving that discrepancy.
+
+
+## Mainline revalidation — 2 January 2027 04:36 IST
+
+- Current upstream master HEAD: f19db35b46a069cda3310ab1f42b994e4c393bd3; latest stable v2.4.0 (2026-12-06).
+- PR #225 merged 2026-12-28 adds a persisted, account/drive-scoped desktop preference under Settings → Encryption for encrypting new files written to mounted My Drive. It includes UI, mount lifecycle handling, fail-closed preference checks, tests and localization. This is a concrete new advanced/technical preference, but it is a single encryption control, not a general Advanced section or desktop autostart-at-login.
+- PR #225 does not resolve the remaining source 04 scope. Disposition remains DRAFT_ISSUE, narrowed to optional Advanced preference organization and supported desktop autostart. Do not duplicate the mounted-upload encryption preference, cache location (#206), transfer budgets (source 05), upload concurrency (source 06), or automatic retry request (#155).
+- Source evidence: https://github.com/jeetrex17/TDrive/pull/225 ; current SettingsWindow.svelte, MountEncryptionSetting.svelte, mount-encryption-store.ts, backend/auth/mount_preference.go and docs/architecture/transfers-and-mounts.md. No autostart implementation found in the inspected current files.
+- No upstream changes made. Prepared by ChatGPT (OpenAI).
