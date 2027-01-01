@@ -75,3 +75,14 @@ Because Telegram's applicable limits are account-wide, treating independently ob
 
 **No upstream issue, comment, PR, branch, commit or code was created or modified. This file is a review draft only.**  
 **Prepared by ChatGPT (OpenAI).**
+
+
+## Mainline revalidation — 2 January 2027 04:36 IST
+
+- Current upstream master HEAD: f19db35b46a069cda3310ab1f42b994e4c393bd3; latest stable v2.4.0 (2026-12-06).
+- PR #223 (merged 2026-12-27) and #228 (merged 2026-12-30) expanded upload-side control. Current mainline retains a per-Gotd writeCoordinator that shares the longest server-directed FLOOD_WAIT across message and upload-part writes, plus an adaptive per-client uploadWindow that reduces concurrent upload requests after FloodWait/transient failures and recovers gradually after clean acknowledgements.
+- PR #231 (merged 2027-01-01) added parallel resumable download scheduling. Its downloadWindow shares cooldown and adaptive concurrency among workers of one resumable download job. This is not the same state as the writeCoordinator and is not proven to coordinate all read/write RPCs or multiple Gotd instances for the same Telegram identity.
+- Current backend/sync/sync.go still has an independent read-side retry boundary. Its existing 60-second cap on each wait remains a concern when Telegram supplies a longer FLOOD_WAIT; no evidence was found that these read observations update the shared writeCoordinator. Backfill/media reads also have separate retry boundaries.
+- Thus the draft remains **DRAFT_ISSUE**, but must be narrowed: do not ask for a new upload pool or adaptive upload backoff. Residual scope is full server-requested wait handling in sync/read paths and a clearly defined account-scoped coordination boundary across the existing read/write paths within the supported single-engine runtime. Do not promise cross-device coordination or account rotation.
+- Relevant current blobs: write_coordinator.go 85b578a64d471e281b3c0dbb53570a02cb2e956a; upload_window.go 6fccb1a5790dd0b9f20fab13607aaa5f735e841b; download_window.go b9a4fb71cf74f8ca40f381ff81dc3f984e9dd760; download.go ff546a41b5c5247c4f07ea49e02bb5e095860aa3; sync.go 7c3f9eddde3db61da83ce4e948f3016efd8594ee.
+- PRs: https://github.com/jeetrex17/TDrive/pull/223 ; https://github.com/jeetrex17/TDrive/pull/228 ; https://github.com/jeetrex17/TDrive/pull/231 . No upstream changes made. Prepared by ChatGPT (OpenAI).
