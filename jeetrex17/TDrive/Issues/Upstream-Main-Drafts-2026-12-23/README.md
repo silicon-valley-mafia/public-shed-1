@@ -7,7 +7,7 @@ This is a working evidence ledger for the 18 proposals in [Community-2026-11-24]
 ## Scope and authority
 
 - Upstream source: [jeetrex17/TDrive](https://github.com/jeetrex17/TDrive), default branch dynamically resolved as `master`.
-- Current observed mainline HEAD: `228e94842dc49b5754381ebd92a13f5a315a3d48` (2026-12-23 16:44:58 UTC; PR #222 Linux arm64 CLI packaging).
+- Current observed mainline HEAD (revalidated 2027-01-02 04:36 IST): `f19db35b46a069cda3310ab1f42b994e4c393bd3` (2027-01-01 19:46:20 UTC; PR #231 download scheduling).
 - Latest stable release observed: [v2.4.0](https://github.com/jeetrex17/TDrive/releases/tag/v2.4.0), published 2026-12-06 15:45:57 UTC.
 - Upstream is strictly READ-ONLY. All analysis and issue text remain in `silicon-valley-mafia/public-shed-1`.
 
@@ -23,7 +23,7 @@ This is a working evidence ledger for the 18 proposals in [Community-2026-11-24]
 ## Current progress
 
 - Source 01: direct HTTP(S) import is ALREADY_TRACKED by open, unmerged PR #220; extractor-backed YouTube/media scope remains NEEDS_CLARIFICATION.
-- Source 02: Android in-app updater is provisionally DRAFT_ISSUE. Historical PR #78 is the desktop updater; current architecture explicitly separates mobile update paths.
+- Source 02: ALREADY_TRACKED by open upstream PR #232 (created 2027-01-01); it is not merged or shipped. The former duplicate issue body was withdrawn from the candidate queue.
 - Source 03: portable desktop mode is provisionally DRAFT_ISSUE. Existing #206 and fork cache-path work are narrower overlap requiring careful separation.
 - Sources 04–06: provisional DRAFT_ISSUE outcomes created; see their evidence and caveats.
 - Source 07: provisional DRAFT_ISSUE created after code-level FloodWait audit; per-Gotd writes share the longest cooldown, while sync read retries truncate server waits above 60s and retry early. Cross-instance/account boundary needs source 08 and PR #75 full-review completion.
@@ -96,3 +96,10 @@ A new, separate Android proposal has been added: [19-android-cache-management.md
 The scope is deliberately distinct from the original 18 community proposals and from their final dispositions. Current-mainline inspection found an existing bounded 256 MiB mobile gallery-thumbnail cache with LRU eviction, plus `GetGalleryStorage` and `ClearGalleryCache` backend APIs; the tested app surface does not currently expose the storage labels/actions. The proposal therefore focuses on surfacing and safely using existing capabilities, not rebuilding the cache implementation.
 
 Overlap is recorded explicitly: #206 remains the cache/temp location topic; #148 is historical evidence that an OS cache wipe temporarily helped one saved-drive symptom; #221 remains the open Android file-list failure and must be diagnosed independently. Neither #148 nor #221 establishes cache growth as the root cause. Upstream remains READ-ONLY.
+
+
+## Mainline revalidation — 2 January 2027 04:36 IST
+
+- PR #223 and #228 (upload transport/concurrency) and PR #231 (resumable download scheduling) are merged. Source 06 remains a narrow draft for the missing persisted user preference; source 07 remains a narrow draft for read/write/account-scoped rate-limit coordination. Source 18 remains ALREADY_TRACKED by #206 and the user's separate fork PR #2/#4; the new transfer changes do not establish reduced physical SSD writes.
+- PR #232 is open, non-draft and mergeable at head ee5e6b7e40b0739c980467241c04306ec1399448, based on current master f19db35b46a069cda3310ab1f42b994e4c393bd3. It covers source 02's core Android updater request but is not in mainline or v2.4.0.
+- Prepared by ChatGPT (OpenAI).
