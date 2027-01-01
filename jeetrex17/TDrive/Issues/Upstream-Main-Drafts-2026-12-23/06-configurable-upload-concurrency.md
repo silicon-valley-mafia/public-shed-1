@@ -67,3 +67,12 @@ Acceptance criteria:
 6. The saved preference survives application restart and is available through supported UI/service paths.
 
 Related: #73 (completed reliability work); PR #75 (merged service-wide limiter); PR #113 (bounded transfer-detail state); PR #137 (backup concurrency); PR #163 (upload queue and Activity). This proposal is only for exposing and persisting the user preference, not reimplementing parallel upload support.
+
+
+## Mainline revalidation — 2 January 2027 04:36 IST
+
+- Current upstream master HEAD: f19db35b46a069cda3310ab1f42b994e4c393bd3; latest stable remains v2.4.0 (2026-12-06).
+- PR #223 (merged 2026-12-27) and PR #228 (merged 2026-12-30) materially expanded upload transport: dedicated upload connections, a shared global request budget, adaptive per-client uploadWindow, backoff after FloodWait/transient errors, and recovery after successful acknowledgements. Current transfers-and-mounts architecture documents up to eight upload connections per live client and an eight-request global budget.
+- These changes implement transport concurrency and adaptive backpressure, not a persisted user-facing maximum. No Settings preference or runtime user control was found in the inspected current mainline. The proposal therefore remains **DRAFT_ISSUE**, narrowed to the missing persisted/user-configurable cap and runtime-change semantics. Do not propose reimplementing the pool, upload workers or adaptive throttle.
+- Sources: https://github.com/jeetrex17/TDrive/pull/223 ; https://github.com/jeetrex17/TDrive/pull/228 ; backend/tgclient/upload_window.go (current master blob 6fccb1a5790dd0b9f20fab13607aaa5f735e841b); docs/architecture/transfers-and-mounts.md.
+- No upstream changes made. Prepared by ChatGPT (OpenAI).
