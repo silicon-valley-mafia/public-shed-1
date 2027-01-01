@@ -7,7 +7,7 @@ Source root: `jeetrex17/TDrive/Issues/Community-2026-11-24/` in `silicon-valley-
 | Source ID | Source file | Outcome file | Current state |
 |---|---|---|---|
 | 01 | 01-url-import.md | 01-url-import.md | ALREADY_TRACKED direct file import; extractor residual NEEDS_CLARIFICATION |
-| 02 | 02-android-updater.md | 02-android-updater.md | DRAFT_ISSUE, provisional |
+| 02 | 02-android-updater.md | 02-android-updater.md | ALREADY_TRACKED — open upstream PR #232; not merged/shipped |
 | 03 | 03-portable-mode.md | 03-portable-mode.md | DRAFT_ISSUE, provisional |
 | 04 | 04-advanced-settings.md | 04-advanced-settings.md | DRAFT_ISSUE |
 | 05 | 05-transfer-budgets.md | 05-transfer-budgets.md | DRAFT_ISSUE |
@@ -70,3 +70,11 @@ The following entries provide supporting evidence for the authoritative source m
 | 19 | [19-android-cache-management.md](19-android-cache-management.md) | DRAFT_ISSUE (provisional) | Current mainline has a bounded 256 MiB mobile gallery-thumbnail cache, `GetGalleryStorage` and `ClearGalleryCache` APIs; the tested app surface does not expose the corresponding labels/actions. #206 cache-location scope is excluded; #148 is symptom history only; #221 remains a separate open listing bug. |
 
 This follow-up is outside the original 18-source traceability table and does not alter its counts or dispositions. Upstream remains READ-ONLY.
+
+
+## Current-mainline revalidation — 2 January 2027 04:36 IST
+
+- Upstream master HEAD: f19db35b46a069cda3310ab1f42b994e4c393bd3; stable v2.4.0 remains latest release.
+- Source 02 changed from DRAFT_ISSUE to ALREADY_TRACKED because open PR #232 directly covers the Android in-app GitHub updater. Source 06 remains a user-preference-only draft after PRs #223/#228. Source 07 remains a narrowed rate-limit coordination draft after PRs #223/#228/#231. Source 18 remains tracked by #206 and fork PR #2/#4; no physical SSD write benchmark exists.
+- The original 18 source map remains exactly 18 rows; source 19 remains a separate follow-up and does not change original counts.
+- Prepared by ChatGPT (OpenAI).
