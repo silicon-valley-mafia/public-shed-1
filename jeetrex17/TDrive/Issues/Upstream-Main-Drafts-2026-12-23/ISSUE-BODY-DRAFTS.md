@@ -6,29 +6,9 @@ These are proposed bodies for review only. They are not filed upstream. Do not p
 
 ## Source 02 — Android in-app updater
 
-**Disposition:** DRAFT_ISSUE (provisional; desktop PR #78 is not Android implementation).
+**Disposition:** ALREADY_TRACKED — open upstream PR [#232](https://github.com/jeetrex17/TDrive/pull/232), created 2027-01-01. It is not merged or shipped. The former duplicate issue body is withdrawn from the candidate queue. Reopen a draft only if PR #232 closes without merge or is materially narrowed/reverted.
 
-Android users currently need to find and download a newer APK from GitHub Releases manually, then invoke Android's package installer themselves. The desktop updater does not cover this path: the mobile app deliberately leaves the desktop updater service disabled.
-
-Add an Android-specific update flow that checks the official TDrive release source, selects the compatible Android APK, verifies the signed release manifest and APK identity, and hands the APK to Android's supported package installer. Installation must remain user-consented and must preserve the existing application signing identity.
-
-Acceptance criteria:
-- Provide an explicit Check for updates action and show current/latest version and release notes.
-- Select only the supported Android package/ABI and reject incompatible or downgrade payloads.
-- Authenticate the release checksum manifest using the embedded trusted signing keys before trusting an APK digest; verify the downloaded APK digest and package metadata before installation.
-- Verify signer-certificate continuity against the installed release identity. Do not rely on a checksum alone as a substitute for APK signer continuity.
-- Use Android's package installer and its normal user-consent / unknown-app-source permission flow. Never attempt silent installation or ask users to weaken Android security.
-- Show download progress, cancellation, network/signature/package errors and a safe retry path.
-- Handle interrupted downloads, insufficient storage, unsupported Android versions/devices and release assets without an Android APK.
-- Keep the Android update implementation separate from desktop binary replacement and desktop rollback logic.
-- Document whether F-Droid distribution is supported as a separate channel; it must not be required for GitHub-release updating.
-
-## Residual questions
-
-- Define the minimum supported Android API and package-installer behavior from the project's actual supported-device matrix; do not infer an Android version from the unconfirmed “Android 17?” community remark.
-- Confirm whether any F-Droid metadata/build workflow exists before describing distribution support.
-- Determine how the app obtains the expected signer certificate for already-installed builds and handles key rotation safely.
-- Inspect the full historical PR search and Android-specific tests before publication.
+The PR covers exact Android ARM64 APK selection, signed release manifest and APK verification, native PackageInstaller handoff, explicit user consent, Wi-Fi-aware optional downloads, cancellation and transfer-busy gating. F-Droid remains a separate optional distribution-channel question. See [02-android-updater.md](02-android-updater.md) for the current evidence and residual review points.
 
 ## Source 03 — Portable desktop data profile
 
