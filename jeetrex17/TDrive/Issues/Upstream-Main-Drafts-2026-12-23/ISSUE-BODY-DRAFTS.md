@@ -8,7 +8,7 @@ These are proposed bodies for review only. They are not filed upstream. Do not p
 
 **Disposition:** ALREADY_TRACKED — open upstream PR [#232](https://github.com/jeetrex17/TDrive/pull/232), created 2027-01-01. It is not merged or shipped. The former duplicate issue body is withdrawn from the candidate queue. Reopen a draft only if PR #232 closes without merge or is materially narrowed/reverted.
 
-The PR covers exact Android ARM64 APK selection, signed release manifest and APK verification, native PackageInstaller handoff, explicit user consent, Wi-Fi-aware optional downloads, cancellation and transfer-busy gating. F-Droid remains a separate optional distribution-channel question. See [02-android-updater.md](02-android-updater.md) for the current evidence and residual review points.
+The PR covers exact Android ARM64 APK selection, signed release manifest and APK verification, native PackageInstaller handoff, explicit user consent, Wi-Fi-aware optional downloads, cancellation and transfer-busy gating. F-Droid remains a separate optional distribution-channel question. See [02-android-updater.md](02-android-updater.md) for current evidence and residual review points.
 
 ## Source 03 — Portable desktop data profile
 
