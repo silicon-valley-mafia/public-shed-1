@@ -103,3 +103,7 @@ Overlap is recorded explicitly: #206 remains the cache/temp location topic; #148
 - PR #223 and #228 (upload transport/concurrency) and PR #231 (resumable download scheduling) are merged. Source 06 remains a narrow draft for the missing persisted user preference; source 07 remains a narrow draft for read/write/account-scoped rate-limit coordination. Source 18 remains ALREADY_TRACKED by #206 and the user's separate fork PR #2/#4; the new transfer changes do not establish reduced physical SSD writes.
 - PR #232 is open, non-draft and mergeable at head ee5e6b7e40b0739c980467241c04306ec1399448, based on current master f19db35b46a069cda3310ab1f42b994e4c393bd3. It covers source 02's core Android updater request but is not in mainline or v2.4.0.
 - Prepared by ChatGPT (OpenAI).
+
+
+- Source 04 revalidated against merged PR #225: mounted-upload encryption is now a persisted Settings → Encryption preference; the remaining draft is only Advanced organization/autostart.
+- Source 19 remains a separate follow-up: PR #232's proposed APK-update cache and PR #230's temporary share cache must not be treated as disposable gallery thumbnails or cleared by generic cache maintenance.
