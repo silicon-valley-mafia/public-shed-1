@@ -76,3 +76,13 @@ Provide **Smart maintenance** using the existing bounded/LRU cache policy and sa
 ## Publication status
 
 This is a planning draft in `silicon-valley-mafia/public-shed-1`, not an upstream issue. Recheck current upstream code and issue/PR state before publication. Upstream `jeetrex17/TDrive` remains READ-ONLY; no issue, comment, PR, branch or source change is authorized by this draft.
+
+
+## Current-mainline revalidation — 2 January 2027 04:36 IST
+
+- Current upstream master HEAD: f19db35b46a069cda3310ab1f42b994e4c393bd3; latest stable v2.4.0 (2026-12-06).
+- Upstream issue #221 remains the separate open Android file/folder listing failure report; do not claim that cache cleanup resolves it or that cache growth is the cause.
+- Open PR #232 adds a separate private TDrive/updates APK-update cache on its branch. It is not merged into master and is not the gallery's disposable thumbnail cache. If merged, cache-maintenance scope must preserve an active/ready update APK until the installer consumes or safely invalidates it; do not clear update staging as ordinary gallery cache.
+- PR #230's mobile file-sharing staging is a separate one-day private share cache and likewise must not be conflated with thumbnail cache or durable catalog state.
+- No new mainline user-facing Storage & cache screen or Clear cache action was established in this revalidation. Existing backend gallery-storage capabilities and bounded LRU remain distinct from the requested Android UI. Source 19 remains a separate DRAFT_ISSUE follow-up; it is not one of the original 18 source rows.
+- Sources: https://github.com/jeetrex17/TDrive/issues/221 ; https://github.com/jeetrex17/TDrive/pull/230 ; https://github.com/jeetrex17/TDrive/pull/232 . Prepared by ChatGPT (OpenAI).
