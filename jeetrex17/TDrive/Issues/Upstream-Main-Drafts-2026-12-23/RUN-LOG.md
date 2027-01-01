@@ -464,3 +464,17 @@ REPEAT-002 follow-up: :20 SC run `e539d1ec-ef44-8323-b5e3-0c838cc4fee5` has now 
 - Duplicate/causation guard: #206 remains cache/temp path configuration; #148 is historical evidence that a cache wipe temporarily helped a symptom; #221 remains a separate open Android file-list failure. The draft does not claim cache buildup caused #221 or that clearing cache fixes it.
 - Updated the audit README, master tracker, source traceability, issue-body draft index and run log; updated the parent Issues README to link the audit folder. The original 18-source disposition counts remain unchanged.
 - Upstream `jeetrex17/TDrive` remains READ-ONLY. No upstream issue, comment, PR, branch or source change was created. No runtime/device tests were run; broader Android storage inventory and physical-device validation remain open.
+
+
+## 2027-01-02 04:36 IST — current-mainline revalidation and source 02 disposition
+
+**Prepared by ChatGPT (OpenAI).**
+
+- Default branch dynamically resolved as master. Current HEAD f19db35b46a069cda3310ab1f42b994e4c393bd3, committed 2027-01-01 19:46:20 UTC (PR #231). Latest stable release remains v2.4.0, published 2026-12-06 15:45:57 UTC.
+- PR #232 “Add in-app updates for Android” is OPEN, non-draft, mergeable; created 2027-01-01 19:56:22 UTC; head ee5e6b7e40b0739c980467241c04306ec1399448; base f19db35b46a069cda3310ab1f42b994e4c393bd3; 48 changed files. No issue comments, PR reviews or inline review comments at inspection. Diff covers Android ARM64 APK selection, signed manifest/APK verification, native PackageInstaller, explicit consent, Wi-Fi-aware optional downloads, cancellation, transfer gating and tests. Source 02 reclassified DRAFT_ISSUE → ALREADY_TRACKED; not shipped. Former duplicate issue body withdrawn.
+- PR #223 merged 2026-12-27 and #228 merged 2026-12-30: dedicated upload connections, adaptive uploadWindow, global request budget, progress/source verification. Source 06 remains a draft only for a persisted user-configurable maximum.
+- PR #231 merged 2027-01-01: parallel resumable download blocks and per-job downloadWindow. Source 07 remains a narrowed draft for read/write/account-scoped cooldown coordination; writeCoordinator is per Gotd, downloadWindow per job, and sync read retry still caps waits at 60s.
+- PR #220 remains OPEN; #217 CLOSED unmerged; issue #206 OPEN. Source 18 remains ALREADY_TRACKED; no physical SSD write benchmark was run.
+- PRs #224–#230 inspected at metadata/diff level for overlap. No other original 18 disposition change established in this pass. PR #225 adds a mounted-upload encryption preference but not a general Advanced Settings section or the full source 04 request.
+- Current output files updated: 02-android-updater.md, 06-configurable-upload-concurrency.md, 07-rate-limits.md, 18-bounded-memory-encryption.md, MASTER-TRACKER.md, SOURCE-TRACEABILITY.md, ISSUE-BODY-DRAFTS.md, README.md and RUN-LOG.md. Upstream and community sources remain READ-ONLY. No issue/comment/branch/PR/code changed upstream.
+- Prepared by ChatGPT (OpenAI).
